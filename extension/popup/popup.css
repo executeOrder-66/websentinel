@@ -1,27 +1,46 @@
 body {
   width: 320px;
   margin: 0;
-  padding: 16px;
   font-family: Arial, sans-serif;
 }
 
-main {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.popup {
+  padding: 16px;
 }
 
-h1 {
+.popup-header {
+  margin-bottom: 16px;
+}
+
+.popup-header h1 {
   margin: 0;
-  font-size: 18px;
+  font-size: 20px;
 }
 
-button {
-  padding: 8px 12px;
-  cursor: pointer;
-}
-
-#status {
-  margin: 0;
+.popup-header p {
+  margin: 4px 0 0;
+  font-size: 13px;
   color: #444;
+}
+
+section {
+  margin-bottom: 16px;
+}
+
+section h2 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: #666;
+}
+
+section p {
+  margin: 0;
+}
+
+#scan-button {
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
 }

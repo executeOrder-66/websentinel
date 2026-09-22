@@ -1,11 +1,23 @@
-// Phase 2 skeleton: verifies popup HTML/CSS/JS are wired together correctly.
-// This does NOT perform a real scan. Real scanning is wired in Phase 7, once
-// the scanner (Phase 4), URL analysis (Phase 5), and detection/risk engine
-// (Phase 6) exist to actually produce something worth displaying.
+// Sends a scan request through the extension's message-passing path:
+//   popup -> service worker -> content script -> (response) -> popup
+// The content script does not perform real scanning yet as of this commit
+// (Phase 4 continues below) -- this only proves the round trip works.
+// See CLAUDE.md: the popup presents; it does not scan, score, or detect.
 
 const scanButton = document.getElementById("scan-button");
 const status = document.getElementById("status");
 
-scanButton.addEventListener("click", () => {
-  status.textContent = "Scan requested.";
+scanButton.addEventListener("click", async () => {
+  status.textContent = "Sending scan request...";
+
+  try {
+    const response = await chrome.runtime.sendMessage({
+      type: "scan-page"
+    });
+
+    status.textContent = response?.message ?? "No response from page.";
+  } catch (error) {
+    console.error("Failed to send scan request:", error);
+    status.textContent = "Unable to request a scan.";
+  }
 });

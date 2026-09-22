@@ -78,10 +78,19 @@ this repo). Current phase list:
    production model files until an implementation lesson needs them — so the
    `Finding`/`Observation`/`Risk Assessment` shapes are pinned in `docs/models.md`
    and become real files where Phases 4 and 6 first produce them.
-4. Scanners (link, button, form/iframe — pure observation)
-5. URL/destination analysis
-6. Detection + risk engine (gets its own test suite before the next phase starts)
-7. Popup UI + messaging + storage (first end-to-end usable build)
+4. Scanners — in progress. Course-corrected from the original plan: Lesson 10.3.1
+   (scanner architecture) assumes a working popup→service-worker→content-script
+   message path already exists, which is Lesson 10.2.x, not something deferred to
+   the last phase. Actual curriculum order followed here: 10.2.1 (popup interface)
+   → 10.2.2 (message passing) → 10.3.1 (scanner architecture) → 10.3.2 (link
+   scanner) → 10.3.3 (button scanner) → 10.3.4 (form/iframe scanner). Each still
+   pure observation — see the scanner/detection separation rule above.
+5. URL/destination analysis (10.4.1–10.4.3)
+6. Detection + risk engine (10.5.1–10.5.3, gets its own test suite before the
+   next phase starts)
+7. Final integration: real findings replace the popup's placeholder status text,
+   plus `chrome.storage` (9.5.2) for whatever needs to persist across popup opens.
+   Messaging itself is already built by Phase 4 above.
 
 Explicitly out of scope for this pass (see decision 0002): overlay/clickjacking
 detection, inspect mode, destination blocking ruleset, credential hygiene advisor.

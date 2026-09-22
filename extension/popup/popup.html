@@ -3,17 +3,32 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
   <title>WebSentinel</title>
+
   <link rel="stylesheet" href="popup.css">
 </head>
+
 <body>
-  <main>
-    <h1>WebSentinel</h1>
-    <p>Interaction security monitor</p>
+  <main class="popup">
+    <header class="popup-header">
+      <h1>WebSentinel</h1>
+      <p>Interaction Security Monitor</p>
+    </header>
 
-    <button id="scan-button">Scan Page</button>
+    <section class="page-status">
+      <h2>Current Page</h2>
+      <p id="page-status">Ready</p>
+    </section>
 
-    <p id="status">Ready.</p>
+    <button id="scan-button" type="button">
+      Scan Page
+    </button>
+
+    <section class="scan-status">
+      <h2>Status</h2>
+      <p id="status">Ready to scan.</p>
+    </section>
   </main>
 
   <script src="popup.js"></script>
