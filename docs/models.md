@@ -119,24 +119,43 @@ are out of scope for this pass — deferred per decision 0002.
 ## Risk Assessment
 
 **Purpose:** the Risk Engine's combination of findings into an overall result.
-**Owner:** risk/ (Phase 6).
+**Owner:** `extension/risk/risk-engine.js` (Phase 6, Lesson 10.5.2).
 **Consumed by:** popup/ (Phase 7).
-**Implemented in:** Phase 6, alongside Finding — they're designed together since
-the Risk Engine's input shape (an array of Findings) and output shape need to be
-pinned in the same pass.
+**Implemented in:** Phase 6. The shape below is what `calculateRisk()` actually
+returns, per Lesson 10.5.2 — it supersedes the placeholder shape this section
+speculated in Phase 3 (see "Course correction" below).
 
 ```javascript
 {
-  score: 72,        // combined from constituent findings, per the risk model
-  severity: "high",
-  findingCount: 3
+  score: 65,                    // sum of finding severity weights, capped at 100
+  contributions: [              // one entry per input finding, in order
+    { type: "suspicious-url", severity: "medium", points: 25 },
+    { type: "possible-click-interception", severity: "high", points: 40 }
+  ]
 }
 ```
 
-Rule: a Finding's `score` is its own contribution, not the same number as the
-page's overall Risk Assessment `score` — don't assume `finding.score === overall
-score` (7.2.2's explicit warning). The combination rule itself (sum? weighted?
-capped?) is a Phase 6 design decision, not assumed here.
+Rule: a Finding's `score` field (its own contribution, per the Finding section
+above) is not the same number as the Risk Assessment's overall `score` — don't
+assume `finding.score === overall score` (7.2.2's explicit warning). Severity
+weights (`low: 10, medium: 25, high: 40`) are a heuristic engineering choice,
+not a universal safe/unsafe boundary — see Lesson 10.5.2 Sec. 9, 52 — and live
+in one place (`SEVERITY_WEIGHTS` in risk-engine.js) so they can be retuned
+without touching detection rules. `score` is explicitly **not** a probability
+of maliciousness (Sec. 6) and saturates at 100 rather than growing unbounded
+(Sec. 13-14, 23-24) — which is exactly why `contributions` is never dropped:
+a saturated score alone can't distinguish 3 high-severity findings from 12.
+
+**Course correction:** this section originally (Phase 3) speculated a
+`{score, severity, findingCount}` shape before Lesson 10.5.2 was read. That
+guess is replaced here rather than kept alongside the real one, per the
+project's own "avoid redundancies" instruction — a superseded placeholder
+sitting next to the real shape would just be confusing, not historical
+record worth preserving. The actual lesson doesn't produce an overall
+`severity` bucket for the Risk Assessment (only per-finding severity, inside
+`contributions`) — Lesson 10.5.2 Sec. 30 treats score-range labels ("elevated
+risk", etc.) as a later, separate UI-presentation decision, not part of this
+shape, so one isn't invented here ahead of that decision.
 
 ---
 

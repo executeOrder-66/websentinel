@@ -56,6 +56,16 @@ chrome://extensions → Developer mode → Load unpacked → select extension/
 
 No build step. Plain JavaScript, loaded as-is.
 
+`risk/` (and `detection/`, once it exists) have a unit test suite, run with:
+
+```text
+node --test "tests/**/*.test.js"
+```
+
+No npm install needed — this uses Node's built-in test runner. See
+`docs/architecture.md` for why (including why the glob is necessary —
+`node --test tests` looks similar but does not work).
+
 ## Project structure
 
 See `docs/architecture.md` for the directory layout and the reasoning behind it.

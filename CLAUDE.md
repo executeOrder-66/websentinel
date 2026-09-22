@@ -109,8 +109,23 @@ this repo). Current phase list:
    link scanner). Every function verified against the lessons' own
    worked test cases before committing. Not yet smoke-tested in real
    Chrome — same flag as Phases 2 and 4.
-6. Detection + risk engine (10.5.1–10.5.3, gets its own test suite before the
-   next phase starts)
+6. Detection + risk engine — in progress. 10.5.1 (Detection Engineering
+   Fundamentals) is a Foundation Lesson and landed as a docs/models.md update
+   only (the "Explanation" concept), not code. 10.5.2 (Risk Scoring) is done:
+   `extension/risk/risk-engine.js` exports `calculateRisk(findings)`, which
+   sums per-finding severity weights (`low: 10, medium: 25, high: 40`,
+   configurable in one place) and caps the total at 100, returning
+   `{score, contributions}` — never just a bare number, so the evidence
+   behind a saturated score isn't lost (see docs/models.md's Risk Assessment
+   section, course-corrected from Phase 3's placeholder guess). Has its own
+   test suite (`tests/risk-engine.test.js`, run via
+   `node --test "tests/**/*.test.js"` — Node's built-in test runner; the
+   glob is required, `node --test tests` fails in this environment, see
+   docs/architecture.md), all 10 cases passing, matching the lesson's own
+   worked examples. Nothing calls
+   `calculateRisk()` yet because there's nothing to call it with: 10.5.3
+   (Creating Findings) is next, and only once real detection rules exist
+   does the risk engine get wired into the actual pipeline (Phase 7).
 7. Final integration: real findings replace the popup's placeholder status text,
    plus `chrome.storage` (9.5.2) for whatever needs to persist across popup opens.
    Messaging itself is already built by Phase 4 above.

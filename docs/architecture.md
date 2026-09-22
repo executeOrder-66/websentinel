@@ -86,11 +86,33 @@ out — not created speculatively.
 ## Tooling
 
 No Node.js/npm build step for the extension itself (Lesson 1.2.1, "Mistake 7").
-Plain JavaScript, loaded as-is by Chrome. A minimal Node-based test runner may be
-introduced in Phase 6 specifically to unit-test `detection/` and `risk/` — those
-modules take plain data in and return plain data out, so they don't need a browser
-or DOM to test. That choice is deferred to Phase 6 and will be recorded here when
-made.
+Plain JavaScript, loaded as-is by Chrome.
+
+**Test runner (decided in Phase 6):** Node's built-in `node:test` and
+`node:assert/strict` modules — no npm dependency, no `package.json`, no
+test framework to install. `risk/` (and `detection/`, once it exists) are
+pure functions over plain data with no DOM dependency, so they run directly
+under Node without a browser. Run the suite with:
+
+```text
+node --test "tests/**/*.test.js"
+```
+
+Use the glob, not `node --test tests` (no trailing glob/slash makes a
+difference either). That shorter form looks like it should work — the
+directory exists and contains test files — but it fails in this project's
+Node 22 environment with `Cannot find module '.../tests'`, because without
+a glob or explicit file list Node's test runner falls through to requiring
+`tests` as if it were a module path, rather than scanning it as a
+directory. This was verified directly (both forms run side by side, one
+passing 10/10, the other failing to resolve) rather than assumed from
+Node's docs — see the Phase 6 commit this note was added in.
+
+`tests/` mirrors `extension/`'s module layout (`tests/risk-engine.test.js`
+tests `extension/risk/risk-engine.js`) rather than a separate parallel
+structure, so a given module's tests are easy to find. This is a
+testing-only dependency on Node, not a build step for the extension itself
+— Chrome still loads `extension/` as plain, unbundled JavaScript.
 
 ## Manifest permission ledger
 
