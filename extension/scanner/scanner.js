@@ -5,12 +5,18 @@
 // forms) live in their own modules and get merged here as they're added.
 
 import { scanLinks } from "./link-scanner.js";
+import { scanButtons } from "./button-scanner.js";
+import { scanForms } from "./form-scanner.js";
+import { scanIframes } from "./iframe-scanner.js";
 
 export function scanPage() {
   const elements = document.querySelectorAll("*");
 
   return {
     elementCount: elements.length,
-    links: scanLinks()
+    links: scanLinks(),
+    buttons: scanButtons(),
+    forms: scanForms(),
+    iframes: scanIframes()
   };
 }

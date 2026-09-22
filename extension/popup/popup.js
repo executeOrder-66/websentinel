@@ -17,10 +17,12 @@ scanButton.addEventListener("click", async () => {
     });
 
     if (response?.observations) {
-      const { elementCount, links } = response.observations;
+      const { elementCount, links, buttons, forms, iframes } =
+        response.observations;
       status.textContent =
-        `Observed ${elementCount} elements, ${links.length} links. ` +
-        `(No risk analysis yet.)`;
+        `Observed ${elementCount} elements, ${links.length} links, ` +
+        `${buttons.length} buttons, ${forms.length} forms, ` +
+        `${iframes.length} iframes. (No risk analysis yet.)`;
     } else {
       status.textContent = response?.message ?? "No response from page.";
     }

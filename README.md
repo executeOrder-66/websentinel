@@ -15,11 +15,10 @@ others.
 
 ## Status
 
-Pre-MVP. Phase 4 in progress: popup ↔ service worker ↔ content script messaging
-works end to end, and the content script now runs a real (if small) scanner —
-element count and link observations (`text`, `href`) — with zero verdicts, per
-`docs/models.md`'s Observation contract. Next: button and form/iframe scanners,
-then URL/destination analysis (Phase 5).
+Pre-MVP. Phase 4 done: popup ↔ service worker ↔ content script messaging works
+end to end, and the content script runs a full observation-only page scanner —
+links, buttons, forms, and iframes — with zero verdicts, per `docs/models.md`'s
+Observation contract. Next: URL/destination analysis (Phase 5).
 
 ## Scope (current build pass)
 

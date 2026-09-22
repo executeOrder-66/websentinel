@@ -78,13 +78,21 @@ this repo). Current phase list:
    production model files until an implementation lesson needs them — so the
    `Finding`/`Observation`/`Risk Assessment` shapes are pinned in `docs/models.md`
    and become real files where Phases 4 and 6 first produce them.
-4. Scanners — in progress. Course-corrected from the original plan: Lesson 10.3.1
+4. Scanners — done. Course-corrected from the original plan: Lesson 10.3.1
    (scanner architecture) assumes a working popup→service-worker→content-script
    message path already exists, which is Lesson 10.2.x, not something deferred to
    the last phase. Actual curriculum order followed here: 10.2.1 (popup interface)
    → 10.2.2 (message passing) → 10.3.1 (scanner architecture) → 10.3.2 (link
-   scanner) → 10.3.3 (button scanner) → 10.3.4 (form/iframe scanner). Each still
-   pure observation — see the scanner/detection separation rule above.
+   scanner) → 10.3.3 (button scanner) → 10.3.4 (form/iframe scanner). Four
+   scanner modules exist (`link-scanner.js`, `button-scanner.js`,
+   `form-scanner.js`, `iframe-scanner.js`), coordinated by `scanner.js`'s
+   `scanPage()`. Each is pure observation — see the scanner/detection
+   separation rule above. Notably: `form-scanner.js` never reads form control
+   values (no `input.value` for any field), and `iframe-scanner.js` observes
+   only the iframe element, not the embedded document, and reports `hasSrcdoc`
+   rather than the full `srcdoc` content — both are direct applications of
+   hard boundary #1/#3 above, not just this lesson's advice. Not yet smoke-
+   tested in real Chrome — flag for the human reviewer, same as Phase 2.
 5. URL/destination analysis (10.4.1–10.4.3)
 6. Detection + risk engine (10.5.1–10.5.3, gets its own test suite before the
    next phase starts)
