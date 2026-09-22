@@ -1,0 +1,100 @@
+# WebSentinel — Instructions for Claude Code
+
+This file is read automatically by Claude Code sessions working in this repository,
+including review sessions. It exists so that a reviewer — human or Claude — doesn't
+have to reconstruct project constraints from scratch each time.
+
+## What this project is
+
+An explainable browser-security extension (Chrome, Manifest V3) that analyzes
+individual webpage interactions and explains what they're likely to do, rather than
+issuing bare safe/malicious verdicts. Full context: `README.md`, `docs/architecture.md`,
+`docs/decisions/`.
+
+## Hard boundaries — do not propose around these
+
+These come from `docs/decisions/0001-mvp-scope-decisions.md` ("Preserved hard
+boundaries") and apply to every change, not just new features:
+
+1. **Never collect or store user passwords, tokens, or session secrets.** Never read
+   `input[type=password].value` from a page, under any feature framing.
+2. **Local-first processing.** No browsing activity, URLs, or page content is
+   transmitted to any third party or remote service. (The one narrow exception —
+   HIBP's k-anonymity Pwned Passwords range API, sending only a 5-character hash
+   prefix — is documented in decision 0001 §4 and is not yet implemented.)
+3. **Minimum necessary data, minimum necessary permissions.** Every permission in
+   `manifest.json` must trace to an implemented feature — record the trace in
+   `docs/architecture.md`'s permission ledger in the same commit.
+4. **No claims beyond what browser-observable evidence supports.** Findings say
+   "external destination", "opens a new tab", "appears download-related" — never
+   unqualified "safe" or "malicious". If a change adds user-facing copy, check it
+   against this before proposing it.
+
+If a task seems to require crossing one of these, stop and flag it rather than
+finding a workaround — these were deliberately decided, not overlooked.
+
+## Constraint envelope
+
+Chrome only, MV3 only, local/unpacked install only (no Web Store submission this
+phase). Full reasoning: `docs/decisions/0002-constraint-envelope.md`. Don't add
+cross-browser polyfills, MV2 fallbacks, or store-listing assets — they solve
+problems this phase doesn't have yet.
+
+## Directory architecture
+
+`extension/` is the Chrome-loadable root (`manifest.json` lives there). Subdirectories
+are responsibility-oriented (`scanner/`, `detection/`, `risk/`, `models/`, `popup/`,
+`content/`, `background/`, `storage/`) and are created when a phase first puts a real
+file in them — not speculatively. Full reasoning: `docs/architecture.md`.
+
+Pipeline: `scanner (observe)` → `detection (apply heuristics → Findings)` →
+`risk (combine Findings)` → `popup (present)`. Keep that separation:
+
+- **Scanners collect observations. They do not render UI, score risk, or make
+  security judgments.** A scanner returning `{ opacity: 0.02 }` is correct; a scanner
+  returning `{ suspicious: true }` has taken on detection's job.
+- **Detection rules produce `Finding`s with reasons.** A risk score or severity with
+  no accompanying reasons is a bug, not a simplification — explainability is the
+  project's core differentiator (see `README.md`).
+- **The popup presents. It does not scan, score, or detect.** If popup.js grows a
+  DOM-scanning function, that's a sign it drifted from its job.
+
+## Build phases
+
+This codebase is generated and reviewed in phases, each mapped to specific lesson
+numbers in the project's course curriculum (tracked in the Claude Project, not in
+this repo). Current phase list:
+
+0. Constraint envelope decisions — done (`docs/decisions/0002-constraint-envelope.md`)
+1. Repo + tooling setup — in progress
+2. Manifest + skeleton components (popup/content/service-worker stubs, zero errors
+   loaded unpacked)
+3. Data models (`Finding` and related shapes — one canonical source)
+4. Scanners (link, button, form/iframe — pure observation)
+5. URL/destination analysis
+6. Detection + risk engine (gets its own test suite before the next phase starts)
+7. Popup UI + messaging + storage (first end-to-end usable build)
+
+Explicitly out of scope for this pass (see decision 0002): overlay/clickjacking
+detection, inspect mode, destination blocking ruleset, credential hygiene advisor.
+
+## Review workflow
+
+Each phase lands as its own branch and commit(s), reviewed before merging to `main`
+— not all at once at the end. When reviewing a phase:
+
+1. Check it against the four hard boundaries above before anything else.
+2. Check the manifest permission ledger is updated if `manifest.json` changed.
+3. Check scanner/detection/risk separation wasn't blurred (see above).
+4. Check any new user-facing copy against the calibrated-language rule.
+5. Load unpacked in Chrome and smoke-test before approving — a phase that doesn't
+   load is not done, regardless of how the code reads.
+6. Only then: normal code review (naming, duplication, test coverage, etc).
+
+## Style
+
+Plain JavaScript, no build step, no framework (per the curriculum's own scope —
+Node/React/Vue are explicitly out of scope for this milestone). A Node-based test
+runner may be introduced in Phase 6 for `detection/`/`risk/` unit tests specifically,
+since those modules are pure functions with no DOM dependency; that's a testing-only
+dependency, not a build step for the extension itself.

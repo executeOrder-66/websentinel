@@ -1,0 +1,24 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Packaged extension output (built from extension/, never hand-edited)
+*.zip
+*.crx
+*.pem
+
+# Node (only relevant if/when Phase 6 adds a test runner)
+node_modules/
+npm-debug.log*
+
+# Never commit these, regardless of how they end up on disk
+.env
+.env.*
+*.key
+secrets.json
+credentials.json

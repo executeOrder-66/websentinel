@@ -1,0 +1,60 @@
+# WebSentinel
+
+An explainable browser-security extension. Instead of asking "is this website
+malicious?", WebSentinel asks **"what is likely to happen if I click this?"** — and,
+after the fact, **"what just happened?"**
+
+It analyzes individual webpage interactions (links, buttons, forms) and produces
+plain-language, evidence-backed findings: where an element leads, whether that's
+internal or external, whether it opens a new tab, whether it looks download-related —
+and why that combination is or isn't worth a second look.
+
+WebSentinel is **not** an antivirus replacement and does not claim to make risky
+websites safe. See `docs/decisions/` for the reasoning behind that boundary and
+others.
+
+## Status
+
+Pre-MVP. Currently in Phase 1 (repository and tooling setup) of the phased build
+plan below. No extension functionality exists yet.
+
+## Scope (current build pass)
+
+Core MVP only: link/button/form scanning → URL and destination analysis →
+explainable detection and risk scoring → popup UI. See
+`docs/decisions/0002-constraint-envelope.md` for what's explicitly deferred
+(overlay/clickjacking detection, destination blocking, credential tools).
+
+## Constraints
+
+- **Chrome only**, Manifest V3, no MV2 fallback.
+- **Local/unpacked install only** — no Chrome Web Store submission in this phase.
+- **Local-first**: no browsing activity is transmitted anywhere. No telemetry.
+- **Never reads or stores credentials.**
+- **Minimum necessary permissions** — every permission in `manifest.json` is
+  justified in `docs/architecture.md`'s permission ledger.
+- Findings use calibrated language ("potentially suspicious", "external
+  destination") — never unqualified "safe" or "malicious" claims.
+
+Full reasoning: `docs/decisions/0001-mvp-scope-decisions.md` and
+`docs/decisions/0002-constraint-envelope.md`.
+
+## Development
+
+Load unpacked in Chrome once `extension/manifest.json` exists:
+
+```text
+chrome://extensions → Developer mode → Load unpacked → select extension/
+```
+
+No build step. Plain JavaScript, loaded as-is.
+
+## Project structure
+
+See `docs/architecture.md` for the directory layout and the reasoning behind it.
+
+## Build plan
+
+This codebase is being built in reviewable phases rather than all at once — each
+phase is small enough to read in one sitting before the next is built on top of it.
+See `CLAUDE.md` for the phase list and the review workflow.
