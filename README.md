@@ -15,10 +15,15 @@ others.
 
 ## Status
 
-Pre-MVP. Phase 4 done: popup ↔ service worker ↔ content script messaging works
+Pre-MVP. Phase 5 done: popup ↔ service worker ↔ content script messaging works
 end to end, and the content script runs a full observation-only page scanner —
 links, buttons, forms, and iframes — with zero verdicts, per `docs/models.md`'s
-Observation contract. Next: URL/destination analysis (Phase 5).
+Observation contract. Link and form destinations are now parsed, classified
+(same-origin/cross-origin/special-scheme/invalid), and checked against a small
+set of explainable URL structure heuristics (IP-address hostname, explicit
+port, long/deep hostname, punycode, special scheme) — still observations and
+signals, never verdicts. Next: detection rules and the risk engine (Phase 6),
+which is where these observations and signals finally become `Finding`s.
 
 ## Scope (current build pass)
 

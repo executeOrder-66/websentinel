@@ -16,9 +16,16 @@
 // the current page (same-origin/cross-origin/special-scheme/invalid) using
 // destination-classifier.js. This is still classification, not detection --
 // "cross-origin" is a fact, not a warning. See that module for why.
+//
+// Per Lesson 10.4.3: `signals` lists structural URL heuristic hits (e.g.
+// IP-address hostname, explicit port, special scheme) from url-heuristics.js.
+// Like destination, these are explainable observations a later detection
+// rule may combine -- never a suspicious/malicious flag by themselves. An
+// empty array means no heuristic fired, not "confirmed safe."
 
 import { parseUrl, toUrl } from "./url-utils.js";
 import { classifyDestination } from "./destination-classifier.js";
+import { analyzeUrl } from "./url-heuristics.js";
 
 export function scanLinks() {
   const links = Array.from(document.querySelectorAll("a"));
@@ -26,11 +33,13 @@ export function scanLinks() {
 
   return links.map((link) => {
     const href = link.getAttribute("href");
+    const destinationUrl = toUrl(href, document.baseURI);
 
     return {
       text: link.textContent.trim(),
       url: parseUrl(href, document.baseURI),
-      destination: classifyDestination(currentUrl, toUrl(href, document.baseURI))
+      destination: classifyDestination(currentUrl, destinationUrl),
+      signals: analyzeUrl(destinationUrl)
     };
   });
 }

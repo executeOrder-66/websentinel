@@ -93,7 +93,22 @@ this repo). Current phase list:
    rather than the full `srcdoc` content — both are direct applications of
    hard boundary #1/#3 above, not just this lesson's advice. Not yet smoke-
    tested in real Chrome — flag for the human reviewer, same as Phase 2.
-5. URL/destination analysis (10.4.1–10.4.3)
+5. URL/destination analysis — done (10.4.1–10.4.3). `extension/scanner/`
+   gained `url-utils.js` (parseUrl/toUrl: string → structured URL data,
+   privacy-minimized — no raw search/hash/credentials), `destination-
+   classifier.js` (same-origin/cross-origin/special-scheme/invalid,
+   compared by origin, never hostname alone), and `url-heuristics.js`
+   (six independent structural signal detectors — IP-address hostname,
+   explicit port, long hostname, deep hostname, punycode, special scheme
+   — plus `analyzeUrl()` to collect them). All three are pure functions
+   with no DOM access, reusable across scanners. Wired into
+   `link-scanner.js` (`url`/`destination`/`signals` fields) and
+   `form-scanner.js` (`action`/`destination` fields, per Lesson 10.4.2's
+   own worked example — 10.4.3's heuristics were not extended to forms,
+   since the lesson's practice exercises only integrate them into the
+   link scanner). Every function verified against the lessons' own
+   worked test cases before committing. Not yet smoke-tested in real
+   Chrome — same flag as Phases 2 and 4.
 6. Detection + risk engine (10.5.1–10.5.3, gets its own test suite before the
    next phase starts)
 7. Final integration: real findings replace the popup's placeholder status text,
