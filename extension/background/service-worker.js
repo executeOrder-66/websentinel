@@ -1,8 +1,47 @@
 // Extension-level coordination point: relays the popup's scan request to
-// the content script in the active tab. Does not scan, detect, or score --
-// see CLAUDE.md's scanner/detection separation rule. No "tabs" permission
-// needed here: only tab.id is read, and id is available from tabs.query()
-// without host access (url/title would require it -- we don't use them).
+// the content script in the active tab, then composes the returned
+// observations into Findings (detection/) and an overall risk assessment
+// (risk/) before responding to the popup. This module does not contain
+// scanning, detection, or scoring LOGIC itself -- each stage is delegated
+// to its own module, the same way content.js delegates scanning to
+// scanner.js rather than scanning inline. See CLAUDE.md's pipeline
+// separation rule.
+//
+// Why here and not in content.js or popup.js: detection/ and risk/ are
+// pure functions over plain data with no DOM dependency (that's exactly
+// why their test suites run under plain Node, no browser needed) -- so
+// they don't belong in content.js, whose job is specifically DOM access.
+// They can't live in popup.js either: CLAUDE.md's "the popup presents; it
+// does not scan, score, or detect" rule (and Lesson 10.5.2 Sec. 46, "Do
+// Not Let the UI Calculate the Score") rule that out directly. That
+// leaves the service worker, which was already the message-passing hub
+// between popup and content script.
+//
+// No "tabs" permission needed here: only tab.id is read, and id is
+// available from tabs.query() without host access (url/title would
+// require it -- we don't use them).
+
+import { detectSuspiciousUrlStructure } from "../detection/url-structure-rule.js";
+import { calculateRisk } from "../risk/risk-engine.js";
+
+// Runs the project's one detection rule (Phase 6) over every link
+// observation and collects the Findings it produces. Per Lesson 10.5.3
+// Page 8's "finding returned -> detected; null returned -> not detected"
+// pattern, applied across every link on the page rather than just one.
+function collectFindings(observations) {
+  const links = observations?.links ?? [];
+  const findings = [];
+
+  for (const link of links) {
+    const finding = detectSuspiciousUrlStructure(link);
+
+    if (finding) {
+      findings.push(finding);
+    }
+  }
+
+  return findings;
+}
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message.type !== "string") {
@@ -28,7 +67,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         type: "scan-page"
       });
 
-      sendResponse(response);
+      if (!response?.observations) {
+        // Nothing to detect or score without observations -- pass through
+        // whatever the content script sent (e.g. its own error shape)
+        // unchanged rather than guessing at a result.
+        sendResponse(response);
+        return;
+      }
+
+      const findings = collectFindings(response.observations);
+      const risk = calculateRisk(findings);
+
+      sendResponse({
+        type: "scan-response",
+        observations: response.observations,
+        findings,
+        risk
+      });
     } catch (error) {
       console.error("Failed to contact content script:", error);
 

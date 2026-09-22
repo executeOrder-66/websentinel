@@ -15,18 +15,26 @@ others.
 
 ## Status
 
-Pre-MVP. Phase 6 done: popup ↔ service worker ↔ content script messaging works
-end to end, and the content script runs a full observation-only page scanner —
-links, buttons, forms, and iframes — with zero verdicts, per `docs/models.md`'s
-Observation contract. Link and form destinations are parsed, classified
-(same-origin/cross-origin/special-scheme/invalid), and checked against a small
-set of explainable URL structure heuristics (IP-address hostname, explicit
-port, long/deep hostname, punycode, special scheme). The project now has a
-tested risk engine (`extension/risk/`) and its first real detection rule
-(`extension/detection/`), which turns those URL signals into an actual
-`Finding` — but nothing in the live extension calls either one yet. Next:
-Phase 7 wires detection and risk scoring into the real popup ↔ content script
-pipeline, replacing the popup's placeholder counts with explainable findings.
+Pre-MVP, Core MVP build pass complete through Phase 7. Popup ↔ service worker
+↔ content script messaging works end to end. The content script runs a full
+observation-only page scanner — links, buttons, forms, and iframes — with
+zero verdicts, per `docs/models.md`'s Observation contract. Link and form
+destinations are parsed, classified (same-origin/cross-origin/special-scheme/
+invalid), and checked against a small set of explainable URL structure
+heuristics (IP-address hostname, explicit port, long/deep hostname,
+punycode, special scheme). Those signals feed a real detection rule
+(`extension/detection/`) that produces explainable `Finding`s, which a
+tested risk engine (`extension/risk/`) combines into a bounded 0–100 score
+with its full evidence trail — and the service worker now wires both into
+the live popup ↔ content-script pipeline, so clicking "Scan Page" shows
+actual findings and a risk score, not placeholder counts.
+
+Not yet done: a real-Chrome smoke test (everything so far has been validated
+with `node --check`/JSON validation/the test suite, not by loading the
+extension unpacked and clicking through it — see `CLAUDE.md`'s review
+workflow), and the four other MVP finding types `docs/models.md` describes
+(external destination, new-tab navigation, download-indicator link,
+text/destination mismatch) beyond the one URL-structure rule built so far.
 
 ## Scope (current build pass)
 
@@ -59,7 +67,8 @@ chrome://extensions → Developer mode → Load unpacked → select extension/
 
 No build step. Plain JavaScript, loaded as-is.
 
-`risk/` (and `detection/`, once it exists) have a unit test suite, run with:
+`risk/`, `detection/`, and the detection→risk pipeline composition each have
+a unit test suite, run with:
 
 ```text
 node --test "tests/**/*.test.js"

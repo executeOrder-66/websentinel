@@ -161,14 +161,76 @@ this repo). Current phase list:
    however Phase 7 actually gets built, in case it specifies something
    more precise than this project's own synthesis.
 
-   Nothing in the extension calls `detectSuspiciousUrlStructure()` or
-   `calculateRisk()` from the real messaging pipeline yet — content.js
-   still only returns raw observations. That wiring, plus replacing the
-   popup's placeholder status text with real Finding-based explanations,
-   is Phase 7.
-7. Final integration: real findings replace the popup's placeholder status text,
-   plus `chrome.storage` (9.5.2) for whatever needs to persist across popup opens.
-   Messaging itself is already built by Phase 4 above.
+   At the time this phase (6) was completed, nothing in the extension yet
+   called `detectSuspiciousUrlStructure()` or `calculateRisk()` from the real
+   messaging pipeline — content.js only returned raw observations. That
+   wiring, plus replacing the popup's placeholder status text with real
+   Finding-based explanations, was completed in Phase 7 below.
+7. Final pipeline integration — done. Wires the two pure modules built in Phase 6
+   (`detection/`, `risk/`) into the real message-passing path, and replaces the
+   popup's placeholder status text with actual findings.
+
+   `extension/background/service-worker.js` is where the composition happens,
+   not `content.js` or `popup.js`. `detection/` and `risk/` are pure functions
+   over plain data with no DOM dependency — that's exactly why their test
+   suites run under plain Node — so they don't belong in `content.js`, whose
+   job is specifically DOM access. They can't live in `popup.js` either: the
+   "popup presents; it does not scan, score, or detect" rule above (and Lesson
+   10.5.2 Sec. 46, "Do Not Let the UI Calculate the Score") rules that out
+   directly. That leaves the service worker, which was already the
+   popup↔content-script messaging hub. `manifest.json`'s `background` block
+   gained `"type": "module"` so the service worker can `import` the detection
+   and risk modules with normal ES module syntax (`content_scripts` already had
+   this from Phase 2) — this is a module-loading declaration, not a
+   permission, so the permission ledger in `docs/architecture.md` is
+   unchanged.
+
+   `service-worker.js` now relays the popup's `scan-page` request to the
+   content script as before, but on a successful response with observations,
+   runs `detectSuspiciousUrlStructure()` (10.5.3) over every link observation,
+   feeds the resulting Findings to `calculateRisk()` (10.5.2), and returns
+   `{observations, findings, risk}` to the popup. `content.js` is unchanged —
+   it still only returns raw observations, preserving the scanner/detection
+   separation.
+
+   `popup.js` was rewritten to render `findings` and `risk` instead of the
+   placeholder element counts: a risk score line (`Risk score: N/100`, never
+   phrased as a percentage — Lesson 10.5.2 Sec. 31), and a findings list with
+   type, severity (shown as text, not color alone, for accessibility), and
+   reasons per finding. An empty findings list renders as "No suspicious URL
+   patterns currently detected in this scan" — never "this page is safe";
+   absence of a finding is not proof of absence of risk (Lesson 10.5.1 Sec.
+   27). Popup.js still performs zero scoring or detection logic itself, only
+   presentation — `popup.html`/`popup.css` gained the matching markup/styles.
+
+   `tests/pipeline-integration.test.js` covers the detection→risk composition
+   end to end (a clean page scoring 0, a mixed page scoring 50, and a
+   saturating page capping at 100 while still preserving all contributions) —
+   the thing Phase 6's isolated unit tests don't, by design, cover on their
+   own. It deliberately does not import `service-worker.js` directly, since
+   that file registers a `chrome.runtime.onMessage` listener at module load
+   time and there's no `chrome` global under plain Node; it re-creates the
+   same composition against the real, already-unit-tested exports instead.
+   23/23 tests passing across the full suite.
+
+   **Course correction:** the original phase list (see the earlier draft of
+   this section, before this rewrite) planned to add `chrome.storage`
+   (Lesson 9.5.2) in this phase for "whatever needs to persist across popup
+   opens." Applying Lesson 9.5.1's own least-privilege test — "if I removed
+   this permission, which implemented feature would stop working? If 'none',
+   it's not necessary" — the current MVP has no feature that needs
+   persistence: there is no settings/config/theme surface in scope, and a
+   scan's findings are naturally re-derived fresh on each `Scan Page` click.
+   Adding `"storage"` now would be a permission with no implemented feature
+   behind it, which hard boundary #3 above directly forbids. Not added this
+   pass; revisit only if a specific persistence-needing feature enters scope.
+
+   Not yet smoke-tested in real Chrome — same flag as Phases 2, 4, and 5.
+   Also not yet reviewed against Lessons 9.3.1/9.3.2/9.3.3 (popup/content-
+   script/service-worker foundation lessons) or 9.4.1 (message passing
+   foundation) to confirm nothing in their guidance is missing from the
+   existing messaging code — flagged for whoever reviews this phase, since
+   it wasn't done as part of this build pass.
 
 Explicitly out of scope for this pass (see decision 0002): overlay/clickjacking
 detection, inspect mode, destination blocking ruleset, credential hygiene advisor.

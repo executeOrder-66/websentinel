@@ -44,3 +44,46 @@ section p {
   cursor: pointer;
   font-size: 14px;
 }
+
+#findings-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.finding,
+.findings-empty {
+  padding: 8px 0;
+  border-top: 1px solid #ddd;
+  font-size: 12px;
+}
+
+.finding:first-child,
+.findings-empty:first-child {
+  border-top: none;
+}
+
+.finding-type {
+  margin: 0;
+  font-weight: bold;
+  font-size: 13px;
+}
+
+/* Severity is shown as text ("Severity: medium"), not color alone, so the
+   distinction isn't lost for anyone who can't rely on color. */
+.finding-severity {
+  margin: 2px 0 0;
+  font-size: 11px;
+  text-transform: uppercase;
+  color: #666;
+}
+
+.finding-reasons {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.findings-empty {
+  margin: 0;
+  color: #444;
+}

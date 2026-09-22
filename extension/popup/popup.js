@@ -1,15 +1,75 @@
 // Sends a scan request through the extension's message-passing path:
 //   popup -> service worker -> content script -> scanner -> (response) -> popup
-// Displays raw observation counts only -- no verdict, no risk score, no
-// "safe"/"suspicious" language. Detection and risk scoring don't exist yet
-// (Phases 5-6), so the popup must not imply they ran. See CLAUDE.md: the
-// popup presents; it does not scan, score, or detect.
+// The service worker now also runs detection/ and risk/ (Phase 7), so the
+// response includes `findings` and `risk` alongside the raw observations.
+// This file only renders what it receives -- it does not decide severity,
+// compute the risk score, or run any detection logic itself. See
+// CLAUDE.md: the popup presents; it does not scan, score, or detect
+// (Lesson 10.5.2 Sec. 46's "Do Not Let the UI Calculate the Score" is the
+// same rule). Language stays calibrated throughout: "potentially
+// suspicious" language and a bounded 0-100 score, never "safe" or
+// "malicious" (CLAUDE.md hard boundary #4; Lesson 10.5.2 Sec. 31's "do not
+// call 80 '80% risk'"). A finding list with zero entries is reported as
+// "no pattern currently detected," never as "this page is safe" -- absence
+// of a finding is not proof of absence of risk (Lesson 10.5.1 Sec. 27).
 
 const scanButton = document.getElementById("scan-button");
 const status = document.getElementById("status");
+const findingsSection = document.getElementById("findings-section");
+const findingsList = document.getElementById("findings-list");
+
+// Human-readable labels for finding types, kept here because labeling is a
+// presentation concern (popup.js's job), not a detection concern. Falls
+// back to the raw type string for any type not yet in this map, so a
+// future finding type doesn't silently disappear or crash the popup.
+const FINDING_TYPE_LABELS = {
+  "suspicious-url-structure": "Potentially suspicious URL structure"
+};
+
+function describeFindingType(type) {
+  return FINDING_TYPE_LABELS[type] ?? type;
+}
+
+function renderFindings(findings) {
+  findingsList.replaceChildren();
+
+  if (!findings || findings.length === 0) {
+    const emptyItem = document.createElement("li");
+    emptyItem.className = "findings-empty";
+    emptyItem.textContent =
+      "No suspicious URL patterns currently detected in this scan.";
+    findingsList.appendChild(emptyItem);
+    return;
+  }
+
+  for (const finding of findings) {
+    const item = document.createElement("li");
+    item.className = "finding";
+
+    const typeEl = document.createElement("p");
+    typeEl.className = "finding-type";
+    typeEl.textContent = describeFindingType(finding.type);
+
+    const severityEl = document.createElement("p");
+    severityEl.className = "finding-severity";
+    severityEl.textContent = `Severity: ${finding.severity}`;
+
+    const reasonsEl = document.createElement("ul");
+    reasonsEl.className = "finding-reasons";
+    for (const reason of finding.reasons) {
+      const reasonItem = document.createElement("li");
+      reasonItem.textContent = reason;
+      reasonsEl.appendChild(reasonItem);
+    }
+
+    item.append(typeEl, severityEl, reasonsEl);
+    findingsList.appendChild(item);
+  }
+}
 
 scanButton.addEventListener("click", async () => {
   status.textContent = "Sending scan request...";
+  findingsSection.hidden = true;
 
   try {
     const response = await chrome.runtime.sendMessage({
@@ -19,10 +79,15 @@ scanButton.addEventListener("click", async () => {
     if (response?.observations) {
       const { elementCount, links, buttons, forms, iframes } =
         response.observations;
+      const risk = response.risk ?? { score: 0 };
+
       status.textContent =
         `Observed ${elementCount} elements, ${links.length} links, ` +
         `${buttons.length} buttons, ${forms.length} forms, ` +
-        `${iframes.length} iframes. (No risk analysis yet.)`;
+        `${iframes.length} iframes. Risk score: ${risk.score}/100.`;
+
+      renderFindings(response.findings);
+      findingsSection.hidden = false;
     } else {
       status.textContent = response?.message ?? "No response from page.";
     }
