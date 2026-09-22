@@ -14,7 +14,7 @@ detection rules aren't improvising incompatible shapes independently.
 ## The pipeline these models sit in
 
 ```text
-Observation → Signal → Detection Rule → Finding → Risk Assessment
+Observation → Signal → Detection Rule → Finding → Risk Assessment → Explanation
                                                         ↓
                                               (Interaction / Navigation
                                                provide context alongside
@@ -29,6 +29,15 @@ Observation → Signal → Detection Rule → Finding → Risk Assessment
 - **Navigation** — a navigation event (from/to), when a rule needs that context.
 - **Finding** — the structured, explainable result of a detection rule.
 - **Risk Assessment** — the Risk Engine's combination of findings.
+- **Explanation** — the human-readable presentation of a Finding, owned by
+  popup/ (Phase 7), not a data model of its own. Per Lesson 10.5.1: a Finding
+  is machine-readable evidence (`type`/`severity`/`reasons`); an Explanation
+  is what the popup renders from it for a person to read. Keeping this
+  distinction named matters for the same reason the scanner/detection
+  separation matters — the popup turning `reasons` into prose is not the
+  same job as detection deciding what `reasons` are, and conflating them
+  would blur CLAUDE.md's "the popup presents; it does not scan, score, or
+  detect" rule.
 
 Every shape below is a **plain JavaScript object literal** — no classes, no
 build step, consistent with the project's "no framework for the MVP" scope
