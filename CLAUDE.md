@@ -48,7 +48,9 @@ are responsibility-oriented (`scanner/`, `detection/`, `risk/`, `models/`, `popu
 file in them — not speculatively. Full reasoning: `docs/architecture.md`.
 
 Pipeline: `scanner (observe)` → `detection (apply heuristics → Findings)` →
-`risk (combine Findings)` → `popup (present)`. Keep that separation:
+`risk (combine Findings)` → `popup (present)`. Data shapes for each stage are
+pinned in `docs/models.md` — read it before writing a scanner or detection rule
+so shapes stay consistent across phases. Keep the pipeline separation:
 
 - **Scanners collect observations. They do not render UI, score risk, or make
   security judgments.** A scanner returning `{ opacity: 0.02 }` is correct; a scanner
@@ -71,7 +73,11 @@ this repo). Current phase list:
    service-worker stubs; JSON validated and JS syntax-checked, but **not yet smoke-
    tested by loading unpacked in an actual Chrome** — do that first when reviewing
    this phase, per the review workflow below)
-3. Data models (`Finding` and related shapes — one canonical source) — in progress
+3. Data model contracts — done, as **documentation** (`docs/models.md`), not code.
+   Lessons 7.2.1/7.2.2 are Foundation Lessons that explicitly say not to add
+   production model files until an implementation lesson needs them — so the
+   `Finding`/`Observation`/`Risk Assessment` shapes are pinned in `docs/models.md`
+   and become real files where Phases 4 and 6 first produce them.
 4. Scanners (link, button, form/iframe — pure observation)
 5. URL/destination analysis
 6. Detection + risk engine (gets its own test suite before the next phase starts)

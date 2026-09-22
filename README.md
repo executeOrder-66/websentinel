@@ -15,9 +15,11 @@ others.
 
 ## Status
 
-Pre-MVP. Phase 2 complete: `extension/` contains a minimal Manifest V3 skeleton
+Pre-MVP. Phase 3 complete: `extension/` contains a minimal Manifest V3 skeleton
 (popup, content script, service worker) that loads unpacked and wires HTML/CSS/JS
-together, but performs no real scanning yet. Next: data models (Phase 3).
+together, but performs no real scanning yet. `docs/models.md` pins the data-model
+contracts (`Finding`, `Observation`, `Risk Assessment`) that the scanner and
+detection engine will implement against. Next: scanners (Phase 4).
 
 ## Scope (current build pass)
 
