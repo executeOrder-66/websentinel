@@ -10,28 +10,40 @@
 // CLAUDE.md hard boundary #1/#3) -- so only their presence is recorded
 // (hasQuery, hasHash), never their content.
 
-export function parseUrl(value, baseUrl) {
-  // An element can have no href attribute at all (e.g. an <a> used as a
-  // placeholder/anchor target). `new URL(null, ...)` would coerce that into
-  // the literal string "null" and resolve it into a fabricated-looking URL
-  // -- so absence is reported as null, not invented as a URL.
+// Builds a real URL object (or null), for callers that need URL-object
+// properties this module's own plain-object shape deliberately omits (e.g.
+// destination-classifier.js needs `.origin`, which parseUrl() below does
+// not expose -- see that module for why).
+export function toUrl(value, baseUrl) {
+  // An element can have no href/action attribute at all (e.g. an <a> used
+  // as a placeholder/anchor target). `new URL(null, ...)` would coerce that
+  // into the literal string "null" and resolve it into a fabricated-looking
+  // URL -- so absence is reported as null, not invented as a URL.
   if (value === null || value === undefined) {
     return null;
   }
 
   try {
-    const url = new URL(value, baseUrl);
-
-    return {
-      href: url.href,
-      protocol: url.protocol,
-      hostname: url.hostname,
-      port: url.port,
-      pathname: url.pathname,
-      hasQuery: url.search !== "",
-      hasHash: url.hash !== ""
-    };
+    return new URL(value, baseUrl);
   } catch (error) {
     return null;
   }
+}
+
+export function parseUrl(value, baseUrl) {
+  const url = toUrl(value, baseUrl);
+
+  if (!url) {
+    return null;
+  }
+
+  return {
+    href: url.href,
+    protocol: url.protocol,
+    hostname: url.hostname,
+    port: url.port,
+    pathname: url.pathname,
+    hasQuery: url.search !== "",
+    hasHash: url.hash !== ""
+  };
 }
