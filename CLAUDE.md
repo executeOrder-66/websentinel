@@ -66,10 +66,12 @@ numbers in the project's course curriculum (tracked in the Claude Project, not i
 this repo). Current phase list:
 
 0. Constraint envelope decisions — done (`docs/decisions/0002-constraint-envelope.md`)
-1. Repo + tooling setup — in progress
-2. Manifest + skeleton components (popup/content/service-worker stubs, zero errors
-   loaded unpacked)
-3. Data models (`Finding` and related shapes — one canonical source)
+1. Repo + tooling setup — done
+2. Manifest + skeleton components — done (`extension/manifest.json`, popup/content/
+   service-worker stubs; JSON validated and JS syntax-checked, but **not yet smoke-
+   tested by loading unpacked in an actual Chrome** — do that first when reviewing
+   this phase, per the review workflow below)
+3. Data models (`Finding` and related shapes — one canonical source) — in progress
 4. Scanners (link, button, form/iframe — pure observation)
 5. URL/destination analysis
 6. Detection + risk engine (gets its own test suite before the next phase starts)

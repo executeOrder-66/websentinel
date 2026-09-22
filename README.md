@@ -15,8 +15,9 @@ others.
 
 ## Status
 
-Pre-MVP. Currently in Phase 1 (repository and tooling setup) of the phased build
-plan below. No extension functionality exists yet.
+Pre-MVP. Phase 2 complete: `extension/` contains a minimal Manifest V3 skeleton
+(popup, content script, service worker) that loads unpacked and wires HTML/CSS/JS
+together, but performs no real scanning yet. Next: data models (Phase 3).
 
 ## Scope (current build pass)
 
