@@ -30,7 +30,16 @@ const MAX_SCORE = 100;
 // An unrecognized severity contributes 0 rather than throwing, so one
 // malformed finding can't crash the whole risk calculation -- see Sec. 19,
 // "never allow malformed input to produce an unpredictable score."
-function getSeverityWeight(severity) {
+//
+// Exported (not just used internally) so detection/ can stamp a Finding's
+// own `score` field from this exact table when a rule matches -- per
+// Lesson 10.5.3 Page 2, a finding's score IS the severity weight from
+// 10.5.2's model ("a medium finding can therefore contribute: 25 points").
+// Duplicating {low:10, medium:25, high:40} inside detection/ instead would
+// be exactly the "scattered constants" maintenance problem Lesson 10.5.2
+// Sec. 18 warns against -- retuning weights would then require finding and
+// updating every copy instead of one.
+export function getSeverityWeight(severity) {
   return SEVERITY_WEIGHTS[severity] ?? 0;
 }
 

@@ -15,15 +15,18 @@ others.
 
 ## Status
 
-Pre-MVP. Phase 5 done: popup ↔ service worker ↔ content script messaging works
+Pre-MVP. Phase 6 done: popup ↔ service worker ↔ content script messaging works
 end to end, and the content script runs a full observation-only page scanner —
 links, buttons, forms, and iframes — with zero verdicts, per `docs/models.md`'s
-Observation contract. Link and form destinations are now parsed, classified
+Observation contract. Link and form destinations are parsed, classified
 (same-origin/cross-origin/special-scheme/invalid), and checked against a small
 set of explainable URL structure heuristics (IP-address hostname, explicit
-port, long/deep hostname, punycode, special scheme) — still observations and
-signals, never verdicts. Next: detection rules and the risk engine (Phase 6),
-which is where these observations and signals finally become `Finding`s.
+port, long/deep hostname, punycode, special scheme). The project now has a
+tested risk engine (`extension/risk/`) and its first real detection rule
+(`extension/detection/`), which turns those URL signals into an actual
+`Finding` — but nothing in the live extension calls either one yet. Next:
+Phase 7 wires detection and risk scoring into the real popup ↔ content script
+pipeline, replacing the popup's placeholder counts with explainable findings.
 
 ## Scope (current build pass)
 

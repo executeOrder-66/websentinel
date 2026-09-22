@@ -122,10 +122,50 @@ this repo). Current phase list:
    `node --test "tests/**/*.test.js"` — Node's built-in test runner; the
    glob is required, `node --test tests` fails in this environment, see
    docs/architecture.md), all 10 cases passing, matching the lesson's own
-   worked examples. Nothing calls
-   `calculateRisk()` yet because there's nothing to call it with: 10.5.3
-   (Creating Findings) is next, and only once real detection rules exist
-   does the risk engine get wired into the actual pipeline (Phase 7).
+   worked examples.
+
+   10.5.3 (Creating Findings) is also done: `extension/detection/` gained
+   `create-finding.js` (the shared `createFinding(type, severity, score,
+   reasons)` factory, so every rule produces the same shape rather than
+   inventing its own ad hoc fields) and `url-structure-rule.js` — the
+   project's first real detection rule, `detectSuspiciousUrlStructure(link)`.
+   It's deliberately scoped to what Phase 5's scanner already collects: it
+   turns a link's non-empty `signals` array (from url-heuristics.js) into a
+   Finding of type `suspicious-url-structure`, with severity `high` for a
+   `javascript:` destination (Lesson 10.4.3 Sec. 19-20 treats that
+   distinctly — it executes code on navigation), `medium` for 2+ combined
+   signals, `low` for one. `score` is stamped from `risk-engine.js`'s
+   exported `getSeverityWeight()` rather than a second copy of the 10/25/40
+   table, so the two stay in sync by construction. Deliberately NOT
+   implemented this pass: the other four MVP finding types docs/models.md
+   lists (external destination, new-tab navigation, download-indicator
+   link, mismatched visible-text-vs-destination) — each needs an
+   observation the scanner doesn't collect yet (link `target`, file-
+   extension heuristics, text-vs-destination comparison), and "external
+   destination" specifically is not a standalone cross-origin-only rule
+   because Lesson 10.4.2 Sec. 35 explicitly warns that's too noisy alone.
+   Both new modules have their own tests (`tests/create-finding.test.js`,
+   `tests/url-structure-rule.test.js`, fixtures using the exact shape
+   `scanLinks()` really produces), all passing (20/20 across the full
+   suite).
+
+   Note for whoever reviews this: 10.5.3's own "What's Next" section
+   points to a **Lesson 10.5.4 — Integrating the Risk Engine**, but no
+   such document exists in the project's knowledge base (confirmed via
+   `project_info`'s full doc list — it jumps from 10.5.3 straight to
+   10.6.1). This is flagged to the human, not silently worked around.
+   Phase 7 below already covers what 10.5.4's teaser describes (wiring
+   detection + risk into the real message-passing pipeline and the
+   popup), so this gap doesn't block the build — but if the missing
+   lesson doc turns up later, it should be read and reconciled against
+   however Phase 7 actually gets built, in case it specifies something
+   more precise than this project's own synthesis.
+
+   Nothing in the extension calls `detectSuspiciousUrlStructure()` or
+   `calculateRisk()` from the real messaging pipeline yet — content.js
+   still only returns raw observations. That wiring, plus replacing the
+   popup's placeholder status text with real Finding-based explanations,
+   is Phase 7.
 7. Final integration: real findings replace the popup's placeholder status text,
    plus `chrome.storage` (9.5.2) for whatever needs to persist across popup opens.
    Messaging itself is already built by Phase 4 above.

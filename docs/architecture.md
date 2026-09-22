@@ -90,9 +90,9 @@ Plain JavaScript, loaded as-is by Chrome.
 
 **Test runner (decided in Phase 6):** Node's built-in `node:test` and
 `node:assert/strict` modules — no npm dependency, no `package.json`, no
-test framework to install. `risk/` (and `detection/`, once it exists) are
-pure functions over plain data with no DOM dependency, so they run directly
-under Node without a browser. Run the suite with:
+test framework to install. `risk/` and `detection/` are pure functions over
+plain data with no DOM dependency, so they run directly under Node without
+a browser. Run the suite with:
 
 ```text
 node --test "tests/**/*.test.js"
