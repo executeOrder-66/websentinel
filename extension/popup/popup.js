@@ -1,8 +1,9 @@
 // Sends a scan request through the extension's message-passing path:
-//   popup -> service worker -> content script -> (response) -> popup
-// The content script does not perform real scanning yet as of this commit
-// (Phase 4 continues below) -- this only proves the round trip works.
-// See CLAUDE.md: the popup presents; it does not scan, score, or detect.
+//   popup -> service worker -> content script -> scanner -> (response) -> popup
+// Displays raw observation counts only -- no verdict, no risk score, no
+// "safe"/"suspicious" language. Detection and risk scoring don't exist yet
+// (Phases 5-6), so the popup must not imply they ran. See CLAUDE.md: the
+// popup presents; it does not scan, score, or detect.
 
 const scanButton = document.getElementById("scan-button");
 const status = document.getElementById("status");
@@ -15,7 +16,14 @@ scanButton.addEventListener("click", async () => {
       type: "scan-page"
     });
 
-    status.textContent = response?.message ?? "No response from page.";
+    if (response?.observations) {
+      const { elementCount, links } = response.observations;
+      status.textContent =
+        `Observed ${elementCount} elements, ${links.length} links. ` +
+        `(No risk analysis yet.)`;
+    } else {
+      status.textContent = response?.message ?? "No response from page.";
+    }
   } catch (error) {
     console.error("Failed to send scan request:", error);
     status.textContent = "Unable to request a scan.";

@@ -15,11 +15,11 @@ others.
 
 ## Status
 
-Pre-MVP. Phase 3 complete: `extension/` contains a minimal Manifest V3 skeleton
-(popup, content script, service worker) that loads unpacked and wires HTML/CSS/JS
-together, but performs no real scanning yet. `docs/models.md` pins the data-model
-contracts (`Finding`, `Observation`, `Risk Assessment`) that the scanner and
-detection engine will implement against. Next: scanners (Phase 4).
+Pre-MVP. Phase 4 in progress: popup ↔ service worker ↔ content script messaging
+works end to end, and the content script now runs a real (if small) scanner —
+element count and link observations (`text`, `href`) — with zero verdicts, per
+`docs/models.md`'s Observation contract. Next: button and form/iframe scanners,
+then URL/destination analysis (Phase 5).
 
 ## Scope (current build pass)
 
