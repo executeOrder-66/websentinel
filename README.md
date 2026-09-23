@@ -86,4 +86,5 @@ See `docs/architecture.md` for the directory layout and the reasoning behind it.
 
 This codebase is being built in reviewable phases rather than all at once — each
 phase is small enough to read in one sitting before the next is built on top of it.
-See `CLAUDE.md` for the phase list and the review workflow.
+See `CLAUDE.md` for the current phase status and the review workflow, and
+`docs/phases.md` for the full narrative history of each phase.

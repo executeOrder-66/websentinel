@@ -1,0 +1,190 @@
+# Build phase history
+
+Full narrative log of each build phase — course-corrections, what was deliberately
+left out and why, and flags for the human reviewer. `CLAUDE.md`'s "Build phases"
+section is a condensed current-status summary; this file is the detailed record
+behind it. Split out in Phase 7's wrap-up to keep `CLAUDE.md` itself under
+Claude Code's recommended ~200-line size (see `CLAUDE.md`'s "Working style" section
+for why that matters).
+
+## Phase 0 — Constraint envelope decisions
+
+Done. See `docs/decisions/0002-constraint-envelope.md`.
+
+## Phase 1 — Repo + tooling setup
+
+Done.
+
+## Phase 2 — Manifest + skeleton components
+
+Done (`extension/manifest.json`, popup/content/service-worker stubs; JSON
+validated and JS syntax-checked, but **not yet smoke-tested by loading unpacked
+in an actual Chrome** — do that first when reviewing this phase, per the review
+workflow in `CLAUDE.md`).
+
+## Phase 3 — Data model contracts
+
+Done, as **documentation** (`docs/models.md`), not code. Lessons 7.2.1/7.2.2 are
+Foundation Lessons that explicitly say not to add production model files until an
+implementation lesson needs them — so the `Finding`/`Observation`/`Risk Assessment`
+shapes are pinned in `docs/models.md` and become real files where Phases 4 and 6
+first produce them.
+
+## Phase 4 — Scanners
+
+Done. Course-corrected from the original plan: Lesson 10.3.1 (scanner
+architecture) assumes a working popup→service-worker→content-script message path
+already exists, which is Lesson 10.2.x, not something deferred to the last phase.
+Actual curriculum order followed here: 10.2.1 (popup interface) → 10.2.2 (message
+passing) → 10.3.1 (scanner architecture) → 10.3.2 (link scanner) → 10.3.3 (button
+scanner) → 10.3.4 (form/iframe scanner). Four scanner modules exist
+(`link-scanner.js`, `button-scanner.js`, `form-scanner.js`, `iframe-scanner.js`),
+coordinated by `scanner.js`'s `scanPage()`. Each is pure observation — see the
+scanner/detection separation rule in `CLAUDE.md`. Notably: `form-scanner.js`
+never reads form control values (no `input.value` for any field), and
+`iframe-scanner.js` observes only the iframe element, not the embedded document,
+and reports `hasSrcdoc` rather than the full `srcdoc` content — both are direct
+applications of `CLAUDE.md`'s hard boundary #1/#3, not just this lesson's advice.
+Not yet smoke-tested in real Chrome — flag for the human reviewer, same as
+Phase 2.
+
+## Phase 5 — URL/destination analysis
+
+Done (10.4.1–10.4.3). `extension/scanner/` gained `url-utils.js`
+(parseUrl/toUrl: string → structured URL data, privacy-minimized — no raw
+search/hash/credentials), `destination-classifier.js`
+(same-origin/cross-origin/special-scheme/invalid, compared by origin, never
+hostname alone), and `url-heuristics.js` (six independent structural signal
+detectors — IP-address hostname, explicit port, long hostname, deep hostname,
+punycode, special scheme — plus `analyzeUrl()` to collect them). All three are
+pure functions with no DOM access, reusable across scanners. Wired into
+`link-scanner.js` (`url`/`destination`/`signals` fields) and `form-scanner.js`
+(`action`/`destination` fields, per Lesson 10.4.2's own worked example — 10.4.3's
+heuristics were not extended to forms, since the lesson's practice exercises only
+integrate them into the link scanner). Every function verified against the
+lessons' own worked test cases before committing. Not yet smoke-tested in real
+Chrome — same flag as Phases 2 and 4.
+
+## Phase 6 — Detection + risk engine
+
+Done. 10.5.1 (Detection Engineering Fundamentals) is a Foundation Lesson and
+landed as a `docs/models.md` update only (the "Explanation" concept), not code.
+
+10.5.2 (Risk Scoring) is done: `extension/risk/risk-engine.js` exports
+`calculateRisk(findings)`, which sums per-finding severity weights (`low: 10,
+medium: 25, high: 40`, configurable in one place) and caps the total at 100,
+returning `{score, contributions}` — never just a bare number, so the evidence
+behind a saturated score isn't lost (see `docs/models.md`'s Risk Assessment
+section, course-corrected from Phase 3's placeholder guess). Has its own test
+suite (`tests/risk-engine.test.js`, run via `node --test "tests/**/*.test.js"` —
+Node's built-in test runner; the glob is required, `node --test tests` fails in
+this environment, see `docs/architecture.md`), all 10 cases passing, matching
+the lesson's own worked examples.
+
+10.5.3 (Creating Findings) is also done: `extension/detection/` gained
+`create-finding.js` (the shared `createFinding(type, severity, score, reasons)`
+factory, so every rule produces the same shape rather than inventing its own ad
+hoc fields) and `url-structure-rule.js` — the project's first real detection
+rule, `detectSuspiciousUrlStructure(link)`. It's deliberately scoped to what
+Phase 5's scanner already collects: it turns a link's non-empty `signals` array
+(from `url-heuristics.js`) into a Finding of type `suspicious-url-structure`,
+with severity `high` for a `javascript:` destination (Lesson 10.4.3 Sec. 19-20
+treats that distinctly — it executes code on navigation), `medium` for 2+
+combined signals, `low` for one. `score` is stamped from `risk-engine.js`'s
+exported `getSeverityWeight()` rather than a second copy of the 10/25/40 table,
+so the two stay in sync by construction. Deliberately NOT implemented this pass:
+the other four MVP finding types `docs/models.md` lists (external destination,
+new-tab navigation, download-indicator link, mismatched visible-text-vs-
+destination) — each needs an observation the scanner doesn't collect yet (link
+`target`, file-extension heuristics, text-vs-destination comparison), and
+"external destination" specifically is not a standalone cross-origin-only rule
+because Lesson 10.4.2 Sec. 35 explicitly warns that's too noisy alone. Both new
+modules have their own tests (`tests/create-finding.test.js`,
+`tests/url-structure-rule.test.js`, fixtures using the exact shape `scanLinks()`
+really produces), all passing (20/20 across the full suite at the time).
+
+**Open curriculum gap, flagged not worked around:** 10.5.3's own "What's Next"
+section points to a **Lesson 10.5.4 — Integrating the Risk Engine**, but no such
+document exists in the project's knowledge base (confirmed via `project_info`'s
+full doc list — it jumps from 10.5.3 straight to 10.6.1). Phase 7 already covers
+what 10.5.4's teaser describes (wiring detection + risk into the real
+message-passing pipeline and the popup), so this gap didn't block the build —
+but if the missing lesson doc turns up later, it should be read and reconciled
+against however Phase 7 actually got built, in case it specifies something more
+precise than this project's own synthesis.
+
+At the time this phase was completed, nothing in the extension yet called
+`detectSuspiciousUrlStructure()` or `calculateRisk()` from the real messaging
+pipeline — `content.js` only returned raw observations. That wiring, plus
+replacing the popup's placeholder status text with real Finding-based
+explanations, was completed in Phase 7.
+
+## Phase 7 — Final pipeline integration
+
+Done. Wires the two pure modules built in Phase 6 (`detection/`, `risk/`) into
+the real message-passing path, and replaces the popup's placeholder status text
+with actual findings.
+
+`extension/background/service-worker.js` is where the composition happens, not
+`content.js` or `popup.js`. `detection/` and `risk/` are pure functions over
+plain data with no DOM dependency — that's exactly why their test suites run
+under plain Node — so they don't belong in `content.js`, whose job is
+specifically DOM access. They can't live in `popup.js` either: the "popup
+presents; it does not scan, score, or detect" rule in `CLAUDE.md` (and Lesson
+10.5.2 Sec. 46, "Do Not Let the UI Calculate the Score") rules that out
+directly. That leaves the service worker, which was already the
+popup↔content-script messaging hub. `manifest.json`'s `background` block gained
+`"type": "module"` so the service worker can `import` the detection and risk
+modules with normal ES module syntax (`content_scripts` already had this from
+Phase 2) — this is a module-loading declaration, not a permission, so the
+permission ledger in `docs/architecture.md` is unchanged.
+
+`service-worker.js` now relays the popup's `scan-page` request to the content
+script as before, but on a successful response with observations, runs
+`detectSuspiciousUrlStructure()` (10.5.3) over every link observation, feeds the
+resulting Findings to `calculateRisk()` (10.5.2), and returns `{observations,
+findings, risk}` to the popup. `content.js` is unchanged — it still only
+returns raw observations, preserving the scanner/detection separation.
+
+`popup.js` was rewritten to render `findings` and `risk` instead of the
+placeholder element counts: a risk score line (`Risk score: N/100`, never
+phrased as a percentage — Lesson 10.5.2 Sec. 31), and a findings list with
+type, severity (shown as text, not color alone, for accessibility), and reasons
+per finding. An empty findings list renders as "No suspicious URL patterns
+currently detected in this scan" — never "this page is safe"; absence of a
+finding is not proof of absence of risk (Lesson 10.5.1 Sec. 27). `popup.js`
+still performs zero scoring or detection logic itself, only presentation —
+`popup.html`/`popup.css` gained the matching markup/styles.
+
+`tests/pipeline-integration.test.js` covers the detection→risk composition end
+to end (a clean page scoring 0, a mixed page scoring 50, and a saturating page
+capping at 100 while still preserving all contributions) — the thing Phase 6's
+isolated unit tests don't, by design, cover on their own. It deliberately does
+not import `service-worker.js` directly, since that file registers a
+`chrome.runtime.onMessage` listener at module load time and there's no `chrome`
+global under plain Node; it re-creates the same composition against the real,
+already-unit-tested exports instead. 23/23 tests passing across the full suite.
+
+**Course correction:** the original phase list planned to add `chrome.storage`
+(Lesson 9.5.2) in this phase for "whatever needs to persist across popup
+opens." Applying Lesson 9.5.1's own least-privilege test — "if I removed this
+permission, which implemented feature would stop working? If 'none', it's not
+necessary" — the current MVP has no feature that needs persistence: there is no
+settings/config/theme surface in scope, and a scan's findings are naturally
+re-derived fresh on each `Scan Page` click. Adding `"storage"` now would be a
+permission with no implemented feature behind it, which hard boundary #3
+directly forbids. Not added this pass; revisit only if a specific
+persistence-needing feature enters scope.
+
+Not yet smoke-tested in real Chrome — same flag as Phases 2, 4, and 5. Also not
+yet reviewed against Lessons 9.3.1/9.3.2/9.3.3 (popup/content-script/service-
+worker foundation lessons) or 9.4.1 (message passing foundation) to confirm
+nothing in their guidance is missing from the existing messaging code — flagged
+for whoever reviews this phase, since it wasn't done as part of this build
+pass.
+
+## Explicitly out of scope for this build pass
+
+See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking
+detection, inspect mode, destination blocking ruleset, credential hygiene
+advisor.
