@@ -7,7 +7,7 @@
 // Elements with role="button" (divs/spans styled as buttons) are a real pattern
 // but are deferred as a future enhancement, not part of this pass.
 
-export function scanButtons() {
+function scanButtons() {
   const buttons = Array.from(document.querySelectorAll("button"));
 
   return buttons.map((button) => ({

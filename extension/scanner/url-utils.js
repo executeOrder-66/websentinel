@@ -14,7 +14,7 @@
 // properties this module's own plain-object shape deliberately omits (e.g.
 // destination-classifier.js needs `.origin`, which parseUrl() below does
 // not expose -- see that module for why).
-export function toUrl(value, baseUrl) {
+function toUrl(value, baseUrl) {
   // An element can have no href/action attribute at all (e.g. an <a> used
   // as a placeholder/anchor target). `new URL(null, ...)` would coerce that
   // into the literal string "null" and resolve it into a fabricated-looking
@@ -30,7 +30,7 @@ export function toUrl(value, baseUrl) {
   }
 }
 
-export function parseUrl(value, baseUrl) {
+function parseUrl(value, baseUrl) {
   const url = toUrl(value, baseUrl);
 
   if (!url) {

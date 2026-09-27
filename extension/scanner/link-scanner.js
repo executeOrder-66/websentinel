@@ -23,11 +23,13 @@
 // rule may combine -- never a suspicious/malicious flag by themselves. An
 // empty array means no heuristic fired, not "confirmed safe."
 
-import { parseUrl, toUrl } from "./url-utils.js";
-import { classifyDestination } from "./destination-classifier.js";
-import { analyzeUrl } from "./url-heuristics.js";
+// Depends on url-utils.js (parseUrl, toUrl), destination-classifier.js
+// (classifyDestination), and url-heuristics.js (analyzeUrl). These are
+// classic scripts, not ES modules -- Chrome's content_scripts manifest key
+// has no module option -- so manifest.json's "js" array loads them in
+// dependency order into one shared isolated-world scope.
 
-export function scanLinks() {
+function scanLinks() {
   const links = Array.from(document.querySelectorAll("a"));
   const currentUrl = toUrl(document.baseURI);
 

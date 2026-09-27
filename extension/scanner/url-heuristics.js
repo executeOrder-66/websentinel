@@ -20,7 +20,7 @@
 const LONG_HOSTNAME_THRESHOLD = 50;
 const DEEP_HOSTNAME_THRESHOLD = 5;
 
-export function detectIpAddress(url) {
+function detectIpAddress(url) {
   const isIPv4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(url.hostname);
 
   if (!isIPv4) {
@@ -33,7 +33,7 @@ export function detectIpAddress(url) {
   };
 }
 
-export function detectExplicitPort(url) {
+function detectExplicitPort(url) {
   if (url.port === "") {
     return null;
   }
@@ -44,7 +44,7 @@ export function detectExplicitPort(url) {
   };
 }
 
-export function detectLongHostname(url) {
+function detectLongHostname(url) {
   if (url.hostname.length <= LONG_HOSTNAME_THRESHOLD) {
     return null;
   }
@@ -55,7 +55,7 @@ export function detectLongHostname(url) {
   };
 }
 
-export function detectDeepHostname(url) {
+function detectDeepHostname(url) {
   const labelCount = url.hostname.split(".").length;
 
   if (labelCount <= DEEP_HOSTNAME_THRESHOLD) {
@@ -68,7 +68,7 @@ export function detectDeepHostname(url) {
   };
 }
 
-export function detectPunycodeHostname(url) {
+function detectPunycodeHostname(url) {
   const hasPunycode = url.hostname
     .toLowerCase()
     .split(".")
@@ -84,7 +84,7 @@ export function detectPunycodeHostname(url) {
   };
 }
 
-export function detectSpecialScheme(url) {
+function detectSpecialScheme(url) {
   if (url.protocol === "http:" || url.protocol === "https:") {
     return null;
   }
@@ -111,7 +111,7 @@ const DETECTORS = [
   detectSpecialScheme
 ];
 
-export function analyzeUrl(url) {
+function analyzeUrl(url) {
   // A missing or unparseable destination (url-utils.js's toUrl() returns
   // null for those) has nothing to analyze -- report no signals rather
   // than crashing on url.hostname of null.

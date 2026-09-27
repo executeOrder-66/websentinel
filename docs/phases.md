@@ -135,9 +135,11 @@ presents; it does not scan, score, or detect" rule in `CLAUDE.md` (and Lesson
 directly. That leaves the service worker, which was already the
 popup↔content-script messaging hub. `manifest.json`'s `background` block gained
 `"type": "module"` so the service worker can `import` the detection and risk
-modules with normal ES module syntax (`content_scripts` already had this from
-Phase 2) — this is a module-loading declaration, not a permission, so the
-permission ledger in `docs/architecture.md` is unchanged.
+modules with normal ES module syntax — this is a module-loading declaration,
+not a permission, so the permission ledger in `docs/architecture.md` is
+unchanged. (This paragraph originally said `content_scripts` "already had
+this from Phase 2". It had the key, but Chrome doesn't support it there —
+see the post-Phase 7 fix below.)
 
 `service-worker.js` now relays the popup's `scan-page` request to the content
 script as before, but on a successful response with observations, runs
@@ -182,6 +184,32 @@ worker foundation lessons) or 9.4.1 (message passing foundation) to confirm
 nothing in their guidance is missing from the existing messaging code — flagged
 for whoever reviews this phase, since it wasn't done as part of this build
 pass.
+
+### Post-Phase 7 fix — content scripts can't be ES modules
+
+The first real-Chrome load showed `Uncaught SyntaxError: Cannot use import
+statement outside a module` at `content/content.js:7`, so the content
+script's message listener never registered and every scan ended in "Unable
+to contact the page." Cause: since Phase 2, `manifest.json` had
+`"type": "module"` on the `content_scripts` entry, but that isn't a
+supported key there. Chrome's
+[content_scripts reference](https://developer.chrome.com/docs/extensions/reference/manifest/content-scripts)
+lists `matches`, `js`, `css`, `run_at`, `world`, `all_frames`,
+`match_about_blank`, `match_origin_as_fallback`, and the glob/exclude keys —
+no `type`. (`"type": "module"` *is* supported on `background`, so the
+service worker is unaffected.) None of the earlier checks caught it:
+`node --check` accepts `import` syntax, and the test suite only covers
+`detection/`/`risk/`, not the content-script load path.
+
+Fix: `scanner/*.js` and `content.js` are now classic scripts, with no
+`import`/`export`, listed in dependency order in the `content_scripts` `js`
+array. They share the extension's isolated-world global scope, so page
+scripts still can't see them. `content.js` must stay last in the array.
+Rejected alternative: calling dynamic `import()` from `content.js`. That would
+mean listing `scanner/*.js` under `web_accessible_resources`, which lets any
+website fetch those files and detect that WebSentinel is installed. That's
+new exposure with no feature benefit, and it runs against hard boundary #3.
+Bundling isn't an option either, since there's no build step.
 
 ## Explicitly out of scope for this build pass
 

@@ -14,7 +14,7 @@
 // content is never collected -- only whether the attribute is present
 // (hasSrcdoc), per Lesson 10.3.4 Sec. 24-25.
 
-export function scanIframes() {
+function scanIframes() {
   const iframes = Array.from(document.querySelectorAll("iframe"));
 
   return iframes.map((iframe) => ({

@@ -24,7 +24,7 @@
 // deliberately, per the lesson (Sec. 28) -- this project does not invent a
 // registrable-domain concept the browser's own origin model doesn't have.
 
-export function classifyDestination(currentUrl, destinationUrl) {
+function classifyDestination(currentUrl, destinationUrl) {
   if (!destinationUrl) {
     return {
       category: "invalid",

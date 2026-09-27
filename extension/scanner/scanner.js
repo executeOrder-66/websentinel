@@ -4,12 +4,11 @@
 // content.js calls; individual observation categories (links, buttons,
 // forms) live in their own modules and get merged here as they're added.
 
-import { scanLinks } from "./link-scanner.js";
-import { scanButtons } from "./button-scanner.js";
-import { scanForms } from "./form-scanner.js";
-import { scanIframes } from "./iframe-scanner.js";
+// Depends on link-scanner.js, button-scanner.js, form-scanner.js, and
+// iframe-scanner.js, loaded earlier by manifest.json's content_scripts "js"
+// array. Classic script, not an ES module -- see link-scanner.js.
 
-export function scanPage() {
+function scanPage() {
   const elements = document.querySelectorAll("*");
 
   return {

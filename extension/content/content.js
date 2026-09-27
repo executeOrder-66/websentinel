@@ -4,7 +4,12 @@
 // contain scanning logic itself -- see CLAUDE.md's scanner/detection
 // separation and Lesson 10.3.1's "the scanner observes, it does not decide."
 
-import { scanPage } from "../scanner/scanner.js";
+// Depends on scanner/scanner.js (scanPage), loaded earlier by
+// manifest.json's content_scripts "js" array -- content.js must stay last
+// in that array. Classic script, not an ES module: Chrome's content_scripts
+// manifest key has no module option, so an `import` here fails with
+// "Cannot use import statement outside a module" and the listener below
+// never registers.
 
 console.log("WebSentinel content script loaded.");
 

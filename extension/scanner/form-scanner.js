@@ -18,10 +18,11 @@
 // absent). `destination` classifies that resolved action the same way link
 // destinations are classified, via destination-classifier.js.
 
-import { toUrl } from "./url-utils.js";
-import { classifyDestination } from "./destination-classifier.js";
+// Depends on url-utils.js (toUrl) and destination-classifier.js
+// (classifyDestination), loaded earlier by manifest.json's content_scripts
+// "js" array. Classic script, not an ES module -- see link-scanner.js.
 
-export function scanForms() {
+function scanForms() {
   const forms = Array.from(document.querySelectorAll("form"));
   const currentUrl = toUrl(document.baseURI);
 
