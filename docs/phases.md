@@ -267,6 +267,43 @@ ordinary `https` links — and it is a concrete illustration of why
 The popup's wording ("No suspicious URL patterns currently detected in this
 scan") holds up here; it should stay that careful as more rules land.
 
+### Post-smoke-test — findings aggregate by type
+
+The smoke test made a latent scoring problem concrete. Detection rules are
+element-scoped, `collectFindings()` ran them across every link, and
+`calculateRisk()` summed the lot against its cap of 100. On the 700-link page
+from that test, any rule that fires on ordinary links would have pinned the
+score at 100 permanently — and a page with three common-case matches would
+have been indistinguishable from one with three serious problems. The single
+existing rule masked this, because its heuristics rarely fire on ordinary
+`https` links. Every remaining MVP finding type would have exposed it.
+
+Fixed before building those rules rather than after. `Finding` gains a
+`count` field and `detection/aggregate-findings.js` collapses per-element
+Findings to one per type: `count` sums, `reasons` merge with exact duplicates
+removed, `severity` takes the highest seen. Each type therefore contributes
+its severity weight exactly once. The rules stay element-scoped and
+individually testable; the page-level reshaping lives in one module. It sits
+in `detection/` deliberately — not `risk/`, which must only sum what it is
+given, and not `popup/`, which must not compute anything (`CLAUDE.md`
+pipeline separation). Contract recorded in `docs/models.md`; the popup now
+shows "Matched N elements on this page" per finding.
+
+Two consequences worth stating plainly rather than discovering later:
+
+- **The score is coarse right now.** Every Finding today has the same type,
+  so the whole pipeline can only return 0, 10, 25, or 40. The range widens
+  as each new rule type lands. This is the design working, but anyone
+  reading a score before then should know how few values it can take.
+- **An expectation in the test suite reversed.** `pipeline-integration`
+  previously asserted that three flagged links produce three Findings and a
+  capped score of 100, described there as Lesson 10.5.2's saturation rule.
+  It now asserts one Finding with `count: 3` and a score of 40. The old
+  assertion was pinning the bug in place. Flagged for review, since it is a
+  deliberate reversal of a previously-committed expectation, not a
+  refactor — if the lesson's saturation guidance was meant to be read
+  literally at the per-element level, this is the decision to revisit.
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking

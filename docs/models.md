@@ -84,9 +84,37 @@ the shape the whole MVP pipeline is built around, so it's pinned here first.
     "Element covers most of the viewport",
     "Element has very low opacity",
     "Element can receive pointer events"
-  ]
+  ],
+  count: 4                               // how many elements this stands for
 }
 ```
+
+### `count` and aggregation
+
+A detection rule examines one element and returns a Finding with `count: 1`
+(`createFinding()`'s default — rules don't pass it). Before Findings reach
+risk/ or popup/, `detection/aggregate-findings.js` collapses them to **one
+Finding per type** for the whole page: `count` sums, `reasons` merge with
+exact-duplicate text removed, and `severity` becomes the highest seen for
+that type (not an average — one high-severity element among thirty low ones
+is still a high-severity observation, and averaging would hide exactly the
+element that matters most).
+
+This exists because rules are element-scoped and pages are large. The
+2026-09-29 smoke test found real pages with 700 links. Without aggregation,
+any rule that fires on ordinary links emits hundreds of Findings, the risk
+engine sums them all against its cap of 100, and the score pins there — a
+page with three common-case matches and a page with three serious ones both
+read as 100. The popup would also render hundreds of near-identical entries.
+Aggregating means each type contributes its severity weight exactly once,
+and magnitude is carried by `count` where it can be read separately from
+severity.
+
+**Consequence to keep in view while only one rule exists:** every Finding
+today has type `suspicious-url-structure`, so the pipeline can currently
+only return a score of 0, 10, 25, or 40. That is the design working as
+intended — the range widens as each new rule type lands — but it does mean
+the score is coarse until the other MVP finding types are built.
 
 Hard rules (from CLAUDE.md's calibrated-language boundary and the privacy
 boundary in `docs/decisions/0001-mvp-scope-decisions.md`):

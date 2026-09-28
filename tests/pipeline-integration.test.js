@@ -23,9 +23,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { detectSuspiciousUrlStructure } from "../extension/detection/url-structure-rule.js";
+import { aggregateFindings } from "../extension/detection/aggregate-findings.js";
 import { calculateRisk } from "../extension/risk/risk-engine.js";
 
-// Same composition as service-worker.js's collectFindings().
+// Same composition as service-worker.js's collectFindings(): rule per link,
+// then aggregate to one Finding per type before scoring.
 function collectFindings(observations) {
   const findings = [];
 
@@ -37,7 +39,7 @@ function collectFindings(observations) {
     }
   }
 
-  return findings;
+  return aggregateFindings(findings);
 }
 
 test("a page with no flagged links produces zero findings and a score of 0", () => {
@@ -104,19 +106,26 @@ test("a page mixing a clean link, a weak-signal link, and a javascript: link sco
   const findings = collectFindings(observations);
   const risk = calculateRisk(findings);
 
-  // One finding per flagged link; the clean link contributes nothing.
-  assert.equal(findings.length, 2);
-  assert.deepEqual(
-    findings.map((f) => f.severity),
-    ["low", "high"]
-  );
+  // Both flagged links trip the same rule, so they aggregate into one
+  // Finding carrying the higher of the two severities and a count of 2.
+  // The clean link contributes nothing.
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].severity, "high");
+  assert.equal(findings[0].count, 2);
+  assert.deepEqual(findings[0].reasons, [
+    "The destination uses an IPv4 address as its hostname.",
+    "The destination uses the javascript: scheme."
+  ]);
 
-  // low (10) + high (40) = 50, well under the cap, so no saturation here.
-  assert.equal(risk.score, 50);
-  assert.equal(risk.contributions.length, 2);
+  // 40, not the 50 this asserted before aggregation landed. Both findings
+  // share a type, so the type contributes its weight once. Until a second
+  // detection rule exists, that also means the whole pipeline can only
+  // return 0, 10, 25, or 40 -- see docs/phases.md.
+  assert.equal(risk.score, 40);
+  assert.equal(risk.contributions.length, 1);
 });
 
-test("enough flagged links saturate the risk score at 100", () => {
+test("repeated instances of one pattern no longer saturate the score", () => {
   const flaggedLink = {
     text: "Suspicious",
     url: { href: "javascript:alert(1)", protocol: "javascript:", hostname: "" },
@@ -137,9 +146,14 @@ test("enough flagged links saturate the risk score at 100", () => {
   const findings = collectFindings(observations);
   const risk = calculateRisk(findings);
 
-  // 3 x high (40) = 120 raw, capped at 100 -- but all 3 findings must
-  // still be visible, per Lesson 10.5.2's saturation rule.
-  assert.equal(findings.length, 3);
-  assert.equal(risk.score, 100);
-  assert.equal(risk.contributions.length, 3);
+  // Before aggregation this asserted 3 findings and a capped score of 100.
+  // That was the saturation problem, not a feature: three identical
+  // javascript: links and thirty of them both read as 100, and so did a
+  // page with three genuinely different serious problems. Now the type
+  // contributes 40 once, and the magnitude lives in `count` where it can
+  // be read separately from the severity.
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].count, 3);
+  assert.equal(risk.score, 40);
+  assert.equal(risk.contributions.length, 1);
 });

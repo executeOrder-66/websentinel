@@ -78,6 +78,15 @@ section p {
   color: #666;
 }
 
+/* Sentence case, not uppercase like the severity line above it: this reads
+   as a fact about the page, and shouting it would give it more weight than
+   the severity it sits under. */
+.finding-count {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: #666;
+}
+
 .finding-reasons {
   margin: 4px 0 0;
   padding-left: 18px;

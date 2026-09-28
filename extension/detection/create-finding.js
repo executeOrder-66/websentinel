@@ -1,6 +1,6 @@
 // Finding factory. Per Lesson 10.5.3 Page 4 ("Creating Findings
 // Consistently"): a single, shared way to build the Finding shape
-// (docs/models.md: {type, severity, score, reasons}) so every detection
+// (docs/models.md: {type, severity, score, reasons, count}) so every detection
 // rule produces the same structure instead of each one inventing its own
 // ad hoc fields (the lesson's own counter-examples: {level, points},
 // {findingType, explanation}, or a bare `true`).
@@ -10,11 +10,19 @@
 // of whether a pattern matched, and what severity/reasons apply, belongs
 // to the calling detection rule (see url-structure-rule.js).
 
-export function createFinding(type, severity, score, reasons) {
+// `count` is how many observed elements this Finding stands for. A rule
+// examining a single element leaves it at its default of 1; aggregation
+// (aggregate-findings.js) sets it when it merges same-type Findings into
+// one page-level Finding. It exists because the popup and the risk score
+// both need to distinguish "one link does this" from "forty links do this"
+// without the Finding list itself growing to forty entries -- see
+// docs/models.md's Finding section for the full reasoning.
+export function createFinding(type, severity, score, reasons, count = 1) {
   return {
     type,
     severity,
     score,
-    reasons
+    reasons,
+    count
   };
 }

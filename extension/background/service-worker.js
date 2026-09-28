@@ -22,12 +22,20 @@
 // require it -- we don't use them).
 
 import { detectSuspiciousUrlStructure } from "../detection/url-structure-rule.js";
+import { aggregateFindings } from "../detection/aggregate-findings.js";
 import { calculateRisk } from "../risk/risk-engine.js";
 
 // Runs the project's one detection rule (Phase 6) over every link
 // observation and collects the Findings it produces. Per Lesson 10.5.3
 // Page 8's "finding returned -> detected; null returned -> not detected"
 // pattern, applied across every link on the page rather than just one.
+//
+// The per-element Findings are then collapsed to one per type before they
+// reach the risk engine (see aggregate-findings.js for why: a page with
+// hundreds of links would otherwise pin the score at its cap and bury the
+// popup in near-identical entries). The rules stay element-scoped and the
+// reshaping happens in one place, rather than every rule having to know
+// about page-level counting.
 function collectFindings(observations) {
   const links = observations?.links ?? [];
   const findings = [];
@@ -40,7 +48,7 @@ function collectFindings(observations) {
     }
   }
 
-  return findings;
+  return aggregateFindings(findings);
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

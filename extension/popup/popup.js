@@ -54,6 +54,19 @@ function renderFindings(findings) {
     severityEl.className = "finding-severity";
     severityEl.textContent = `Severity: ${finding.severity}`;
 
+    // Findings arrive aggregated by type (detection/aggregate-findings.js),
+    // so one entry can stand for many elements. Stating the count keeps
+    // that visible -- a pattern on forty elements and the same pattern on
+    // one are different situations, and collapsing them in the list
+    // shouldn't collapse them in what the user is told. Counting is not
+    // done here; the number comes from the Finding.
+    const countEl = document.createElement("p");
+    countEl.className = "finding-count";
+    countEl.textContent =
+      finding.count === 1
+        ? "Matched 1 element on this page."
+        : `Matched ${finding.count} elements on this page.`;
+
     const reasonsEl = document.createElement("ul");
     reasonsEl.className = "finding-reasons";
     for (const reason of finding.reasons) {
@@ -62,7 +75,7 @@ function renderFindings(findings) {
       reasonsEl.appendChild(reasonItem);
     }
 
-    item.append(typeEl, severityEl, reasonsEl);
+    item.append(typeEl, severityEl, countEl, reasonsEl);
     findingsList.appendChild(item);
   }
 }
