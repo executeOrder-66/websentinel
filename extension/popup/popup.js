@@ -23,7 +23,8 @@ const findingsList = document.getElementById("findings-list");
 // back to the raw type string for any type not yet in this map, so a
 // future finding type doesn't silently disappear or crash the popup.
 const FINDING_TYPE_LABELS = {
-  "suspicious-url-structure": "Potentially suspicious URL structure"
+  "suspicious-url-structure": "Potentially suspicious URL structure",
+  "text-destination-mismatch": "Link text does not match its destination"
 };
 
 function describeFindingType(type) {
@@ -36,8 +37,13 @@ function renderFindings(findings) {
   if (!findings || findings.length === 0) {
     const emptyItem = document.createElement("li");
     emptyItem.className = "findings-empty";
+    // Deliberately not "no suspicious URL patterns": findings are no
+    // longer URL-structure-only. The second sentence is load-bearing --
+    // CLAUDE.md hard boundary #4 and Lesson 10.5.1 Sec. 27 both rule out
+    // letting an empty list read as a clean bill of health.
     emptyItem.textContent =
-      "No suspicious URL patterns currently detected in this scan.";
+      "None of the patterns WebSentinel checks for were detected in this " +
+      "scan. That is not the same as the page being safe.";
     findingsList.appendChild(emptyItem);
     return;
   }

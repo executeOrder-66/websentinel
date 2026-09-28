@@ -304,6 +304,51 @@ Two consequences worth stating plainly rather than discovering later:
   refactor — if the lesson's saturation guidance was meant to be read
   literally at the per-element level, this is the decision to revisit.
 
+### Second detection rule — text/destination mismatch
+
+`detection/text-destination-mismatch-rule.js` implements the
+"mismatched visible-text-vs-destination" type from `docs/models.md`: a link
+whose entire visible text names one host while its `href` points at another.
+It needed no scanner changes — `scanLinks()` has collected both `text` and a
+parsed `url` since Phases 4–5 — which is why it was built before the two
+types that do need new observations.
+
+Three judgement calls worth reviewing:
+
+- **Whole-text only.** The rule fires when the link's entire text is a host
+  or URL, not when one is embedded in a sentence. "Go to paypal.com to
+  continue" is not flagged. Matching inside prose would fire on ordinary
+  pages that merely mention a domain; a rule that cries wolf is worse than
+  one that misses a case, given the project's premise is findings a user can
+  trust.
+- **A filename blocklist.** `index.html` and `report.pdf` are shaped exactly
+  like hostnames, and nothing about their shape distinguishes them, so the
+  rule carries an explicit list of filename endings. It is a heuristic with
+  a real maintenance cost, kept because the alternative is flagging every
+  file-listing page on the web.
+- **Subdomain relationships are not mismatches.** Text "google.com" pointing
+  at `mail.google.com` (or the reverse) does not fire. The check is a
+  label-boundary suffix test, which is safe to do without a public suffix
+  list: `paypal.com.evil.example` does not end with `.paypal.com`, so the
+  classic lookalike construction is still caught. What it cannot do —
+  recorded rather than glossed — is tell a legitimate subdomain from an
+  attacker-controlled one on a host that permits arbitrary subdomains. That
+  needs the public suffix list, which this project deliberately does not
+  carry (see `destination-classifier.js`).
+
+Severity is `medium`, and the reason text states what the link says and
+where it points without calling it phishing — mismatches have legitimate
+causes (link shorteners, tracking redirectors, a CMS rewriting hrefs), and
+per hard boundary #4 the finding reports evidence rather than a verdict.
+Expect this rule to fire on search-engine and aggregator pages, whose links
+genuinely do route through redirectors.
+
+`service-worker.js` now holds a `LINK_RULES` list rather than calling one
+rule by name, so the remaining types drop in without reshaping the file. The
+popup's empty-findings message no longer says "no suspicious URL patterns" —
+findings are no longer URL-structure-only — and still refuses to read an
+empty list as a clean bill of health.
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking

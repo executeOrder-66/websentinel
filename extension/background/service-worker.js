@@ -22,13 +22,23 @@
 // require it -- we don't use them).
 
 import { detectSuspiciousUrlStructure } from "../detection/url-structure-rule.js";
+import { detectTextDestinationMismatch } from "../detection/text-destination-mismatch-rule.js";
 import { aggregateFindings } from "../detection/aggregate-findings.js";
 import { calculateRisk } from "../risk/risk-engine.js";
 
-// Runs the project's one detection rule (Phase 6) over every link
-// observation and collects the Findings it produces. Per Lesson 10.5.3
-// Page 8's "finding returned -> detected; null returned -> not detected"
-// pattern, applied across every link on the page rather than just one.
+// Every detection rule that takes a single link observation. Adding a rule
+// here is all it takes to get it into the pipeline -- the loop below makes
+// no assumptions about which rules exist, so this file does not have to
+// change shape as the remaining MVP finding types land. Rules that need a
+// different observation type (forms, iframes) will need their own list; no
+// such rule exists yet, and inventing the structure before there is one
+// would be speculative.
+const LINK_RULES = [detectSuspiciousUrlStructure, detectTextDestinationMismatch];
+
+// Runs every link rule over every link observation and collects the
+// Findings they produce. Per Lesson 10.5.3 Page 8's "finding returned ->
+// detected; null returned -> not detected" pattern, applied across every
+// link on the page rather than just one.
 //
 // The per-element Findings are then collapsed to one per type before they
 // reach the risk engine (see aggregate-findings.js for why: a page with
@@ -41,10 +51,12 @@ function collectFindings(observations) {
   const findings = [];
 
   for (const link of links) {
-    const finding = detectSuspiciousUrlStructure(link);
+    for (const rule of LINK_RULES) {
+      const finding = rule(link);
 
-    if (finding) {
-      findings.push(finding);
+      if (finding) {
+        findings.push(finding);
+      }
     }
   }
 

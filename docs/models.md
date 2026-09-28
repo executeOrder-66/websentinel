@@ -135,11 +135,23 @@ boundary in `docs/decisions/0001-mvp-scope-decisions.md`):
   proof of absence of risk.
 
 **MVP finding types** (scope: link/button/form scanning + URL/destination
-analysis, per `docs/decisions/0002-constraint-envelope.md`'s Core MVP scope) —
-finalized when Phase 6 writes the actual rules, but the working set is expected
-to be drawn from things Phases 4–5 can actually observe: external destination,
-new-tab navigation, download-indicator link, mismatched visible-text-vs-destination,
-suspicious URL pattern. Overlay/clickjacking types (`possible-click-interception`)
+analysis, per `docs/decisions/0002-constraint-envelope.md`'s Core MVP scope).
+Current status:
+
+| Type | Rule | Status |
+| --- | --- | --- |
+| `suspicious-url-structure` | `detection/url-structure-rule.js` | implemented (Phase 6) |
+| `text-destination-mismatch` | `detection/text-destination-mismatch-rule.js` | implemented |
+| download-indicator link | — | not built; needs a `download`-attribute observation |
+| new-tab navigation | — | not built; needs a `target` observation |
+| external destination | — | **not planned as its own rule** |
+
+`external-destination` is deliberately not on the roadmap as a standalone
+rule. `url-structure-rule.js`'s own header sets out the reasoning: treating
+cross-origin alone as suspicious is the noisy heuristic the project chose not
+to build, and `destination-classifier.js` already records cross-origin as a
+neutral fact. If it earns a place later it belongs as a modifier that raises
+an existing finding's severity, not as a finding of its own. Overlay/clickjacking types (`possible-click-interception`)
 are out of scope for this pass — deferred per decision 0002.
 
 ---

@@ -9,8 +9,8 @@
 // test framework" scope calls for, especially for what is otherwise a very
 // short, direct loop (see service-worker.js's collectFindings()). Instead,
 // this test re-creates that same composition using the real, already-unit-
-// tested exports (detectSuspiciousUrlStructure, calculateRisk) against a
-// realistic multi-link scan result, to check the two modules combine
+// tested exports (the detection rules, aggregateFindings, calculateRisk)
+// against a realistic multi-link scan result, to check the modules combine
 // correctly -- something Phase 6's isolated unit tests, by design, don't
 // cover on their own.
 //
@@ -23,19 +23,27 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { detectSuspiciousUrlStructure } from "../extension/detection/url-structure-rule.js";
+import { detectTextDestinationMismatch } from "../extension/detection/text-destination-mismatch-rule.js";
 import { aggregateFindings } from "../extension/detection/aggregate-findings.js";
 import { calculateRisk } from "../extension/risk/risk-engine.js";
 
-// Same composition as service-worker.js's collectFindings(): rule per link,
-// then aggregate to one Finding per type before scoring.
+// Same composition as service-worker.js's collectFindings(): every link
+// rule over every link, then aggregate to one Finding per type before
+// scoring. Kept in step with that file's LINK_RULES list by hand -- if a
+// rule is added there and not here, this test stops covering the real
+// composition, which is the whole reason it exists.
+const LINK_RULES = [detectSuspiciousUrlStructure, detectTextDestinationMismatch];
+
 function collectFindings(observations) {
   const findings = [];
 
   for (const link of observations.links) {
-    const finding = detectSuspiciousUrlStructure(link);
+    for (const rule of LINK_RULES) {
+      const finding = rule(link);
 
-    if (finding) {
-      findings.push(finding);
+      if (finding) {
+        findings.push(finding);
+      }
     }
   }
 
@@ -156,4 +164,88 @@ test("repeated instances of one pattern no longer saturate the score", () => {
   assert.equal(findings[0].count, 3);
   assert.equal(risk.score, 40);
   assert.equal(risk.contributions.length, 1);
+});
+
+// Two rules, two types, one page -- the case aggregation was built for and
+// the first one the pipeline can actually produce now that a second rule
+// exists.
+test("findings of different types accumulate while each type counts once", () => {
+  const observations = {
+    elementCount: 60,
+    links: [
+      {
+        text: "Home",
+        url: { href: "https://example.com/", protocol: "https:", hostname: "example.com" },
+        destination: { category: "same-origin", isHttp: true, sameOrigin: true },
+        signals: []
+      },
+      {
+        text: "paypal.com",
+        url: { href: "https://evil.example/a", protocol: "https:", hostname: "evil.example" },
+        destination: { category: "cross-origin", isHttp: true, sameOrigin: false },
+        signals: []
+      },
+      {
+        text: "chase.com",
+        url: { href: "https://evil.example/b", protocol: "https:", hostname: "evil.example" },
+        destination: { category: "cross-origin", isHttp: true, sameOrigin: false },
+        signals: []
+      },
+      {
+        text: "Continue",
+        url: { href: "javascript:alert(1)", protocol: "javascript:", hostname: "" },
+        destination: { category: "special-scheme", isHttp: false, sameOrigin: false },
+        signals: [
+          { type: "special-url-scheme", reason: "The destination uses the javascript: scheme." }
+        ]
+      }
+    ],
+    buttons: [],
+    forms: [],
+    iframes: []
+  };
+
+  const findings = collectFindings(observations);
+  const risk = calculateRisk(findings);
+
+  const byType = Object.fromEntries(findings.map((f) => [f.type, f]));
+
+  assert.equal(findings.length, 2);
+  assert.equal(byType["text-destination-mismatch"].count, 2);
+  assert.equal(byType["text-destination-mismatch"].severity, "medium");
+  assert.equal(byType["text-destination-mismatch"].reasons.length, 2);
+  assert.equal(byType["suspicious-url-structure"].count, 1);
+  assert.equal(byType["suspicious-url-structure"].severity, "high");
+
+  // medium (25) + high (40) = 65. The two mismatching links contribute 25
+  // between them, not 25 each.
+  assert.equal(risk.score, 65);
+});
+
+test("a link can trip both rules at once and be counted under each type", () => {
+  const observations = {
+    elementCount: 5,
+    links: [
+      {
+        text: "paypal.com",
+        url: { href: "https://192.0.2.10:8080/", protocol: "https:", hostname: "192.0.2.10" },
+        destination: { category: "cross-origin", isHttp: true, sameOrigin: false },
+        signals: [
+          { type: "ip-address-hostname", reason: "The destination uses an IPv4 address as its hostname." },
+          { type: "explicit-port", reason: "The destination uses port 8080." }
+        ]
+      }
+    ],
+    buttons: [],
+    forms: [],
+    iframes: []
+  };
+
+  const findings = collectFindings(observations);
+
+  assert.deepEqual(findings.map((f) => f.type).sort(), [
+    "suspicious-url-structure",
+    "text-destination-mismatch"
+  ]);
+  assert.equal(calculateRisk(findings).score, 50);
 });
