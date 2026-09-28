@@ -23,6 +23,15 @@
 // rule may combine -- never a suspicious/malicious flag by themselves. An
 // empty array means no heuristic fired, not "confirmed safe."
 
+// `hasDownloadAttribute` / `downloadFilename` record the <a download>
+// attribute exactly as authored: whether it is present, and its value if it
+// has a non-empty one (null otherwise). Whether the attribute actually takes
+// effect -- MDN: "download only works for same-origin URLs, or the blob: and
+// data: schemes" -- is interpretation, so it is left to detection/, which
+// already has `destination` to decide it with. The value is page-authored
+// markup, not user data, and never leaves the extension (CLAUDE.md hard
+// boundaries #1-#3).
+
 // Depends on url-utils.js (parseUrl, toUrl), destination-classifier.js
 // (classifyDestination), and url-heuristics.js (analyzeUrl). These are
 // classic scripts, not ES modules -- Chrome's content_scripts manifest key
@@ -37,11 +46,15 @@ function scanLinks() {
     const href = link.getAttribute("href");
     const destinationUrl = toUrl(href, document.baseURI);
 
+    const downloadValue = link.getAttribute("download");
+
     return {
       text: link.textContent.trim(),
       url: parseUrl(href, document.baseURI),
       destination: classifyDestination(currentUrl, destinationUrl),
-      signals: analyzeUrl(destinationUrl)
+      signals: analyzeUrl(destinationUrl),
+      hasDownloadAttribute: link.hasAttribute("download"),
+      downloadFilename: downloadValue ? downloadValue : null
     };
   });
 }

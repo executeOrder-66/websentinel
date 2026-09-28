@@ -23,6 +23,7 @@
 
 import { detectSuspiciousUrlStructure } from "../detection/url-structure-rule.js";
 import { detectTextDestinationMismatch } from "../detection/text-destination-mismatch-rule.js";
+import { detectDownloadIndicator } from "../detection/download-indicator-rule.js";
 import { aggregateFindings } from "../detection/aggregate-findings.js";
 import { calculateRisk } from "../risk/risk-engine.js";
 
@@ -33,7 +34,11 @@ import { calculateRisk } from "../risk/risk-engine.js";
 // different observation type (forms, iframes) will need their own list; no
 // such rule exists yet, and inventing the structure before there is one
 // would be speculative.
-const LINK_RULES = [detectSuspiciousUrlStructure, detectTextDestinationMismatch];
+const LINK_RULES = [
+  detectSuspiciousUrlStructure,
+  detectTextDestinationMismatch,
+  detectDownloadIndicator
+];
 
 // Runs every link rule over every link observation and collects the
 // Findings they produce. Per Lesson 10.5.3 Page 8's "finding returned ->

@@ -65,6 +65,31 @@ Rule: an Observation never contains a verdict field (`suspicious`, `malicious`,
 `risky`). If a scanner needs to express that, it has drifted into detection's job
 — see CLAUDE.md's scanner/detection separation rule.
 
+**Link observation, as implemented** (`scanner/link-scanner.js`). Every link
+rule in `detection/` takes one of these. Recorded here because three rules now
+depend on it:
+
+```javascript
+{
+  text: "paypal.com",                 // visible text, trimmed
+  url: {                              // null if href is missing/unparseable
+    href, protocol, hostname, port, pathname, hasQuery, hasHash
+  },
+  destination: {                      // destination-classifier.js
+    category: "cross-origin",         // same-origin | cross-origin | special-scheme | invalid
+    isHttp: true,
+    sameOrigin: false
+  },
+  signals: [{ type, reason }],        // url-heuristics.js; [] means none fired
+  hasDownloadAttribute: false,        // <a download> present at all
+  downloadFilename: null              // its value if non-empty, else null
+}
+```
+
+`hasDownloadAttribute` is recorded whether or not the browser would honour it.
+Per MDN, `download` only takes effect on same-origin, `blob:`, and `data:`
+URLs, but applying that rule is interpretation, so `detection/` does it.
+
 ---
 
 ## Finding
@@ -142,7 +167,7 @@ Current status:
 | --- | --- | --- |
 | `suspicious-url-structure` | `detection/url-structure-rule.js` | implemented (Phase 6) |
 | `text-destination-mismatch` | `detection/text-destination-mismatch-rule.js` | implemented |
-| download-indicator link | — | not built; needs a `download`-attribute observation |
+| `download-indicator-link` | `detection/download-indicator-rule.js` | implemented |
 | new-tab navigation | — | not built; needs a `target` observation |
 | external destination | — | **not planned as its own rule** |
 

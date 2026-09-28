@@ -24,6 +24,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { detectSuspiciousUrlStructure } from "../extension/detection/url-structure-rule.js";
 import { detectTextDestinationMismatch } from "../extension/detection/text-destination-mismatch-rule.js";
+import { detectDownloadIndicator } from "../extension/detection/download-indicator-rule.js";
 import { aggregateFindings } from "../extension/detection/aggregate-findings.js";
 import { calculateRisk } from "../extension/risk/risk-engine.js";
 
@@ -32,7 +33,11 @@ import { calculateRisk } from "../extension/risk/risk-engine.js";
 // scoring. Kept in step with that file's LINK_RULES list by hand -- if a
 // rule is added there and not here, this test stops covering the real
 // composition, which is the whole reason it exists.
-const LINK_RULES = [detectSuspiciousUrlStructure, detectTextDestinationMismatch];
+const LINK_RULES = [
+  detectSuspiciousUrlStructure,
+  detectTextDestinationMismatch,
+  detectDownloadIndicator
+];
 
 function collectFindings(observations) {
   const findings = [];
@@ -248,4 +253,54 @@ test("a link can trip both rules at once and be counted under each type", () => 
     "text-destination-mismatch"
   ]);
   assert.equal(calculateRisk(findings).score, 50);
+});
+
+test("all three rule types can contribute on one page, each counted once", () => {
+  const observations = {
+    elementCount: 30,
+    links: [
+      {
+        text: "paypal.com",
+        url: { href: "https://evil.example/", protocol: "https:", hostname: "evil.example", pathname: "/" },
+        destination: { category: "cross-origin", isHttp: true, sameOrigin: false },
+        signals: []
+      },
+      {
+        text: "Get the installer",
+        url: { href: "https://other.example/setup.exe", protocol: "https:", hostname: "other.example", pathname: "/setup.exe" },
+        destination: { category: "cross-origin", isHttp: true, sameOrigin: false },
+        signals: [],
+        hasDownloadAttribute: false,
+        downloadFilename: null
+      },
+      {
+        text: "Also the installer",
+        url: { href: "https://other.example/setup2.exe", protocol: "https:", hostname: "other.example", pathname: "/setup2.exe" },
+        destination: { category: "cross-origin", isHttp: true, sameOrigin: false },
+        signals: [],
+        hasDownloadAttribute: false,
+        downloadFilename: null
+      },
+      {
+        text: "Continue",
+        url: { href: "javascript:void(0)", protocol: "javascript:", hostname: "", pathname: "void(0)" },
+        destination: { category: "special-scheme", isHttp: false, sameOrigin: false },
+        signals: [{ type: "special-url-scheme", reason: "The destination uses the javascript: scheme." }]
+      }
+    ],
+    buttons: [],
+    forms: [],
+    iframes: []
+  };
+
+  const findings = collectFindings(observations);
+  const byType = Object.fromEntries(findings.map((f) => [f.type, f]));
+
+  assert.equal(findings.length, 3);
+  assert.equal(byType["download-indicator-link"].count, 2);
+  assert.equal(byType["download-indicator-link"].severity, "medium");
+
+  // high (40) + medium (25) + medium (25) = 90 -- the first page shape in
+  // this suite where distinct types, not repetition, drive the score up.
+  assert.equal(calculateRisk(findings).score, 90);
 });

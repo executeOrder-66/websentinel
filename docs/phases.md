@@ -404,6 +404,36 @@ explicit-port heuristic fires on same-origin links from any dev server on a
 non-default port. That second one is expected behavior, but it will be noise
 for anyone testing locally.
 
+### Third detection rule — download indicator
+
+`detection/download-indicator-rule.js` implements "download-indicator link".
+It needed one scanner addition: `link-scanner.js` now records
+`hasDownloadAttribute` and `downloadFilename`, exactly as authored, with no
+judgement about whether they take effect.
+
+The rule's behavior around the `download` attribute follows MDN's `<a>`
+reference, checked 2026-09-29 rather than recalled: the attribute "only works
+for same-origin URLs, or the `blob:` and `data:` schemes," and a server's
+`Content-Disposition` filename overrides the attribute's. So the attribute
+counts as evidence only where it takes effect, and the reasons say "suggested
+file name," never "will be saved as."
+
+Severity tiers, which are judgement calls worth reviewing:
+
+- **low** — an effective `download` attribute, or an archive/disk-image
+  extension (`.zip`, `.iso`, …).
+- **medium** — an executable, installer, or script extension (`.exe`, `.msi`,
+  `.dmg`, `.apk`, `.ps1`, …). Not high, because this is also how most
+  legitimate software is distributed.
+- **high** — a document-style extension in front of an executable one
+  (`invoice.pdf.exe`). This disguise has no comparably common innocent use.
+
+`.com` is deliberately excluded from the executable list: path segments that
+end in a domain name (`/redirect/example.com`) are far more common today than
+DOS executables. Not detectable from the DOM at all: downloads named only by a
+`Content-Disposition` header, and file names carried in the query string
+(`/download?file=setup.exe`).
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking

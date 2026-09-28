@@ -24,7 +24,8 @@ const findingsList = document.getElementById("findings-list");
 // future finding type doesn't silently disappear or crash the popup.
 const FINDING_TYPE_LABELS = {
   "suspicious-url-structure": "Potentially suspicious URL structure",
-  "text-destination-mismatch": "Link text does not match its destination"
+  "text-destination-mismatch": "Link text does not match its destination",
+  "download-indicator-link": "Link appears download-related"
 };
 
 function describeFindingType(type) {
