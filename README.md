@@ -31,8 +31,9 @@ actual findings and a risk score, not placeholder counts.
 
 Smoke-tested in Brave (Chromium-based) on 2026-09-29 across several real
 sites: the content script loads, all four scanners report non-zero counts, and
-a finding renders with its type, severity, and reasons. Not yet run in Google
-Chrome itself, which is the target browser. What that test did *not* cover, plus a
+a finding renders with its type, severity, and reasons. Brave is the
+verification browser for this phase; the code itself targets Chrome's
+extension platform (see `docs/decisions/0002-constraint-envelope.md` §1). What that test did *not* cover, plus a
 false positive it surfaced, is recorded in `docs/phases.md`.
 
 Not yet done: the four other MVP finding types `docs/models.md` describes
@@ -62,11 +63,14 @@ Full reasoning: `docs/decisions/0001-mvp-scope-decisions.md` and
 
 ## Development
 
-Load unpacked in Chrome once `extension/manifest.json` exists:
+Load unpacked in Brave, the verification browser for this phase (decision
+0002 §1):
 
 ```text
-chrome://extensions → Developer mode → Load unpacked → select extension/
+brave://extensions → Developer mode → Load unpacked → select extension/
 ```
+
+The same steps work in Chrome at `chrome://extensions`.
 
 No build step. Plain JavaScript, loaded as-is.
 

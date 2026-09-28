@@ -1,7 +1,7 @@
 # WebSentinel — Constraint Envelope Decision
 
 **Date:** 2026-09-22
-**Status:** Accepted
+**Status:** Accepted; §1 amended 2026-09-29 (verification browser)
 **Resolves:** the "Open items" entry in `WebSentinel_MVP_Scope_Decisions.md` —
 "Constraint envelope not yet pinned."
 
@@ -34,6 +34,32 @@ Reasoning:
   citations to "browsers" without re-verifying against Firefox's WebExtensions
   implementation would reintroduce the "invented data" problem this project
   explicitly avoids.
+
+### Amendment (2026-09-29): Brave is the verification browser
+
+The code target above is unchanged: `chrome.*` APIs, Manifest V3 as
+implemented by Chromium, no cross-browser layer. What changes is where smoke
+tests run. The maintainer does not have Google Chrome installed, and every
+smoke test to date was run in Brave, loaded unpacked via `brave://extensions`.
+Brave is built on Chromium and uses its extension platform, so for this phase
+**Brave is the verification browser**.
+
+What that does and does not establish:
+
+- A pass in Brave shows the extension working in a Chromium browser. It does
+  not show the same in Chrome. Brave changes some Chromium defaults for
+  privacy, and whether any of those changes touch the APIs this extension
+  uses (`content_scripts`, `chrome.runtime` messaging, `chrome.tabs.query`, the
+  MV3 service worker) has not been checked against Brave's documentation. No
+  difference has been observed; none has been ruled out.
+- Smoke tests are recorded as Brave runs. Docs must not describe them as
+  Chrome runs.
+- This does not make Brave a supported target. No Brave-specific code, and no
+  workarounds for Brave-only behavior: if a smoke test fails in a way that
+  looks Brave-specific, flag it rather than coding around it.
+- A pass in Chrome itself becomes a hard gate before any distribution beyond
+  local/unpacked install, alongside the items under "Deferred, not resolved"
+  below.
 
 ## 2. Manifest version
 

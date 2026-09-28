@@ -219,7 +219,8 @@ Loaded unpacked in **Brave** and scanned three real sites. (An earlier
 revision of this section said "Chrome"; every screenshot from the test shows
 Brave's address bar. Brave is Chromium-based and uses the same extension
 platform, so the result is strong evidence for Chrome, but it is not a Chrome
-run — decision 0002 targets Chrome, and a pass there is still owed.) The sites:
+run. Brave has since been adopted as this phase's verification browser — see
+decision 0002 §1's amendment.) The sites:
 a security blog
 (cloudsek.com), youtube.com, and a manga piracy site (ww3.mangafreak.me).
 
@@ -236,7 +237,7 @@ Not covered, and still unverified in a browser:
   of `detectSuspiciousUrlStructure`, the multi-finding list, and the
   `MAX_SCORE` cap have unit-test coverage but have not been seen in the UI.
   A local fixture page exercising all three tiers was prepared but not run;
-  it is not in the repo.
+  it is not in the repo. (Closed by the third pass below.)
 - `#page-status` in `popup.html` read "Ready" on every scan. Confirmed dead —
   nothing ever writes to it. Tracked as a cleanup, not a regression.
 
@@ -373,7 +374,35 @@ Confirmed:
 Not exercised, because no page produced a finding: the "Matched N elements"
 line, the mismatch rule, two finding types on one page, and medium/high
 severity rendering. All of these have unit coverage; none has been seen in a
-browser yet.
+browser yet. (Closed by the third pass below.)
+
+### Third smoke test — 2026-09-29, Brave, local fixture page
+
+Scanned a fixture page served from `localhost:8000` (scratch-only, not
+committed) built to trip each rule on purpose, with controls that should not.
+Before the browser run, the fixture's expected output was computed in Node by
+loading the real scanner files in manifest order and running the real rules,
+aggregation, and risk engine over the fixture's own anchors. The popup matched
+that prediction exactly:
+
+- 117 elements, 17 links, 3 buttons, 1 form, 1 iframe; risk score 65/100.
+- **Potentially suspicious URL structure** — severity HIGH, "Matched 7
+  elements on this page", 8 reasons. HIGH comes from the one `javascript:`
+  link among seven, confirming the merge takes the highest severity rather
+  than averaging.
+- **Link text does not match its destination** — severity MEDIUM, "Matched 3
+  elements on this page", 3 reasons, including the `paypal.com` →
+  `paypal.com.evil.example` lookalike.
+- None of the seven controls produced a finding: plain cross-origin link,
+  `:443` written out, anchor with no `href`, `www.` prefix, subdomain of the
+  named host, `index.html` as link text, and a host named inside a sentence.
+
+With this pass, every popup rendering path has run in a browser: empty
+state, a single finding, several findings, all three severities, and the
+count line. Still open: `#page-status` is dead (always "Ready"), and the
+explicit-port heuristic fires on same-origin links from any dev server on a
+non-default port. That second one is expected behavior, but it will be noise
+for anyone testing locally.
 
 ## Explicitly out of scope for this build pass
 

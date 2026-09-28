@@ -67,7 +67,7 @@ finding a workaround — these were deliberately decided, not overlooked.
 ## Constraint envelope
 
 Chrome only, MV3 only, local/unpacked install only (no Web Store submission this
-phase). Full reasoning: `docs/decisions/0002-constraint-envelope.md`. Don't add
+phase). Smoke tests run in Brave, per decision 0002 §1's amendment. Full reasoning: `docs/decisions/0002-constraint-envelope.md`. Don't add
 cross-browser polyfills, MV2 fallbacks, or store-listing assets — they solve
 problems this phase doesn't have yet.
 
@@ -114,10 +114,10 @@ behind a decision usually matters more than the decision itself. Current status:
    service worker ↔ content script path) — done, smoke-tested in Brave
    2026-09-29 — see `docs/phases.md` for what that test did and did not cover
 
-Smoke tests so far have run in Brave, which is Chromium-based and shares
-Chrome's extension platform, but is not Google Chrome. Decision 0002 targets
-Chrome, so one pass in Chrome itself is still owed before the phases above
-count as smoke-tested in the target browser.
+Smoke tests run in Brave, not Chrome. That is the agreed verification
+browser for this phase; the code still targets Chrome's extension platform.
+See decision 0002 §1's amendment for what a Brave pass does and does not
+establish.
 
 Explicitly out of scope for this build pass (see decision 0002):
 overlay/clickjacking detection, inspect mode, destination blocking ruleset,
@@ -132,7 +132,8 @@ Each phase lands as its own branch and commit(s), reviewed before merging to `ma
 2. Check the manifest permission ledger is updated if `manifest.json` changed.
 3. Check scanner/detection/risk separation wasn't blurred (see above).
 4. Check any new user-facing copy against the calibrated-language rule.
-5. Load unpacked in Chrome and smoke-test before approving — a phase that doesn't
+5. Load unpacked in Brave (the verification browser, per decision 0002 §1)
+   and smoke-test before approving — a phase that doesn't
    load is not done, regardless of how the code reads.
 6. Only then: normal code review (naming, duplication, test coverage, etc).
 
