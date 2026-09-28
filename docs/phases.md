@@ -242,10 +242,22 @@ installed extension. `detectSpecialScheme` in `scanner/url-heuristics.js`
 treats every non-`http(s)` protocol as a signal, so `chrome-extension:` URLs
 trip it. This is noise about the user's own browser environment rather than
 about the page being scanned, and it inflates the risk score by 10 on any
-page where another extension injects UI. Not fixed in this pass. The fix
-belongs in `detection/`, not in the scanner: the scanner correctly observes
-that such a link exists, and detection should decline to treat an
-extension-injected destination as page evidence.
+page where another extension injects UI.
+
+**Fixed** in `detection/url-structure-rule.js`: the rule now returns `null`
+for any link whose destination protocol is `chrome-extension:`. The fix went
+in `detection/`, not the scanner — the scanner is correct that a non-`http(s)`
+destination exists and `detectSpecialScheme()` is right to report it; what
+changes is the interpretation, which is detection's job. Three regression
+tests cover it, including one asserting that `javascript:` destinations still
+escalate to high, so the exclusion stays keyed to `chrome-extension:` rather
+than to special schemes generally.
+
+Known limitation, recorded rather than papered over: a page could itself
+author `<a href="chrome-extension://...">`, and the DOM offers no way to
+distinguish that from an injected link. Both are suppressed. The injected
+case is common and the page-authored case is rare and weak evidence on its
+own, so that trade is deliberate.
 
 One more calibration note from this test, worth keeping in view: the piracy
 site scored **0/100** with 700 links and no findings. That is the expected

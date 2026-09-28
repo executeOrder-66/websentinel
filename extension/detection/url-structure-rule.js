@@ -34,6 +34,32 @@ export function detectSuspiciousUrlStructure(link) {
     return null;
   }
 
+  // Links with a chrome-extension: destination are almost always injected
+  // into the DOM by some OTHER extension the user has installed, not
+  // authored by the page being scanned. The real-Chrome smoke test on
+  // 2026-09-29 (docs/phases.md) hit exactly this: the sole finding on
+  // youtube.com was "The destination uses the chrome-extension: scheme,"
+  // contributed by an unrelated extension's injected UI. That is a
+  // statement about the user's browser setup, not about the page, and it
+  // inflates the risk score by 10 on any page where any extension injects
+  // a link.
+  //
+  // This is dropped here in detection/ rather than in
+  // scanner/url-heuristics.js on purpose: the scanner is CORRECT that a
+  // non-http(s) destination exists, and detectSpecialScheme() is right to
+  // report it. What changes is the interpretation -- an extension-injected
+  // destination is not evidence about the page -- and interpretation is
+  // detection's job (CLAUDE.md's scanner/detection separation).
+  //
+  // Known limitation, stated rather than papered over: a page could itself
+  // author <a href="chrome-extension://...">, and the DOM gives no way to
+  // tell that apart from an injected link. Suppressing both is the
+  // deliberate trade -- the injected case is common and the page-authored
+  // case is rare and, on its own, weak evidence anyway.
+  if (link?.url?.protocol === "chrome-extension:") {
+    return null;
+  }
+
   const reasons = signals.map((signal) => signal.reason);
 
   // A javascript: destination is more than a weak structural signal --

@@ -135,3 +135,65 @@ test("a missing signals array is treated as no signals, not a crash", () => {
 
   assert.equal(result, null);
 });
+
+// Regression: the 2026-09-29 real-Chrome smoke test surfaced a false
+// positive on youtube.com, where the only finding came from a link another
+// installed extension had injected into the page. See docs/phases.md.
+test("a chrome-extension: destination produces no finding", () => {
+  const result = detectSuspiciousUrlStructure(
+    link({
+      text: "Injected by another extension",
+      url: {
+        href: "chrome-extension://abcdefghijklmnopabcdefghijklmnop/panel.html",
+        protocol: "chrome-extension:",
+        hostname: "abcdefghijklmnopabcdefghijklmnop"
+      },
+      destination: { category: "special-scheme", isHttp: false, sameOrigin: false },
+      signals: [
+        {
+          type: "special-scheme",
+          reason: "The destination uses the chrome-extension: scheme."
+        }
+      ]
+    })
+  );
+
+  assert.equal(result, null);
+});
+
+test("a chrome-extension: destination is suppressed even with several signals", () => {
+  const result = detectSuspiciousUrlStructure(
+    link({
+      url: {
+        href: "chrome-extension://abcdefghijklmnopabcdefghijklmnop:8080/x",
+        protocol: "chrome-extension:",
+        hostname: "abcdefghijklmnopabcdefghijklmnop"
+      },
+      signals: [
+        { type: "special-scheme", reason: "The destination uses the chrome-extension: scheme." },
+        { type: "explicit-port", reason: "The destination uses port 8080." }
+      ]
+    })
+  );
+
+  assert.equal(result, null);
+});
+
+// Guards the boundary: suppression is keyed to chrome-extension: only, not
+// to special schemes generally. A javascript: destination still escalates.
+test("other special schemes are unaffected by the chrome-extension exclusion", () => {
+  const result = detectSuspiciousUrlStructure(
+    link({
+      url: { href: "javascript:void(0)", protocol: "javascript:", hostname: "" },
+      signals: [
+        {
+          type: "special-scheme",
+          reason: "The destination uses the javascript: scheme."
+        }
+      ]
+    })
+  );
+
+  assert.equal(result.severity, "high");
+  assert.equal(result.score, 40);
+});
