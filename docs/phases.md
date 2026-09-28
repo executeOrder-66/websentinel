@@ -18,7 +18,7 @@ Done.
 ## Phase 2 — Manifest + skeleton components
 
 Done (`extension/manifest.json`, popup/content/service-worker stubs; JSON
-validated and JS syntax-checked). Smoke-tested unpacked in Chrome on
+validated and JS syntax-checked). Smoke-tested unpacked in Brave on
 2026-09-29 — see "Smoke test" below. That test is also what exposed the
 content-script module bug recorded further down; the manifest as written in
 this phase did not actually load.
@@ -46,7 +46,7 @@ never reads form control values (no `input.value` for any field), and
 `iframe-scanner.js` observes only the iframe element, not the embedded document,
 and reports `hasSrcdoc` rather than the full `srcdoc` content — both are direct
 applications of `CLAUDE.md`'s hard boundary #1/#3, not just this lesson's advice.
-Smoke-tested in real Chrome on 2026-09-29 — see "Smoke test" below. All
+Smoke-tested in Brave on 2026-09-29 — see "Smoke test" below. All
 four scanners returned non-zero counts on at least one page.
 
 ## Phase 5 — URL/destination analysis
@@ -63,7 +63,7 @@ pure functions with no DOM access, reusable across scanners. Wired into
 (`action`/`destination` fields, per Lesson 10.4.2's own worked example — 10.4.3's
 heuristics were not extended to forms, since the lesson's practice exercises only
 integrate them into the link scanner). Every function verified against the
-lessons' own worked test cases before committing. Smoke-tested in real Chrome
+lessons' own worked test cases before committing. Smoke-tested in Brave
 on 2026-09-29 — see "Smoke test" below, including a false positive it
 surfaced in `detectSpecialScheme`.
 
@@ -180,7 +180,7 @@ permission with no implemented feature behind it, which hard boundary #3
 directly forbids. Not added this pass; revisit only if a specific
 persistence-needing feature enters scope.
 
-Smoke-tested in real Chrome on 2026-09-29 — see "Smoke test" below. Also not
+Smoke-tested in Brave on 2026-09-29 — see "Smoke test" below. Also not
 yet reviewed against Lessons 9.3.1/9.3.2/9.3.3 (popup/content-script/service-
 worker foundation lessons) or 9.4.1 (message passing foundation) to confirm
 nothing in their guidance is missing from the existing messaging code — flagged
@@ -189,7 +189,7 @@ pass.
 
 ### Post-Phase 7 fix — content scripts can't be ES modules
 
-The first real-Chrome load showed `Uncaught SyntaxError: Cannot use import
+The first real-browser load showed `Uncaught SyntaxError: Cannot use import
 statement outside a module` at `content/content.js:7`, so the content
 script's message listener never registered and every scan ended in "Unable
 to contact the page." Cause: since Phase 2, `manifest.json` had
@@ -215,7 +215,12 @@ Bundling isn't an option either, since there's no build step.
 
 ### Smoke test — 2026-09-29
 
-Loaded unpacked in Chrome and scanned three real sites: a security blog
+Loaded unpacked in **Brave** and scanned three real sites. (An earlier
+revision of this section said "Chrome"; every screenshot from the test shows
+Brave's address bar. Brave is Chromium-based and uses the same extension
+platform, so the result is strong evidence for Chrome, but it is not a Chrome
+run — decision 0002 targets Chrome, and a pass there is still owed.) The sites:
+a security blog
 (cloudsek.com), youtube.com, and a manga piracy site (ww3.mangafreak.me).
 
 Confirmed working end to end: the content script loads and registers its
@@ -348,6 +353,27 @@ rule by name, so the remaining types drop in without reshaping the file. The
 popup's empty-findings message no longer says "no suspicious URL patterns" —
 findings are no longer URL-structure-only — and still refuses to read an
 empty list as a clean bill of health.
+
+### Second smoke test — 2026-09-29, Brave, after the three changes above
+
+Rescanned youtube.com, ww3.mangafreak.me, and miruro.to with the extension
+built from `feat/text-destination-mismatch` (which carries the
+extension-injected-link fix, aggregation, and the mismatch rule).
+
+Confirmed:
+
+- **The `chrome-extension:` fix works in the browser.** YouTube went from
+  10/100 with one finding to 0/100 with none.
+- **The service worker loads the new modules.** Every scan completed with a
+  risk score. That requires `service-worker.js`'s import graph —
+  including `aggregate-findings.js` and `text-destination-mismatch-rule.js` —
+  to have loaded, since a failed import would stop the worker registering.
+- **The reworded empty-findings message renders** as written.
+
+Not exercised, because no page produced a finding: the "Matched N elements"
+line, the mismatch rule, two finding types on one page, and medium/high
+severity rendering. All of these have unit coverage; none has been seen in a
+browser yet.
 
 ## Explicitly out of scope for this build pass
 

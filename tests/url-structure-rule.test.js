@@ -136,7 +136,7 @@ test("a missing signals array is treated as no signals, not a crash", () => {
   assert.equal(result, null);
 });
 
-// Regression: the 2026-09-29 real-Chrome smoke test surfaced a false
+// Regression: the 2026-09-29 smoke test (in Brave) surfaced a false
 // positive on youtube.com, where the only finding came from a link another
 // installed extension had injected into the page. See docs/phases.md.
 test("a chrome-extension: destination produces no finding", () => {

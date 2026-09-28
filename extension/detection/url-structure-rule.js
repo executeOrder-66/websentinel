@@ -36,8 +36,8 @@ export function detectSuspiciousUrlStructure(link) {
 
   // Links with a chrome-extension: destination are almost always injected
   // into the DOM by some OTHER extension the user has installed, not
-  // authored by the page being scanned. The real-Chrome smoke test on
-  // 2026-09-29 (docs/phases.md) hit exactly this: the sole finding on
+  // authored by the page being scanned. The 2026-09-29 smoke test
+  // (docs/phases.md; run in Brave) hit exactly this: the sole finding on
   // youtube.com was "The destination uses the chrome-extension: scheme,"
   // contributed by an unrelated extension's injected UI. That is a
   // statement about the user's browser setup, not about the page, and it

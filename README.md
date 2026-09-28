@@ -29,9 +29,10 @@ with its full evidence trail — and the service worker now wires both into
 the live popup ↔ content-script pipeline, so clicking "Scan Page" shows
 actual findings and a risk score, not placeholder counts.
 
-Smoke-tested in Chrome on 2026-09-29 across three real sites: the content
-script loads, all four scanners report non-zero counts, and a finding renders
-with its type, severity, and reasons. What that test did *not* cover, plus a
+Smoke-tested in Brave (Chromium-based) on 2026-09-29 across several real
+sites: the content script loads, all four scanners report non-zero counts, and
+a finding renders with its type, severity, and reasons. Not yet run in Google
+Chrome itself, which is the target browser. What that test did *not* cover, plus a
 false positive it surfaced, is recorded in `docs/phases.md`.
 
 Not yet done: the four other MVP finding types `docs/models.md` describes

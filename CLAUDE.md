@@ -104,16 +104,20 @@ behind a decision usually matters more than the decision itself. Current status:
 
 0. Constraint envelope decisions — done
 1. Repo + tooling setup — done
-2. Manifest + skeleton components — done, smoke-tested in Chrome 2026-09-29
+2. Manifest + skeleton components — done, smoke-tested in Brave 2026-09-29
 3. Data model contracts — done, as documentation (`docs/models.md`) only
-4. Scanners (link/button/form/iframe) — done, smoke-tested in Chrome 2026-09-29
-5. URL/destination analysis — done, smoke-tested in Chrome 2026-09-29
+4. Scanners (link/button/form/iframe) — done, smoke-tested in Brave 2026-09-29
+5. URL/destination analysis — done, smoke-tested in Brave 2026-09-29
 6. Detection + risk engine — done (one detection rule so far; four more MVP
    finding types from `docs/models.md` remain unimplemented, see `docs/phases.md`)
 7. Final pipeline integration (detection + risk wired into the live popup ↔
-   service worker ↔ content script path) — done, smoke-tested in Chrome
-   2026-09-29 — see `docs/phases.md` for what that test did and did not cover,
-   and for the open false-positive flag it surfaced
+   service worker ↔ content script path) — done, smoke-tested in Brave
+   2026-09-29 — see `docs/phases.md` for what that test did and did not cover
+
+Smoke tests so far have run in Brave, which is Chromium-based and shares
+Chrome's extension platform, but is not Google Chrome. Decision 0002 targets
+Chrome, so one pass in Chrome itself is still owed before the phases above
+count as smoke-tested in the target browser.
 
 Explicitly out of scope for this build pass (see decision 0002):
 overlay/clickjacking detection, inspect mode, destination blocking ruleset,
