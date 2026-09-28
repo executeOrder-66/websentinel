@@ -29,10 +29,12 @@ with its full evidence trail — and the service worker now wires both into
 the live popup ↔ content-script pipeline, so clicking "Scan Page" shows
 actual findings and a risk score, not placeholder counts.
 
-Not yet done: a real-Chrome smoke test (everything so far has been validated
-with `node --check`/JSON validation/the test suite, not by loading the
-extension unpacked and clicking through it — see `CLAUDE.md`'s review
-workflow), and the four other MVP finding types `docs/models.md` describes
+Smoke-tested in Chrome on 2026-09-29 across three real sites: the content
+script loads, all four scanners report non-zero counts, and a finding renders
+with its type, severity, and reasons. What that test did *not* cover, plus a
+false positive it surfaced, is recorded in `docs/phases.md`.
+
+Not yet done: the four other MVP finding types `docs/models.md` describes
 (external destination, new-tab navigation, download-indicator link,
 text/destination mismatch) beyond the one URL-structure rule built so far.
 

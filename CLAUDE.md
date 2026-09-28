@@ -104,15 +104,16 @@ behind a decision usually matters more than the decision itself. Current status:
 
 0. Constraint envelope decisions — done
 1. Repo + tooling setup — done
-2. Manifest + skeleton components — done, not yet smoke-tested in real Chrome
+2. Manifest + skeleton components — done, smoke-tested in Chrome 2026-09-29
 3. Data model contracts — done, as documentation (`docs/models.md`) only
-4. Scanners (link/button/form/iframe) — done, not yet smoke-tested in real Chrome
-5. URL/destination analysis — done, not yet smoke-tested in real Chrome
+4. Scanners (link/button/form/iframe) — done, smoke-tested in Chrome 2026-09-29
+5. URL/destination analysis — done, smoke-tested in Chrome 2026-09-29
 6. Detection + risk engine — done (one detection rule so far; four more MVP
    finding types from `docs/models.md` remain unimplemented, see `docs/phases.md`)
 7. Final pipeline integration (detection + risk wired into the live popup ↔
-   service worker ↔ content script path) — done, not yet smoke-tested in real
-   Chrome
+   service worker ↔ content script path) — done, smoke-tested in Chrome
+   2026-09-29 — see `docs/phases.md` for what that test did and did not cover,
+   and for the open false-positive flag it surfaced
 
 Explicitly out of scope for this build pass (see decision 0002):
 overlay/clickjacking detection, inspect mode, destination blocking ruleset,

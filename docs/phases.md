@@ -18,9 +18,10 @@ Done.
 ## Phase 2 — Manifest + skeleton components
 
 Done (`extension/manifest.json`, popup/content/service-worker stubs; JSON
-validated and JS syntax-checked, but **not yet smoke-tested by loading unpacked
-in an actual Chrome** — do that first when reviewing this phase, per the review
-workflow in `CLAUDE.md`).
+validated and JS syntax-checked). Smoke-tested unpacked in Chrome on
+2026-09-29 — see "Smoke test" below. That test is also what exposed the
+content-script module bug recorded further down; the manifest as written in
+this phase did not actually load.
 
 ## Phase 3 — Data model contracts
 
@@ -45,8 +46,8 @@ never reads form control values (no `input.value` for any field), and
 `iframe-scanner.js` observes only the iframe element, not the embedded document,
 and reports `hasSrcdoc` rather than the full `srcdoc` content — both are direct
 applications of `CLAUDE.md`'s hard boundary #1/#3, not just this lesson's advice.
-Not yet smoke-tested in real Chrome — flag for the human reviewer, same as
-Phase 2.
+Smoke-tested in real Chrome on 2026-09-29 — see "Smoke test" below. All
+four scanners returned non-zero counts on at least one page.
 
 ## Phase 5 — URL/destination analysis
 
@@ -62,8 +63,9 @@ pure functions with no DOM access, reusable across scanners. Wired into
 (`action`/`destination` fields, per Lesson 10.4.2's own worked example — 10.4.3's
 heuristics were not extended to forms, since the lesson's practice exercises only
 integrate them into the link scanner). Every function verified against the
-lessons' own worked test cases before committing. Not yet smoke-tested in real
-Chrome — same flag as Phases 2 and 4.
+lessons' own worked test cases before committing. Smoke-tested in real Chrome
+on 2026-09-29 — see "Smoke test" below, including a false positive it
+surfaced in `detectSpecialScheme`.
 
 ## Phase 6 — Detection + risk engine
 
@@ -178,7 +180,7 @@ permission with no implemented feature behind it, which hard boundary #3
 directly forbids. Not added this pass; revisit only if a specific
 persistence-needing feature enters scope.
 
-Not yet smoke-tested in real Chrome — same flag as Phases 2, 4, and 5. Also not
+Smoke-tested in real Chrome on 2026-09-29 — see "Smoke test" below. Also not
 yet reviewed against Lessons 9.3.1/9.3.2/9.3.3 (popup/content-script/service-
 worker foundation lessons) or 9.4.1 (message passing foundation) to confirm
 nothing in their guidance is missing from the existing messaging code — flagged
@@ -210,6 +212,48 @@ mean listing `scanner/*.js` under `web_accessible_resources`, which lets any
 website fetch those files and detect that WebSentinel is installed. That's
 new exposure with no feature benefit, and it runs against hard boundary #3.
 Bundling isn't an option either, since there's no build step.
+
+### Smoke test — 2026-09-29
+
+Loaded unpacked in Chrome and scanned three real sites: a security blog
+(cloudsek.com), youtube.com, and a manga piracy site (ww3.mangafreak.me).
+
+Confirmed working end to end: the content script loads and registers its
+listener; popup → service worker → content script → scanner → detection →
+risk → popup completes; all four scanners return non-zero counts across the
+three pages (YouTube alone gave 6172 elements, 141 links, 128 buttons, 1
+form, 2 iframes); and a `Finding` renders in the popup with its type label,
+severity, and reason list.
+
+Not covered, and still unverified in a browser:
+
+- Only a **low**-severity finding has rendered. The medium and high branches
+  of `detectSuspiciousUrlStructure`, the multi-finding list, and the
+  `MAX_SCORE` cap have unit-test coverage but have not been seen in the UI.
+  A local fixture page exercising all three tiers was prepared but not run;
+  it is not in the repo.
+- `#page-status` in `popup.html` read "Ready" on every scan. Confirmed dead —
+  nothing ever writes to it. Tracked as a cleanup, not a regression.
+
+**Open flag — false positive.** On YouTube the only finding was
+`The destination uses the chrome-extension: scheme.` (low, 10 points). The
+page itself did not author that link; it is DOM injected by some *other*
+installed extension. `detectSpecialScheme` in `scanner/url-heuristics.js`
+treats every non-`http(s)` protocol as a signal, so `chrome-extension:` URLs
+trip it. This is noise about the user's own browser environment rather than
+about the page being scanned, and it inflates the risk score by 10 on any
+page where another extension injects UI. Not fixed in this pass. The fix
+belongs in `detection/`, not in the scanner: the scanner correctly observes
+that such a link exists, and detection should decline to treat an
+extension-injected destination as page evidence.
+
+One more calibration note from this test, worth keeping in view: the piracy
+site scored **0/100** with 700 links and no findings. That is the expected
+output of the rules as built — none of the structural URL heuristics fire on
+ordinary `https` links — and it is a concrete illustration of why
+`CLAUDE.md` hard boundary #4 forbids reading an empty finding list as "safe."
+The popup's wording ("No suspicious URL patterns currently detected in this
+scan") holds up here; it should stay that careful as more rules land.
 
 ## Explicitly out of scope for this build pass
 
