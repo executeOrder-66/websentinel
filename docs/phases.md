@@ -485,6 +485,32 @@ review. If a plain "opens a new tab" finding is wanted after all, it can be
 added as a separate low type. The deciding question is whether the noise is
 acceptable.
 
+### Popup cleanups
+
+Both open popup issues from the smoke tests are fixed:
+
+- **"Current Page" showed "Ready" forever.** `#page-status` had been in
+  `popup.html` since Phase 2 with nothing writing to it. It now reads "Not
+  scanned yet" before a scan, the scanned page's host afterwards
+  ("youtube.com", "localhost:8000"), and "Not scanned" if the scan fails.
+  The host comes from the content script: `scanPage()` returns
+  `page: { host, protocol }` read from `location`. Getting it from the
+  service worker would have needed the `tabs` permission to see the tab's
+  URL, which hard boundary #3 rules out when the content script can already
+  see it. Host and protocol only, never the full URL, because path and query
+  strings can carry session tokens (hard boundary #1). No manifest change.
+- **"1 forms, 1 iframes".** Every count in the popup, including the
+  per-finding "Matched N elements" line, now goes through one `countOf()`
+  helper.
+
+`popup.js` has no unit tests, since it needs a DOM. It was verified by
+running the real file in Node against a minimal fake DOM and a fake
+`chrome.runtime`, covering singular/plural text, host with and without a
+port, the fallback for pages with no host, both error paths, and a check
+that a `?session=` query string on the scanned page never appears in the
+scan result. That verification is scratch-only; a browser pass is still the
+real check.
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking

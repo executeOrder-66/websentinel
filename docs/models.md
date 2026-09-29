@@ -88,6 +88,21 @@ depend on it:
 }
 ```
 
+The whole scan result (`scanner/scanner.js`'s `scanPage()`) wraps these:
+
+```javascript
+{
+  page: { host: "youtube.com", protocol: "https:" },  // host only, never path/query
+  elementCount: 4654,
+  links: [ /* link observations, above */ ],
+  buttons: [...], forms: [...], iframes: [...]
+}
+```
+
+`page` carries only host and protocol. A full URL's path and query string can
+contain session tokens (hard boundary #1), and the popup only needs to name the
+page.
+
 `hasDownloadAttribute` is recorded whether or not the browser would honour it.
 Per MDN, `download` only takes effect on same-origin, `blob:`, and `data:`
 URLs, but applying that rule is interpretation, so `detection/` does it.

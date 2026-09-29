@@ -14,6 +14,7 @@
 // of a finding is not proof of absence of risk (Lesson 10.5.1 Sec. 27).
 
 const scanButton = document.getElementById("scan-button");
+const pageStatus = document.getElementById("page-status");
 const status = document.getElementById("status");
 const findingsSection = document.getElementById("findings-section");
 const findingsList = document.getElementById("findings-list");
@@ -31,6 +32,18 @@ const FINDING_TYPE_LABELS = {
 
 function describeFindingType(type) {
   return FINDING_TYPE_LABELS[type] ?? type;
+}
+
+// "1 form", "2 forms". Every count the popup shows goes through here so no
+// line reads "1 iframes" again.
+function countOf(n, singular, plural = `${singular}s`) {
+  return `${n} ${n === 1 ? singular : plural}`;
+}
+
+// Host for web pages ("youtube.com", "localhost:8000"). Pages with no host
+// fall back to their scheme, so the line is never blank.
+function describePage(page) {
+  return page?.host || page?.protocol || "Unknown page";
 }
 
 function renderFindings(findings) {
@@ -70,10 +83,7 @@ function renderFindings(findings) {
     // done here; the number comes from the Finding.
     const countEl = document.createElement("p");
     countEl.className = "finding-count";
-    countEl.textContent =
-      finding.count === 1
-        ? "Matched 1 element on this page."
-        : `Matched ${finding.count} elements on this page.`;
+    countEl.textContent = `Matched ${countOf(finding.count, "element")} on this page.`;
 
     const reasonsEl = document.createElement("ul");
     reasonsEl.className = "finding-reasons";
@@ -98,22 +108,28 @@ scanButton.addEventListener("click", async () => {
     });
 
     if (response?.observations) {
-      const { elementCount, links, buttons, forms, iframes } =
+      const { page, elementCount, links, buttons, forms, iframes } =
         response.observations;
       const risk = response.risk ?? { score: 0 };
 
+      pageStatus.textContent = describePage(page);
       status.textContent =
-        `Observed ${elementCount} elements, ${links.length} links, ` +
-        `${buttons.length} buttons, ${forms.length} forms, ` +
-        `${iframes.length} iframes. Risk score: ${risk.score}/100.`;
+        `Observed ${countOf(elementCount, "element")}, ` +
+        `${countOf(links.length, "link")}, ` +
+        `${countOf(buttons.length, "button")}, ` +
+        `${countOf(forms.length, "form")}, ` +
+        `${countOf(iframes.length, "iframe")}. ` +
+        `Risk score: ${risk.score}/100.`;
 
       renderFindings(response.findings);
       findingsSection.hidden = false;
     } else {
+      pageStatus.textContent = "Not scanned";
       status.textContent = response?.message ?? "No response from page.";
     }
   } catch (error) {
     console.error("Failed to send scan request:", error);
+    pageStatus.textContent = "Not scanned";
     status.textContent = "Unable to request a scan.";
   }
 });
