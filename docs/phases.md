@@ -434,6 +434,25 @@ DOS executables. Not detectable from the DOM at all: downloads named only by a
 `Content-Disposition` header, and file names carried in the query string
 (`/download?file=setup.exe`).
 
+### Fourth smoke test — 2026-09-29, Brave, download rule
+
+The extension was reloaded, since `link-scanner.js` changed, and the fixture
+page was extended with five download cases and four more controls. As before,
+the expected output was computed from the real code first, and the popup
+matched it exactly:
+
+- 168 elements, 26 links, 3 buttons, 1 form, 1 iframe; risk score **100/100**.
+  The raw total is 105 (40 + 25 + 40), so this is the first time the
+  `MAX_SCORE` cap has rendered in a browser.
+- URL structure: HIGH, "Matched 9 elements", 8 reasons. The two new relative
+  download links add to it via the dev server's port.
+- Text mismatch: MEDIUM, "Matched 3 elements", 3 reasons.
+- **Link appears download-related**: HIGH, "Matched 5 elements", 7 reasons,
+  ending with the `invoice.pdf.exe` double-extension reason.
+- None of the 11 controls fired. That includes a cross-origin link carrying
+  `download="setup.exe"`, which confirms the scanner-to-rule path respects
+  MDN's same-origin restriction.
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking
