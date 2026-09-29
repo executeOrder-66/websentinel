@@ -85,7 +85,7 @@ The same steps work in Chrome at `chrome://extensions`.
 No build step. Plain JavaScript, loaded as-is.
 
 Every stage has automated tests (scanner, detection rules, aggregation,
-risk engine, and popup), run with:
+risk engine, service-worker messaging, and popup), run with:
 
 ```text
 node --test "tests/**/*.test.js"

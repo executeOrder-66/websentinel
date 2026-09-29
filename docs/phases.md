@@ -621,6 +621,28 @@ capped to 100. A deliberately reintroduced `form.action` read was caught
 by the scanner tests, as was a deliberately added `.value` read. Suite
 101 → 125. **Browser smoke test pending.**
 
+### Scan error messages
+
+Every failure in the service worker used to surface as "Unable to contact
+the page." That included a detection rule throwing while analysing a page
+it had reached, which sent the user off to reload a tab that was fine.
+There are now three messages:
+
+- **No active tab:** "There's no active tab to scan."
+- **Page unreachable:** suggests reloading the tab and says the browser's
+  own pages can't be scanned. The second part rests on Chrome's
+  match-patterns docs, where `<all_urls>` covers only http, https and file.
+  The reload advice is only advice. Chrome's content-script docs don't say
+  whether tabs open before the extension loaded receive the script, so the
+  message doesn't claim that as the cause.
+- **Analysis failed:** says it's a WebSentinel bug "not a sign of anything
+  about the page" (hard boundary #4), and doesn't mention reloading.
+
+`tests/service-worker.test.js` gives the service worker its first coverage.
+It installs a fake `chrome` global, imports the real module, and drives its
+listener. Run against the previous service worker, it fails exactly the
+three message tests. Suite 125 → 132.
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking

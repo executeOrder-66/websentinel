@@ -97,7 +97,11 @@ scripts that expect a DOM), so their tests load the real files into a
 `node:vm` sandbox with a minimal fake DOM. `tests/helpers/content-script-sandbox.js`
 reads the load order from `manifest.json` so it can't drift from what the
 browser does. The fake DOM is deliberately not an HTML parser; its header
-lists exactly what it handles. Run the suite with:
+lists exactly what it handles. `background/service-worker.js` is an ES module,
+but it registers a `chrome.runtime` listener as it loads, so
+`tests/service-worker.test.js` installs a fake `chrome` global before
+importing it. Node runs each test file in its own process, so that fake
+doesn't leak into other files. Run the suite with:
 
 ```text
 node --test "tests/**/*.test.js"

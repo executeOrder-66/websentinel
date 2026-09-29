@@ -146,6 +146,7 @@ Node/React/Vue are explicitly out of scope for this milestone). Tests use Node's
 built-in test runner — a testing-only dependency, not a build step for the extension
 itself. `detection/` and `risk/` are tested directly as pure functions. `scanner/` and
 `popup/` are tested by running the real files in a `node:vm` sandbox against a
-minimal fake DOM (`tests/helpers/`); that's regression coverage, not a substitute
+minimal fake DOM (`tests/helpers/`), and the service worker by importing it after
+installing a fake `chrome` global; that's regression coverage, not a substitute
 for the browser smoke test. `tests/fixtures/smoke-page.html` is both the manual
 smoke-test page and the input to `tests/smoke-page.test.js` — change them together.

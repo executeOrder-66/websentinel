@@ -24,6 +24,29 @@
 import { collectFindings } from "../detection/collect-findings.js";
 import { calculateRisk } from "../risk/risk-engine.js";
 
+// Three different failures get three different messages, because they call
+// for different things from the user.
+//
+// Unreachable page: the popup can't talk to a content script in the tab.
+// Per Chrome's match-patterns docs, <all_urls> only covers http, https and
+// file URLs, so the browser's own pages (settings and the like) never get
+// the content script. The reload advice is advice, not a diagnosis: Chrome's
+// content-script docs don't say whether tabs open before the extension
+// loaded receive the script, so the message doesn't claim that as the cause.
+//
+// Analysis failure: the page answered, but detection or scoring threw. That
+// is a WebSentinel bug. Before this split it surfaced as "Unable to contact
+// the page", which sent the user off to reload a tab that was fine -- and
+// the message says outright that it says nothing about the page itself
+// (CLAUDE.md hard boundary #4).
+const NO_TAB_MESSAGE = "There's no active tab to scan.";
+const UNREACHABLE_PAGE_MESSAGE =
+  "Couldn't reach this page. If it's a web page, reload the tab and scan " +
+  "again. The browser's own pages, such as settings, can't be scanned.";
+const ANALYSIS_FAILED_MESSAGE =
+  "The page was scanned, but WebSentinel hit an error while analysing it. " +
+  "That's a bug in WebSentinel, not a sign of anything about the page.";
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message.type !== "string") {
     return;
@@ -34,6 +57,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   (async () => {
+    let response;
+
     try {
       const [tab] = await chrome.tabs.query({
         active: true,
@@ -41,21 +66,28 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       });
 
       if (!tab?.id) {
-        throw new Error("No active tab found.");
-      }
-
-      const response = await chrome.tabs.sendMessage(tab.id, {
-        type: "scan-page"
-      });
-
-      if (!response?.observations) {
-        // Nothing to detect or score without observations -- pass through
-        // whatever the content script sent (e.g. its own error shape)
-        // unchanged rather than guessing at a result.
-        sendResponse(response);
+        sendResponse({ type: "scan-error", message: NO_TAB_MESSAGE });
         return;
       }
 
+      response = await chrome.tabs.sendMessage(tab.id, {
+        type: "scan-page"
+      });
+    } catch (error) {
+      console.error("Failed to contact content script:", error);
+      sendResponse({ type: "scan-error", message: UNREACHABLE_PAGE_MESSAGE });
+      return;
+    }
+
+    if (!response?.observations) {
+      // Nothing to detect or score without observations -- pass through
+      // whatever the content script sent (e.g. its own error shape)
+      // unchanged rather than guessing at a result.
+      sendResponse(response);
+      return;
+    }
+
+    try {
       const findings = collectFindings(response.observations);
       const risk = calculateRisk(findings);
 
@@ -66,12 +98,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         risk
       });
     } catch (error) {
-      console.error("Failed to contact content script:", error);
-
-      sendResponse({
-        type: "scan-error",
-        message: "Unable to contact the page."
-      });
+      console.error("Detection or risk scoring failed:", error);
+      sendResponse({ type: "scan-error", message: ANALYSIS_FAILED_MESSAGE });
     }
   })();
 
