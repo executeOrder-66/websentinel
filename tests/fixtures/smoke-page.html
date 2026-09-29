@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel scanner fixture</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 2rem; }
+  table { border-collapse: collapse; width: 100%; margin: .75rem 0 1.5rem; }
+  th, td { border: 1px solid #ccc; padding: .4rem .6rem; text-align: left; vertical-align: top; }
+  th { background: #f3f3f3; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+  .expect { background: #eef6ee; border: 1px solid #b9d9b9; padding: .75rem 1rem; }
+  .note { color: #555; }
+</style>
+</head>
+<body>
+
+<h1>WebSentinel scanner fixture</h1>
+<p>Every link is inert — all "attacker" hosts use the reserved
+<code>.example</code> TLD. Don't click anything; open the popup and press
+<strong>Scan Page</strong>.</p>
+
+<p class="note">This page does two jobs. It is the <strong>manual smoke
+test</strong>: from the repo root, run
+<code>python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures</code>,
+open <code>http://localhost:8000/smoke-page.html</code> in the verification
+browser, and compare the popup with the box below. It is also the input to
+<code>tests/smoke-page.test.js</code>, which runs the real scanner, rules and
+risk engine over this file and asserts the same expectations, so the box and
+the test must change together. The URL matters: served from any other port,
+the explicit-port heuristic's count changes.</p>
+
+<div class="expect">
+  <strong>Expected popup:</strong> Current Page reads <strong>localhost:8000</strong> (it said "Not scanned yet" before the scan).
+  Status line ends "<strong>31 links, 3 buttons, 1 form, 1 iframe. Risk score: 100/100.</strong>" (singular form/iframe; raw total 115, capped).
+  Exactly <strong>4 findings</strong>:
+  <ol>
+    <li><strong>Potentially suspicious URL structure</strong> — HIGH — "Matched 9 elements on this page." — 8 reason bullets</li>
+    <li><strong>Link text does not match its destination</strong> — MEDIUM — "Matched 3 elements on this page." — 3 reason bullets</li>
+    <li><strong>Link appears download-related</strong> — HIGH — "Matched 5 elements on this page." — 7 reason bullets</li>
+    <li><strong>New tab can reach back to this page</strong> — LOW — "Matched 1 element on this page." — 1 bullet naming <code>partner.example</code></li>
+  </ol>
+  Each <em>type</em> counts once however many links match it. Note the singular "1 element".
+</div>
+
+<h2>Group 1 — URL structure (aggregates to one HIGH finding)</h2>
+<table>
+  <thead><tr><th>Link</th><th>Signal</th><th>Its own severity</th></tr></thead>
+  <tbody>
+    <tr><td><a href="javascript:void(0)">javascript: destination</a></td><td><code>javascript:</code> scheme</td><td>high</td></tr>
+    <tr><td><a href="http://192.168.1.5:8080/account/update">raw IP host with port</a></td><td>IPv4 host + port 8080</td><td>medium</td></tr>
+    <tr><td><a href="mailto:someone@example.com">mailto: destination</a></td><td><code>mailto:</code> scheme</td><td>low</td></tr>
+    <tr><td><a href="https://xn--80ak6aa92e.com/login">punycode hostname</a></td><td>punycode label</td><td>low</td></tr>
+    <tr><td><a href="https://a.b.c.d.e.f.example.com/">deeply nested subdomain</a></td><td>8 labels</td><td>low</td></tr>
+    <tr><td><a href="https://this-is-an-unusually-long-hostname-for-testing-purposes.example.com/">unusually long hostname</a></td><td>hostname &gt; 50 chars</td><td>low</td></tr>
+    <tr><td><a href="/another-page.html">same-origin relative link</a></td><td>port 8000 — artifact of the dev server</td><td>low</td></tr>
+  </tbody>
+</table>
+<p class="note">Merged severity is HIGH — the highest of the seven, not an
+average. The last row fires only because this page is served from
+<code>localhost:8000</code>; the port heuristic can't tell a dev server from
+anything else.</p>
+
+<h2>Group 2 — text/destination mismatch (aggregates to one MEDIUM finding, count 3)</h2>
+<table>
+  <thead><tr><th>Link text</th><th>Actual destination</th></tr></thead>
+  <tbody>
+    <tr><td><a href="https://account-verify.example/">paypal.com</a></td><td><code>account-verify.example</code></td></tr>
+    <tr><td><a href="https://evil.example/login">https://chase.com/login</a></td><td><code>evil.example</code></td></tr>
+    <tr><td><a href="https://paypal.com.evil.example/">paypal.com</a></td><td><code>paypal.com.evil.example</code> — lookalike suffix</td></tr>
+  </tbody>
+</table>
+
+<h2>Group 3 — download indicators (aggregates to one finding)</h2>
+<table>
+  <thead><tr><th>Link</th><th>Evidence</th><th>Its own severity</th></tr></thead>
+  <tbody>
+    <tr><td><a href="/files/report.pdf" download>same-origin, bare download attribute</a></td><td>attribute takes effect (same-origin)</td><td>low</td></tr>
+    <tr><td><a href="/get" download="setup.msi">same-origin, suggested name setup.msi</a></td><td>attribute + installer type</td><td>medium</td></tr>
+    <tr><td><a href="https://other.example/setup.exe">installer on another site</a></td><td>executable type in path</td><td>medium</td></tr>
+    <tr><td><a href="https://other.example/release/source.zip">source archive</a></td><td>archive type in path</td><td>low</td></tr>
+    <tr><td><a href="https://other.example/invoice.pdf.exe">invoice (disguised)</a></td><td><code>.pdf</code> in front of <code>.exe</code></td><td>high</td></tr>
+  </tbody>
+</table>
+<p class="note">The two relative links also add to Group 1's count: served
+from <code>localhost:8000</code>, they trip the port heuristic.</p>
+
+<h2>Group 4 — new tab that can reach back (one LOW finding)</h2>
+<table>
+  <thead><tr><th>Link</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td><a href="https://partner.example/" target="_blank" rel="opener">partner site, opener re-enabled</a></td>
+        <td><code>target="_blank"</code> + <code>rel="opener"</code>, cross-origin</td></tr>
+  </tbody>
+</table>
+
+<h2>Controls — none of these should produce a finding</h2>
+<ul>
+  <li><a data-control href="https://example.com/">ordinary cross-origin link</a> — cross-origin alone is not a finding</li>
+  <li><a data-control href="https://example.com:443/">cross-origin, <code>:443</code> written out</a> — default port normalises away</li>
+  <li><a data-control>anchor with no href</a></li>
+  <li><a data-control href="https://example.com/">www.example.com</a> — <code>www.</code> is ignored</li>
+  <li><a data-control href="https://mail.google.com/">google.com</a> — subdomain of the named host</li>
+  <li><a data-control href="https://example.com/files/index.html">index.html</a> — filename, not a host</li>
+  <li><a data-control href="https://evil.example/">Go to paypal.com to continue</a> — host inside a sentence is deliberately not matched</li>
+  <li><a data-control href="https://other.example/report.pdf" download="setup.exe">cross-origin link with download="setup.exe"</a> — browsers ignore <code>download</code> cross-origin, so the suggested name doesn't count</li>
+  <li><a data-control href="https://other.example/redirect/example.com">path ending in a domain</a> — <code>.com</code> is deliberately not an executable type</li>
+  <li><a data-control href="https://other.example/assets/app.min.js">minified script path</a> — not a disguise, not an executable type</li>
+  <li><a data-control href="https://other.example/get?file=setup.exe">file name in the query string</a> — a <em>known gap</em>: not detected</li>
+  <li><a data-control href="https://partner.example/a" target="_blank">plain new-tab link</a> — <code>_blank</code> implies noopener, so not reported</li>
+  <li><a data-control href="https://partner.example/b" target="_blank" rel="noopener noreferrer">new tab, explicit noopener</a></li>
+  <li><a data-control href="https://partner.example/c" target="_blank" rel="opener noreferrer">opener + noreferrer</a> — conflicting tokens; the rule declines to fire</li>
+  <li><a data-control href="https://partner.example/d" target="checkout" rel="opener">named target with opener</a> — named targets not covered (unverified behavior)</li>
+</ul>
+
+<h2>Non-link elements</h2>
+<p class="note">So the button, form and iframe counts are non-zero.</p>
+<button type="button">A button</button>
+<button type="button" disabled>A disabled button</button>
+<form action="https://example.com/submit" method="post">
+  <label>Search <input type="search" name="q"></label>
+  <button type="submit">Submit</button>
+</form>
+<iframe title="inert frame" srcdoc="<p>inert</p>" width="200" height="60"></iframe>
+
+</body>
+</html>

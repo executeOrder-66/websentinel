@@ -92,7 +92,12 @@ Plain JavaScript, loaded as-is by Chrome.
 `node:assert/strict` modules — no npm dependency, no `package.json`, no
 test framework to install. `risk/` and `detection/` are pure functions over
 plain data with no DOM dependency, so they run directly under Node without
-a browser. Run the suite with:
+a browser. `scanner/` and `popup/` can't be imported (they're classic
+scripts that expect a DOM), so their tests load the real files into a
+`node:vm` sandbox with a minimal fake DOM. `tests/helpers/content-script-sandbox.js`
+reads the load order from `manifest.json` so it can't drift from what the
+browser does. The fake DOM is deliberately not an HTML parser; its header
+lists exactly what it handles. Run the suite with:
 
 ```text
 node --test "tests/**/*.test.js"
@@ -110,7 +115,10 @@ Node's docs — see the Phase 6 commit this note was added in.
 
 `tests/` mirrors `extension/`'s module layout (`tests/risk-engine.test.js`
 tests `extension/risk/risk-engine.js`) rather than a separate parallel
-structure, so a given module's tests are easy to find. This is a
+structure, so a given module's tests are easy to find. Two subdirectories
+break that pattern on purpose: `tests/helpers/` (shared sandbox code, not
+tests) and `tests/fixtures/` (the smoke-test page, which is both a manual
+browser test and the input to `tests/smoke-page.test.js`). This is a
 testing-only dependency on Node, not a build step for the extension itself
 — Chrome still loads `extension/` as plain, unbundled JavaScript.
 

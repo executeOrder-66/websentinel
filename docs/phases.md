@@ -531,6 +531,43 @@ Not seen in the screenshots: the "Not scanned yet" text before a scan
 (static HTML) and the "Not scanned" error state (covered only by the
 scratch popup check).
 
+### Scanner and popup regression tests
+
+Every smoke-test expectation so far was checked by a scratch-only script.
+That script and its fixture page are now part of the repo:
+
+- `tests/fixtures/smoke-page.html` is the manual smoke-test page. Its
+  control links carry `data-control` so tests can find them.
+- `tests/smoke-page.test.js` runs the real scanner, `collectFindings()`, and
+  risk engine over that page and asserts what the popup showed in Brave:
+  31 links, four finding types with their severities, counts, and reason
+  counts, a raw 115 capped to 100, and no rule firing on any of the 15
+  controls. A deliberately broken rule (the mismatch rule's subdomain
+  exemption removed) was used to confirm it fails, and it names the rule
+  and control link.
+- `tests/scanner.test.js` is the first direct coverage of `scanner/`:
+  resolution, null `url` for missing `href`, `download`/`target`/`rel`
+  recording, no verdict fields, and `scanPage()` never carrying a query
+  string.
+- `tests/popup.test.js` covers what the popup renders, including the
+  unknown-type fallback, the empty state's "not the same as the page being
+  safe," and both error paths.
+
+`scanner/` and `popup/` are classic scripts expecting a DOM, so they run in
+a `node:vm` sandbox against a minimal fake DOM (`tests/helpers/`). That uses
+no new dependency, since `node:vm` is built in. The fake DOM is regex-based
+rather than a parser, and its header lists what it doesn't handle. Browser
+smoke tests remain the real check.
+
+Alongside this, `collectFindings()` and `LINK_RULES` moved from
+`service-worker.js` into `detection/collect-findings.js`. The service worker
+can't be imported under Node, since it registers `chrome.runtime` listeners
+on load, so the pipeline test had kept a hand-written copy of the loop that
+could silently drift. Both now use the one real function. The service worker
+keeps only the messaging.
+
+Suite 83 → 101.
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking

@@ -1,61 +1,23 @@
-// Integration test for the composition background/service-worker.js
-// performs: run the detection rule across every link observation, collect
-// the Findings, then feed them to the risk engine.
+// Integration test for the composition the service worker performs: every
+// detection rule across every link observation, aggregation to one Finding
+// per type, then the risk engine.
 //
-// This does NOT import service-worker.js itself -- that file registers a
-// chrome.runtime.onMessage listener at module load time, and there is no
-// `chrome` global under plain Node, so importing it would throw. Mocking
-// the chrome API is more machinery than this project's "no build step, no
-// test framework" scope calls for, especially for what is otherwise a very
-// short, direct loop (see service-worker.js's collectFindings()). Instead,
-// this test re-creates that same composition using the real, already-unit-
-// tested exports (the detection rules, aggregateFindings, calculateRisk)
-// against a realistic multi-link scan result, to check the modules combine
-// correctly -- something Phase 6's isolated unit tests, by design, don't
-// cover on their own.
+// Imports the real collectFindings() from detection/collect-findings.js --
+// the same function service-worker.js calls. Earlier revisions of this file
+// kept a hand-written copy of that loop, because service-worker.js itself
+// can't be imported under Node (it registers chrome.runtime listeners at
+// load time). Moving the loop into detection/ removed the need for a copy
+// that could silently drift.
 //
-// The service worker's actual message-passing glue still needs a real-
-// Chrome smoke test (see CLAUDE.md) -- this test covers the pure-data
-// composition underneath it.
+// The message-passing glue in service-worker.js is still only covered by
+// the browser smoke tests recorded in docs/phases.md.
 //
 // Run with: node --test "tests/**/*.test.js"
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { detectSuspiciousUrlStructure } from "../extension/detection/url-structure-rule.js";
-import { detectTextDestinationMismatch } from "../extension/detection/text-destination-mismatch-rule.js";
-import { detectDownloadIndicator } from "../extension/detection/download-indicator-rule.js";
-import { detectNewTabOpenerAccess } from "../extension/detection/new-tab-opener-rule.js";
-import { aggregateFindings } from "../extension/detection/aggregate-findings.js";
+import { collectFindings } from "../extension/detection/collect-findings.js";
 import { calculateRisk } from "../extension/risk/risk-engine.js";
-
-// Same composition as service-worker.js's collectFindings(): every link
-// rule over every link, then aggregate to one Finding per type before
-// scoring. Kept in step with that file's LINK_RULES list by hand -- if a
-// rule is added there and not here, this test stops covering the real
-// composition, which is the whole reason it exists.
-const LINK_RULES = [
-  detectSuspiciousUrlStructure,
-  detectTextDestinationMismatch,
-  detectDownloadIndicator,
-  detectNewTabOpenerAccess
-];
-
-function collectFindings(observations) {
-  const findings = [];
-
-  for (const link of observations.links) {
-    for (const rule of LINK_RULES) {
-      const finding = rule(link);
-
-      if (finding) {
-        findings.push(finding);
-      }
-    }
-  }
-
-  return aggregateFindings(findings);
-}
 
 test("a page with no flagged links produces zero findings and a score of 0", () => {
   const observations = {

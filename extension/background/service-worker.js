@@ -21,54 +21,8 @@
 // available from tabs.query() without host access (url/title would
 // require it -- we don't use them).
 
-import { detectSuspiciousUrlStructure } from "../detection/url-structure-rule.js";
-import { detectTextDestinationMismatch } from "../detection/text-destination-mismatch-rule.js";
-import { detectDownloadIndicator } from "../detection/download-indicator-rule.js";
-import { detectNewTabOpenerAccess } from "../detection/new-tab-opener-rule.js";
-import { aggregateFindings } from "../detection/aggregate-findings.js";
+import { collectFindings } from "../detection/collect-findings.js";
 import { calculateRisk } from "../risk/risk-engine.js";
-
-// Every detection rule that takes a single link observation. Adding a rule
-// here is all it takes to get it into the pipeline -- the loop below makes
-// no assumptions about which rules exist, so this file does not have to
-// change shape as the remaining MVP finding types land. Rules that need a
-// different observation type (forms, iframes) will need their own list; no
-// such rule exists yet, and inventing the structure before there is one
-// would be speculative.
-const LINK_RULES = [
-  detectSuspiciousUrlStructure,
-  detectTextDestinationMismatch,
-  detectDownloadIndicator,
-  detectNewTabOpenerAccess
-];
-
-// Runs every link rule over every link observation and collects the
-// Findings they produce. Per Lesson 10.5.3 Page 8's "finding returned ->
-// detected; null returned -> not detected" pattern, applied across every
-// link on the page rather than just one.
-//
-// The per-element Findings are then collapsed to one per type before they
-// reach the risk engine (see aggregate-findings.js for why: a page with
-// hundreds of links would otherwise pin the score at its cap and bury the
-// popup in near-identical entries). The rules stay element-scoped and the
-// reshaping happens in one place, rather than every rule having to know
-// about page-level counting.
-function collectFindings(observations) {
-  const links = observations?.links ?? [];
-  const findings = [];
-
-  for (const link of links) {
-    for (const rule of LINK_RULES) {
-      const finding = rule(link);
-
-      if (finding) {
-        findings.push(finding);
-      }
-    }
-  }
-
-  return aggregateFindings(findings);
-}
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message.type !== "string") {

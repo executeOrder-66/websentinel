@@ -82,8 +82,8 @@ The same steps work in Chrome at `chrome://extensions`.
 
 No build step. Plain JavaScript, loaded as-is.
 
-`risk/`, `detection/`, and the detection→risk pipeline composition each have
-a unit test suite, run with:
+Every stage has automated tests (scanner, detection rules, aggregation,
+risk engine, and popup), run with:
 
 ```text
 node --test "tests/**/*.test.js"
@@ -92,6 +92,17 @@ node --test "tests/**/*.test.js"
 No npm install needed — this uses Node's built-in test runner. See
 `docs/architecture.md` for why (including why the glob is necessary —
 `node --test tests` looks similar but does not work).
+
+For the browser smoke test, serve the fixture page and scan it with the
+extension loaded:
+
+```text
+python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures
+# then open http://localhost:8000/smoke-page.html and press Scan Page
+```
+
+The page lists the popup output to expect. `tests/smoke-page.test.js` asserts
+the same output under Node.
 
 ## Project structure
 

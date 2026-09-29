@@ -134,14 +134,18 @@ Each phase lands as its own branch and commit(s), reviewed before merging to `ma
 3. Check scanner/detection/risk separation wasn't blurred (see above).
 4. Check any new user-facing copy against the calibrated-language rule.
 5. Load unpacked in Brave (the verification browser, per decision 0002 §1)
-   and smoke-test before approving — a phase that doesn't
+   and smoke-test before approving — on real sites and on
+   `tests/fixtures/smoke-page.html` (serving instructions are on the page) — a phase that doesn't
    load is not done, regardless of how the code reads.
 6. Only then: normal code review (naming, duplication, test coverage, etc).
 
 ## Style
 
 Plain JavaScript, no build step, no framework (per the curriculum's own scope —
-Node/React/Vue are explicitly out of scope for this milestone). A Node-based test
-runner may be introduced in Phase 6 for `detection/`/`risk/` unit tests specifically,
-since those modules are pure functions with no DOM dependency; that's a testing-only
-dependency, not a build step for the extension itself.
+Node/React/Vue are explicitly out of scope for this milestone). Tests use Node's
+built-in test runner — a testing-only dependency, not a build step for the extension
+itself. `detection/` and `risk/` are tested directly as pure functions. `scanner/` and
+`popup/` are tested by running the real files in a `node:vm` sandbox against a
+minimal fake DOM (`tests/helpers/`); that's regression coverage, not a substitute
+for the browser smoke test. `tests/fixtures/smoke-page.html` is both the manual
+smoke-test page and the input to `tests/smoke-page.test.js` — change them together.
