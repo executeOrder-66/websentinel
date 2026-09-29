@@ -511,6 +511,26 @@ that a `?session=` query string on the scanned page never appears in the
 scan result. That verification is scratch-only; a browser pass is still the
 real check.
 
+### Fifth smoke test — 2026-09-29, Brave, new-tab rule and popup fixes
+
+The extension was reloaded (scanner changed) and the fixture page, extended
+with the new-tab cases, was scanned. It matched the prediction:
+
+- **Current Page: localhost:8000.** Status line: "Observed 193 elements, 31
+  links, 3 buttons, 1 form, 1 iframe. Risk score: 100/100". The singular
+  forms confirm the pluralization fix.
+- Four findings. The first three are unchanged from the previous pass. The
+  fourth, **New tab can reach back to this page**, is LOW, "Matched 1
+  element on this page" (the singular count line's first browser render),
+  and names `partner.example`.
+- None of the four new-tab controls fired: plain `_blank`, explicit
+  `noopener noreferrer`, conflicting `opener noreferrer`, and a named
+  target.
+
+Not seen in the screenshots: the "Not scanned yet" text before a scan
+(static HTML) and the "Not scanned" error state (covered only by the
+scratch popup check).
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking

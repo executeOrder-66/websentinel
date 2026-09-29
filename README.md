@@ -22,23 +22,31 @@ zero verdicts, per `docs/models.md`'s Observation contract. Link and form
 destinations are parsed, classified (same-origin/cross-origin/special-scheme/
 invalid), and checked against a small set of explainable URL structure
 heuristics (IP-address hostname, explicit port, long/deep hostname,
-punycode, special scheme). Those signals feed a real detection rule
-(`extension/detection/`) that produces explainable `Finding`s, which a
-tested risk engine (`extension/risk/`) combines into a bounded 0–100 score
-with its full evidence trail — and the service worker now wires both into
-the live popup ↔ content-script pipeline, so clicking "Scan Page" shows
-actual findings and a risk score, not placeholder counts.
+punycode, special scheme). Four detection rules (`extension/detection/`)
+turn link observations into explainable `Finding`s:
 
-Smoke-tested in Brave (Chromium-based) on 2026-09-29 across several real
-sites: the content script loads, all four scanners report non-zero counts, and
-a finding renders with its type, severity, and reasons. Brave is the
-verification browser for this phase; the code itself targets Chrome's
-extension platform (see `docs/decisions/0002-constraint-envelope.md` §1). What that test did *not* cover, plus a
-false positive it surfaced, is recorded in `docs/phases.md`.
+- suspicious URL structure
+- link text that names a different host than the link goes to
+- links that appear download-related
+- new-tab links that give the opened page a `window.opener` reference back
 
-Not yet done: the four other MVP finding types `docs/models.md` describes
-(external destination, new-tab navigation, download-indicator link,
-text/destination mismatch) beyond the one URL-structure rule built so far.
+Findings are aggregated to one per type. A tested risk engine
+(`extension/risk/`) combines them into a bounded 0–100 score with its full
+evidence trail. The popup shows which page was scanned, the score, and
+each finding's severity, element count, and reasons.
+
+Smoke-tested in Brave (Chromium-based) on 2026-09-29, on real sites and on a
+local fixture page built to trip every rule. Every rule, all three
+severities, aggregation, the 100-point cap, and the empty state render as
+designed. Brave is the verification browser for this phase; the code itself
+targets Chrome's extension platform (see
+`docs/decisions/0002-constraint-envelope.md` §1). Each pass, and what it did
+not cover, is recorded in `docs/phases.md`.
+
+Deliberately not built: a standalone "external destination" finding, and a
+plain "opens a new tab" finding. Both describe ordinary links rather than
+evidence; see `docs/models.md`. Not yet done: no rule consumes the button,
+form, or iframe observations the scanners already collect.
 
 ## Scope (current build pass)
 
