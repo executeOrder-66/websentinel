@@ -738,6 +738,44 @@ depend on the fake DOM's model of the browser:
 Neither `formaction` control fired (the `formmethod="dialog"` button and
 the `type="button"` button).
 
+### Real-site scans — 2026-09-30, Brave
+
+These are the first scans of real sites with all six rules in place. They're
+recorded as calibration data, since decision 0002 puts tuning after
+false-positive data from the core detectors. Nothing was tuned from them yet.
+
+| Site | Score | Findings |
+| --- | --- | --- |
+| youtube.com | 0/100 | none (141 links, 107 buttons, 1 form, 2 iframes). The `chrome-extension:` false positive stays fixed. |
+| ww3.mangafreak.me | 0/100 | none (784 links) |
+| mangadex.org | 0/100 | none |
+| www13.yts.lu (a YTS clone) | 40/100 | URL structure, HIGH: one `javascript:` link |
+| thepiratebay.org | 10/100 | URL structure, LOW, 5 elements: `bitcoin:`, `litecoin:`, `ethereum:` and `monero:` links, plus one unusually long hostname |
+| brave://settings | — | unreachable-page message, as designed |
+
+What this shows, stated as observations rather than fixes:
+
+- **False negatives on the manga sites.** The maintainer reports that both
+  show ads and open new tabs on ordinary clicks, and neither produced a
+  finding. The scanners read static markup, and click-triggered new tabs
+  are usually either page-wide script listeners calling `window.open` or
+  invisible overlays. Neither leaves anything in the markup the scanners
+  read. These sites' code wasn't inspected, so which mechanism they use is
+  unverified. Overlay detection is the work decision 0002 defers to
+  Lessons 10.6–10.8.
+- **Possible over-weighting of `javascript:`.** A single `javascript:` link
+  scores HIGH (40/100). `javascript:void(0)` placeholders are common on
+  ordinary sites. Whether the YTS clone's link was a placeholder or carried
+  code wasn't checked.
+- **The Pirate Bay's score comes from cryptocurrency payment links,** not
+  anything piracy-specific. Any site with crypto donation links would
+  score the same.
+- **None of these scores measure "pirate site",** and none can.
+  That's a legal and reputational judgment, not browser-observable
+  evidence (hard boundary #4). Reputation lookups are out of scope
+  (decision 0002), and sending URLs out would break local-first processing
+  (hard boundary #2).
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking
