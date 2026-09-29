@@ -619,7 +619,7 @@ The fixture page gained five forms (three that should fire, two controls),
 and `tests/smoke-page.test.js` asserts six finding types and a raw 180
 capped to 100. A deliberately reintroduced `form.action` read was caught
 by the scanner tests, as was a deliberately added `.value` read. Suite
-101 → 125. **Browser smoke test pending.**
+101 → 125. Smoke-tested in Brave — see the sixth smoke test below.
 
 ### Scan error messages
 
@@ -642,6 +642,32 @@ There are now three messages:
 It installs a fake `chrome` global, imports the real module, and drives its
 listener. Run against the previous service worker, it fails exactly the
 three message tests. Suite 125 → 132.
+
+### Sixth smoke test — 2026-09-29, Brave, form rules and error messages
+
+The extension was reloaded (scanner and service worker changed), and
+`tests/fixtures/smoke-page.html` was scanned from its new repo location. The
+popup matched the page's expected box and `tests/smoke-page.test.js`
+exactly:
+
+- Current Page: localhost:8000. "Observed 231 elements, 31 links, 3
+  buttons, 6 forms, 1 iframe. Risk score: 100/100."
+- Six findings. The four link types are unchanged. **Form submits without
+  encryption** is HIGH, 2 elements, 3 reasons. **Password form submits to
+  another host** is MEDIUM, 2 elements, naming `login.example` and
+  `accounts.example`.
+- **`accounts.example` confirms the shadowed-property fix in a real
+  browser.** That is the WordPress-style form with `<input name="action">`.
+  The Node tests could only show that the scanner calls the prototype
+  getter. Whether the browser's getter really skips the shadowing was an
+  assumption built into the fake `HTMLFormElement`, and this is the
+  evidence it holds.
+- Neither control form fired: the password form posting to its own
+  localhost origin, and the `method="dialog"` form.
+
+Also scanned `brave://settings`. The popup showed "Not scanned" and the new
+unreachable-page message, which is consistent with the match-patterns doc
+the message relies on.
 
 ## Explicitly out of scope for this build pass
 
