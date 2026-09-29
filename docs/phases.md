@@ -705,8 +705,38 @@ an image input, a detached `form="…"` button) and two controls (a
 `formmethod="dialog"` button, a `type="button"` button). It also gained one
 line of script cancelling all form submissions, so accidentally pressing a
 fixture button sends nothing. Making the shared submission list ignore
-buttons again fails 6 tests. Suite 132 → 149. **Browser smoke test
-pending.**
+buttons again fails 6 tests. Suite 132 → 149. Smoke-tested in Brave — see
+the seventh smoke test below.
+
+### Seventh smoke test — 2026-09-30, Brave, submit-button overrides
+
+The extension was reloaded (scanner changed) and
+`tests/fixtures/smoke-page.html` was rescanned. It matched the page's
+expected box and `tests/smoke-page.test.js` exactly:
+
+- "Observed 264 elements, 31 links, 7 buttons, 11 forms, 1 iframe. Risk
+  score: 100/100."
+- The four link findings are unchanged.
+- **Form submits without encryption:** HIGH, 3 elements, 4 reasons,
+  ending "A submit button on the form sends it to collector.example over
+  http:".
+- **Password form submits to another host:** MEDIUM, 5 elements. After
+  `login.example` and `accounts.example` come three "one of its submit
+  buttons" reasons naming `collector.example`, `images.example` and
+  `detached.example`.
+
+The last two are the cases the Node tests could only assume, since they
+depend on the fake DOM's model of the browser:
+
+- **`images.example`** confirms that `<input type="image">` is found by the
+  document query and matched to its form through `.form`, even though
+  `elements` omits it.
+- **`detached.example`** confirms that `.form` resolves `form="…"` for a
+  button outside the form, and that `formAction` returns the resolved
+  override.
+
+Neither `formaction` control fired (the `formmethod="dialog"` button and
+the `type="button"` button).
 
 ## Explicitly out of scope for this build pass
 
