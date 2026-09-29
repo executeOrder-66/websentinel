@@ -16,29 +16,41 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { loadScannerScripts, evaluate, parseElements } from "./helpers/content-script-sandbox.js";
-import { collectFindings, LINK_RULES } from "../extension/detection/collect-findings.js";
+import {
+  loadScannerScripts,
+  evaluate,
+  parseElements,
+  parseForms,
+  FakeHTMLFormElement
+} from "./helpers/content-script-sandbox.js";
+import { collectFindings, LINK_RULES, FORM_RULES } from "../extension/detection/collect-findings.js";
 import { calculateRisk } from "../extension/risk/risk-engine.js";
 
 const PAGE_URL = "http://localhost:8000/smoke-page.html";
 const html = readFileSync(new URL("./fixtures/smoke-page.html", import.meta.url), "utf8");
 const anchors = parseElements(html, "a");
+const formElements = parseForms(html, { baseURI: PAGE_URL, documentURL: PAGE_URL });
+const page = { host: "localhost:8000", protocol: "http:" };
 
 const sandbox = loadScannerScripts({
-  location: { host: "localhost:8000", protocol: "http:" },
+  HTMLFormElement: FakeHTMLFormElement,
+  location: page,
   document: {
     baseURI: PAGE_URL,
     URL: PAGE_URL,
-    querySelectorAll: (selector) => (selector === "a" ? anchors : [])
+    querySelectorAll: (selector) =>
+      selector === "a" ? anchors : selector === "form" ? formElements : []
   }
 });
 
 const links = evaluate(sandbox, "scanLinks()");
-const findings = collectFindings({ links });
+const forms = evaluate(sandbox, "scanForms()");
+const findings = collectFindings({ page, links, forms });
 const risk = calculateRisk(findings);
 
-test("the scanner sees every link on the fixture page", () => {
+test("the scanner sees every link and form on the fixture page", () => {
   assert.equal(links.length, 31);
+  assert.equal(forms.length, 6);
 });
 
 test("findings match what the popup showed, type by type", () => {
@@ -53,13 +65,15 @@ test("findings match what the popup showed, type by type", () => {
       { type: "suspicious-url-structure", severity: "high", count: 9, reasonCount: 8 },
       { type: "text-destination-mismatch", severity: "medium", count: 3, reasonCount: 3 },
       { type: "download-indicator-link", severity: "high", count: 5, reasonCount: 7 },
-      { type: "new-tab-opener-access", severity: "low", count: 1, reasonCount: 1 }
+      { type: "new-tab-opener-access", severity: "low", count: 1, reasonCount: 1 },
+      { type: "unencrypted-form-submission", severity: "high", count: 2, reasonCount: 3 },
+      { type: "password-form-other-host", severity: "medium", count: 2, reasonCount: 2 }
     ]
   );
 });
 
-test("the score caps at 100 from a raw total of 115", () => {
-  assert.equal(findings.reduce((total, finding) => total + finding.score, 0), 115);
+test("the score caps at 100 from a raw total of 180", () => {
+  assert.equal(findings.reduce((total, finding) => total + finding.score, 0), 180);
   assert.equal(risk.score, 100);
 });
 
@@ -94,6 +108,31 @@ test("no control link trips any rule", () => {
         null,
         `${rule.name} fired on control link ${JSON.stringify(link.text)}`
       );
+    }
+  }
+});
+
+test("the WordPress-style form is read by its real action, not its hidden field", () => {
+  const byType = Object.fromEntries(findings.map((finding) => [finding.type, finding]));
+
+  assert.ok(forms.some((form) => form.action === "https://accounts.example/login"));
+  assert.ok(
+    byType["password-form-other-host"].reasons.includes(
+      'The form contains a password field and submits to "accounts.example", not to this page\'s host "localhost".'
+    )
+  );
+});
+
+test("no control form trips any form rule", () => {
+  const controls = formElements
+    .map((element, index) => ({ element, form: forms[index] }))
+    .filter(({ element }) => element.hasAttribute("data-control"));
+
+  assert.equal(controls.length, 3);
+
+  for (const { form } of controls) {
+    for (const rule of FORM_RULES) {
+      assert.equal(rule(form, { page }), null, `${rule.name} fired on control form ${form.action}`);
     }
   }
 });

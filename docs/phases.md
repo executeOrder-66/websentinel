@@ -568,6 +568,59 @@ keeps only the messaging.
 
 Suite 83 → 101.
 
+### Form rules, and a form-scanner bug they exposed
+
+**Bug fixed first.** `form-scanner.js` read `form.action`, `form.method`,
+`form.target` and `form.elements` directly. MDN (HTMLFormElement, checked
+2026-09-29): "Named inputs are added to their owner form instance as
+properties, and can overwrite native properties if they share the same name
+(e.g., a form with an input named `action` will have its `action` property
+return that input instead of the form's `action` HTML attribute)."
+WordPress forms routinely carry `<input name="action">`. On those, the
+scanner handed an `<input>` element to `toUrl()`, recorded a nonsense
+same-origin destination, and missed the real one. It now calls
+`HTMLFormElement.prototype`'s own getters with the form as `this`, which
+skip the shadowing and return what the browser itself uses. That keeps the
+spec default for a missing `action` (the page itself) without
+re-implementing it.
+
+**New observation:** `hasPasswordField`. It is true when any control's
+`type` is `"password"`, which the browser normalises, so attribute casing
+doesn't matter. It never reads a `value`. `docs/models.md` names this exact
+shape as allowed ("Form contains a password field"), and the test sandbox
+makes every control's `value` throw, so a regression fails loudly.
+
+**Two form rules**, taking `(form, { page })`:
+
+- `unencrypted-form-submission`: the action is plain `http:`. HIGH with a
+  password field, MEDIUM without. Loopback hosts are exempt: MDN's Secure
+  Contexts page lists `localhost`, `*.localhost`, `127.0.0.0/8` and `::1`
+  as potentially trustworthy, and reporting every dev server would be
+  noise. `method="dialog"` forms are skipped, since MDN says their action
+  is ignored.
+- `password-form-other-host`: a password form whose action is on a
+  different, unrelated host. MEDIUM, and the reason names both hosts
+  without calling it phishing. SSO and separately hosted apps do this
+  legitimately.
+
+"Unrelated" reuses the text/destination mismatch rule's host comparison,
+now shared as `detection/host-relations.js` so the two rules can't disagree.
+
+**Known gaps and noise**, recorded rather than guessed around:
+
+- Sibling subdomains (`shop.example.com` → `login.example.com`) are
+  reported, because telling them from unrelated hosts needs the public
+  suffix list. Expect some findings on legitimate multi-host sites.
+- A submit button's `formaction` can send the form elsewhere. It isn't
+  observed yet.
+- Password fields outside any `<form>` aren't observed.
+
+The fixture page gained five forms (three that should fire, two controls),
+and `tests/smoke-page.test.js` asserts six finding types and a raw 180
+capped to 100. A deliberately reintroduced `form.action` read was caught
+by the scanner tests, as was a deliberately added `.value` read. Suite
+101 → 125. **Browser smoke test pending.**
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking

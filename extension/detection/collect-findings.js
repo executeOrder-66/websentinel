@@ -19,10 +19,12 @@ import { detectSuspiciousUrlStructure } from "./url-structure-rule.js";
 import { detectTextDestinationMismatch } from "./text-destination-mismatch-rule.js";
 import { detectDownloadIndicator } from "./download-indicator-rule.js";
 import { detectNewTabOpenerAccess } from "./new-tab-opener-rule.js";
+import { detectUnencryptedFormSubmission } from "./unencrypted-form-rule.js";
+import { detectPasswordFormOtherHost } from "./password-form-other-host-rule.js";
 import { aggregateFindings } from "./aggregate-findings.js";
 
 // Every detection rule that takes a single link observation. Adding a rule
-// here is all it takes to get it into the pipeline.
+// to the right list is all it takes to get it into the pipeline.
 export const LINK_RULES = [
   detectSuspiciousUrlStructure,
   detectTextDestinationMismatch,
@@ -30,19 +32,33 @@ export const LINK_RULES = [
   detectNewTabOpenerAccess
 ];
 
-export function collectFindings(observations) {
-  const links = observations?.links ?? [];
-  const findings = [];
+// Every detection rule that takes a single form observation. Form rules
+// also receive the page the form came from, because some questions --
+// "does this post somewhere other than here?" -- are about the relationship
+// between the two. Link rules don't take it: none needs it yet.
+export const FORM_RULES = [
+  detectUnencryptedFormSubmission,
+  detectPasswordFormOtherHost
+];
 
-  for (const link of links) {
-    for (const rule of LINK_RULES) {
-      const finding = rule(link);
+function runRules(rules, observations, context, findings) {
+  for (const observation of observations) {
+    for (const rule of rules) {
+      const finding = rule(observation, context);
 
       if (finding) {
         findings.push(finding);
       }
     }
   }
+}
+
+export function collectFindings(observations) {
+  const context = { page: observations?.page ?? null };
+  const findings = [];
+
+  runRules(LINK_RULES, observations?.links ?? [], context, findings);
+  runRules(FORM_RULES, observations?.forms ?? [], context, findings);
 
   return aggregateFindings(findings);
 }

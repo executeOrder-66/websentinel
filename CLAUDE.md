@@ -108,9 +108,9 @@ behind a decision usually matters more than the decision itself. Current status:
 3. Data model contracts — done, as documentation (`docs/models.md`) only
 4. Scanners (link/button/form/iframe) — done, smoke-tested in Brave 2026-09-29
 5. URL/destination analysis — done, smoke-tested in Brave 2026-09-29
-6. Detection + risk engine — done: four link rules, findings aggregated by
-   type (see `docs/models.md`). No rules yet consume the button/form/iframe
-   observations
+6. Detection + risk engine — done: four link rules and two form rules,
+   findings aggregated by type (see `docs/models.md`). No rules yet consume
+   the button/iframe observations
 7. Final pipeline integration (detection + risk wired into the live popup ↔
    service worker ↔ content script path) — done, smoke-tested in Brave
    2026-09-29 — see `docs/phases.md` for what that test did and did not cover

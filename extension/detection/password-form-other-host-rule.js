@@ -1,0 +1,61 @@
+// Detection rule: password-form-other-host. A form containing a password
+// field whose action points at a different, unrelated host than the page it
+// sits on.
+//
+// This is the observable shape of a common credential-phishing pattern: a
+// login page that looks like one service and posts what the user types to a
+// collector somewhere else. It is also the shape of some legitimate setups
+// -- single sign-on providers, a marketing site posting to a separately
+// hosted app -- so the reason text states the two hosts and stops there
+// (CLAUDE.md hard boundary #4). The finding makes the mismatch visible; the
+// user is the one who knows whether it belongs.
+//
+// "Unrelated" uses host-relations.js, shared with the text/destination
+// mismatch rule: "www.example.com" posting to "login.example.com" is
+// related (one is a subdomain of the other once "www." is set aside), but
+// "shop.example.com" posting to "login.example.com" is not, because
+// telling sibling subdomains apart from unrelated hosts needs the public
+// suffix list. That will produce some findings on legitimate multi-host
+// sites; it is recorded in docs/phases.md rather than papered over.
+//
+// Takes the form observation plus the page it came from (scanPage()'s
+// `page`), because the question is about the relationship between them.
+
+import { createFinding } from "./create-finding.js";
+import { getSeverityWeight } from "../risk/risk-engine.js";
+import { hostsAreRelated } from "./host-relations.js";
+
+const FINDING_TYPE = "password-form-other-host";
+
+function hostnameOf(value) {
+  try {
+    return new URL(value).hostname;
+  } catch {
+    return null;
+  }
+}
+
+export function detectPasswordFormOtherHost(form, context) {
+  if (!form?.hasPasswordField || form.method === "dialog") {
+    return null;
+  }
+
+  // Only http(s) destinations on another origin can be "another host".
+  if (form.destination?.category !== "cross-origin") {
+    return null;
+  }
+
+  const actionHost = hostnameOf(form.action);
+  const page = context?.page;
+  const pageHost = page ? hostnameOf(`${page.protocol}//${page.host}`) : null;
+
+  if (!actionHost || !pageHost || hostsAreRelated(actionHost, pageHost)) {
+    return null;
+  }
+
+  const severity = "medium";
+
+  return createFinding(FINDING_TYPE, severity, getSeverityWeight(severity), [
+    `The form contains a password field and submits to "${actionHost}", not to this page's host "${pageHost}".`
+  ]);
+}

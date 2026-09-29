@@ -27,7 +27,9 @@ const FINDING_TYPE_LABELS = {
   "suspicious-url-structure": "Potentially suspicious URL structure",
   "text-destination-mismatch": "Link text does not match its destination",
   "download-indicator-link": "Link appears download-related",
-  "new-tab-opener-access": "New tab can reach back to this page"
+  "new-tab-opener-access": "New tab can reach back to this page",
+  "unencrypted-form-submission": "Form submits without encryption",
+  "password-form-other-host": "Password form submits to another host"
 };
 
 function describeFindingType(type) {

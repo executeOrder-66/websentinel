@@ -22,13 +22,15 @@ zero verdicts, per `docs/models.md`'s Observation contract. Link and form
 destinations are parsed, classified (same-origin/cross-origin/special-scheme/
 invalid), and checked against a small set of explainable URL structure
 heuristics (IP-address hostname, explicit port, long/deep hostname,
-punycode, special scheme). Four detection rules (`extension/detection/`)
-turn link observations into explainable `Finding`s:
+punycode, special scheme). Six detection rules (`extension/detection/`)
+turn link and form observations into explainable `Finding`s:
 
 - suspicious URL structure
 - link text that names a different host than the link goes to
 - links that appear download-related
 - new-tab links that give the opened page a `window.opener` reference back
+- forms that submit over unencrypted `http:`
+- password forms that submit to a different, unrelated host
 
 Findings are aggregated to one per type. A tested risk engine
 (`extension/risk/`) combines them into a bounded 0–100 score with its full
@@ -45,8 +47,8 @@ not cover, is recorded in `docs/phases.md`.
 
 Deliberately not built: a standalone "external destination" finding, and a
 plain "opens a new tab" finding. Both describe ordinary links rather than
-evidence; see `docs/models.md`. Not yet done: no rule consumes the button,
-form, or iframe observations the scanners already collect.
+evidence; see `docs/models.md`. Not yet done: no rule consumes the button or
+iframe observations the scanners already collect.
 
 ## Scope (current build pass)
 

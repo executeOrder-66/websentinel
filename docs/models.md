@@ -99,6 +99,27 @@ The whole scan result (`scanner/scanner.js`'s `scanPage()`) wraps these:
 }
 ```
 
+**Form observation, as implemented** (`scanner/form-scanner.js`):
+
+```javascript
+{
+  action: "https://accounts.example/login",  // resolved; the page itself if no action attribute
+  method: "post",                            // get | post | dialog
+  target: "",                                // raw attribute, "" if absent
+  controlCount: 2,
+  hasPasswordField: true,                    // a control's type is "password" -- never its value
+  destination: { category, isHttp, sameOrigin }
+}
+```
+
+`action`, `method`, `target` and the control list are read through
+`HTMLFormElement.prototype`'s getters, because a control named `action` (common
+on WordPress) otherwise shadows the form's own property. See the scanner's
+header.
+
+Link rules take `(link)`. Form rules take `(form, { page })`, because
+"does this post somewhere other than here?" needs the page.
+
 `page` carries only host and protocol. A full URL's path and query string can
 contain session tokens (hard boundary #1), and the popup only needs to name the
 page.
@@ -186,6 +207,8 @@ Current status:
 | `text-destination-mismatch` | `detection/text-destination-mismatch-rule.js` | implemented |
 | `download-indicator-link` | `detection/download-indicator-rule.js` | implemented |
 | `new-tab-opener-access` | `detection/new-tab-opener-rule.js` | implemented, **narrowed** from "new-tab navigation" — see below |
+| `unencrypted-form-submission` | `detection/unencrypted-form-rule.js` | implemented (form rule) |
+| `password-form-other-host` | `detection/password-form-other-host-rule.js` | implemented (form rule) |
 | external destination | — | **not planned as its own rule** |
 
 `external-destination` is deliberately not on the roadmap as a standalone

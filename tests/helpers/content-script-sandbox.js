@@ -84,3 +84,89 @@ export function parseElements(html, tagName) {
     };
   });
 }
+
+// A stand-in for the browser's HTMLFormElement, passed into the sandbox as
+// the `HTMLFormElement` global so form-scanner.js's prototype-getter reads
+// hit these getters. They model the behaviour form-scanner.js depends on;
+// they are an assumption about the browser, which is why the smoke test
+// exercises the same cases in Brave:
+//
+//   action   -- the attribute resolved against the base URL, or the
+//               document URL when missing or empty
+//   method   -- lowercased; anything but get/post/dialog becomes "get"
+//               (MDN <form>: those are the only allowed values, get default)
+//   target   -- the raw attribute, "" when missing
+//   elements -- the form's controls
+export class FakeHTMLFormElement {}
+
+Object.defineProperties(FakeHTMLFormElement.prototype, {
+  action: {
+    get() {
+      const action = this.__attributes.get("action");
+      return action ? new URL(action, this.__baseURI).href : this.__documentURL;
+    }
+  },
+  method: {
+    get() {
+      const method = (this.__attributes.get("method") ?? "").toLowerCase();
+      return ["get", "post", "dialog"].includes(method) ? method : "get";
+    }
+  },
+  target: {
+    get() {
+      return this.__attributes.get("target") ?? "";
+    }
+  },
+  elements: {
+    get() {
+      return this.__controls;
+    }
+  }
+});
+
+const CONTROL_TYPE_DEFAULTS = { input: "text", button: "submit", select: "select-one", textarea: "textarea" };
+
+// Fake <form> elements from `html`. Each named control is also set as an
+// own property on its form, reproducing the shadowing MDN describes
+// (form.action returning an <input name="action">). Every control's
+// `value` throws: nothing in the scanner may read what a user typed
+// (CLAUDE.md hard boundary #1), and a test that trips this fails loudly.
+export function parseForms(html, { baseURI, documentURL }) {
+  return [...html.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)].map(([, rawAttributes, inner]) => {
+    const form = Object.create(FakeHTMLFormElement.prototype);
+    const attributes = new Map();
+
+    for (const [, name, value] of rawAttributes.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) {
+      attributes.set(name.toLowerCase(), decodeEntities(value ?? ""));
+    }
+
+    const controls = [...inner.matchAll(/<(input|button|select|textarea)\b([^>]*)>/gi)].map(
+      ([, tag, controlAttributes]) => {
+        const type = controlAttributes.match(/\btype="([^"]*)"/i)?.[1].toLowerCase();
+        return {
+          name: controlAttributes.match(/\bname="([^"]*)"/i)?.[1] ?? "",
+          type: type || CONTROL_TYPE_DEFAULTS[tag.toLowerCase()],
+          get value() {
+            throw new Error("form-scanner read a form control's value");
+          }
+        };
+      }
+    );
+
+    Object.assign(form, {
+      __attributes: attributes,
+      __controls: controls,
+      __baseURI: baseURI,
+      __documentURL: documentURL
+    });
+
+    for (const control of controls) {
+      if (control.name) {
+        Object.defineProperty(form, control.name, { value: control, configurable: true });
+      }
+    }
+
+    form.hasAttribute = (name) => attributes.has(name);
+    return form;
+  });
+}

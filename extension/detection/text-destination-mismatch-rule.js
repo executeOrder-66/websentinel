@@ -18,10 +18,13 @@
 // Not implemented here, on purpose: any notion of a "registrable domain"
 // or eTLD+1. destination-classifier.js already explains why the project
 // does not invent one the browser's own origin model doesn't provide. The
-// consequence is spelled out at hasCommonHostSuffix() below.
+// consequence is spelled out in host-relations.js, shared with the
+// password-form rule: text naming "google.com" on a link to
+// "mail.google.com" is related, not a mismatch.
 
 import { createFinding } from "./create-finding.js";
 import { getSeverityWeight } from "../risk/risk-engine.js";
+import { normalizeHost, hostsAreRelated } from "./host-relations.js";
 
 const FINDING_TYPE = "text-destination-mismatch";
 
@@ -61,32 +64,6 @@ function claimedHostFromText(text) {
   return host;
 }
 
-function normalizeHost(hostname) {
-  const lower = (hostname ?? "").toLowerCase();
-
-  // "www.example.com" in the text and "example.com" in the href are the
-  // same destination for a reader's purposes, so neither is a mismatch.
-  return lower.startsWith("www.") ? lower.slice(4) : lower;
-}
-
-// True when one host is the other's subdomain, at a label boundary --
-// "mail.google.com" against "google.com". Treated as a match rather than a
-// mismatch, because flagging every link whose text names the bare domain
-// while the href points at a subdomain of it would be constant noise.
-//
-// The label boundary is what makes this safe to do without a public suffix
-// list: "paypal.com" against "paypal.com.evil.example" is NOT a suffix
-// relationship (that host ends with ".evil.example", not ".paypal.com"), so
-// the classic lookalike construction still gets flagged.
-//
-// What this cannot do, stated rather than glossed: it cannot tell a
-// legitimate subdomain from an attacker-controlled one on a host that
-// permits arbitrary subdomains. Distinguishing those needs the public
-// suffix list, which this project deliberately does not carry.
-function hasCommonHostSuffix(claimed, actual) {
-  return claimed.endsWith(`.${actual}`) || actual.endsWith(`.${claimed}`);
-}
-
 export function detectTextDestinationMismatch(link) {
   const protocol = link?.url?.protocol;
 
@@ -110,7 +87,7 @@ export function detectTextDestinationMismatch(link) {
     return null;
   }
 
-  if (claimedHost === actualHost || hasCommonHostSuffix(claimedHost, actualHost)) {
+  if (hostsAreRelated(claimedHost, actualHost)) {
     return null;
   }
 
