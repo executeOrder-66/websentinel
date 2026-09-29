@@ -32,6 +32,12 @@
 // markup, not user data, and never leaves the extension (CLAUDE.md hard
 // boundaries #1-#3).
 
+// `target` is the raw attribute value (null if absent). `rel` is the
+// attribute split into lowercase tokens ([] if absent) -- rel keywords are
+// matched case-insensitively and are whitespace-separated, so this is
+// normalisation, not judgement. Whether a combination of the two means the
+// opened page can reach back to this one is detection's call.
+
 // Depends on url-utils.js (parseUrl, toUrl), destination-classifier.js
 // (classifyDestination), and url-heuristics.js (analyzeUrl). These are
 // classic scripts, not ES modules -- Chrome's content_scripts manifest key
@@ -54,7 +60,12 @@ function scanLinks() {
       destination: classifyDestination(currentUrl, destinationUrl),
       signals: analyzeUrl(destinationUrl),
       hasDownloadAttribute: link.hasAttribute("download"),
-      downloadFilename: downloadValue ? downloadValue : null
+      downloadFilename: downloadValue ? downloadValue : null,
+      target: link.getAttribute("target"),
+      rel: (link.getAttribute("rel") ?? "")
+        .toLowerCase()
+        .split(/\s+/)
+        .filter(Boolean)
     };
   });
 }

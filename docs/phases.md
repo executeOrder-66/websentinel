@@ -453,6 +453,38 @@ matched it exactly:
   `download="setup.exe"`, which confirms the scanner-to-rule path respects
   MDN's same-origin restriction.
 
+### Fourth detection rule — new-tab opener access (narrowed)
+
+`models.md` listed "new-tab navigation" as an MVP type. As scoped, it would
+report "this link opens a new tab", which describes a large share of all
+outbound links and tells the user nothing worth acting on. The historical
+risk — the opened page using `window.opener` to redirect the original tab,
+"reverse tabnabbing" — has since been closed by default. MDN, checked
+2026-09-29: `target="_blank"` "implicitly provides the same rel behavior as
+setting `rel="noopener"`"; `opener` is "effectively, the opposite of
+noopener"; `noreferrer` "has the same effect as noopener".
+
+So `detection/new-tab-opener-rule.js` reports only the case that survives:
+a cross-origin `target="_blank"` link that explicitly opts back in with
+`rel="opener"`. Severity is low. There are legitimate reasons for it, such as
+sign-in and payment hand-offs, and the finding is there to make the choice
+visible, not to imply intent. `link-scanner.js` now records `target` (raw)
+and `rel` (lowercase tokens).
+
+Deliberately not covered, since it would rest on unverified behavior:
+
+- `rel` containing both `opener` and `noopener`/`noreferrer`. MDN doesn't
+  say which wins, so the rule doesn't fire.
+- Named targets (`target="checkout"`) and non-lowercase `_blank`. Whether
+  the implicit-noopener default applies to them wasn't verified, so only
+  the exact keyword MDN documents is matched.
+- `<form target="_blank">`. No form rules exist yet.
+
+This narrowing departs from the type as listed, so it's flagged here for
+review. If a plain "opens a new tab" finding is wanted after all, it can be
+added as a separate low type. The deciding question is whether the noise is
+acceptable.
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking

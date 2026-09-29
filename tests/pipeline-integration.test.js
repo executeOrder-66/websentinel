@@ -25,6 +25,7 @@ import assert from "node:assert/strict";
 import { detectSuspiciousUrlStructure } from "../extension/detection/url-structure-rule.js";
 import { detectTextDestinationMismatch } from "../extension/detection/text-destination-mismatch-rule.js";
 import { detectDownloadIndicator } from "../extension/detection/download-indicator-rule.js";
+import { detectNewTabOpenerAccess } from "../extension/detection/new-tab-opener-rule.js";
 import { aggregateFindings } from "../extension/detection/aggregate-findings.js";
 import { calculateRisk } from "../extension/risk/risk-engine.js";
 
@@ -36,7 +37,8 @@ import { calculateRisk } from "../extension/risk/risk-engine.js";
 const LINK_RULES = [
   detectSuspiciousUrlStructure,
   detectTextDestinationMismatch,
-  detectDownloadIndicator
+  detectDownloadIndicator,
+  detectNewTabOpenerAccess
 ];
 
 function collectFindings(observations) {

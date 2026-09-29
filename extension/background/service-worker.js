@@ -24,6 +24,7 @@
 import { detectSuspiciousUrlStructure } from "../detection/url-structure-rule.js";
 import { detectTextDestinationMismatch } from "../detection/text-destination-mismatch-rule.js";
 import { detectDownloadIndicator } from "../detection/download-indicator-rule.js";
+import { detectNewTabOpenerAccess } from "../detection/new-tab-opener-rule.js";
 import { aggregateFindings } from "../detection/aggregate-findings.js";
 import { calculateRisk } from "../risk/risk-engine.js";
 
@@ -37,7 +38,8 @@ import { calculateRisk } from "../risk/risk-engine.js";
 const LINK_RULES = [
   detectSuspiciousUrlStructure,
   detectTextDestinationMismatch,
-  detectDownloadIndicator
+  detectDownloadIndicator,
+  detectNewTabOpenerAccess
 ];
 
 // Runs every link rule over every link observation and collects the

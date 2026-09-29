@@ -82,7 +82,9 @@ depend on it:
   },
   signals: [{ type, reason }],        // url-heuristics.js; [] means none fired
   hasDownloadAttribute: false,        // <a download> present at all
-  downloadFilename: null              // its value if non-empty, else null
+  downloadFilename: null,             // its value if non-empty, else null
+  target: "_blank",                   // raw attribute, or null
+  rel: ["noopener"]                   // lowercase tokens, [] if absent
 }
 ```
 
@@ -168,7 +170,7 @@ Current status:
 | `suspicious-url-structure` | `detection/url-structure-rule.js` | implemented (Phase 6) |
 | `text-destination-mismatch` | `detection/text-destination-mismatch-rule.js` | implemented |
 | `download-indicator-link` | `detection/download-indicator-rule.js` | implemented |
-| new-tab navigation | — | not built; needs a `target` observation |
+| `new-tab-opener-access` | `detection/new-tab-opener-rule.js` | implemented, **narrowed** from "new-tab navigation" — see below |
 | external destination | — | **not planned as its own rule** |
 
 `external-destination` is deliberately not on the roadmap as a standalone
@@ -176,7 +178,14 @@ rule. `url-structure-rule.js`'s own header sets out the reasoning: treating
 cross-origin alone as suspicious is the noisy heuristic the project chose not
 to build, and `destination-classifier.js` already records cross-origin as a
 neutral fact. If it earns a place later it belongs as a modifier that raises
-an existing finding's severity, not as a finding of its own. Overlay/clickjacking types (`possible-click-interception`)
+an existing finding's severity, not as a finding of its own.
+
+"New-tab navigation" was narrowed the same way. A link opening a new tab is
+protected by default — per MDN, `target="_blank"` implies `rel="noopener"` —
+so "opens a new tab" on its own describes most outbound links and isn't
+evidence. The rule reports only a page explicitly opting back in with
+`rel="opener"` on a cross-origin `target="_blank"` link, which gives the opened
+page a `window.opener` reference to the original tab. Overlay/clickjacking types (`possible-click-interception`)
 are out of scope for this pass — deferred per decision 0002.
 
 ---

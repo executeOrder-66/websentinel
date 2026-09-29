@@ -25,7 +25,8 @@ const findingsList = document.getElementById("findings-list");
 const FINDING_TYPE_LABELS = {
   "suspicious-url-structure": "Potentially suspicious URL structure",
   "text-destination-mismatch": "Link text does not match its destination",
-  "download-indicator-link": "Link appears download-related"
+  "download-indicator-link": "Link appears download-related",
+  "new-tab-opener-access": "New tab can reach back to this page"
 };
 
 function describeFindingType(type) {
