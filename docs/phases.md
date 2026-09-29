@@ -611,8 +611,8 @@ now shared as `detection/host-relations.js` so the two rules can't disagree.
 - Sibling subdomains (`shop.example.com` → `login.example.com`) are
   reported, because telling them from unrelated hosts needs the public
   suffix list. Expect some findings on legitimate multi-host sites.
-- A submit button's `formaction` can send the form elsewhere. It isn't
-  observed yet.
+- A submit button's `formaction` can send the form elsewhere. (Closed
+  later — see "Submit-button overrides" below.)
 - Password fields outside any `<form>` aren't observed.
 
 The fixture page gained five forms (three that should fire, two controls),
@@ -668,6 +668,45 @@ exactly:
 Also scanned `brave://settings`. The popup showed "Not scanned" and the new
 unreachable-page message, which is consistent with the match-patterns doc
 the message relies on.
+
+### Submit-button overrides (`formaction` / `formmethod`)
+
+This closes the gap left by the form rules. MDN (`<button>`, checked
+2026-09-29): `formaction` "Overrides the action attribute of the button's
+form owner", and `formmethod` overrides its method, with `dialog` meaning it
+"does not transmit the form data at all". So a form whose own action
+pointed home, with a submit button sending it elsewhere, got past both form
+rules.
+
+`form-scanner.js` now records `submitters`: each submit control carrying
+`formaction` or `formmethod`, with its effective action, method, and
+destination. Two findings from MDN shaped how it finds them:
+
+- `HTMLFormElement.elements` omits `<input type="image">` "for historical
+  reasons", even though image inputs submit like buttons, so `elements`
+  couldn't be used.
+- A button outside the `<form>` can belong to it through `form="…"`.
+
+So submit controls are queried across the document and matched to their
+form through `.form`. A `<button>` counts unless its type is `reset` or
+`button`; MDN says an empty or invalid type means submit.
+
+`detection/form-submissions.js` lists every place a form can go: its own
+action, then each override. It drops any submission whose method is
+`dialog`. That decision is made per submission, because a button's
+`formmethod` can turn a dialog form into one that posts. The form's own
+action stays in the list even when every button overrides it, since
+pressing Enter or calling `form.submit()` can still use it. Both form rules
+now iterate that list, and reasons that come from a button say so ("A submit
+button on the form sends it to…").
+
+The fixture page gained the three evasion routes (a button inside the form,
+an image input, a detached `form="…"` button) and two controls (a
+`formmethod="dialog"` button, a `type="button"` button). It also gained one
+line of script cancelling all form submissions, so accidentally pressing a
+fixture button sends nothing. Making the shared submission list ignore
+buttons again fails 6 tests. Suite 132 → 149. **Browser smoke test
+pending.**
 
 ## Explicitly out of scope for this build pass
 

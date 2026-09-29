@@ -12,6 +12,7 @@ import {
   evaluate,
   parseElements,
   parseForms,
+  fakeDocument,
   FakeHTMLFormElement
 } from "./helpers/content-script-sandbox.js";
 
@@ -97,15 +98,11 @@ test("scanPage identifies the page by host and protocol only", () => {
 });
 
 function scanFormsIn(html, pageUrl = PAGE_URL) {
-  const forms = parseForms(html, { baseURI: pageUrl, documentURL: pageUrl });
+  const { forms, controls } = parseForms(html, { baseURI: pageUrl, documentURL: pageUrl });
   const sandbox = loadScannerScripts({
     HTMLFormElement: FakeHTMLFormElement,
     location: new URL(pageUrl),
-    document: {
-      baseURI: pageUrl,
-      URL: pageUrl,
-      querySelectorAll: (selector) => (selector === "form" ? forms : [])
-    }
+    document: fakeDocument({ url: pageUrl, forms, controls })
   });
 
   return evaluate(sandbox, "scanForms()");
@@ -178,6 +175,83 @@ test("scanning a form never reads what is typed into it", () => {
     "destination",
     "hasPasswordField",
     "method",
+    "submitters",
     "target"
   ]);
+});
+
+// MDN (<button>): formaction "Overrides the action attribute of the button's
+// form owner". Without this, a form with a harmless action could hide its
+// real destination on a button.
+test("a submit button's formaction is recorded with its effective destination", () => {
+  const [form] = scanFormsIn(
+    '<form action="/login" method="post"><input type="password" name="p">' +
+      '<button formaction="https://collector.example/post">Sign in</button></form>'
+  );
+
+  assert.equal(form.destination.category, "same-origin");
+  assert.deepEqual(form.submitters, [
+    {
+      action: "https://collector.example/post",
+      method: "post",
+      destination: { category: "cross-origin", isHttp: true, sameOrigin: false }
+    }
+  ]);
+});
+
+test("a formmethod override keeps the form's action and records the new method", () => {
+  const [form] = scanFormsIn(
+    '<form action="https://site.example/x" method="dialog"><button formmethod="post">Send</button></form>'
+  );
+
+  assert.deepEqual(
+    form.submitters.map(({ action, method }) => ({ action, method })),
+    [{ action: "https://site.example/x", method: "post" }]
+  );
+});
+
+test("buttons without overrides, and non-submit buttons, are not recorded", () => {
+  const [form] = scanFormsIn(
+    '<form action="/x"><button>Plain submit</button>' +
+      '<button type="button" formaction="https://collector.example/">Script button</button>' +
+      '<button type="reset" formaction="https://collector.example/">Reset</button></form>'
+  );
+
+  assert.deepEqual(form.submitters, []);
+});
+
+test("a button with an invalid type is a submit button, as MDN specifies", () => {
+  const [form] = scanFormsIn('<form action="/x"><button type="bogus" formaction="https://collector.example/">Go</button></form>');
+
+  assert.equal(form.submitters.length, 1);
+});
+
+// MDN (HTMLFormElement.elements): image inputs "are omitted for historical
+// reasons" -- so they are found through the document, not `elements`.
+test("an image submit input is found even though elements omits it", () => {
+  const [form] = scanFormsIn(
+    '<form action="/x"><input type="image" src="go.png" alt="Go" formaction="https://images.example/in"></form>'
+  );
+
+  assert.equal(form.controlCount, 0);
+  assert.equal(form.submitters[0].action, "https://images.example/in");
+});
+
+test("a button outside the form but linked with form= is attributed to it", () => {
+  const [linked, other] = scanFormsIn(
+    '<form id="login" action="/x"><input type="password" name="p"></form>' +
+      '<form id="other" action="/y"></form>' +
+      '<button form="login" formaction="https://detached.example/in">Sign in</button>'
+  );
+
+  assert.equal(linked.submitters[0].action, "https://detached.example/in");
+  assert.deepEqual(other.submitters, []);
+});
+
+test("duplicate overrides are recorded once", () => {
+  const [form] = scanFormsIn(
+    '<form action="/x"><button formaction="https://c.example/">A</button><button formaction="https://c.example/">B</button></form>'
+  );
+
+  assert.equal(form.submitters.length, 1);
 });

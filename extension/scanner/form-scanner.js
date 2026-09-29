@@ -46,8 +46,60 @@ function readFormProperty(form, name) {
 // because it also includes controls associated from outside the form via
 // their form="..." attribute.
 //
-// Not observed, recorded as a known gap: a submit button's `formaction`,
-// which MDN notes overrides the form's own action for that submission.
+// `submitters` lists the form's submit controls that override where or how
+// it submits. MDN (<button>, checked 2026-09-29): `formaction` "Overrides
+// the action attribute of the button's form owner", and `formmethod`
+// overrides its method -- "dialog" meaning it "does not transmit the form
+// data at all". A form with a harmless action and a submit button whose
+// formaction points elsewhere is an easy way around any rule that only
+// reads the form's own action, so each overriding submitter is recorded
+// with its effective destination and method.
+//
+// Submit controls are found across the whole document and matched to this
+// form through their `form` owner, rather than taken from the form's
+// `elements`. Two reasons, both from MDN: `elements` omits
+// <input type="image"> "for historical reasons", though it submits like a
+// button; and a button outside the <form> can still belong to it through
+// its form="..." attribute, which `.form` resolves. A <button> counts as a
+// submit button unless its type is "reset" or "button" -- MDN: submit "is
+// the default ... if the attribute is an empty or invalid value", which the
+// browser's normalised `type` already reflects.
+const SUBMIT_CONTROL_SELECTOR = 'button, input[type="submit" i], input[type="image" i]';
+
+function describeOverridingSubmitters(form, formAction, formMethod, submitControls, currentUrl) {
+  const seen = new Set();
+  const submitters = [];
+
+  for (const control of submitControls) {
+    if (control.form !== form) {
+      continue;
+    }
+
+    const overridesAction = control.hasAttribute("formaction");
+    const overridesMethod = control.hasAttribute("formmethod");
+
+    if (!overridesAction && !overridesMethod) {
+      continue;
+    }
+
+    const url = toUrl(overridesAction ? control.formAction : formAction, document.baseURI);
+    const method = overridesMethod ? control.formMethod : formMethod;
+    const key = `${method} ${url ? url.href : ""}`;
+
+    if (seen.has(key)) {
+      continue;
+    }
+
+    seen.add(key);
+    submitters.push({
+      action: url ? url.href : null,
+      method,
+      destination: classifyDestination(currentUrl, url)
+    });
+  }
+
+  return submitters;
+}
 
 // Depends on url-utils.js (toUrl) and destination-classifier.js
 // (classifyDestination), loaded earlier by manifest.json's content_scripts
@@ -56,18 +108,24 @@ function readFormProperty(form, name) {
 function scanForms() {
   const forms = Array.from(document.querySelectorAll("form"));
   const currentUrl = toUrl(document.baseURI);
+  const submitControls = Array.from(document.querySelectorAll(SUBMIT_CONTROL_SELECTOR)).filter(
+    (control) => control.type === "submit" || control.type === "image"
+  );
 
   return forms.map((form) => {
-    const destinationUrl = toUrl(readFormProperty(form, "action"), document.baseURI);
+    const formAction = readFormProperty(form, "action");
+    const formMethod = readFormProperty(form, "method");
+    const destinationUrl = toUrl(formAction, document.baseURI);
     const controls = Array.from(readFormProperty(form, "elements"));
 
     return {
       action: destinationUrl ? destinationUrl.href : null,
-      method: readFormProperty(form, "method"),
+      method: formMethod,
       target: readFormProperty(form, "target"),
       controlCount: controls.length,
       hasPasswordField: controls.some((control) => control.type === "password"),
-      destination: classifyDestination(currentUrl, destinationUrl)
+      destination: classifyDestination(currentUrl, destinationUrl),
+      submitters: describeOverridingSubmitters(form, formAction, formMethod, submitControls, currentUrl)
     };
   });
 }

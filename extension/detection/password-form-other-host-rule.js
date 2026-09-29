@@ -20,10 +20,16 @@
 //
 // Takes the form observation plus the page it came from (scanPage()'s
 // `page`), because the question is about the relationship between them.
+//
+// Every submission is checked, including submit buttons whose formaction
+// overrides the form's own (see form-submissions.js). Pointing a form's own
+// action at the page's host and hiding the real destination in a button's
+// formaction is exactly the kind of evasion this closes.
 
 import { createFinding } from "./create-finding.js";
 import { getSeverityWeight } from "../risk/risk-engine.js";
 import { hostsAreRelated } from "./host-relations.js";
+import { formSubmissions } from "./form-submissions.js";
 
 const FINDING_TYPE = "password-form-other-host";
 
@@ -36,26 +42,45 @@ function hostnameOf(value) {
 }
 
 export function detectPasswordFormOtherHost(form, context) {
-  if (!form?.hasPasswordField || form.method === "dialog") {
+  if (!form?.hasPasswordField) {
     return null;
   }
 
-  // Only http(s) destinations on another origin can be "another host".
-  if (form.destination?.category !== "cross-origin") {
-    return null;
-  }
-
-  const actionHost = hostnameOf(form.action);
   const page = context?.page;
   const pageHost = page ? hostnameOf(`${page.protocol}//${page.host}`) : null;
 
-  if (!actionHost || !pageHost || hostsAreRelated(actionHost, pageHost)) {
+  if (!pageHost) {
+    return null;
+  }
+
+  const reasons = [];
+
+  for (const submission of formSubmissions(form)) {
+    // Only http(s) destinations on another origin can be "another host".
+    if (submission.destination?.category !== "cross-origin") {
+      continue;
+    }
+
+    const actionHost = hostnameOf(submission.action);
+
+    if (!actionHost || hostsAreRelated(actionHost, pageHost)) {
+      continue;
+    }
+
+    const reason = submission.viaSubmitButton
+      ? `The form contains a password field, and one of its submit buttons sends it to "${actionHost}", not to this page's host "${pageHost}".`
+      : `The form contains a password field and submits to "${actionHost}", not to this page's host "${pageHost}".`;
+
+    if (!reasons.includes(reason)) {
+      reasons.push(reason);
+    }
+  }
+
+  if (reasons.length === 0) {
     return null;
   }
 
   const severity = "medium";
 
-  return createFinding(FINDING_TYPE, severity, getSeverityWeight(severity), [
-    `The form contains a password field and submits to "${actionHost}", not to this page's host "${pageHost}".`
-  ]);
+  return createFinding(FINDING_TYPE, severity, getSeverityWeight(severity), reasons);
 }

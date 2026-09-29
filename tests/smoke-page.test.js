@@ -21,6 +21,7 @@ import {
   evaluate,
   parseElements,
   parseForms,
+  fakeDocument,
   FakeHTMLFormElement
 } from "./helpers/content-script-sandbox.js";
 import { collectFindings, LINK_RULES, FORM_RULES } from "../extension/detection/collect-findings.js";
@@ -29,18 +30,13 @@ import { calculateRisk } from "../extension/risk/risk-engine.js";
 const PAGE_URL = "http://localhost:8000/smoke-page.html";
 const html = readFileSync(new URL("./fixtures/smoke-page.html", import.meta.url), "utf8");
 const anchors = parseElements(html, "a");
-const formElements = parseForms(html, { baseURI: PAGE_URL, documentURL: PAGE_URL });
+const { forms: formElements, controls } = parseForms(html, { baseURI: PAGE_URL, documentURL: PAGE_URL });
 const page = { host: "localhost:8000", protocol: "http:" };
 
 const sandbox = loadScannerScripts({
   HTMLFormElement: FakeHTMLFormElement,
   location: page,
-  document: {
-    baseURI: PAGE_URL,
-    URL: PAGE_URL,
-    querySelectorAll: (selector) =>
-      selector === "a" ? anchors : selector === "form" ? formElements : []
-  }
+  document: fakeDocument({ url: PAGE_URL, anchors, forms: formElements, controls })
 });
 
 const links = evaluate(sandbox, "scanLinks()");
@@ -50,7 +46,7 @@ const risk = calculateRisk(findings);
 
 test("the scanner sees every link and form on the fixture page", () => {
   assert.equal(links.length, 31);
-  assert.equal(forms.length, 6);
+  assert.equal(forms.length, 11);
 });
 
 test("findings match what the popup showed, type by type", () => {
@@ -66,8 +62,8 @@ test("findings match what the popup showed, type by type", () => {
       { type: "text-destination-mismatch", severity: "medium", count: 3, reasonCount: 3 },
       { type: "download-indicator-link", severity: "high", count: 5, reasonCount: 7 },
       { type: "new-tab-opener-access", severity: "low", count: 1, reasonCount: 1 },
-      { type: "unencrypted-form-submission", severity: "high", count: 2, reasonCount: 3 },
-      { type: "password-form-other-host", severity: "medium", count: 2, reasonCount: 2 }
+      { type: "unencrypted-form-submission", severity: "high", count: 3, reasonCount: 4 },
+      { type: "password-form-other-host", severity: "medium", count: 5, reasonCount: 5 }
     ]
   );
 });
@@ -128,11 +124,32 @@ test("no control form trips any form rule", () => {
     .map((element, index) => ({ element, form: forms[index] }))
     .filter(({ element }) => element.hasAttribute("data-control"));
 
-  assert.equal(controls.length, 3);
+  assert.equal(controls.length, 5);
 
   for (const { form } of controls) {
     for (const rule of FORM_RULES) {
       assert.equal(rule(form, { page }), null, `${rule.name} fired on control form ${form.action}`);
     }
+  }
+});
+
+// The three formaction routes around the form rules: a button inside the
+// form, an image input (absent from `elements`), and a button outside the
+// form linked by form="...".
+test("submit buttons that redirect a form are caught by both form rules", () => {
+  const byType = Object.fromEntries(findings.map((finding) => [finding.type, finding]));
+  const otherHost = byType["password-form-other-host"].reasons;
+
+  assert.equal(
+    byType["unencrypted-form-submission"].reasons.at(-1),
+    "A submit button on the form sends it to collector.example over http:, which is not encrypted."
+  );
+  for (const host of ["collector.example", "images.example", "detached.example"]) {
+    assert.ok(
+      otherHost.includes(
+        `The form contains a password field, and one of its submit buttons sends it to "${host}", not to this page's host "localhost".`
+      ),
+      `missing the submit-button reason for ${host}`
+    );
   }
 });

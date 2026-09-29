@@ -108,9 +108,20 @@ The whole scan result (`scanner/scanner.js`'s `scanPage()`) wraps these:
   target: "",                                // raw attribute, "" if absent
   controlCount: 2,
   hasPasswordField: true,                    // a control's type is "password" -- never its value
-  destination: { category, isHttp, sameOrigin }
+  destination: { category, isHttp, sameOrigin },
+  submitters: [                              // submit controls overriding action or method
+    { action: "https://collector.example/post", method: "post", destination: { ... } }
+  ]
 }
 ```
+
+`submitters` holds only submit controls that carry `formaction` or
+`formmethod`, each with its *effective* action, method, and destination.
+They're found across the document and matched through `.form`, not taken
+from `elements`: MDN says `elements` omits `<input type="image">`, and a
+button outside the `<form>` can belong to it through `form="…"`. Both form
+rules check every submission (`detection/form-submissions.js`), skipping
+any whose method is `dialog`.
 
 `action`, `method`, `target` and the control list are read through
 `HTMLFormElement.prototype`'s getters, because a control named `action` (common

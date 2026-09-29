@@ -15,11 +15,13 @@
 // Forms with method="dialog" are skipped: per MDN's <form> reference the
 // action "is ignored when method="dialog" is set" -- nothing is submitted.
 //
-// Not covered: a submit button's `formaction`, which can send the same form
-// somewhere else. The scanner doesn't observe it yet.
+// Every submission is checked, including submit buttons whose formaction
+// or formmethod overrides the form's own (see form-submissions.js). A
+// harmless https action with an http formaction on its button is reported.
 
 import { createFinding } from "./create-finding.js";
 import { getSeverityWeight } from "../risk/risk-engine.js";
+import { formSubmissions } from "./form-submissions.js";
 
 const FINDING_TYPE = "unencrypted-form-submission";
 
@@ -43,17 +45,31 @@ function parseAction(action) {
 }
 
 export function detectUnencryptedFormSubmission(form) {
-  if (!form || form.method === "dialog") {
+  if (!form) {
     return null;
   }
 
-  const action = parseAction(form.action);
+  const reasons = [];
 
-  if (action?.protocol !== "http:" || isLoopbackHost(action.hostname)) {
-    return null;
+  for (const submission of formSubmissions(form)) {
+    const action = parseAction(submission.action);
+
+    if (action?.protocol !== "http:" || isLoopbackHost(action.hostname)) {
+      continue;
+    }
+
+    const reason = submission.viaSubmitButton
+      ? `A submit button on the form sends it to ${action.host} over http:, which is not encrypted.`
+      : `The form submits to ${action.host} over http:, which is not encrypted.`;
+
+    if (!reasons.includes(reason)) {
+      reasons.push(reason);
+    }
   }
 
-  const reasons = [`The form submits to ${action.host} over http:, which is not encrypted.`];
+  if (reasons.length === 0) {
+    return null;
+  }
 
   // A password sent in the clear is the case that makes this more than a
   // hygiene issue. Medium otherwise: unencrypted search or newsletter forms

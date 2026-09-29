@@ -124,49 +124,139 @@ Object.defineProperties(FakeHTMLFormElement.prototype, {
   }
 });
 
-const CONTROL_TYPE_DEFAULTS = { input: "text", button: "submit", select: "select-one", textarea: "textarea" };
+function parseAttributes(raw) {
+  const attributes = new Map();
 
-// Fake <form> elements from `html`. Each named control is also set as an
-// own property on its form, reproducing the shadowing MDN describes
-// (form.action returning an <input name="action">). Every control's
-// `value` throws: nothing in the scanner may read what a user typed
-// (CLAUDE.md hard boundary #1), and a test that trips this fails loudly.
+  for (const [, name, value] of raw.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) {
+    attributes.set(name.toLowerCase(), decodeEntities(value ?? ""));
+  }
+
+  return attributes;
+}
+
+// The browser's normalised `type` for each control tag. For <button>, MDN:
+// submit "is the default ... if the attribute is an empty or invalid value".
+function controlType(tag, rawType) {
+  const type = (rawType ?? "").toLowerCase();
+
+  switch (tag) {
+    case "button":
+      return ["submit", "reset", "button"].includes(type) ? type : "submit";
+    case "input":
+      return type || "text";
+    case "select":
+      return "select-one";
+    default:
+      return "textarea";
+  }
+}
+
+// Fake <form> elements and their controls from `html`.
+//
+// Forms: named controls are set as own properties on their form,
+// reproducing the shadowing MDN describes (form.action returning an
+// <input name="action">). `elements` omits <input type="image">, as MDN
+// says the real collection does.
+//
+// Controls: every <input>/<button>/<select>/<textarea> in the document,
+// each with its `form` owner -- the form named by its form="..." attribute
+// if it has one, otherwise the form it sits inside. formAction/formMethod
+// model the reflected attributes (formAction resolves against the base URL,
+// falling back to the document URL when empty). Every control's `value`
+// throws: nothing in the scanner may read what a user typed (CLAUDE.md
+// hard boundary #1), and a test that trips this fails loudly.
+//
+// These getters are assumptions about the browser. The browser smoke tests
+// are what check them.
 export function parseForms(html, { baseURI, documentURL }) {
-  return [...html.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)].map(([, rawAttributes, inner]) => {
+  const forms = [];
+  const spans = [];
+
+  for (const match of html.matchAll(/<form\b([^>]*)>[\s\S]*?<\/form>/gi)) {
     const form = Object.create(FakeHTMLFormElement.prototype);
-    const attributes = new Map();
-
-    for (const [, name, value] of rawAttributes.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) {
-      attributes.set(name.toLowerCase(), decodeEntities(value ?? ""));
-    }
-
-    const controls = [...inner.matchAll(/<(input|button|select|textarea)\b([^>]*)>/gi)].map(
-      ([, tag, controlAttributes]) => {
-        const type = controlAttributes.match(/\btype="([^"]*)"/i)?.[1].toLowerCase();
-        return {
-          name: controlAttributes.match(/\bname="([^"]*)"/i)?.[1] ?? "",
-          type: type || CONTROL_TYPE_DEFAULTS[tag.toLowerCase()],
-          get value() {
-            throw new Error("form-scanner read a form control's value");
-          }
-        };
-      }
-    );
 
     Object.assign(form, {
-      __attributes: attributes,
-      __controls: controls,
+      __attributes: parseAttributes(match[1]),
+      __controls: [],
       __baseURI: baseURI,
       __documentURL: documentURL
     });
 
-    for (const control of controls) {
+    const attributes = form.__attributes;
+    form.hasAttribute = (name) => attributes.has(name);
+
+    forms.push(form);
+    spans.push([match.index, match.index + match[0].length]);
+  }
+
+  const controls = [...html.matchAll(/<(input|button|select|textarea)\b([^>]*)>/gi)].map((match) => {
+    const tag = match[1].toLowerCase();
+    const attributes = parseAttributes(match[2]);
+    const ownerIndex = spans.findIndex(([start, end]) => match.index > start && match.index < end);
+    const owner = attributes.has("form")
+      ? forms.find((form) => form.__attributes.get("id") === attributes.get("form")) ?? null
+      : forms[ownerIndex] ?? null;
+
+    return {
+      tag,
+      name: attributes.get("name") ?? "",
+      type: controlType(tag, attributes.get("type")),
+      form: owner,
+      hasAttribute: (name) => attributes.has(name),
+      get formAction() {
+        const value = attributes.get("formaction");
+        return value ? new URL(value, baseURI).href : documentURL;
+      },
+      get formMethod() {
+        const value = (attributes.get("formmethod") ?? "").toLowerCase();
+        return ["get", "post", "dialog"].includes(value) ? value : "get";
+      },
+      get value() {
+        throw new Error("form-scanner read a form control's value");
+      }
+    };
+  });
+
+  for (const form of forms) {
+    form.__controls = controls.filter(
+      (control) => control.form === form && !(control.tag === "input" && control.type === "image")
+    );
+
+    for (const control of form.__controls) {
       if (control.name) {
         Object.defineProperty(form, control.name, { value: control, configurable: true });
       }
     }
+  }
 
-    form.hasAttribute = (name) => attributes.has(name);
-    return form;
-  });
+  return { forms, controls };
+}
+
+// A fake `document` answering exactly the selectors the scanners use. An
+// unknown selector throws instead of returning [], so a scanner change that
+// queries something new fails here rather than silently seeing nothing.
+export function fakeDocument({ url, anchors = [], forms = [], controls = [] }) {
+  const submitControls = controls.filter(
+    (control) =>
+      control.tag === "button" ||
+      (control.tag === "input" && (control.type === "submit" || control.type === "image"))
+  );
+
+  const bySelector = {
+    a: anchors,
+    form: forms,
+    button: controls.filter((control) => control.tag === "button"),
+    'button, input[type="submit" i], input[type="image" i]': submitControls
+  };
+
+  return {
+    baseURI: url,
+    URL: url,
+    querySelectorAll(selector) {
+      if (!(selector in bySelector)) {
+        throw new Error(`fake document doesn't support selector ${JSON.stringify(selector)}`);
+      }
+      return bySelector[selector];
+    }
+  };
 }

@@ -68,3 +68,37 @@ test("non-http destinations, dialog forms, and missing page context are skipped"
   );
   assert.equal(detectPasswordFormOtherHost(undefined, PAGE), null);
 });
+
+function submitter(action, method = "post", category = "cross-origin") {
+  return { action, method, destination: { category, isHttp: true, sameOrigin: category === "same-origin" } };
+}
+
+// The evasion formaction makes possible: the form's own action points home,
+// the button sends it elsewhere.
+test("a formaction to another host is reported even when the form's action is same-origin", () => {
+  const result = detectPasswordFormOtherHost(
+    {
+      ...form({ action: "https://www.site.example/login", category: "same-origin" }),
+      submitters: [submitter("https://collector.example/post")]
+    },
+    PAGE
+  );
+
+  assert.equal(result.severity, "medium");
+  assert.deepEqual(result.reasons, [
+    `The form contains a password field, and one of its submit buttons sends it to "collector.example", not to this page's host "www.site.example".`
+  ]);
+});
+
+test("button overrides to related hosts, or with formmethod=dialog, are not reported", () => {
+  const sameSite = { ...form({ action: "https://www.site.example/login", category: "same-origin" }) };
+
+  assert.equal(
+    detectPasswordFormOtherHost({ ...sameSite, submitters: [submitter("https://login.site.example/")] }, PAGE),
+    null
+  );
+  assert.equal(
+    detectPasswordFormOtherHost({ ...sameSite, submitters: [submitter("https://collector.example/", "dialog")] }, PAGE),
+    null
+  );
+});
