@@ -45,6 +45,7 @@ WebSentinel/                  (repo root)
 │   ├── models/
 │   └── storage/
 ├── tests/
+├── curriculum/                (course lesson docs, local only — gitignored except README)
 └── docs/
     └── decisions/
 ```

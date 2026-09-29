@@ -22,3 +22,9 @@ npm-debug.log*
 *.key
 secrets.json
 credentials.json
+
+# Course curriculum: lesson docs copied in locally for reference. Kept out of
+# git because this repo may be published as a portfolio project, and the
+# lessons may not be ours to publish. Only the folder's README is tracked.
+curriculum/*
+!curriculum/README.md

@@ -27,13 +27,17 @@ Apply these every session, not just when writing security-relevant code:
 - **Flag model mismatches.** If a task is simple enough that a lighter model
   would do fine, or hard enough that the current model is straining, say so
   rather than silently proceeding either way.
-- **Curriculum authority does not transfer here.** The original instruction was
-  to treat the WebSentinel Course Curriculum (~80 lesson docs in the claude.ai
-  Project's knowledge base) as authoritative for learner-facing course content.
-  Those docs are not available in this repo or to Claude Code. Do not
-  reconstruct or guess at curriculum content from memory — if a task needs it,
-  say the docs aren't available here rather than improvising course material,
-  and point the user back to the claude.ai Project for that work.
+- **The curriculum is authoritative for course content, and read locally.**
+  The WebSentinel Course Curriculum (~80 lesson docs, originally in the
+  claude.ai Project's knowledge base) can be copied into `curriculum/`. That
+  folder is gitignored apart from its README, which covers naming and why the
+  lessons aren't committed. Read the lesson a task or code comment cites
+  before relying on it. Never reconstruct lesson content from memory. If the
+  needed lesson isn't in `curriculum/`, say so rather than improvising course
+  material. The hard boundaries below always win over a lesson. If a lesson
+  disagrees with current official browser docs (MDN, developer.chrome.com),
+  flag the disagreement to the user instead of silently following either:
+  lessons can predate browser changes. Never commit lesson files.
 
 ## What this project is
 
@@ -95,9 +99,9 @@ so shapes stay consistent across phases. Keep the pipeline separation:
 ## Build phases
 
 This codebase is generated and reviewed in phases, each mapped to specific lesson
-numbers in the project's course curriculum (tracked in the claude.ai Project, not
-in this repo — Claude Code sessions here cannot read those lesson docs directly,
-see "Working style" below). Full narrative per phase — course corrections, what
+numbers in the project's course curriculum (lesson docs are read from the
+gitignored `curriculum/` folder when they've been copied there — see "Working
+style" above). Full narrative per phase — course corrections, what
 was deliberately left out and why, open flags for the human reviewer — lives in
 `docs/phases.md`; read it before touching a phase's output, since the reasoning
 behind a decision usually matters more than the decision itself. Current status:
