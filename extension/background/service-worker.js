@@ -12,8 +12,9 @@
 // why their test suites run under plain Node, no browser needed) -- so
 // they don't belong in content.js, whose job is specifically DOM access.
 // They can't live in popup.js either: CLAUDE.md's "the popup presents; it
-// does not scan, score, or detect" rule (and Lesson 10.5.2 Sec. 46, "Do
-// Not Let the UI Calculate the Score") rule that out directly. That
+// does not scan, score, or detect" rule (and Lesson 7.1.1 §4, "Detection
+// Rule vs. UI": the UI renders a finding "without recomputing anything
+// itself") rule that out directly. That
 // leaves the service worker, which was already the message-passing hub
 // between popup and content script.
 //

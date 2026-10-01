@@ -14,7 +14,9 @@
 //
 // Thresholds (LONG_HOSTNAME_THRESHOLD, DEEP_HOSTNAME_THRESHOLD) are
 // explicit heuristic design choices, not universal safe/unsafe boundaries
-// -- per Lesson 10.4.3 Sec. 10/13, they exist so a signal fires on
+// -- per Lesson 10.4.3 §2 ("heuristic design choices, tunable later, not
+// universal boundaries") and §8 ("Treating a threshold as a universal
+// law"), they exist so a signal fires on
 // genuinely unusual structure rather than on every hostname.
 
 const LONG_HOSTNAME_THRESHOLD = 50;
@@ -97,11 +99,12 @@ function detectSpecialScheme(url) {
 
 // Runs every detector above and returns only the signals that fired, in a
 // fixed order, so callers get a flat, explainable list rather than a
-// combined score. Per Lesson 10.4.3 Sec. 36: this deliberately stops at
+// combined score. Per Lesson 10.4.3 §5 ("Why `analyzeUrl()` Is Not a Risk
+// Engine"): this deliberately stops at
 // "here are the signals" -- it does not weight, sum, or otherwise turn
 // signal count into a risk score. Detectors run in the order defined here
 // (IP address, explicit port, long hostname, deep hostname, punycode,
-// special scheme), matching the lesson's own worked example.
+// special scheme), matching the order of the lesson's analyzeUrl() (§2).
 const DETECTORS = [
   detectIpAddress,
   detectExplicitPort,

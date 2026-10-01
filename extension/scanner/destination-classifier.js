@@ -21,8 +21,10 @@
 // despite sharing a hostname, and http://example.com vs. https://example.com
 // differ by scheme. Same-origin is also not the same claim as "same site":
 // https://example.com and https://sub.example.com are cross-origin here,
-// deliberately, per the lesson (Sec. 28) -- this project does not invent a
-// registrable-domain concept the browser's own origin model doesn't have.
+// deliberately, per Lesson 10.4.2 §2 ("Origin Is the Comparison Unit":
+// "Don't redefine 'same-origin' to mean 'same registrable domain'") -- this
+// project does not invent a registrable-domain concept the browser's own
+// origin model doesn't have.
 
 function classifyDestination(currentUrl, destinationUrl) {
   if (!destinationUrl) {

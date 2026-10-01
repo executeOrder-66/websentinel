@@ -12,6 +12,13 @@
 // links (docs/phases.md), so this is the normal case, not a pathological
 // one.
 //
+// Lesson 10.5.3 §6 ("Duplicate Findings Can Double-Count") names the same
+// problem from the other side -- the Risk Engine counts one condition once
+// per finding -- and says "Real deduplication, if it's ever needed, is a
+// later concern." This module is that later step, applied by type. Each
+// merged Finding still describes one pattern, as Lesson 7.2.1 §6 asks of
+// findings ("each describing one detected pattern").
+//
 // What this is NOT: a detection rule. It decides nothing about whether a
 // pattern matched -- the rules already did that. It only restates Findings
 // that already exist at page scope instead of element scope, which is why
@@ -23,12 +30,12 @@ import { createFinding } from "./create-finding.js";
 import { getSeverityWeight } from "../risk/risk-engine.js";
 
 // Severity rank is derived from risk-engine.js's own weight table rather
-// than from a second ordering constant declared here. Lesson 10.5.2 Sec. 18
-// warns specifically against scattered copies of the severity scale --
-// retuning weights should not silently leave a stale ordering behind. An
-// unrecognized severity weighs 0 and therefore ranks lowest, matching the
-// risk engine's own "malformed input must not produce an unpredictable
-// score" rule rather than throwing.
+// than from a second ordering constant declared here. Lesson 10.5.2 §4
+// centralizes the severity scale so it isn't "scattered across every
+// detection rule" -- retuning weights should not silently leave a stale
+// ordering behind. An unrecognized severity weighs 0 and therefore ranks
+// lowest, matching the risk engine's zero-for-unknown rule rather than
+// throwing.
 function isMoreSevere(candidate, current) {
   return getSeverityWeight(candidate) > getSeverityWeight(current);
 }

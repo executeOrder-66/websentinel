@@ -7,6 +7,13 @@ behind it. Split out in Phase 7's wrap-up to keep `CLAUDE.md` itself under
 Claude Code's recommended ~200-line size (see `CLAUDE.md`'s "Working style" section
 for why that matters).
 
+**Lesson citations in this file.** Entries written before 2026-10-01 cite
+lesson sections by number ("Lesson 10.5.2 Sec. 31"). Those numbers refer to
+earlier versions of the lessons, which have since been revised and
+renumbered. They are left as written because this file is a record of what was
+decided at the time. For where each point lives in the current lessons, see
+`docs/lesson-map.md` and the citations in the code.
+
 ## Phase 0 — Constraint envelope decisions
 
 Done. See `docs/decisions/0002-constraint-envelope.md`.
@@ -775,6 +782,66 @@ What this shows, stated as observations rather than fixes:
   evidence (hard boundary #4). Reputation lookups are out of scope
   (decision 0002), and sending URLs out would break local-first processing
   (hard boundary #2).
+
+### Curriculum reconciliation — 2026-10-01
+
+The course lessons were copied into the gitignored `curriculum/` folder. The
+first read against the code found that the course has been substantially
+revised since Phases 1–7 were built from it: renamed files, the risk engine
+moved into the content scripts, the first detection rule moved to Chapter
+10.6, and every cited lesson shortened and renumbered. Decision: **the repo
+keeps its own structure.** The lessons decide what to build and the
+principles; `docs/lesson-map.md` maps lessons to files and records each
+difference.
+
+All lesson citations in `extension/`, `tests/` and `docs/models.md` were
+re-checked against the current lesson text and rewritten as `Lesson X.Y.Z §N
+("Section title")`. Before this, 36 lines cited sections by their old
+numbers. Most pointed past the end of the current lessons, and the rest now
+land on different content. Where a point had moved to another lesson, the citation followed
+it: "absence of a finding is not proof of absence of risk" is now Lesson
+7.2.1 §6, and "the UI does not calculate the score" is Lesson 7.1.1 §4. Two
+quotations attributed to lessons no longer appear in them and were replaced
+with the current wording.
+
+What the read settled:
+
+- **The saturation-test reversal stands.** Lesson 10.5.2 §3's point about
+  saturation is that findings "must never be discarded"; aggregation keeps
+  every reason and the count. Lesson 10.5.3 §6 ("Duplicate Findings Can
+  Double-Count") names the problem aggregation solves, and defers "real
+  deduplication" as "a later concern."
+- **The new-tab narrowing has course support.** Lesson 10.4.2 §7 on
+  `target="_blank"`: "Record the string; don't flag it."
+- **`javascript:` severity is the repo's own call.** Lesson 10.4.3 §3 leaves
+  "distinguishing schemes further" to "a later, more specific rule", so
+  scoring placeholders like `javascript:void(0)` lower wouldn't contradict
+  the course.
+
+What the read found, still **open**:
+
+- **Privacy gap: stored URLs aren't sanitized.** Lesson 10.4.1 §3: "`url.href`
+  contains *all* of it — the credentials, the query, and the fragment." The
+  repo stores full hrefs in link observations (`url-utils.js`'s `parseUrl()`),
+  form `action`s, submit-button overrides, and iframe `src`. A token in a
+  query string (`/reset?token=…`) therefore reaches the scan result, which is
+  passed through messaging to the service worker and popup. Nothing is
+  persisted or sent off the machine, but the data is still collected, which is
+  hard boundary #1's territory. `url-utils.js`'s own comment claimed query strings
+  weren't collected. That comment now records the gap. The lesson's fix is
+  `describeUrl()` (§6): store the href from a copy with credentials, query
+  and fragment removed, and record their presence as booleans.
+- **The URL-structure rule fires on a single signal and grades by count.**
+  Lesson 10.5.1 §4: "A rule that fires on one signal alone is usually a rule
+  that will fire constantly on ordinary pages." Lesson 10.4.3 §5: "the number
+  of signals fired says nothing reliable about risk." The 2026-09-30
+  real-site scans show it: The Pirate Bay's findings were single-signal
+  cryptocurrency links. The rule's comment now flags this, and behavior is
+  unchanged pending a tuning decision.
+- **Rules built ahead of the course haven't been compared with the lessons
+  that now cover them:** forms (10.11.x), downloads (10.13.x), opener access
+  (10.14.x).
+- **Phase 7's review against Lessons 9.3.1–9.3.3 and 9.4.1** is still open.
 
 ## Explicitly out of scope for this build pass
 

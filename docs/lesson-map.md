@@ -1,0 +1,78 @@
+# Lesson-to-code map
+
+How this repo relates to the WebSentinel course lessons in `curriculum/`
+(gitignored; see `curriculum/README.md`).
+
+**Decision (2026-10-01): the repo keeps its own structure.** The lessons decide
+*what* to build and the principles it follows. They don't decide file names,
+file locations, or build order. The course is still being revised, with
+dated corrections to published lessons through 2026-10-01 in its correction
+log, and realigning the repo after every revision isn't worth the churn. This
+map is what keeps the two traceable instead.
+
+**Citations.** Code and docs cite a lesson as `Lesson X.Y.Z §N ("Section
+title")`. The title is there because sections get renumbered: the repo's
+earlier citations pointed at sections up to §46 in lessons that now have 11.
+Every citation in `extension/`, `tests/`, and `docs/models.md` was re-checked
+against the lesson text on **2026-10-01**. Entries in `docs/phases.md` older
+than that are history and keep their original section numbers.
+
+## Structural differences
+
+| Course (current lessons) | This repo | Why |
+| --- | --- | --- |
+| camelCase files: `scanner/urlUtils.js`, `scanner/pageScanner.js`, `risk/riskEngine.js`, `models/finding.js` | kebab-case: `scanner/url-utils.js`, `scanner/scanner.js`, `risk/risk-engine.js`, `detection/create-finding.js` | The repo's convention from its first phases. Kept under the decision above. |
+| The risk engine is loaded as a content script, beside the scanners (Lesson 10.5.2 §5) | Detection and risk run in the service worker as ES modules | Phase 7: keeps the content script to DOM access, and makes `detection/` and `risk/` pure modules testable under Node (`docs/phases.md`) |
+| First detection rule: overlay detection, Chapter 10.6 (Lesson 10.5.2 intro) | First rule: URL structure (Phase 6), then text/destination mismatch, downloads, new-tab opener access, and two form rules | Built before the course rewrite moved rules later |
+| Finding: `{ type, severity, score, reasons }` (Lesson 7.2.1; Lesson 10.5.3 §2) | The same, plus `count`, and findings merged one per type | Lesson 10.5.3 §6 names double-counting and defers deduplication ("a later concern"). See `detection/aggregate-findings.js`. |
+| `parseUrl()` returns a `URL`; `describeUrl()` stores a sanitized `href` (Lesson 10.4.1 §6) | `toUrl()` returns a `URL`; `parseUrl()` returns a plain object whose `href` is **not** sanitized | **Known gap**, recorded in `docs/phases.md` |
+| `readDomProperty()` walks the prototype chain to read form properties (Lesson 10.4.1 §7) | `readFormProperty()` uses `HTMLFormElement.prototype` directly | Same defence against named-control clobbering |
+
+## Lessons implemented here
+
+"Checked" means the lesson was read against the code on 2026-10-01.
+"Mapped by title" means only the lesson's title was matched to the files. The
+code hasn't been compared with its text yet.
+
+| Lesson | Repo files | Status |
+| --- | --- | --- |
+| 10.1.1 Creating the Manifest | `extension/manifest.json` | Mapped by title |
+| 10.1.2 Creating the Initial Components | `popup/`, `content/`, `background/` | Mapped by title |
+| 10.2.1 Building the Popup Interface | `popup/popup.html`, `popup.css`, `popup.js` | Mapped by title |
+| 10.2.2 Popup to Page Communication | `popup/popup.js`, `background/service-worker.js`, `content/content.js` | Mapped by title |
+| 10.3.1 Scanner Architecture | `scanner/scanner.js` (course: `pageScanner.js`) | Mapped by title |
+| 10.3.2 Link Scanner | `scanner/link-scanner.js` | Mapped by title |
+| 10.3.3 Button Scanner | `scanner/button-scanner.js` | Mapped by title |
+| 10.3.4 Form and Iframe Scanner | `scanner/form-scanner.js`, `scanner/iframe-scanner.js` | Checked (§2–§4) |
+| 10.4.1 JavaScript URL API | `scanner/url-utils.js` | Checked (§3, §6, §7). Sanitized `href` not implemented. |
+| 10.4.2 Destination Classification | `scanner/destination-classifier.js` | Checked (§2, §3, §6, §7) |
+| 10.4.3 Suspicious URL Heuristics | `scanner/url-heuristics.js` | Checked (§1–§6, §8). Same detectors, same order. |
+| 10.5.1 Detection Engineering Fundamentals | principles across `detection/` | Checked (§3–§6). See the open tension below. |
+| 10.5.2 Risk Scoring | `risk/risk-engine.js` | Checked in full |
+| 10.5.3 Creating Findings | `detection/create-finding.js`, `detection/collect-findings.js` | Checked (§1–§6) |
+| 7.1.1 What Is Software Architecture | the scanner/detection/risk/UI split | Checked (§4) |
+| 7.2.1 Findings | Finding shape, empty-state wording | Checked (§6) |
+
+## Repo rules the course also covers, not yet compared
+
+The repo built these before the course reached them. A search shows these
+lessons cover the same ground; they haven't been read against the code yet.
+
+| Repo rule | Lessons that cover it |
+| --- | --- |
+| `unencrypted-form-submission`, `password-form-other-host`, submit-button overrides | 10.11.1–10.11.3 (also 10.3.3, 10.8.2 mention `formaction`) |
+| `download-indicator-link` | 10.13.1–10.13.2 (also 10.9.2) |
+| `new-tab-opener-access` | 10.14.1–10.14.2. Lesson 10.4.2 §7 already supports the narrowing: for `target="_blank"`, "Record the string; don't flag it." |
+| `text-destination-mismatch` | Possible overlap with 10.13.1–10.13.2; unconfirmed |
+
+## Course chapters not built here
+
+| Chapter | Status in this repo |
+| --- | --- |
+| 10.6 Overlay detection | Deferred by decision 0002. This is what would catch click-hijacking overlays like the ones seen on the manga sites (`docs/phases.md`). |
+| 10.7 Inspect mode | Deferred by decision 0002 |
+| 10.8–10.9 Element profiles, inspection panel | Not built |
+| 10.10 Activity events and storage | Not built |
+| 10.12 Notification scams | Not built |
+| 10.14 Navigation observation | Not built |
+| 10.15 Protection modes, blocking, warning page | Blocking is out of scope under decision 0002 |

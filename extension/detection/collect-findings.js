@@ -8,9 +8,9 @@
 // from the real thing tests nothing, so there is now one implementation,
 // used by both.
 //
-// Per Lesson 10.5.3 Page 8's "finding returned -> detected; null returned
-// -> not detected" pattern, applied across every link on the page rather
-// than just one. The per-element Findings are then collapsed to one per
+// Per Lesson 10.5.3 §4 ("When a Rule Doesn't Match: `null`"): a rule
+// returns a finding or null, and the caller keeps only the findings --
+// applied here across every link and form on the page rather than one. The per-element Findings are then collapsed to one per
 // type before they reach the risk engine (see aggregate-findings.js for
 // why: a page with hundreds of links would otherwise pin the score at its
 // cap and bury the popup in near-identical entries).

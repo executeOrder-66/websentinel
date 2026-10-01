@@ -8,9 +8,10 @@
 // a browser -- this is exactly the case docs/architecture.md flagged as
 // the first module worth unit-testing this way.
 //
-// Run with: node --test tests/
+// Run with: node --test "tests/**/*.test.js"
 //
-// Cases mirror Lesson 10.5.2's own worked examples (Sec. 20-23, 38-39, 48)
+// Cases mirror Lesson 10.5.2's own worked examples (§6, "Testing With
+// Hand-Built Findings", and §8's stretch exercise)
 // so a reviewer can check this file against the lesson directly.
 
 import { test } from "node:test";
@@ -62,7 +63,7 @@ test("medium + high sums to 65", () => {
 });
 
 test("score saturates at 100 rather than exceeding it", () => {
-  // 3 x high = 120 raw, which must be capped at MAX_SCORE (Sec. 23-24).
+  // 3 x high = 120 raw, which must be capped at MAX_SCORE (Lesson 10.5.2 §3, "Weighting and Bounding").
   const result = calculateRisk([
     { type: "a", severity: "high" },
     { type: "b", severity: "high" },
@@ -71,12 +72,13 @@ test("score saturates at 100 rather than exceeding it", () => {
 
   assert.equal(result.score, 100);
   // Saturation caps the score, but the underlying evidence must still be
-  // visible -- three contributions, not a collapsed/lost total (Sec. 24-25).
+  // visible -- three contributions, not a collapsed/lost total (§3, §4).
   assert.equal(result.contributions.length, 3);
 });
 
 test("an unrecognized severity contributes 0 instead of throwing", () => {
-  // Malformed input must not produce an unpredictable score (Sec. 19).
+  // "An unexpected severity value should never produce a broken score,
+  // just a zero contribution" (Lesson 10.5.2 §4).
   const result = calculateRisk([{ type: "malformed", severity: "critical" }]);
 
   assert.equal(result.score, 0);

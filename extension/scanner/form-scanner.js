@@ -4,18 +4,21 @@
 // control count is not automatically suspicious -- that interpretation
 // belongs to detection/ (Phase 6).
 //
-// Privacy (Lesson 10.3.4 Sec. 13, and CLAUDE.md hard boundary #1): this
+// Privacy (Lesson 10.3.4 §4, "Privacy: Structure, Not Secrets", and
+// CLAUDE.md hard boundary #1): this
 // scanner NEVER reads form control values (no input.value, anywhere, for
 // any field -- not just password). It reports structure only: where the
 // form submits, how, and how many controls it has.
 //
-// Per Lesson 10.4.2 Sec. 27: `action` is resolved via toUrl() (the action
-// property is read, not getAttribute() + a manual base -- unlike a link's
-// href, a form with NO action attribute is well-defined by the HTML spec as
-// submitting to the current page, so form.action already resolves that
-// correctly; treating a missing attribute as "no destination" the way
-// link-scanner does would misreport a normal, spec-defined default as
-// absent). `destination` classifies that resolved action the same way link
+// Per Lesson 10.4.1 §7 ("Wiring `urlUtils.js` Into the Scanners"), `action`
+// comes from the action property, not getAttribute() + a manual base, and
+// the stored value is currently its full href, query string included -- the
+// known gap recorded in url-utils.js. Unlike a link's href, a form with NO
+// action attribute is well-defined as submitting to the current page, and
+// the action property already resolves that -- the lesson notes it
+// "returns the current page's own URL" -- whereas treating a missing
+// attribute as "no destination" the way link-scanner does would misreport a
+// normal default as absent. `destination` classifies that resolved action the same way link
 // destinations are classified, via destination-classifier.js.
 
 // Reading form properties safely. MDN (HTMLFormElement, checked

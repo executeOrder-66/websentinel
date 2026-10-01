@@ -5,13 +5,14 @@
 // This file only renders what it receives -- it does not decide severity,
 // compute the risk score, or run any detection logic itself. See
 // CLAUDE.md: the popup presents; it does not scan, score, or detect
-// (Lesson 10.5.2 Sec. 46's "Do Not Let the UI Calculate the Score" is the
-// same rule). Language stays calibrated throughout: "potentially
-// suspicious" language and a bounded 0-100 score, never "safe" or
-// "malicious" (CLAUDE.md hard boundary #4; Lesson 10.5.2 Sec. 31's "do not
-// call 80 '80% risk'"). A finding list with zero entries is reported as
-// "no pattern currently detected," never as "this page is safe" -- absence
-// of a finding is not proof of absence of risk (Lesson 10.5.1 Sec. 27).
+// (Lesson 7.1.1 §4, "Detection Rule vs. UI", is the same rule: the UI
+// renders a finding "without recomputing anything itself"). Language stays
+// calibrated throughout: "potentially suspicious" language and a bounded
+// 0-100 score, never "safe" or "malicious" (CLAUDE.md hard boundary #4;
+// Lesson 10.5.2 §2, "A Score Is a Summary, Not a Probability"). A finding
+// list with zero entries is never reported as "this page is safe" --
+// "Absence of a finding is not proof of absence of risk" (Lesson 7.2.1 §6,
+// "Findings, Explainability, and Absence of a Finding").
 
 const scanButton = document.getElementById("scan-button");
 const pageStatus = document.getElementById("page-status");
@@ -56,7 +57,7 @@ function renderFindings(findings) {
     emptyItem.className = "findings-empty";
     // Deliberately not "no suspicious URL patterns": findings are no
     // longer URL-structure-only. The second sentence is load-bearing --
-    // CLAUDE.md hard boundary #4 and Lesson 10.5.1 Sec. 27 both rule out
+    // CLAUDE.md hard boundary #4 and Lesson 7.2.1 §6 both rule out
     // letting an empty list read as a clean bill of health.
     emptyItem.textContent =
       "None of the patterns WebSentinel checks for were detected in this " +

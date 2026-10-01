@@ -96,7 +96,7 @@ test("a javascript: destination is high severity even alone", () => {
 });
 
 test("a non-javascript special scheme (mailto:) alone is only low severity", () => {
-  // Lesson 10.4.3 Sec. 19-20: javascript: is treated distinctly because it
+  // Lesson 10.4.3 §3: javascript: is treated distinctly because it
   // executes code on navigation; mailto:/tel: are not given the same bump.
   const result = detectSuspiciousUrlStructure(
     link({

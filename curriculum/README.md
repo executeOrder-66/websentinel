@@ -13,10 +13,11 @@ files with `git add -f`.
 
 - **Format:** Markdown or plain text works best. PDF is fine. Word files work
   but are slower to read.
-- **Filenames start with the lesson number,** for example
-  `10.4.3-url-heuristics.md` or `9.3.1-popup-foundations.pdf`. Code comments
-  cite lessons as "Lesson 10.4.3 Sec. 19", and a matching filename prefix makes
-  the lesson findable from the citation.
+- **Filenames:** files come from the claude.ai Project export, named
+  `WebSentinel_Lesson_<number>_<Title>.md`, or with a `claude_` prefix for
+  files that lived in the Project's `claude/` folder. Find a lesson by number
+  with a glob such as `*Lesson_10.4.3_*`. Keep the export's names when
+  replacing files with newer versions, so existing references still resolve.
 - **Subfolders are fine** (one per module, say). They're ignored too.
 
 ## How lessons are used
