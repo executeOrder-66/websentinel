@@ -45,10 +45,13 @@ the explicit-port heuristic's count changes.</p>
     <li><strong>Password form submits to another host</strong> — MEDIUM — "Matched 5 elements on this page." — 5 bullets: <code>login.example</code>, <code>accounts.example</code>, then three "one of its submit buttons" bullets naming <code>collector.example</code>, <code>images.example</code> and <code>detached.example</code></li>
   </ol>
   Each <em>type</em> counts once however many elements match it.
-  <p><strong>Console check (URLs are stored without tokens):</strong> after scanning,
-  right-click inside the popup → Inspect → Console, and run
-  <code>chrome.runtime.sendMessage({ type: "scan-page" }).then((r) =&gt; console.log(JSON.stringify(r.observations).includes("SECRET")))</code>.
-  It should print <strong>false</strong>. The page carries tokens in a link, a form action and an iframe src.</p>
+  <p><strong>Console check (URLs are stored without tokens):</strong> open this page's
+  DevTools console (Cmd+Option+J), switch the context dropdown at the top of the console
+  from <code>top</code> to <strong>WebSentinel</strong> (the extension's content script), and run
+  <code>JSON.stringify(scanPage()).includes("SECRET")</code>. It should print
+  <strong>false</strong>. The page carries tokens in a link, a form action and an iframe src.
+  To see one stored URL, run
+  <code>scanPage().links.find((l) =&gt; l.text.startsWith("password-reset")).url</code>.</p>
 </div>
 
 <h2>Group 1 — URL structure (aggregates to one HIGH finding)</h2>
