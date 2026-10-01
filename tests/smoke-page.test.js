@@ -45,7 +45,7 @@ const findings = collectFindings({ page, links, forms });
 const risk = calculateRisk(findings);
 
 test("the scanner sees every link and form on the fixture page", () => {
-  assert.equal(links.length, 31);
+  assert.equal(links.length, 32);
   assert.equal(forms.length, 11);
 });
 
@@ -95,7 +95,7 @@ test("no control link trips any rule", () => {
     .map((anchor, index) => ({ anchor, link: links[index] }))
     .filter(({ anchor }) => anchor.hasAttribute("data-control"));
 
-  assert.equal(controls.length, 15);
+  assert.equal(controls.length, 16);
 
   for (const { link } of controls) {
     for (const rule of LINK_RULES) {
@@ -152,4 +152,11 @@ test("submit buttons that redirect a form are caught by both form rules", () => 
       `missing the submit-button reason for ${host}`
     );
   }
+});
+
+// The page's console check, run here too: the fixture carries tokens in a
+// link's query and fragment and a form's action, and none may survive into
+// the observations (hard boundary #1; Lesson 10.4.1 §3).
+test("the fixture's tokens don't reach the scan result", () => {
+  assert.equal(JSON.stringify({ links, forms }).includes("SECRET"), false);
 });

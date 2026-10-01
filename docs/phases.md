@@ -820,7 +820,8 @@ What the read settled:
 
 What the read found, still **open**:
 
-- **Privacy gap: stored URLs aren't sanitized.** Lesson 10.4.1 §3: "`url.href`
+- **Privacy gap: stored URLs aren't sanitized.** (Fixed — see "Stored URLs
+  sanitized" below.) Lesson 10.4.1 §3: "`url.href`
   contains *all* of it — the credentials, the query, and the fragment." The
   repo stores full hrefs in link observations (`url-utils.js`'s `parseUrl()`),
   form `action`s, submit-button overrides, and iframe `src`. A token in a
@@ -842,6 +843,40 @@ What the read found, still **open**:
   that now cover them:** forms (10.11.x), downloads (10.13.x), opener access
   (10.14.x).
 - **Phase 7's review against Lessons 9.3.1–9.3.3 and 9.4.1** is still open.
+
+### Stored URLs sanitized
+
+This fixes the privacy gap found in the reconciliation. Every URL the
+scanners store now goes through `sanitizedHref()` in `scanner/url-utils.js`.
+It rebuilds the URL from a copy with credentials, query string and fragment
+cleared, the approach of Lesson 10.4.1 §6's `describeUrl()`. That covers:
+
+- link observations' `url.href`, which also gains `hasUrlCredentials`
+  alongside the existing `hasQuery` and `hasHash`;
+- form `action`s and each submit-button override's `action`. Lesson 10.4.1
+  §7: a form's action "is a common home for tokens (`/submit?csrf=…`)";
+- iframe `src`. An iframe with no `src` now records `null` instead of `""`.
+
+Clearing those parts was checked in Node across http(s), IPv6, `mailto:`,
+`javascript:`, `data:`, `blob:`, `about:`, `file:` and `tel:` URLs before
+being relied on. None throws, and `mailto:` loses its subject and body.
+
+`tests/scanner.test.js` scans a whole fake page with a `SECRET` marker in
+each place one can hide: the page URL, link credentials, query and
+fragment, a form action, a button override, and an iframe `src`. It asserts
+the marker appears nowhere in `scanPage()`'s result. Making
+`sanitizedHref()` return the URL unchanged fails five tests. The fixture
+page now carries tokens too (a new control link, a control form's action,
+the srcdoc iframe's `src`), and its expected box gives a console check for
+the browser. Suite 149 → 156. **Browser smoke test pending.**
+
+**Open question, not decided here:** the path is kept, as in the lesson's
+version, because the download rule needs file extensions. For
+non-http(s) schemes the path is the whole payload: a `javascript:` URL's
+code, a `data:` URL's content. Those come from the page, not the user, but
+can be large, and code can embed values. Whether to drop them for special
+schemes ties in with the planned `javascript:` tuning, which may need to
+tell `void(0)` apart from real code.
 
 ## Explicitly out of scope for this build pass
 

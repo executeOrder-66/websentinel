@@ -202,6 +202,10 @@ export function parseForms(html, { baseURI, documentURL }) {
       name: attributes.get("name") ?? "",
       type: controlType(tag, attributes.get("type")),
       form: owner,
+      // What button-scanner.js reads. Button labels aren't modelled; the
+      // control regex only sees the opening tag.
+      textContent: "",
+      disabled: attributes.has("disabled"),
       hasAttribute: (name) => attributes.has(name),
       get formAction() {
         const value = attributes.get("formaction");
@@ -232,10 +236,27 @@ export function parseForms(html, { baseURI, documentURL }) {
   return { forms, controls };
 }
 
+// Fake <iframe> elements: `src` is the attribute resolved against the base
+// URL, or "" when absent (what the browser's src property returns); `sandbox`
+// is the token list as an array.
+export function parseIframes(html, { baseURI }) {
+  return [...html.matchAll(/<iframe\b([^>]*)>/gi)].map(([, raw]) => {
+    const attributes = parseAttributes(raw);
+    const src = attributes.get("src");
+
+    return {
+      src: src ? new URL(src, baseURI).href : "",
+      title: attributes.get("title") ?? "",
+      sandbox: (attributes.get("sandbox") ?? "").split(/\s+/).filter(Boolean),
+      hasAttribute: (name) => attributes.has(name)
+    };
+  });
+}
+
 // A fake `document` answering exactly the selectors the scanners use. An
 // unknown selector throws instead of returning [], so a scanner change that
 // queries something new fails here rather than silently seeing nothing.
-export function fakeDocument({ url, anchors = [], forms = [], controls = [] }) {
+export function fakeDocument({ url, anchors = [], forms = [], controls = [], iframes = [] }) {
   const submitControls = controls.filter(
     (control) =>
       control.tag === "button" ||
@@ -243,8 +264,11 @@ export function fakeDocument({ url, anchors = [], forms = [], controls = [] }) {
   );
 
   const bySelector = {
+    // scanPage() only takes the length, for its element count.
+    "*": [...anchors, ...forms, ...controls, ...iframes],
     a: anchors,
     form: forms,
+    iframe: iframes,
     button: controls.filter((control) => control.tag === "button"),
     'button, input[type="submit" i], input[type="image" i]': submitControls
   };

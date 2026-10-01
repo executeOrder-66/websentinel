@@ -11,9 +11,11 @@
 // form submits, how, and how many controls it has.
 //
 // Per Lesson 10.4.1 §7 ("Wiring `urlUtils.js` Into the Scanners"), `action`
-// comes from the action property, not getAttribute() + a manual base, and
-// the stored value is currently its full href, query string included -- the
-// known gap recorded in url-utils.js. Unlike a link's href, a form with NO
+// comes from the action property, not getAttribute() + a manual base. It is
+// stored through sanitizedHref() (url-utils.js), so credentials, query
+// string and fragment aren't kept -- the same lesson section warns that a
+// form's action "is a common home for tokens (`/submit?csrf=…`)". The same
+// applies to each submitter's action below. Unlike a link's href, a form with NO
 // action attribute is well-defined as submitting to the current page, and
 // the action property already resolves that -- the lesson notes it
 // "returns the current page's own URL" -- whereas treating a missing
@@ -95,7 +97,7 @@ function describeOverridingSubmitters(form, formAction, formMethod, submitContro
 
     seen.add(key);
     submitters.push({
-      action: url ? url.href : null,
+      action: url ? sanitizedHref(url) : null,
       method,
       destination: classifyDestination(currentUrl, url)
     });
@@ -122,7 +124,7 @@ function scanForms() {
     const controls = Array.from(readFormProperty(form, "elements"));
 
     return {
-      action: destinationUrl ? destinationUrl.href : null,
+      action: destinationUrl ? sanitizedHref(destinationUrl) : null,
       method: formMethod,
       target: readFormProperty(form, "target"),
       controlCount: controls.length,

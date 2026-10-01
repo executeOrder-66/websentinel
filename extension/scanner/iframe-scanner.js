@@ -14,14 +14,26 @@
 // Privacy: `srcdoc` can contain an entire embedded document, so its full
 // content is never collected -- only whether the attribute is present
 // (hasSrcdoc), per Lesson 10.3.4 §4 ("Privacy: Structure, Not Secrets").
-// `src`, by contrast, is stored as the browser returns it, query string
-// included -- the known gap recorded in url-utils.js.
+//
+// `src` is stored through sanitizedHref() (url-utils.js), without
+// credentials, query string or fragment: Lesson 10.4.1 §7 notes an embedded
+// frame's `src` is "a common home for tokens", like a form's action. An
+// iframe with no `src` (srcdoc-only, or not yet set) records null.
+//
+// Depends on url-utils.js (toUrl, sanitizedHref), loaded earlier by
+// manifest.json's content_scripts "js" array. Classic script, not an ES
+// module -- see link-scanner.js.
+
+function describeIframeSource(iframe) {
+  const url = toUrl(iframe.src || null);
+  return url ? sanitizedHref(url) : null;
+}
 
 function scanIframes() {
   const iframes = Array.from(document.querySelectorAll("iframe"));
 
   return iframes.map((iframe) => ({
-    src: iframe.src,
+    src: describeIframeSource(iframe),
     title: iframe.title,
     sandbox: Array.from(iframe.sandbox),
     hasSrcdoc: iframe.hasAttribute("srcdoc")

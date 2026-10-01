@@ -34,7 +34,7 @@ the explicit-port heuristic's count changes.</p>
 
 <div class="expect">
   <strong>Expected popup:</strong> Current Page reads <strong>localhost:8000</strong> (it said "Not scanned yet" before the scan).
-  Status line ends "<strong>31 links, 7 buttons, 11 forms, 1 iframe. Risk score: 100/100.</strong>" (raw total 180, capped).
+  Status line ends "<strong>32 links, 7 buttons, 11 forms, 1 iframe. Risk score: 100/100.</strong>" (raw total 180, capped).
   Exactly <strong>6 findings</strong>:
   <ol>
     <li><strong>Potentially suspicious URL structure</strong> — HIGH — "Matched 9 elements on this page." — 8 reason bullets</li>
@@ -45,6 +45,10 @@ the explicit-port heuristic's count changes.</p>
     <li><strong>Password form submits to another host</strong> — MEDIUM — "Matched 5 elements on this page." — 5 bullets: <code>login.example</code>, <code>accounts.example</code>, then three "one of its submit buttons" bullets naming <code>collector.example</code>, <code>images.example</code> and <code>detached.example</code></li>
   </ol>
   Each <em>type</em> counts once however many elements match it.
+  <p><strong>Console check (URLs are stored without tokens):</strong> after scanning,
+  right-click inside the popup → Inspect → Console, and run
+  <code>chrome.runtime.sendMessage({ type: "scan-page" }).then((r) =&gt; console.log(JSON.stringify(r.observations).includes("SECRET")))</code>.
+  It should print <strong>false</strong>. The page carries tokens in a link, a form action and an iframe src.</p>
 </div>
 
 <h2>Group 1 — URL structure (aggregates to one HIGH finding)</h2>
@@ -148,8 +152,8 @@ so the scanner has to find them separately:</p>
 <button form="detached-login" formaction="https://detached.example/signin">Sign in (detached button)</button>
 
 <p class="note">Control forms — none should produce a finding:</p>
-<form data-control action="/login" method="post">
-  <label>Password (posts to this page's own localhost origin) <input type="password" name="p"></label>
+<form data-control action="/login?csrf=SECRET-FORM" method="post">
+  <label>Password (posts to this page's own localhost origin; its action carries a token) <input type="password" name="p"></label>
 </form>
 <form data-control method="dialog">
   <label>Password (dialog form: submits nothing) <input type="password" name="p"></label>
@@ -176,6 +180,7 @@ so the scanner has to find them separately:</p>
   <li><a data-control href="https://other.example/redirect/example.com">path ending in a domain</a> — <code>.com</code> is deliberately not an executable type</li>
   <li><a data-control href="https://other.example/assets/app.min.js">minified script path</a> — not a disguise, not an executable type</li>
   <li><a data-control href="https://other.example/get?file=setup.exe">file name in the query string</a> — a <em>known gap</em>: not detected</li>
+  <li><a data-control href="https://site.example/reset?token=SECRET-LINK#SECRET-LINK-FRAG">password-reset link with a token in its query</a> — the scan result must not contain the token (see the console check above)</li>
   <li><a data-control href="https://partner.example/a" target="_blank">plain new-tab link</a> — <code>_blank</code> implies noopener, so not reported</li>
   <li><a data-control href="https://partner.example/b" target="_blank" rel="noopener noreferrer">new tab, explicit noopener</a></li>
   <li><a data-control href="https://partner.example/c" target="_blank" rel="opener noreferrer">opener + noreferrer</a> — conflicting tokens; the rule declines to fire</li>
@@ -190,7 +195,7 @@ so the scanner has to find them separately:</p>
   <label>Search <input type="search" name="q"></label>
   <button type="submit">Submit</button>
 </form>
-<iframe title="inert frame" srcdoc="<p>inert</p>" width="200" height="60"></iframe>
+<iframe title="inert frame" srcdoc="<p>inert</p>" src="https://player.example/embed?session=SECRET-FRAME" width="200" height="60"></iframe>
 
 <script>
   // Cancels every form submission on this page, so pressing a button by

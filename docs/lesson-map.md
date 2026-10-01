@@ -25,7 +25,7 @@ than that are history and keep their original section numbers.
 | The risk engine is loaded as a content script, beside the scanners (Lesson 10.5.2 §5) | Detection and risk run in the service worker as ES modules | Phase 7: keeps the content script to DOM access, and makes `detection/` and `risk/` pure modules testable under Node (`docs/phases.md`) |
 | First detection rule: overlay detection, Chapter 10.6 (Lesson 10.5.2 intro) | First rule: URL structure (Phase 6), then text/destination mismatch, downloads, new-tab opener access, and two form rules | Built before the course rewrite moved rules later |
 | Finding: `{ type, severity, score, reasons }` (Lesson 7.2.1; Lesson 10.5.3 §2) | The same, plus `count`, and findings merged one per type | Lesson 10.5.3 §6 names double-counting and defers deduplication ("a later concern"). See `detection/aggregate-findings.js`. |
-| `parseUrl()` returns a `URL`; `describeUrl()` stores a sanitized `href` (Lesson 10.4.1 §6) | `toUrl()` returns a `URL`; `parseUrl()` returns a plain object whose `href` is **not** sanitized | **Known gap**, recorded in `docs/phases.md` |
+| `parseUrl()` returns a `URL`; `describeUrl()` stores a sanitized `href` (Lesson 10.4.1 §6) | `toUrl()` returns a `URL`; `parseUrl()` returns the plain object; `sanitizedHref()` does the sanitizing, also used for form actions and iframe `src` | Names differ; same behavior since 2026-10-01 |
 | `readDomProperty()` walks the prototype chain to read form properties (Lesson 10.4.1 §7) | `readFormProperty()` uses `HTMLFormElement.prototype` directly | Same defence against named-control clobbering |
 
 ## Lessons implemented here
@@ -44,7 +44,7 @@ code hasn't been compared with its text yet.
 | 10.3.2 Link Scanner | `scanner/link-scanner.js` | Mapped by title |
 | 10.3.3 Button Scanner | `scanner/button-scanner.js` | Mapped by title |
 | 10.3.4 Form and Iframe Scanner | `scanner/form-scanner.js`, `scanner/iframe-scanner.js` | Checked (§2–§4) |
-| 10.4.1 JavaScript URL API | `scanner/url-utils.js` | Checked (§3, §6, §7). Sanitized `href` not implemented. |
+| 10.4.1 JavaScript URL API | `scanner/url-utils.js` | Checked (§3, §6, §7). Sanitized `href` implemented 2026-10-01. |
 | 10.4.2 Destination Classification | `scanner/destination-classifier.js` | Checked (§2, §3, §6, §7) |
 | 10.4.3 Suspicious URL Heuristics | `scanner/url-heuristics.js` | Checked (§1–§6, §8). Same detectors, same order. |
 | 10.5.1 Detection Engineering Fundamentals | principles across `detection/` | Checked (§3–§6). See the open tension below. |

@@ -12,6 +12,7 @@ import {
   evaluate,
   parseElements,
   parseForms,
+  parseIframes,
   fakeDocument,
   FakeHTMLFormElement
 } from "./helpers/content-script-sandbox.js";
@@ -254,4 +255,100 @@ test("duplicate overrides are recorded once", () => {
   );
 
   assert.equal(form.submitters.length, 1);
+});
+
+// Lesson 10.4.1 §3: "`url.href` contains *all* of it -- the credentials, the
+// query, and the fragment." Stored hrefs keep the location and record only
+// whether those parts existed (§6's describeUrl() approach).
+test("a link's stored href drops credentials, query string, and fragment", () => {
+  const [link] = scanLinksIn(
+    '<a href="https://user:pass@site.example:8443/reset?token=SECRET#frag">Reset</a>'
+  );
+
+  assert.equal(link.url.href, "https://site.example:8443/reset");
+  assert.equal(link.url.pathname, "/reset");
+  assert.deepEqual(
+    [link.url.hasQuery, link.url.hasHash, link.url.hasUrlCredentials],
+    [true, true, true]
+  );
+});
+
+test("a link without those parts records them as absent", () => {
+  const [link] = scanLinksIn('<a href="/about">About</a>');
+
+  assert.deepEqual(
+    [link.url.hasQuery, link.url.hasHash, link.url.hasUrlCredentials],
+    [false, false, false]
+  );
+});
+
+test("non-http schemes lose their query too, without breaking", () => {
+  const [mail, script] = scanLinksIn(
+    '<a href="mailto:help@site.example?subject=SECRET&amp;body=SECRET">Mail</a>' +
+      '<a href="javascript:void(0)">Menu</a>'
+  );
+
+  assert.equal(mail.url.href, "mailto:help@site.example");
+  assert.equal(mail.url.hasQuery, true);
+  assert.equal(script.url.href, "javascript:void(0)");
+});
+
+test("form actions and submit-button overrides are stored without their query", () => {
+  const [form] = scanFormsIn(
+    '<form action="https://site.example/submit?csrf=SECRET#x" method="post">' +
+      '<button formaction="https://collector.example/post?sid=SECRET">Go</button></form>'
+  );
+
+  assert.equal(form.action, "https://site.example/submit");
+  assert.equal(form.submitters[0].action, "https://collector.example/post");
+});
+
+function scanIframesIn(html, pageUrl = PAGE_URL) {
+  const iframes = parseIframes(html, { baseURI: pageUrl });
+  const sandbox = loadScannerScripts({
+    location: new URL(pageUrl),
+    document: fakeDocument({ url: pageUrl, iframes })
+  });
+
+  return evaluate(sandbox, "scanIframes()");
+}
+
+test("an iframe's src is stored without credentials, query, or fragment; no src is null", () => {
+  const [embedded, inline] = scanIframesIn(
+    '<iframe src="https://user:pw@player.example/embed?session=SECRET#t=10" title="Video"></iframe>' +
+      '<iframe srcdoc="<p>hi</p>"></iframe>'
+  );
+
+  assert.equal(embedded.src, "https://player.example/embed");
+  assert.equal(embedded.title, "Video");
+  assert.equal(inline.src, null);
+  assert.equal(inline.hasSrcdoc, true);
+});
+
+// The whole-page version of hard boundary #1: put a marker in every place a
+// URL can carry one -- the page's own address, link credentials, query and
+// fragment, a form action, a submit-button override, an iframe src -- and
+// check the entire scan result.
+test("no part of a full page scan carries a URL's credentials, query, or fragment", () => {
+  const pageUrl = "https://site.example/account?session=SECRET-PAGE#SECRET-PAGE-FRAG";
+  const html =
+    '<a href="https://SECRET-USER:SECRET-PASS@site.example/a">a</a>' +
+    '<a href="/reset?token=SECRET-LINK#SECRET-LINK-FRAG">b</a>' +
+    '<form action="/submit?csrf=SECRET-FORM" method="post">' +
+    '<input type="password" name="p"><button formaction="/alt?sid=SECRET-BUTTON">Go</button></form>' +
+    '<iframe src="https://player.example/e?session=SECRET-FRAME"></iframe>';
+
+  const anchors = parseElements(html, "a");
+  const { forms, controls } = parseForms(html, { baseURI: pageUrl, documentURL: pageUrl });
+  const iframes = parseIframes(html, { baseURI: pageUrl });
+  const sandbox = loadScannerScripts({
+    HTMLFormElement: FakeHTMLFormElement,
+    location: new URL(pageUrl),
+    document: fakeDocument({ url: pageUrl, anchors, forms, controls, iframes })
+  });
+
+  const result = JSON.stringify(evaluate(sandbox, "scanPage()"));
+
+  assert.ok(result.includes('"/reset"'), "precondition: the scan did see the link");
+  assert.equal(result.includes("SECRET"), false, `scan result leaked a secret: ${result}`);
 });

@@ -73,7 +73,9 @@ depend on it:
 {
   text: "paypal.com",                 // visible text, trimmed
   url: {                              // null if href is missing/unparseable
-    href, protocol, hostname, port, pathname, hasQuery, hasHash
+    href,                             // without credentials, query, or fragment
+    protocol, hostname, port, pathname,
+    hasQuery, hasHash, hasUrlCredentials  // whether those parts existed
   },
   destination: {                      // destination-classifier.js
     category: "cross-origin",         // same-origin | cross-origin | special-scheme | invalid
@@ -103,7 +105,8 @@ The whole scan result (`scanner/scanner.js`'s `scanPage()`) wraps these:
 
 ```javascript
 {
-  action: "https://accounts.example/login",  // resolved; the page itself if no action attribute
+  action: "https://accounts.example/login",  // resolved; the page itself if no action attribute;
+                                             // stored without credentials, query, or fragment
   method: "post",                            // get | post | dialog
   target: "",                                // raw attribute, "" if absent
   controlCount: 2,
@@ -130,6 +133,13 @@ header.
 
 Link rules take `(link)`. Form rules take `(form, { page })`, because
 "does this post somewhere other than here?" needs the page.
+
+Every stored URL (link `url.href`, form `action`, each submitter's
+`action`, iframe `src`) goes through `sanitizedHref()` in
+`scanner/url-utils.js`. It clears credentials, query string and fragment on a
+copy, following Lesson 10.4.1 §3 and §6: "`url.href` contains *all* of it".
+Whether a link's URL had those parts is kept as booleans. The path is kept,
+since the download rule needs file extensions.
 
 `page` carries only host and protocol. A full URL's path and query string can
 contain session tokens (hard boundary #1), and the popup only needs to name the
