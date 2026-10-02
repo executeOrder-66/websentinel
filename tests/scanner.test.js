@@ -7,6 +7,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { detectSuspiciousUrlStructure } from "../extension/detection/url-structure-rule.js";
 import {
   loadScannerScripts,
   evaluate,
@@ -351,4 +352,54 @@ test("no part of a full page scan carries a URL's credentials, query, or fragmen
 
   assert.ok(result.includes('"/reset"'), "precondition: the scan did see the link");
   assert.equal(result.includes("SECRET"), false, `scan result leaked a secret: ${result}`);
+});
+
+// data: URLs keep their media type only; the content is never needed
+// (decided 2026-10-03).
+test("a data: URL is stored as its media type, without its content", () => {
+  const [link] = scanLinksIn('<a href="data:text/plain;base64,U0VDUkVU?x#y" download="note.txt">Note</a>');
+
+  assert.equal(link.url.href, "data:text/plain;base64");
+  assert.equal(link.url.pathname, "text/plain;base64");
+  assert.equal(link.downloadFilename, "note.txt");
+});
+
+// javascript: URLs keep their whole code -- including what the URL parser
+// calls the query and fragment -- capped at 100 characters.
+test("a javascript: URL keeps its code whole, including anything after ? or #", () => {
+  const [link] = scanLinksIn('<a href="javascript:void(0)?0:alert(1)">Menu</a>');
+
+  assert.equal(link.url.pathname, "void(0)?0:alert(1)");
+  assert.equal(link.url.href, "javascript:void(0)?0:alert(1)");
+  assert.equal(link.url.pathTruncated, false);
+});
+
+test("a long javascript: URL is capped, and says so", () => {
+  const code = `doSomething(${"x".repeat(200)})`;
+  const [link] = scanLinksIn(`<a href="javascript:${code}">Go</a>`);
+
+  assert.equal(link.url.pathname.length, 100);
+  assert.equal(link.url.pathname, code.slice(0, 100));
+  assert.equal(link.url.href, `javascript:${code.slice(0, 100)}`);
+  assert.equal(link.url.pathTruncated, true);
+});
+
+test("ordinary URLs are never marked as truncated", () => {
+  const [link] = scanLinksIn(`<a href="https://site.example/${"a".repeat(300)}">Long path</a>`);
+
+  assert.equal(link.url.pathTruncated, false);
+});
+
+// End to end through the real scanner, which is where the bypass lived: the
+// stored code must reach the rule intact.
+test("the real scanner and rule together catch code hidden after a placeholder", () => {
+  const [placeholder, hidden, padded] = scanLinksIn(
+    '<a href="javascript:void(0)">Menu</a>' +
+      '<a href="javascript:void(0)?0:alert(1)">Menu</a>' +
+      `<a href="javascript:void(0)${"%20".repeat(40)}?0:alert(1)">Menu</a>`
+  );
+
+  assert.equal(detectSuspiciousUrlStructure(placeholder), null);
+  assert.equal(detectSuspiciousUrlStructure(hidden).severity, "high");
+  assert.equal(detectSuspiciousUrlStructure(padded).severity, "high");
 });

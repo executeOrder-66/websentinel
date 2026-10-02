@@ -25,6 +25,7 @@ import {
   FakeHTMLFormElement
 } from "./helpers/content-script-sandbox.js";
 import { collectFindings, LINK_RULES, FORM_RULES } from "../extension/detection/collect-findings.js";
+import { detectSuspiciousUrlStructure } from "../extension/detection/url-structure-rule.js";
 import { calculateRisk } from "../extension/risk/risk-engine.js";
 
 const PAGE_URL = "http://localhost:8000/smoke-page.html";
@@ -45,7 +46,7 @@ const findings = collectFindings({ page, links, forms });
 const risk = calculateRisk(findings);
 
 test("the scanner sees every link and form on the fixture page", () => {
-  assert.equal(links.length, 32);
+  assert.equal(links.length, 37);
   assert.equal(forms.length, 11);
 });
 
@@ -58,7 +59,7 @@ test("findings match what the popup showed, type by type", () => {
       reasonCount: reasons.length
     })),
     [
-      { type: "suspicious-url-structure", severity: "high", count: 9, reasonCount: 8 },
+      { type: "suspicious-url-structure", severity: "high", count: 3, reasonCount: 4 },
       { type: "text-destination-mismatch", severity: "medium", count: 3, reasonCount: 3 },
       { type: "download-indicator-link", severity: "high", count: 5, reasonCount: 7 },
       { type: "new-tab-opener-access", severity: "low", count: 1, reasonCount: 1 },
@@ -95,7 +96,7 @@ test("no control link trips any rule", () => {
     .map((anchor, index) => ({ anchor, link: links[index] }))
     .filter(({ anchor }) => anchor.hasAttribute("data-control"));
 
-  assert.equal(controls.length, 16);
+  assert.equal(controls.length, 25);
 
   for (const { link } of controls) {
     for (const rule of LINK_RULES) {
@@ -159,4 +160,29 @@ test("submit buttons that redirect a form are caught by both form rules", () => 
 // the observations (hard boundary #1; Lesson 10.4.1 §3).
 test("the fixture's tokens don't reach the scan result", () => {
   assert.equal(JSON.stringify({ links, forms }).includes("SECRET"), false);
+});
+
+// The URL-structure tuning (2026-10-03): only code-running javascript: links
+// and multi-signal destinations are reported, and code hidden after "?" in a
+// placeholder is still caught.
+test("the URL-structure finding is exactly the two script links and the IP-with-port link", () => {
+  const urlFindingLinks = links.filter((link) => detectSuspiciousUrlStructure(link) !== null);
+
+  assert.deepEqual(
+    urlFindingLinks.map((link) => link.text),
+    [
+      "javascript: link that runs code",
+      "javascript: placeholder with code hidden after ?",
+      "raw IP host with port"
+    ]
+  );
+  assert.deepEqual(
+    findings.find((finding) => finding.type === "suspicious-url-structure").reasons,
+    [
+      "The destination uses the javascript: scheme.",
+      "The link runs script code when followed, rather than being an empty placeholder such as javascript:void(0).",
+      "The destination uses an IPv4 address as its hostname.",
+      "The destination uses port 8080."
+    ]
+  );
 });

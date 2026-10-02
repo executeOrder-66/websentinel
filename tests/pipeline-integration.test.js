@@ -42,7 +42,7 @@ test("a page with no flagged links produces zero findings and a score of 0", () 
   assert.equal(risk.score, 0);
 });
 
-test("a page mixing a clean link, a weak-signal link, and a javascript: link scores correctly", () => {
+test("a page mixing a clean link, a single-signal link, and a code-running javascript: link scores correctly", () => {
   const observations = {
     elementCount: 40,
     links: [
@@ -65,7 +65,7 @@ test("a page mixing a clean link, a weak-signal link, and a javascript: link sco
       },
       {
         text: "Continue",
-        url: { href: "javascript:alert(1)", protocol: "javascript:", hostname: "" },
+        url: { href: "javascript:alert(1)", protocol: "javascript:", hostname: "", pathname: "alert(1)" },
         destination: { category: "special-scheme", isHttp: false, sameOrigin: false },
         signals: [
           {
@@ -83,21 +83,17 @@ test("a page mixing a clean link, a weak-signal link, and a javascript: link sco
   const findings = collectFindings(observations);
   const risk = calculateRisk(findings);
 
-  // Both flagged links trip the same rule, so they aggregate into one
-  // Finding carrying the higher of the two severities and a count of 2.
-  // The clean link contributes nothing.
+  // The lone IP-address signal no longer produces a finding (Lesson 10.5.1
+  // §4; decided 2026-10-03), and the clean link contributes nothing. Only
+  // the javascript: link that runs code remains.
   assert.equal(findings.length, 1);
   assert.equal(findings[0].severity, "high");
-  assert.equal(findings[0].count, 2);
+  assert.equal(findings[0].count, 1);
   assert.deepEqual(findings[0].reasons, [
-    "The destination uses an IPv4 address as its hostname.",
-    "The destination uses the javascript: scheme."
+    "The destination uses the javascript: scheme.",
+    "The link runs script code when followed, rather than being an empty placeholder such as javascript:void(0)."
   ]);
 
-  // 40, not the 50 this asserted before aggregation landed. Both findings
-  // share a type, so the type contributes its weight once. Until a second
-  // detection rule exists, that also means the whole pipeline can only
-  // return 0, 10, 25, or 40 -- see docs/phases.md.
   assert.equal(risk.score, 40);
   assert.equal(risk.contributions.length, 1);
 });
@@ -247,7 +243,7 @@ test("all three rule types can contribute on one page, each counted once", () =>
       },
       {
         text: "Continue",
-        url: { href: "javascript:void(0)", protocol: "javascript:", hostname: "", pathname: "void(0)" },
+        url: { href: "javascript:alert(1)", protocol: "javascript:", hostname: "", pathname: "alert(1)" },
         destination: { category: "special-scheme", isHttp: false, sameOrigin: false },
         signals: [{ type: "special-url-scheme", reason: "The destination uses the javascript: scheme." }]
       }

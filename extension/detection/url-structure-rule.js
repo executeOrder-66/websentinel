@@ -7,22 +7,21 @@
 // Scope note: docs/models.md's "MVP finding types" lists five candidates
 // (external destination, new-tab navigation, download-indicator link,
 // mismatched visible-text-vs-destination, suspicious URL pattern). This
-// rule implements only "suspicious URL pattern" -- the one Phase 5's
-// scanner output can actually support without inventing new observations.
-// The other four all need signals the scanner doesn't collect yet (a
-// link's `target` attribute, file-extension/download heuristics, or
-// text-vs-destination comparison), so implementing them here would mean
-// fabricating data, not detecting it. "External destination" specifically
+// rule implements only "suspicious URL pattern". When it was written, that
+// was the only one Phase 5's scanner output could support; the mismatch,
+// download and new-tab types have since got their own rules once the
+// scanner collected what they need (docs/models.md). "External destination" specifically
 // is NOT implemented as its own rule: Lesson 10.4.2 §3 ("Classification Is
 // Not Detection") and §7 ("Treating `cross-origin` as a warning by itself")
 // explicitly warn against treating cross-origin alone as suspicious, so a
 // same-origin/cross-origin-only rule would just be the noisy heuristic that
 // lesson tells us not to build.
 //
-// Input: one link observation as scanLinks() produces it --
-// { text, url, destination, signals } -- not a bare signals array, because
-// this rule also needs `url.protocol` directly (see below), and re-deriving
-// that from a signal's human-readable `reason` string would be fragile.
+// Input: one link observation as scanLinks() produces it -- not a bare
+// signals array, because this rule also needs `url.protocol` and, for
+// javascript: links, `url.pathname` and `url.pathTruncated` (see below);
+// re-deriving those from a signal's human-readable `reason` string would be
+// fragile.
 
 import { createFinding } from "./create-finding.js";
 import { getSeverityWeight } from "../risk/risk-engine.js";
@@ -64,41 +63,69 @@ export function detectSuspiciousUrlStructure(link) {
 
   const reasons = signals.map((signal) => signal.reason);
 
-  // A javascript: destination is more than a weak structural signal:
-  // navigating to one executes code, which is qualitatively different from
-  // an ordinary special scheme like mailto: or tel:. Lesson 10.4.3 §3
-  // ("`javascript:` URLs Deserve a Specific Mention") makes the same point
-  // and leaves "distinguishing schemes further" to "a later, more specific
-  // rule", which is what this is. That still isn't proof of an attack (the lesson is
-  // explicit about that too), so it raises severity rather than blocking
-  // anything -- CLAUDE.md's hard boundaries rule out detection code that
-  // blocks or intercepts navigation in this MVP pass regardless.
-  const isJavaScriptUrl = link?.url?.protocol === "javascript:";
-
-  // Multiple independent signals are stronger evidence than one weak
-  // signal alone (Lesson 10.5.1 §4, "Why One Signal Is Rarely Enough") --
-  // so severity reflects how much structural evidence combined, not just
-  // whether any single heuristic fired.
+  // A javascript: destination that runs code is the one case reported on a
+  // single signal. Navigating to it executes that code, which is
+  // qualitatively different from an ordinary special scheme like mailto: or
+  // tel:. Lesson 10.4.3 §3 ("`javascript:` URLs Deserve a Specific Mention")
+  // makes the same point and leaves "distinguishing schemes further" to "a
+  // later, more specific rule", which is what this is. It still isn't proof
+  // of an attack, so it raises severity rather than blocking anything --
+  // CLAUDE.md's hard boundaries rule out blocking in this MVP pass.
   //
-  // OPEN TENSION, flagged 2026-10-01 (docs/phases.md): that same section
-  // warns "A rule that fires on one signal alone is usually a rule that will
-  // fire constantly on ordinary pages", and Lesson 10.4.3 §5 says "the
-  // number of signals fired says nothing reliable about risk". This rule
-  // still reports a single signal as low and grades the rest by count. Left
-  // unchanged pending a tuning decision, not because it was judged right.
-  let severity;
-  if (isJavaScriptUrl) {
-    severity = "high";
-  } else if (signals.length > 1) {
-    severity = "medium";
-  } else {
-    severity = "low";
+  // A placeholder (javascript:void(0) and its variants) runs nothing, so it
+  // produces no finding. It is how pages build menus whose behaviour lives
+  // in a click handler, and the 2026-09-30 real-site scans showed one such
+  // link scoring a whole page 40/100 (docs/phases.md).
+  if (link?.url?.protocol === "javascript:") {
+    if (isScriptPlaceholder(link.url)) {
+      return null;
+    }
+
+    return createFinding(FINDING_TYPE, "high", getSeverityWeight("high"), [
+      ...reasons,
+      "The link runs script code when followed, rather than being an empty placeholder such as javascript:void(0)."
+    ]);
   }
 
-  return createFinding(
-    FINDING_TYPE,
-    severity,
-    getSeverityWeight(severity),
-    reasons
-  );
+  // Every other signal needs company. Lesson 10.5.1 §4 ("Why One Signal Is
+  // Rarely Enough"): "A rule that fires on one signal alone is usually a
+  // rule that will fire constantly on ordinary pages." The 2026-09-30 scans
+  // bore that out -- The Pirate Bay's findings were single cryptocurrency
+  // payment links -- so a lone mailto:, tel:, long hostname or punycode
+  // label is no longer reported (decided 2026-10-03). Two or more signals
+  // on one destination (an IP address with an explicit port, say) are.
+  //
+  // Severity doesn't climb with the count beyond that. Lesson 10.4.3 §5:
+  // "the number of signals fired says nothing reliable about risk."
+  if (signals.length < 2) {
+    return null;
+  }
+
+  return createFinding(FINDING_TYPE, "medium", getSeverityWeight("medium"), reasons);
+}
+
+// A javascript: URL that runs nothing: empty, ";", "void(0)" or "void 0",
+// optionally ending in ";" and padded with whitespace. Anything else is
+// treated as code.
+const SCRIPT_PLACEHOLDER = /^\s*(?:void\s*\(\s*0\s*\)|void\s+0)?\s*;?\s*$/;
+
+// Every uncertain case resolves toward "code", so missing or ambiguous data
+// can't quietly turn into "no finding":
+// - no stored path string at all;
+// - a path the scanner cut at its length cap (url-utils.js). A long run of
+//   spaces after "void(0)" could otherwise push real code past the cut;
+// - percent-encoding that doesn't decode. Browsers decode a javascript:
+//   URL before running it, so "void%280%29" is a placeholder and
+//   "void(0)%3Balert(1)" is not, and an encoding that won't decode isn't
+//   trusted either way.
+function isScriptPlaceholder(url) {
+  if (typeof url.pathname !== "string" || url.pathTruncated) {
+    return false;
+  }
+
+  try {
+    return SCRIPT_PLACEHOLDER.test(decodeURIComponent(url.pathname));
+  } catch {
+    return false;
+  }
 }

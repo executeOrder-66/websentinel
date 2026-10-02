@@ -75,6 +75,7 @@ depend on it:
   url: {                              // null if href is missing/unparseable
     href,                             // without credentials, query, or fragment
     protocol, hostname, port, pathname,
+    pathTruncated,                    // javascript: code cut at 100 characters
     hasQuery, hasHash, hasUrlCredentials  // whether those parts existed
   },
   destination: {                      // destination-classifier.js
@@ -139,7 +140,17 @@ Every stored URL (link `url.href`, form `action`, each submitter's
 `scanner/url-utils.js`. It clears credentials, query string and fragment on a
 copy, following Lesson 10.4.1 §3 and §6: "`url.href` contains *all* of it".
 Whether a link's URL had those parts is kept as booleans. The path is kept,
-since the download rule needs file extensions.
+since the download rule needs file extensions, with two exceptions where
+the "path" is a payload rather than a location:
+
+- **`data:`** keeps only its media type (`data:text/plain;base64`). No rule
+  needs the content.
+- **`javascript:`** keeps its code, so detection can tell a placeholder
+  (`javascript:void(0)`) from code that runs. The code is taken from the
+  whole href, because the URL parser files anything after `?` or `#` under
+  search and hash even here. It's capped at 100 characters, and
+  `pathTruncated` records the cut, so detection never treats a cut-off
+  script as a placeholder.
 
 `page` carries only host and protocol. A full URL's path and query string can
 contain session tokens (hard boundary #1), and the popup only needs to name the

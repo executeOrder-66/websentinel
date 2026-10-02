@@ -833,6 +833,7 @@ What the read found, still **open**:
   `describeUrl()` (§6): store the href from a copy with credentials, query
   and fragment removed, and record their presence as booleans.
 - **The URL-structure rule fires on a single signal and grades by count.**
+  (Resolved — see "URL-structure rule tuned" below.)
   Lesson 10.5.1 §4: "A rule that fires on one signal alone is usually a rule
   that will fire constantly on ordinary pages." Lesson 10.4.3 §5: "the number
   of signals fired says nothing reliable about risk." The 2026-09-30
@@ -871,7 +872,8 @@ the srcdoc iframe's `src`), and its expected box gives a console check for
 the browser. Suite 149 → 156. Smoke-tested in Brave — see the eighth
 smoke test below.
 
-**Open question, not decided here:** the path is kept, as in the lesson's
+**Open question, not decided here** (resolved — see "URL-structure rule
+tuned" below): the path is kept, as in the lesson's
 version, because the download rule needs file extensions. For
 non-http(s) schemes the path is the whole payload: a `javascript:` URL's
 code, a `data:` URL's content. Those come from the page, not the user, but
@@ -900,6 +902,52 @@ The console also showed two 404s from the fixture itself: a nonexistent
 `favicon.ico` request. Neither came from the extension. Both are now
 suppressed with inline `data:` URLs, so a clean console means a clean run.
 The page's instructions also mention the browser's "allow pasting" prompt.
+
+### URL-structure rule tuned
+
+Decided 2026-10-03 from the real-site calibration data and Lessons 10.5.1
+§4 and 10.4.3 §5:
+
+- **A lone signal no longer produces a finding.** Lesson 10.5.1 §4: "A rule
+  that fires on one signal alone is usually a rule that will fire constantly
+  on ordinary pages." A `mailto:`, `tel:` or cryptocurrency link, a long
+  hostname, a punycode label, or a port on its own is now silent. Two or
+  more signals on one destination are reported as MEDIUM, and severity
+  doesn't climb further with the count: "the number of signals fired says
+  nothing reliable about risk" (10.4.3 §5). On the 2026-09-30 scans, The
+  Pirate Bay's 10/100 came entirely from single-signal links.
+- **`javascript:` links that run code are the one single-signal exception,
+  at HIGH.** Placeholders that run nothing produce no finding:
+  `javascript:void(0)`, `void 0`, `;` and empty, with optional trailing `;`,
+  whitespace, and percent-encoding. The finding adds the reason "The link
+  runs script code when followed, rather than being an empty placeholder
+  such as javascript:void(0)." Only those forms count as placeholders;
+  `void(null)` is treated as code.
+
+**A bypass found while building it.** The URL sanitization from the
+previous section stripped a `javascript:` URL's query and fragment, and the
+URL parser files anything after `?` or `#` under those even for script
+URLs. `javascript:void(0)?0:alert(1)` would therefore have been stored as
+`void(0)`, judged a placeholder, and skipped, though clicking it runs
+`alert(1)`. Script code is now taken from the whole href. The parser's split
+was checked in Node first, and the case is tested end to end through the
+real scanner and on the fixture page.
+
+**Every uncertain case resolves toward "code".** A script cut at the
+100-character cap is never a placeholder (`pathTruncated`), since spaces
+after `void(0)` could otherwise push real code past the cut. Code that won't
+percent-decode is never a placeholder, and neither is a missing path.
+
+**Storage, resolving the open question above:** `data:` URLs keep only their
+media type. `javascript:` URLs keep their code, capped. See `docs/models.md`.
+
+The fixture page now has two code-running script links (one with the `?`
+bypass) and an IP-with-port link as its URL-structure findings, giving HIGH,
+3 elements, 4 reasons. The five single-signal links and four placeholder
+forms are controls. That makes 37 links, 25 of them controls. Mutation
+checks: reading the code from the path alone fails 4 tests, and dropping the
+two-signal requirement fails 6. Suite 156 → 167. **Browser smoke test
+pending.**
 
 ## Explicitly out of scope for this build pass
 

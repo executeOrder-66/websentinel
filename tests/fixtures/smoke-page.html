@@ -20,8 +20,8 @@
 
 <h1>WebSentinel scanner fixture</h1>
 <p>Every link is inert — all "attacker" hosts use the reserved
-<code>.example</code> TLD. Don't click anything; open the popup and press
-<strong>Scan Page</strong>.</p>
+<code>.example</code> TLD, and the <code>javascript:</code> links only write to the
+console. Don't click anything; open the popup and press <strong>Scan Page</strong>.</p>
 
 <p class="note">This page does two jobs. It is the <strong>manual smoke
 test</strong>: from the repo root, run
@@ -35,10 +35,10 @@ the explicit-port heuristic's count changes.</p>
 
 <div class="expect">
   <strong>Expected popup:</strong> Current Page reads <strong>localhost:8000</strong> (it said "Not scanned yet" before the scan).
-  Status line ends "<strong>32 links, 7 buttons, 11 forms, 1 iframe. Risk score: 100/100.</strong>" (raw total 180, capped).
+  Status line ends "<strong>37 links, 7 buttons, 11 forms, 1 iframe. Risk score: 100/100.</strong>" (raw total 180, capped).
   Exactly <strong>6 findings</strong>:
   <ol>
-    <li><strong>Potentially suspicious URL structure</strong> — HIGH — "Matched 9 elements on this page." — 8 reason bullets</li>
+    <li><strong>Potentially suspicious URL structure</strong> — HIGH — "Matched 3 elements on this page." — 4 reason bullets: the <code>javascript:</code> scheme, "The link runs script code when followed…", the IPv4 host, and port 8080</li>
     <li><strong>Link text does not match its destination</strong> — MEDIUM — "Matched 3 elements on this page." — 3 reason bullets</li>
     <li><strong>Link appears download-related</strong> — HIGH — "Matched 5 elements on this page." — 7 reason bullets</li>
     <li><strong>New tab can reach back to this page</strong> — LOW — "Matched 1 element on this page." — 1 bullet naming <code>partner.example</code></li>
@@ -58,23 +58,35 @@ the explicit-port heuristic's count changes.</p>
   <code>scanPage().links.find((l) =&gt; l.text.startsWith("password-reset")).url</code>.</p>
 </div>
 
-<h2>Group 1 — URL structure (aggregates to one HIGH finding)</h2>
+<h2>Group 1 — URL structure (aggregates to one HIGH finding, count 3)</h2>
 <table>
-  <thead><tr><th>Link</th><th>Signal</th><th>Its own severity</th></tr></thead>
+  <thead><tr><th>Link</th><th>Why it's reported</th><th>Its own severity</th></tr></thead>
   <tbody>
-    <tr><td><a href="javascript:void(0)">javascript: destination</a></td><td><code>javascript:</code> scheme</td><td>high</td></tr>
-    <tr><td><a href="http://192.168.1.5:8080/account/update">raw IP host with port</a></td><td>IPv4 host + port 8080</td><td>medium</td></tr>
-    <tr><td><a href="mailto:someone@example.com">mailto: destination</a></td><td><code>mailto:</code> scheme</td><td>low</td></tr>
-    <tr><td><a href="https://xn--80ak6aa92e.com/login">punycode hostname</a></td><td>punycode label</td><td>low</td></tr>
-    <tr><td><a href="https://a.b.c.d.e.f.example.com/">deeply nested subdomain</a></td><td>8 labels</td><td>low</td></tr>
-    <tr><td><a href="https://this-is-an-unusually-long-hostname-for-testing-purposes.example.com/">unusually long hostname</a></td><td>hostname &gt; 50 chars</td><td>low</td></tr>
-    <tr><td><a href="/another-page.html">same-origin relative link</a></td><td>port 8000 — artifact of the dev server</td><td>low</td></tr>
+    <tr><td><a href="javascript:console.log('WebSentinel fixture: script link')">javascript: link that runs code</a></td><td>script code, not a placeholder</td><td>high</td></tr>
+    <tr><td><a href="javascript:void(0)?0:console.log('WebSentinel fixture: hidden code')">javascript: placeholder with code hidden after <code>?</code></a></td><td>the URL parser treats <code>?…</code> as a query; the scanner keeps it as code</td><td>high</td></tr>
+    <tr><td><a href="http://192.168.1.5:8080/account/update">raw IP host with port</a></td><td>two signals: IPv4 host + port 8080</td><td>medium</td></tr>
   </tbody>
 </table>
-<p class="note">Merged severity is HIGH — the highest of the seven, not an
-average. The last row fires only because this page is served from
-<code>localhost:8000</code>; the port heuristic can't tell a dev server from
-anything else.</p>
+<p class="note">Merged severity is HIGH, the highest of the three, not an average.
+Four reasons: the two script links share theirs.</p>
+
+<p>Single signals: each fires as a signal, but alone produces <strong>no finding</strong>
+(Lesson 10.5.1 §4, "Why One Signal Is Rarely Enough"). All are controls:</p>
+<ul>
+  <li><a data-control href="mailto:someone@example.com">mailto: destination</a> — <code>mailto:</code> scheme</li>
+  <li><a data-control href="https://xn--80ak6aa92e.com/login">punycode hostname</a> — punycode label</li>
+  <li><a data-control href="https://a.b.c.d.e.f.example.com/">deeply nested subdomain</a> — 8 labels</li>
+  <li><a data-control href="https://this-is-an-unusually-long-hostname-for-testing-purposes.example.com/">unusually long hostname</a> — hostname over 50 characters</li>
+  <li><a data-control href="/another-page.html">same-origin relative link</a> — port 8000, an artifact of the dev server</li>
+</ul>
+
+<p><code>javascript:</code> placeholders run nothing and produce <strong>no finding</strong>. All are controls:</p>
+<ul>
+  <li><a data-control href="javascript:void(0)">javascript:void(0)</a></li>
+  <li><a data-control href="javascript:void 0">javascript:void 0</a></li>
+  <li><a data-control href="javascript:;">javascript:;</a></li>
+  <li><a data-control href="javascript:">javascript: (empty)</a></li>
+</ul>
 
 <h2>Group 2 — text/destination mismatch (aggregates to one MEDIUM finding, count 3)</h2>
 <table>

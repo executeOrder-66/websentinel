@@ -19,11 +19,21 @@
 // this file stored url.href unchanged while this comment claimed otherwise
 // (docs/phases.md).
 //
-// The path is kept: the download rule needs a file name's extension. For
-// non-http(s) schemes the "path" is the whole payload -- a javascript:
-// URL's code, a data: URL's content -- and that is kept too, as the
-// lesson's version also does. Recorded as an open question in
-// docs/phases.md rather than decided here.
+// The path is kept: the download rule needs a file name's extension. Two
+// schemes are different, because their "path" is a payload rather than a
+// location (decided 2026-10-03, docs/phases.md):
+//
+// - data: URLs keep only their media type ("text/plain;base64"). The
+//   content is never needed -- the download rule reads a data: link's
+//   suggested file name, not its bytes.
+// - javascript: URLs keep their code, capped at MAX_SCRIPT_URL_CODE_LENGTH,
+//   because detection needs it to tell a do-nothing placeholder
+//   (javascript:void(0)) from code that runs. The code is taken from the
+//   whole href, not url.pathname: the URL parser files anything after a
+//   "?" or "#" under search and hash even here, so pathname alone would
+//   cut javascript:void(0)?0:alert(1) down to a harmless-looking "void(0)".
+//   `pathTruncated` records that the cap cut the code, so detection never
+//   mistakes the first 100 characters of a long script for a placeholder.
 
 // Builds a real URL object (or null), for callers that need URL-object
 // properties this module's own plain-object shape deliberately omits (e.g.
@@ -45,12 +55,36 @@ function toUrl(value, baseUrl) {
   }
 }
 
+const MAX_SCRIPT_URL_CODE_LENGTH = 100;
+
+// Everything after "javascript:" -- including what the parser calls search
+// and hash, which for a script URL are part of the code.
+function scriptUrlCode(url) {
+  return url.href.slice(url.protocol.length);
+}
+
+function storedPath(url) {
+  if (url.protocol === "javascript:") {
+    return scriptUrlCode(url).slice(0, MAX_SCRIPT_URL_CODE_LENGTH);
+  }
+
+  if (url.protocol === "data:") {
+    return url.pathname.split(",")[0];
+  }
+
+  return url.pathname;
+}
+
 // The URL with credentials, query string and fragment removed, for storing.
 // Works on a copy, so the URL object callers hold (destination-classifier.js
 // needs its `.origin`) is untouched. Clearing these on schemes that have
 // no host or query (mailto:, javascript:, data:, blob:) is a harmless
 // no-op or strips just the query/fragment; it doesn't throw.
 function sanitizedHref(url) {
+  if (url.protocol === "javascript:" || url.protocol === "data:") {
+    return `${url.protocol}${storedPath(url)}`;
+  }
+
   const copy = new URL(url.href);
   copy.username = "";
   copy.password = "";
@@ -71,7 +105,10 @@ function parseUrl(value, baseUrl) {
     protocol: url.protocol,
     hostname: url.hostname,
     port: url.port,
-    pathname: url.pathname,
+    pathname: storedPath(url),
+    pathTruncated:
+      url.protocol === "javascript:" &&
+      scriptUrlCode(url).length > MAX_SCRIPT_URL_CODE_LENGTH,
     hasQuery: url.search !== "",
     hasHash: url.hash !== "",
     hasUrlCredentials: url.username !== "" || url.password !== ""

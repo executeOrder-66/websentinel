@@ -27,7 +27,9 @@ test("no signals produces no finding", () => {
   assert.equal(result, null);
 });
 
-test("a single weak signal produces a low-severity finding", () => {
+// Lesson 10.5.1 §4: "A rule that fires on one signal alone is usually a rule
+// that will fire constantly on ordinary pages." Decided 2026-10-03.
+test("a single weak signal produces no finding", () => {
   const result = detectSuspiciousUrlStructure(
     link({
       url: { href: "https://192.0.2.10/", protocol: "https:", hostname: "192.0.2.10" },
@@ -40,12 +42,7 @@ test("a single weak signal produces a low-severity finding", () => {
     })
   );
 
-  assert.equal(result.type, "suspicious-url-structure");
-  assert.equal(result.severity, "low");
-  assert.equal(result.score, 10);
-  assert.deepEqual(result.reasons, [
-    "The destination uses an IPv4 address as its hostname."
-  ]);
+  assert.equal(result, null);
 });
 
 test("two combined signals raise severity to medium", () => {
@@ -74,13 +71,15 @@ test("two combined signals raise severity to medium", () => {
   assert.equal(result.reasons.length, 2);
 });
 
-test("a javascript: destination is high severity even alone", () => {
+test("a javascript: destination that runs code is high severity even alone", () => {
   const result = detectSuspiciousUrlStructure(
     link({
       url: {
         href: "javascript:alert(1)",
         protocol: "javascript:",
-        hostname: ""
+        hostname: "",
+        pathname: "alert(1)",
+        pathTruncated: false
       },
       signals: [
         {
@@ -93,9 +92,13 @@ test("a javascript: destination is high severity even alone", () => {
 
   assert.equal(result.severity, "high");
   assert.equal(result.score, 40);
+  assert.deepEqual(result.reasons, [
+    "The destination uses the javascript: scheme.",
+    "The link runs script code when followed, rather than being an empty placeholder such as javascript:void(0)."
+  ]);
 });
 
-test("a non-javascript special scheme (mailto:) alone is only low severity", () => {
+test("a non-javascript special scheme (mailto:) alone produces no finding", () => {
   // Lesson 10.4.3 §3: javascript: is treated distinctly because it
   // executes code on navigation; mailto:/tel: are not given the same bump.
   const result = detectSuspiciousUrlStructure(
@@ -110,8 +113,7 @@ test("a non-javascript special scheme (mailto:) alone is only low severity", () 
     })
   );
 
-  assert.equal(result.severity, "low");
-  assert.equal(result.score, 10);
+  assert.equal(result, null);
 });
 
 test("reasons come directly from each signal's own reason text", () => {
@@ -184,7 +186,7 @@ test("a chrome-extension: destination is suppressed even with several signals", 
 test("other special schemes are unaffected by the chrome-extension exclusion", () => {
   const result = detectSuspiciousUrlStructure(
     link({
-      url: { href: "javascript:void(0)", protocol: "javascript:", hostname: "" },
+      url: { href: "javascript:alert(1)", protocol: "javascript:", hostname: "", pathname: "alert(1)" },
       signals: [
         {
           type: "special-scheme",
@@ -196,4 +198,60 @@ test("other special schemes are unaffected by the chrome-extension exclusion", (
 
   assert.equal(result.severity, "high");
   assert.equal(result.score, 40);
+});
+
+// javascript: URLs as the scanner stores them: `pathname` is the code, from
+// the whole href, capped; `pathTruncated` says whether the cap cut it.
+function scriptLink(pathname, extra = {}) {
+  return link({
+    url: { href: `javascript:${pathname}`, protocol: "javascript:", hostname: "", pathname, pathTruncated: false, ...extra },
+    signals: [{ type: "special-url-scheme", reason: "The destination uses the javascript: scheme." }]
+  });
+}
+
+test("placeholder javascript: links that run nothing produce no finding", () => {
+  for (const code of ["void(0)", "void 0", "void(0);", ";", "", " void ( 0 ) ; ", "void%280%29"]) {
+    assert.equal(detectSuspiciousUrlStructure(scriptLink(code)), null, `unexpected finding for javascript:${code}`);
+  }
+});
+
+// The URL parser files "?0:alert(1)" under search even for javascript:, so a
+// check on url.pathname alone would see only "void(0)". url-utils.js stores
+// the whole code; this is what that protects.
+test("code hidden after a placeholder is still code", () => {
+  for (const code of ["void(0)?0:alert(1)", "void(0)%3Balert(1)", "void(0);alert(1)", "void(0)#x"]) {
+    assert.equal(detectSuspiciousUrlStructure(scriptLink(code)).severity, "high", `missed javascript:${code}`);
+  }
+});
+
+test("uncertain cases resolve toward code, never toward no finding", () => {
+  // Cut at the length cap: "void(0)" padded with spaces could hide code past the cut.
+  assert.equal(
+    detectSuspiciousUrlStructure(scriptLink(`void(0)${" ".repeat(93)}`, { pathTruncated: true })).severity,
+    "high"
+  );
+  // Percent-encoding that doesn't decode.
+  assert.equal(detectSuspiciousUrlStructure(scriptLink("void(0)%E0%A4%A")).severity, "high");
+  // No stored code at all.
+  assert.equal(detectSuspiciousUrlStructure(scriptLink(undefined)).severity, "high");
+});
+
+test("only the agreed placeholder forms count -- void(null) is treated as code", () => {
+  assert.equal(detectSuspiciousUrlStructure(scriptLink("void(null)")).severity, "high");
+});
+
+// Lesson 10.4.3 §5: "the number of signals fired says nothing reliable about
+// risk" -- so three signals are not worse than two.
+test("severity doesn't climb with signal count beyond two", () => {
+  const result = detectSuspiciousUrlStructure(
+    link({
+      signals: [
+        { type: "ip-address-hostname", reason: "The destination uses an IPv4 address as its hostname." },
+        { type: "explicit-port", reason: "The destination uses port 8080." },
+        { type: "special-url-scheme", reason: "The destination uses the http: scheme." }
+      ]
+    })
+  );
+
+  assert.equal(result.severity, "medium");
 });
