@@ -868,7 +868,8 @@ the marker appears nowhere in `scanPage()`'s result. Making
 `sanitizedHref()` return the URL unchanged fails five tests. The fixture
 page now carries tokens too (a new control link, a control form's action,
 the srcdoc iframe's `src`), and its expected box gives a console check for
-the browser. Suite 149 → 156. **Browser smoke test pending.**
+the browser. Suite 149 → 156. Smoke-tested in Brave — see the eighth
+smoke test below.
 
 **Open question, not decided here:** the path is kept, as in the lesson's
 version, because the download rule needs file extensions. For
@@ -877,6 +878,28 @@ code, a `data:` URL's content. Those come from the page, not the user, but
 can be large, and code can embed values. Whether to drop them for special
 schemes ties in with the planned `javascript:` tuning, which may need to
 tell `void(0)` apart from real code.
+
+### Eighth smoke test — 2026-10-03, Brave, URL sanitization
+
+With the extension reloaded (scanner changed), the fixture page's popup
+matched its expected box: "Observed 273 elements, 32 links, 7 buttons, 11
+forms, 1 iframe. Risk score: 100/100," and the same six findings, counts and
+reasons as the seventh test. The new token-carrying control link produced no
+finding.
+
+The popup can't show the fix itself, since findings name hosts, never full
+URLs. So the fixture's console check was run in the page's DevTools, in
+WebSentinel's content-script context:
+`JSON.stringify(scanPage()).includes("SECRET")` returned **`false`**. The
+real scanner, running in Brave on real DOM elements, didn't carry the
+fixture's tokens (link query and fragment, form action, iframe `src`) into
+its result.
+
+The console also showed two 404s from the fixture itself: a nonexistent
+`sign-in.png` on the image submit button, and the browser's automatic
+`favicon.ico` request. Neither came from the extension. Both are now
+suppressed with inline `data:` URLs, so a clean console means a clean run.
+The page's instructions also mention the browser's "allow pasting" prompt.
 
 ## Explicitly out of scope for this build pass
 

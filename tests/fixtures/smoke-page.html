@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WebSentinel scanner fixture</title>
+<link rel="icon" href="data:,">
 <style>
   body { font: 15px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
   h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 2rem; }
@@ -50,6 +51,9 @@ the explicit-port heuristic's count changes.</p>
   from <code>top</code> to <strong>WebSentinel</strong> (the extension's content script), and run
   <code>JSON.stringify(scanPage()).includes("SECRET")</code>. It should print
   <strong>false</strong>. The page carries tokens in a link, a form action and an iframe src.
+  The browser asks you to type <code>allow pasting</code> before it accepts pasted code.
+  That's its standard guard against pasted scripts; this snippet only reads WebSentinel's own scan.
+  Typing the snippet instead of pasting it skips the prompt.
   To see one stored URL, run
   <code>scanPage().links.find((l) =&gt; l.text.startsWith("password-reset")).url</code>.</p>
 </div>
@@ -144,7 +148,7 @@ host, through the button. Image inputs aren't in a form's <code>elements</code>,
 so the scanner has to find them separately:</p>
 <form action="/login" method="post">
   <label>Password <input type="password" name="pass"></label>
-  <input type="image" src="sign-in.png" alt="Sign in (image button)" formaction="https://images.example/signin">
+  <input type="image" src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" alt="Sign in (image button)" formaction="https://images.example/signin">
 </form>
 
 <p>Password form whose submit button sits outside it, linked by
