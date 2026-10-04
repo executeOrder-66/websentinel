@@ -946,8 +946,27 @@ bypass) and an IP-with-port link as its URL-structure findings, giving HIGH,
 3 elements, 4 reasons. The five single-signal links and four placeholder
 forms are controls. That makes 37 links, 25 of them controls. Mutation
 checks: reading the code from the path alone fails 4 tests, and dropping the
-two-signal requirement fails 6. Suite 156 → 167. **Browser smoke test
-pending.**
+two-signal requirement fails 6. Suite 156 → 167. Smoke-tested in Brave — see
+the ninth smoke test below.
+
+### Ninth smoke test — 2026-10-04, Brave, URL-structure tuning
+
+With the extension reloaded (scanner and rule changed), the fixture page's
+popup matched its expected box exactly: "Observed 282 elements, 37 links, 7
+buttons, 11 forms, 1 iframe. Risk score: 100/100." **Potentially suspicious
+URL structure** was HIGH, "Matched 3 elements", with 4 reasons, including
+"The link runs script code when followed…". The other five findings were
+unchanged.
+
+The count is the evidence. The three are the code-running script link, the
+`?`-bypass link, and the IP-with-port link. Had Brave's URL parser split the
+bypass link's code the way `url.pathname` does, the count would be 2. Had
+any of the nine new controls fired (five single-signal links, four
+placeholder forms), it would be above 3.
+
+Not run in this pass: the console token check (unchanged for http(s) URLs
+by this branch), and rescans of The Pirate Bay and the YTS clone. Those
+rescans would be the first real-site calibration result for the tuning.
 
 ## Explicitly out of scope for this build pass
 
