@@ -109,8 +109,8 @@ Four reasons: the two script links share theirs.</p>
     <tr><td><a href="https://other.example/invoice.pdf.exe">invoice (disguised)</a></td><td><code>.pdf</code> in front of <code>.exe</code></td><td>high</td></tr>
   </tbody>
 </table>
-<p class="note">The two relative links also add to Group 1's count: served
-from <code>localhost:8000</code>, they trip the port heuristic.</p>
+<p class="note">The two relative links pick up port 8000 from the dev
+server. A port alone is a single signal, so they add nothing to Group 1.</p>
 
 <h2>Group 4 — new tab that can reach back (one LOW finding)</h2>
 <table>

@@ -17,6 +17,14 @@
 // destination-classifier.js. This is still classification, not detection --
 // "cross-origin" is a fact, not a warning. See that module for why.
 //
+// "The current page" is location.href, as in that lesson's scanLinks(), not
+// document.baseURI. The base URL decides where a relative href points; it
+// says nothing about which page the user is on. A page can set
+// <base href="https://other.example/"> (Lesson 10.11.1 §5, "Relative
+// Actions and the Base URL"), and comparing against the base would then
+// call every link into other.example same-origin. Until 2026-10-04 this
+// scanner compared against the base (docs/phases.md).
+//
 // Per Lesson 10.4.3: `signals` lists structural URL heuristic hits (e.g.
 // IP-address hostname, explicit port, special scheme) from url-heuristics.js.
 // Like destination, these are explainable observations a later detection
@@ -46,7 +54,7 @@
 
 function scanLinks() {
   const links = Array.from(document.querySelectorAll("a"));
-  const currentUrl = toUrl(document.baseURI);
+  const currentUrl = toUrl(location.href);
 
   return links.map((link) => {
     const href = link.getAttribute("href");

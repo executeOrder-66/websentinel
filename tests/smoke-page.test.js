@@ -36,7 +36,7 @@ const page = { host: "localhost:8000", protocol: "http:" };
 
 const sandbox = loadScannerScripts({
   HTMLFormElement: FakeHTMLFormElement,
-  location: page,
+  location: new URL(PAGE_URL),
   document: fakeDocument({ url: PAGE_URL, anchors, forms: formElements, controls })
 });
 

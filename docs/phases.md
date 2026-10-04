@@ -968,6 +968,36 @@ Not run in this pass: the console token check (unchanged for http(s) URLs
 by this branch), and rescans of The Pirate Bay and the YTS clone. Those
 rescans would be the first real-site calibration result for the tuning.
 
+### Destinations classified against the page, not the base URL — 2026-10-04
+
+Found while comparing the form rules with Lessons 10.11.1–10.11.3. The link
+and form scanners classified every destination against `document.baseURI`.
+Lesson 10.4.2's `scanLinks()` uses `window.location.href`, and Lesson
+10.11.1 §5 ("Relative Actions and the Base URL") shows a page can set the
+base to anything with `<base href>`, including from script after load.
+
+The consequence, reproduced against the real scanner code before the fix:
+on `bank.example`, a password form with
+`<base href="https://collector.example/x/">` and `action="steal"` resolved
+to `https://collector.example/x/steal` and was classified **same-origin**,
+so `password-form-other-host` returned nothing. The same trick hid a
+`rel="opener"` link from the new-tab rule, and could make the download rule
+count a `download` attribute the browser ignores on a cross-origin link.
+
+The fix is one line in each scanner: `currentUrl` is now
+`toUrl(location.href)`. Relative URLs still resolve against
+`document.baseURI`, which is where the browser sends them. Tests: two
+scanner tests with a base on another origin, and a second fixture page,
+`tests/fixtures/base-page.html`, with its own test, because a `<base>`
+element would move every relative URL on the main fixture. The test
+helper's `fakeDocument()` takes an optional `baseURI` for this. Mutation
+check: putting `document.baseURI` back fails both scanner tests and the
+base-page findings test. Suite
+169 → 172. Also fixed: a stale note on the main fixture that still said
+its relative links trip the port heuristic.
+
+Not yet smoke-tested in Brave.
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking

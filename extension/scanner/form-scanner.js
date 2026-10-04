@@ -21,7 +21,12 @@
 // "returns the current page's own URL" -- whereas treating a missing
 // attribute as "no destination" the way link-scanner does would misreport a
 // normal default as absent. `destination` classifies that resolved action the same way link
-// destinations are classified, via destination-classifier.js.
+// destinations are classified, via destination-classifier.js -- against
+// location.href, not document.baseURI, for the reason given in
+// link-scanner.js. For a password form it matters most: with
+// <base href="https://collector.example/"> and action="steal", the form
+// posts to collector.example, and comparing against the base called that
+// same-origin, so password-form-other-host never fired.
 
 // Reading form properties safely. MDN (HTMLFormElement, checked
 // 2026-09-29): "Named inputs are added to their owner form instance as
@@ -112,7 +117,7 @@ function describeOverridingSubmitters(form, formAction, formMethod, submitContro
 
 function scanForms() {
   const forms = Array.from(document.querySelectorAll("form"));
-  const currentUrl = toUrl(document.baseURI);
+  const currentUrl = toUrl(location.href);
   const submitControls = Array.from(document.querySelectorAll(SUBMIT_CONTROL_SELECTOR)).filter(
     (control) => control.type === "submit" || control.type === "image"
   );

@@ -45,7 +45,7 @@ code hasn't been compared with its text yet.
 | 10.3.3 Button Scanner | `scanner/button-scanner.js` | Mapped by title |
 | 10.3.4 Form and Iframe Scanner | `scanner/form-scanner.js`, `scanner/iframe-scanner.js` | Checked (§2–§4) |
 | 10.4.1 JavaScript URL API | `scanner/url-utils.js` | Checked (§3, §6, §7). Sanitized `href` implemented 2026-10-01. |
-| 10.4.2 Destination Classification | `scanner/destination-classifier.js` | Checked (§2, §3, §6, §7) |
+| 10.4.2 Destination Classification | `scanner/destination-classifier.js` | Checked (§2, §3, §6, §7). Since 2026-10-04 the scanners also compare against `location.href`, as the lesson's `scanLinks()` does; they had used `document.baseURI` (`docs/phases.md`). |
 | 10.4.3 Suspicious URL Heuristics | `scanner/url-heuristics.js` | Checked (§1–§6, §8). Same detectors, same order. |
 | 10.5.1 Detection Engineering Fundamentals | principles across `detection/` | Checked (§3–§6). See the open tension below. |
 | 10.5.2 Risk Scoring | `risk/risk-engine.js` | Checked in full |
@@ -53,17 +53,20 @@ code hasn't been compared with its text yet.
 | 7.1.1 What Is Software Architecture | the scanner/detection/risk/UI split | Checked (§4) |
 | 7.2.1 Findings | Finding shape, empty-state wording | Checked (§6) |
 
-## Repo rules the course also covers, not yet compared
+## Repo rules the course also covers
 
-The repo built these before the course reached them. A search shows these
-lessons cover the same ground; they haven't been read against the code yet.
+The repo built these before the course reached them. They were compared
+with the lessons on 2026-10-04: 10.11.1–10.11.3, 10.13.1, 10.13.2 and
+10.14.1 read in full, 10.14.2 only where it covers openers and new tabs.
+Differences are listed with what is planned for each; "planned" means
+proposed to the user, not yet done.
 
-| Repo rule | Lessons that cover it |
-| --- | --- |
-| `unencrypted-form-submission`, `password-form-other-host`, submit-button overrides | 10.11.1–10.11.3 (also 10.3.3, 10.8.2 mention `formaction`) |
-| `download-indicator-link` | 10.13.1–10.13.2 (also 10.9.2) |
-| `new-tab-opener-access` | 10.14.1–10.14.2. Lesson 10.4.2 §7 already supports the narrowing: for `target="_blank"`, "Record the string; don't flag it." |
-| `text-destination-mismatch` | Possible overlap with 10.13.1–10.13.2; unconfirmed |
+| Repo rule | Lessons | Differences |
+| --- | --- | --- |
+| `unencrypted-form-submission`, `password-form-other-host`, submit-button overrides | 10.11.1–10.11.3 | **Fixed:** destinations were classified against the base URL (see 10.4.2 above). **Planned:** count fields with `autocomplete="current-password"`/`"new-password"` as password fields (10.11.2 §5); reword reasons to "declares" and "resolves to" (10.11.3 §5); on an http: page, stop reporting a plain-http form with no password field (10.11.3 §4 flags http: only from an https: page). **Later:** payment-card and one-time-code fields (10.11.3 §5); cap the submitter list with counts (10.11.3 §2). **Kept on purpose:** hosts compared with `hostsAreRelated()`, where the lesson flags any other origin. |
+| `download-indicator-link` | 10.13.1–10.13.2 | The lesson's rule runs on the finished download (it needs the `downloads` permission); ours reads links. 10.13.2 §11 calls flagging every risky file type a mistake, and our rule flags a lone executable (medium), archive or `download` attribute (low). The lesson's double-extension finding is medium; ours is high. Our extension lists have no cited sources; the lesson's table (10.13.2 §4) does. **Planned:** recalibrate. |
+| `new-tab-opener-access` | 10.14.1 §6 | Consistent: a bare `target="_blank"` link leaves `window.opener` `null` (measured in Chromium 141). Chapter 10.14 doesn't cover `rel="opener"` otherwise and creates no finding. Lesson 10.4.2 §7 supports the narrowing: for `target="_blank"`, "Record the string; don't flag it." |
+| `text-destination-mismatch` | none found | 10.13 doesn't cover it. |
 
 ## Course chapters not built here
 
@@ -74,5 +77,5 @@ lessons cover the same ground; they haven't been read against the code yet.
 | 10.8–10.9 Element profiles, inspection panel | Not built |
 | 10.10 Activity events and storage | Not built |
 | 10.12 Notification scams | Not built |
-| 10.14 Navigation observation | Not built |
+| 10.14 Navigation observation | Not built. Its records need a `document_start` content script and, optionally, `webNavigation` |
 | 10.15 Protection modes, blocking, warning page | Blocking is out of scope under decision 0002 |

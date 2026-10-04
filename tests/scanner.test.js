@@ -403,3 +403,45 @@ test("the real scanner and rule together catch code hidden after a placeholder",
   assert.equal(detectSuspiciousUrlStructure(hidden).severity, "high");
   assert.equal(detectSuspiciousUrlStructure(padded).severity, "high");
 });
+
+// A <base href> changes where relative URLs point, not which page the user
+// is on. Destinations are classified against location.href (Lesson 10.4.2's
+// scanLinks()); until 2026-10-04 they were classified against the base, so
+// a page could make an off-site destination read as same-origin.
+const BASE_URL = "https://collector.example/x/";
+
+test("with a <base href> elsewhere, relative links resolve to the base but classify against the page", () => {
+  const anchors = parseElements(
+    '<a href="steal">relative</a><a href="https://site.example/home">absolute, this site</a>',
+    "a"
+  );
+  const sandbox = loadScannerScripts({
+    location: new URL(PAGE_URL),
+    document: fakeDocument({ url: PAGE_URL, baseURI: BASE_URL, anchors })
+  });
+  const [relative, absolute] = evaluate(sandbox, "scanLinks()");
+
+  assert.equal(relative.url.href, "https://collector.example/x/steal");
+  assert.equal(relative.destination.category, "cross-origin");
+  assert.equal(absolute.destination.category, "same-origin");
+});
+
+test("with a <base href> elsewhere, a form and its submit buttons classify against the page", () => {
+  const html =
+    '<form action="steal" method="post"><input type="password" name="p">' +
+    '<button formaction="other">Go</button></form>' +
+    '<form action="https://site.example/login" method="post"><input type="password" name="p"></form>';
+  const { forms, controls } = parseForms(html, { baseURI: BASE_URL, documentURL: PAGE_URL });
+  const sandbox = loadScannerScripts({
+    HTMLFormElement: FakeHTMLFormElement,
+    location: new URL(PAGE_URL),
+    document: fakeDocument({ url: PAGE_URL, baseURI: BASE_URL, forms, controls })
+  });
+  const [offSite, onSite] = evaluate(sandbox, "scanForms()");
+
+  assert.equal(offSite.action, "https://collector.example/x/steal");
+  assert.equal(offSite.destination.category, "cross-origin");
+  assert.equal(offSite.submitters[0].action, "https://collector.example/x/other");
+  assert.equal(offSite.submitters[0].destination.category, "cross-origin");
+  assert.equal(onSite.destination.category, "same-origin");
+});

@@ -101,10 +101,11 @@ extension loaded:
 ```text
 python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures
 # then open http://localhost:8000/smoke-page.html and press Scan Page
+# and http://localhost:8000/base-page.html, a page with a <base href>
 ```
 
-The page lists the popup output to expect. `tests/smoke-page.test.js` asserts
-the same output under Node.
+Each page lists the popup output to expect, and `tests/smoke-page.test.js`
+and `tests/base-page.test.js` assert the same output under Node.
 
 ## Project structure
 

@@ -148,7 +148,7 @@ Each phase lands as its own branch and commit(s), reviewed before merging to `ma
 4. Check any new user-facing copy against the calibrated-language rule.
 5. Load unpacked in Brave (the verification browser, per decision 0002 §1)
    and smoke-test before approving — on real sites and on
-   `tests/fixtures/smoke-page.html` (serving instructions are on the page) — a phase that doesn't
+   `tests/fixtures/smoke-page.html` and `tests/fixtures/base-page.html` (serving instructions are on the pages) — a phase that doesn't
    load is not done, regardless of how the code reads.
 6. Only then: normal code review (naming, duplication, test coverage, etc).
 
@@ -161,5 +161,7 @@ itself. `detection/` and `risk/` are tested directly as pure functions. `scanner
 `popup/` are tested by running the real files in a `node:vm` sandbox against a
 minimal fake DOM (`tests/helpers/`), and the service worker by importing it after
 installing a fake `chrome` global; that's regression coverage, not a substitute
-for the browser smoke test. `tests/fixtures/smoke-page.html` is both the manual
-smoke-test page and the input to `tests/smoke-page.test.js` — change them together.
+for the browser smoke test. Each page in `tests/fixtures/` is both a manual
+smoke-test page and the input to its own test (`smoke-page.html` →
+`tests/smoke-page.test.js`, `base-page.html` → `tests/base-page.test.js`) —
+change them together.

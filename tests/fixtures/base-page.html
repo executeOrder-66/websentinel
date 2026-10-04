@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel base-URL fixture</title>
+<link rel="icon" href="data:,">
+<base href="https://collector.example/x/">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 2rem; }
+  table { border-collapse: collapse; width: 100%; margin: .75rem 0 1.5rem; }
+  th, td { border: 1px solid #ccc; padding: .4rem .6rem; text-align: left; vertical-align: top; }
+  th { background: #f3f3f3; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+  .expect { background: #eef6ee; border: 1px solid #b9d9b9; padding: .75rem 1rem; }
+  .note { color: #555; }
+</style>
+</head>
+<body>
+
+<h1>WebSentinel base-URL fixture</h1>
+<p>This page sets <code>&lt;base href="https://collector.example/x/"&gt;</code>, so every
+relative link and form action on it points at <code>collector.example</code>, a
+reserved <code>.example</code> host. Don't click anything or submit a form; open the
+popup and press <strong>Scan Page</strong>.</p>
+
+<p class="note">Serve it the same way as <code>smoke-page.html</code>: from the repo root, run
+<code>python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures</code>
+and open <code>http://localhost:8000/base-page.html</code>. It is also the input to
+<code>tests/base-page.test.js</code>, so the box below and that test change together.
+It is a separate page because a <code>&lt;base&gt;</code> element moves every relative
+URL on the page it is on.</p>
+
+<p class="note">What it checks: the base URL decides where a relative URL points, not
+which page you are on. Destinations are compared with the page's own address
+(<code>localhost:8000</code>). Until 2026-10-04 they were compared with the base, which
+made everything below look same-origin, so neither finding appeared.</p>
+
+<div class="expect">
+  <strong>Expected popup:</strong> Current Page reads <strong>localhost:8000</strong>.
+  Status line ends "<strong>2 links, 0 buttons, 2 forms, 0 iframes. Risk score: 35/100.</strong>"
+  Exactly <strong>2 findings</strong>:
+  <ol>
+    <li><strong>New tab can reach back to this page</strong> — LOW — "Matched 1 element on this page." — 1 bullet naming <code>collector.example</code></li>
+    <li><strong>Password form submits to another host</strong> — MEDIUM — "Matched 1 element on this page." — 1 bullet: submits to "<code>collector.example</code>", not to this page's host "<code>localhost</code>"</li>
+  </ol>
+</div>
+
+<h2>Reported — relative URLs that the base sends to collector.example</h2>
+<table>
+  <thead><tr><th>Element</th><th>Resolves to</th><th>Finding</th></tr></thead>
+  <tbody>
+    <tr><td><a href="partner" target="_blank" rel="opener">partner page, opener re-enabled</a></td>
+        <td><code>https://collector.example/x/partner</code></td><td>new tab can reach back (low)</td></tr>
+    <tr><td>
+      <form action="signin" method="post">
+        <label>Password <input type="password" name="pw" autocomplete="off"></label>
+      </form>
+    </td><td><code>https://collector.example/x/signin</code></td><td>password form to another host (medium)</td></tr>
+  </tbody>
+</table>
+
+<h2>Controls — absolute URLs back to this page, no finding</h2>
+<table>
+  <thead><tr><th>Element</th><th>Resolves to</th></tr></thead>
+  <tbody>
+    <tr><td><a data-control href="http://localhost:8000/home.html" target="_blank" rel="opener">this site, opener re-enabled</a></td>
+        <td><code>http://localhost:8000/home.html</code>, same origin as the page</td></tr>
+    <tr><td>
+      <form data-control action="http://localhost:8000/login" method="post">
+        <label>Password <input type="password" name="pw" autocomplete="off"></label>
+      </form>
+    </td><td><code>http://localhost:8000/login</code>, same origin; plain http, but to a loopback host, so not reported as unencrypted</td></tr>
+  </tbody>
+</table>
+
+</body>
+</html>

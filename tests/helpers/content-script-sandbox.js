@@ -256,7 +256,11 @@ export function parseIframes(html, { baseURI }) {
 // A fake `document` answering exactly the selectors the scanners use. An
 // unknown selector throws instead of returning [], so a scanner change that
 // queries something new fails here rather than silently seeing nothing.
-export function fakeDocument({ url, anchors = [], forms = [], controls = [], iframes = [] }) {
+//
+// `baseURI` defaults to the page URL. Pass a different one to model a page
+// with a <base href> element; parseForms() and parseIframes() must be given
+// the same base so the fake elements resolve against it too.
+export function fakeDocument({ url, baseURI = url, anchors = [], forms = [], controls = [], iframes = [] }) {
   const submitControls = controls.filter(
     (control) =>
       control.tag === "button" ||
@@ -274,7 +278,7 @@ export function fakeDocument({ url, anchors = [], forms = [], controls = [], ifr
   };
 
   return {
-    baseURI: url,
+    baseURI,
     URL: url,
     querySelectorAll(selector) {
       if (!(selector in bySelector)) {
