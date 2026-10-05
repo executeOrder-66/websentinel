@@ -111,7 +111,7 @@ The whole scan result (`scanner/scanner.js`'s `scanPage()`) wraps these:
   method: "post",                            // get | post | dialog
   target: "",                                // raw attribute, "" if absent
   controlCount: 2,
-  hasPasswordField: true,                    // a control's type is "password" -- never its value
+  hasPasswordField: true,                    // type "password", or autocomplete current-/new-password -- never its value
   destination: { category, isHttp, sameOrigin },
   submitters: [                              // submit controls overriding action or method
     { action: "https://collector.example/post", method: "post", destination: { ... } }
@@ -220,8 +220,9 @@ boundary in `docs/decisions/0001-mvp-scope-decisions.md`):
 - `type` is a detection category (`possible-click-interception`,
   `suspicious-form-destination`, `unexpected-navigation`) — never `"malicious"`.
 - Never include the value of a sensitive field. If a rule needs to flag a
-  password field, the finding says `"Form contains a password field"` — a
-  structural fact — never the field's value.
+  password field, the finding says `"The form declares a password field."` — a
+  structural fact — never the field's value. "Declares", not "contains":
+  Lesson 10.11.3 §5 notes the markup supports no stronger claim.
 - No UI concerns leak into a Finding (`popupColor`, `showPopup`, DOM references).
   The popup decides how to present `type`/`severity`/`reasons`; the Finding
   doesn't know popup.js exists.

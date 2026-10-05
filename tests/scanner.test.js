@@ -163,6 +163,32 @@ test("a password field is detected whatever the attribute's casing", () => {
   assert.equal(none.hasPasswordField, false);
 });
 
+// Lesson 10.11.2 §5: a "show password" toggle switches the field to
+// type="text"; its autocomplete still declares what it is.
+test("a field whose autocomplete declares a password counts as a password field", () => {
+  const forms = scanFormsIn(
+    '<form><input type="text" autocomplete="current-password" name="p"></form>' +
+      '<form><input autocomplete="NEW-PASSWORD" name="p"></form>' +
+      '<form><input autocomplete="section-login current-password" name="p"></form>' +
+      '<form><textarea autocomplete="new-password" name="p"></textarea></form>'
+  );
+
+  assert.deepEqual(forms.map((form) => form.hasPasswordField), [true, true, true, true]);
+});
+
+test("names, hidden inputs and other autocomplete values don't make a password field", () => {
+  const forms = scanFormsIn(
+    '<form><input type="text" name="password"></form>' +
+      '<form><input type="passwrd" name="p"></form>' +
+      '<form><input type="hidden" autocomplete="current-password" name="p"></form>' +
+      '<form><input type="text" autocomplete="username" name="u"></form>' +
+      '<form><input type="text" autocomplete="off" name="q"></form>' +
+      '<form><input type="text" autocomplete="current-password new-password" name="p"></form>'
+  );
+
+  assert.deepEqual(forms.map((form) => form.hasPasswordField), [false, false, false, false, false, false]);
+});
+
 // Hard boundary #1. Every fake control's `value` throws when read, so if the
 // scanner touched one this test would error rather than pass.
 test("scanning a form never reads what is typed into it", () => {

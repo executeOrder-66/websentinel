@@ -30,7 +30,7 @@ test("an http form without a password field is medium", () => {
   assert.equal(result.severity, "medium");
   assert.equal(result.score, 25);
   assert.deepEqual(result.reasons, [
-    "The form submits to newsletter.example over http:, which is not encrypted."
+    "The form's action resolves to newsletter.example over http:, which is not encrypted."
   ]);
 });
 
@@ -41,8 +41,8 @@ test("an http form with a password field is high and says why", () => {
 
   assert.equal(result.severity, "high");
   assert.deepEqual(result.reasons, [
-    "The form submits to login.example:8080 over http:, which is not encrypted.",
-    "The form contains a password field."
+    "The form's action resolves to login.example:8080 over http:, which is not encrypted.",
+    "The form declares a password field."
   ]);
 });
 
@@ -98,8 +98,8 @@ test("an http formaction behind a harmless https action is reported, and says it
 
   assert.equal(result.severity, "high");
   assert.deepEqual(result.reasons, [
-    "A submit button on the form sends it to collector.example over http:, which is not encrypted.",
-    "The form contains a password field."
+    "A submit button sends the form to collector.example over http:, which is not encrypted.",
+    "The form declares a password field."
   ]);
 });
 
@@ -131,7 +131,41 @@ test("the form's own http action and a button's are both listed, once each", () 
   });
 
   assert.deepEqual(result.reasons, [
-    "The form submits to a.example over http:, which is not encrypted.",
-    "A submit button on the form sends it to b.example over http:, which is not encrypted."
+    "The form's action resolves to a.example over http:, which is not encrypted.",
+    "A submit button sends the form to b.example over http:, which is not encrypted."
   ]);
+});
+
+// Lesson 10.11.3 §4: "An http: page submitting to http: is not flagged,
+// because the page's own transport is a separate question." Decided
+// 2026-10-06; a password field is still reported on any page.
+const httpPage = { page: { host: "site.example", protocol: "http:" } };
+const httpsPage = { page: { host: "site.example", protocol: "https:" } };
+
+test("on an http: page, an http form without a password field is not reported", () => {
+  assert.equal(detectUnencryptedFormSubmission(form({ action: "http://newsletter.example/subscribe" }), httpPage), null);
+});
+
+test("on an https: page, an http form without a password field is medium", () => {
+  assert.equal(
+    detectUnencryptedFormSubmission(form({ action: "http://newsletter.example/subscribe" }), httpsPage).severity,
+    "medium"
+  );
+});
+
+test("an http password form is high on either kind of page", () => {
+  const passwordForm = form({ action: "http://login.example/session", hasPasswordField: true });
+
+  assert.equal(detectUnencryptedFormSubmission(passwordForm, httpPage).severity, "high");
+  assert.equal(detectUnencryptedFormSubmission(passwordForm, httpsPage).severity, "high");
+});
+
+test("on an http: page, a button's http override without a password field is not reported either", () => {
+  assert.equal(
+    detectUnencryptedFormSubmission(
+      { ...form({ action: "https://site.example/subscribe" }), submitters: [submitter("http://collector.example/post")] },
+      httpPage
+    ),
+    null
+  );
 });

@@ -47,7 +47,7 @@ const risk = calculateRisk(findings);
 
 test("the scanner sees every link and form on the fixture page", () => {
   assert.equal(links.length, 40);
-  assert.equal(forms.length, 11);
+  assert.equal(forms.length, 13);
 });
 
 test("findings match what the popup showed, type by type", () => {
@@ -63,8 +63,8 @@ test("findings match what the popup showed, type by type", () => {
       { type: "text-destination-mismatch", severity: "medium", count: 3, reasonCount: 3 },
       { type: "download-indicator-link", severity: "medium", count: 2, reasonCount: 2 },
       { type: "new-tab-opener-access", severity: "low", count: 1, reasonCount: 1 },
-      { type: "unencrypted-form-submission", severity: "high", count: 3, reasonCount: 4 },
-      { type: "password-form-other-host", severity: "medium", count: 5, reasonCount: 5 }
+      { type: "unencrypted-form-submission", severity: "high", count: 2, reasonCount: 3 },
+      { type: "password-form-other-host", severity: "medium", count: 6, reasonCount: 6 }
     ]
   );
 });
@@ -115,7 +115,7 @@ test("the WordPress-style form is read by its real action, not its hidden field"
   assert.ok(forms.some((form) => form.action === "https://accounts.example/login"));
   assert.ok(
     byType["password-form-other-host"].reasons.includes(
-      'The form contains a password field and submits to "accounts.example", not to this page\'s host "localhost".'
+      'The form declares a password field, and its action resolves to "accounts.example", not to this page\'s host "localhost".'
     )
   );
 });
@@ -125,13 +125,24 @@ test("no control form trips any form rule", () => {
     .map((element, index) => ({ element, form: forms[index] }))
     .filter(({ element }) => element.hasAttribute("data-control"));
 
-  assert.equal(controls.length, 5);
+  assert.equal(controls.length, 7);
 
   for (const { form } of controls) {
     for (const rule of FORM_RULES) {
       assert.equal(rule(form, { page }), null, `${rule.name} fired on control form ${form.action}`);
     }
   }
+});
+
+// Lesson 10.11.2 §5: a field a "show password" toggle switched to
+// type="text" is still declared by its autocomplete.
+test("a password field declared only by autocomplete is caught", () => {
+  const byType = Object.fromEntries(findings.map((finding) => [finding.type, finding]));
+
+  assert.equal(
+    byType["password-form-other-host"].reasons.at(-1),
+    'The form declares a password field, and its action resolves to "signin.example", not to this page\'s host "localhost".'
+  );
 });
 
 // The three formaction routes around the form rules: a button inside the
@@ -143,12 +154,12 @@ test("submit buttons that redirect a form are caught by both form rules", () => 
 
   assert.equal(
     byType["unencrypted-form-submission"].reasons.at(-1),
-    "A submit button on the form sends it to collector.example over http:, which is not encrypted."
+    "A submit button sends the form to collector.example over http:, which is not encrypted."
   );
   for (const host of ["collector.example", "images.example", "detached.example"]) {
     assert.ok(
       otherHost.includes(
-        `The form contains a password field, and one of its submit buttons sends it to "${host}", not to this page's host "localhost".`
+        `The form declares a password field, and one of its submit buttons sends it to "${host}", not to this page's host "localhost".`
       ),
       `missing the submit-button reason for ${host}`
     );

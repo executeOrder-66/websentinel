@@ -68,8 +68,8 @@ export function detectPasswordFormOtherHost(form, context) {
     }
 
     const reason = submission.viaSubmitButton
-      ? `The form contains a password field, and one of its submit buttons sends it to "${actionHost}", not to this page's host "${pageHost}".`
-      : `The form contains a password field and submits to "${actionHost}", not to this page's host "${pageHost}".`;
+      ? `The form declares a password field, and one of its submit buttons sends it to "${actionHost}", not to this page's host "${pageHost}".`
+      : `The form declares a password field, and its action resolves to "${actionHost}", not to this page's host "${pageHost}".`;
 
     if (!reasons.includes(reason)) {
       reasons.push(reason);

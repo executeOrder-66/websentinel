@@ -26,7 +26,7 @@ test("a password form posting to an unrelated host is medium and names both host
   assert.equal(result.severity, "medium");
   assert.equal(result.score, 25);
   assert.deepEqual(result.reasons, [
-    `The form contains a password field and submits to "collector.example", not to this page's host "www.site.example".`
+    `The form declares a password field, and its action resolves to "collector.example", not to this page's host "www.site.example".`
   ]);
 });
 
@@ -86,7 +86,7 @@ test("a formaction to another host is reported even when the form's action is sa
 
   assert.equal(result.severity, "medium");
   assert.deepEqual(result.reasons, [
-    `The form contains a password field, and one of its submit buttons sends it to "collector.example", not to this page's host "www.site.example".`
+    `The form declares a password field, and one of its submit buttons sends it to "collector.example", not to this page's host "www.site.example".`
   ]);
 });
 

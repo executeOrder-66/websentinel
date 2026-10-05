@@ -48,13 +48,60 @@ function readFormProperty(form, name) {
 }
 
 // `hasPasswordField` is true when any of the form's controls is a password
-// input. It reads each control's `type` -- the browser's own normalised
-// value ("password"), so attribute casing doesn't matter -- and never its
-// `value`. docs/models.md names exactly this as the allowed shape: a finding
-// may say "Form contains a password field", never what is in it. The
-// form's `elements` collection is used rather than a descendant query
-// because it also includes controls associated from outside the form via
-// their form="..." attribute.
+// field, on either of the two bases Lesson 10.11.2 §5 ("The Five
+// Categories") accepts:
+//
+//   - its `type` is "password" -- the browser's own normalised value, so
+//     attribute casing doesn't matter;
+//   - its `autocomplete` declares "current-password" or "new-password".
+//     This is the field a "show password" toggle has switched to
+//     type="text". Read through the `autocomplete` property, which the
+//     browser lowercases and normalises (10.11.2 §2).
+//
+// Neither reads the control's `value`. docs/models.md names exactly this as
+// the allowed shape: a finding may say the form declares a password field,
+// never what is in it. Hidden and button-like inputs are skipped, as in
+// the lesson's analyzeFieldSignals(): nothing is typed into them. Names,
+// ids, labels and placeholders are not evidence (10.11.2 §2), so a text
+// field merely *named* "password" doesn't count. The form's `elements`
+// collection is used rather than a descendant query because it also
+// includes controls associated from outside the form via their form="..."
+// attribute.
+const NON_ENTRY_INPUT_TYPES = new Set(["hidden", "button", "submit", "reset", "image"]);
+
+const AUTOFILL_MODIFIER_TOKENS = new Set([
+  "shipping", "billing", "home", "work", "mobile", "fax", "pager", "webauthn"
+]);
+
+// The field name in an autocomplete value, once an optional "section-*"
+// token and the modifier tokens are removed; null unless exactly one token
+// is left. Lesson 10.11.2 §4's getAutofillFieldName().
+function autofillFieldName(autocomplete) {
+  if (typeof autocomplete !== "string") {
+    return null;
+  }
+
+  const remaining = autocomplete
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((token) => token !== "" && !token.startsWith("section-") && !AUTOFILL_MODIFIER_TOKENS.has(token));
+
+  return remaining.length === 1 ? remaining[0] : null;
+}
+
+function isPasswordField(control) {
+  if (control.type === "password") {
+    return true;
+  }
+
+  if (NON_ENTRY_INPUT_TYPES.has(control.type)) {
+    return false;
+  }
+
+  const fieldName = autofillFieldName(control.autocomplete);
+
+  return fieldName === "current-password" || fieldName === "new-password";
+}
 //
 // `submitters` lists the form's submit controls that override where or how
 // it submits. MDN (<button>, checked 2026-09-29): `formaction` "Overrides
@@ -133,7 +180,7 @@ function scanForms() {
       method: formMethod,
       target: readFormProperty(form, "target"),
       controlCount: controls.length,
-      hasPasswordField: controls.some((control) => control.type === "password"),
+      hasPasswordField: controls.some(isPasswordField),
       destination: classifyDestination(currentUrl, destinationUrl),
       submitters: describeOverridingSubmitters(form, formAction, formMethod, submitControls, currentUrl)
     };

@@ -206,6 +206,11 @@ export function parseForms(html, { baseURI, documentURL }) {
       // control regex only sees the opening tag.
       textContent: "",
       disabled: attributes.has("disabled"),
+      // The autocomplete property: lowercased with whitespace collapsed, as
+      // Lesson 10.11.2 §2 measured in Chromium. The browser also returns ""
+      // for a value that breaks the grammar ("home cc-number"); that part
+      // isn't modelled.
+      autocomplete: (attributes.get("autocomplete") ?? "").trim().toLowerCase().split(/\s+/).join(" "),
       hasAttribute: (name) => attributes.has(name),
       get formAction() {
         const value = attributes.get("formaction");

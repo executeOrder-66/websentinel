@@ -30,8 +30,9 @@ turn link and form observations into explainable `Finding`s:
 - download links whose file name hides a program behind a document-style
   extension (`invoice.pdf.exe`)
 - new-tab links that give the opened page a `window.opener` reference back
-- forms that submit over unencrypted `http:`
-- password forms that submit to a different, unrelated host
+- forms whose action resolves to unencrypted `http:`: from an `https:`
+  page, or from any page when the form declares a password field
+- password forms whose action resolves to a different, unrelated host
 
 Findings are aggregated to one per type. A tested risk engine
 (`extension/risk/`) combines them into a bounded 0–100 score with its full

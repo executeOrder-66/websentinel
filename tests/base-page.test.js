@@ -68,7 +68,7 @@ test("findings match the expected popup", () => {
         severity: "medium",
         count: 1,
         reasons: [
-          'The form contains a password field and submits to "collector.example", not to this page\'s host "localhost".'
+          'The form declares a password field, and its action resolves to "collector.example", not to this page\'s host "localhost".'
         ]
       }
     ]

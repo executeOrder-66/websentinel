@@ -35,15 +35,15 @@ the explicit-port heuristic's count changes.</p>
 
 <div class="expect">
   <strong>Expected popup:</strong> Current Page reads <strong>localhost:8000</strong> (it said "Not scanned yet" before the scan).
-  Status line ends "<strong>40 links, 7 buttons, 11 forms, 1 iframe. Risk score: 100/100.</strong>" (raw total 165, capped).
+  Status line ends "<strong>40 links, 7 buttons, 13 forms, 1 iframe. Risk score: 100/100.</strong>" (raw total 165, capped).
   Exactly <strong>6 findings</strong>:
   <ol>
     <li><strong>Potentially suspicious URL structure</strong> — HIGH — "Matched 3 elements on this page." — 4 reason bullets: the <code>javascript:</code> scheme, "The link runs script code when followed…", the IPv4 host, and port 8080</li>
     <li><strong>Link text does not match its destination</strong> — MEDIUM — "Matched 3 elements on this page." — 3 reason bullets</li>
     <li><strong>Link appears download-related</strong> — MEDIUM — "Matched 2 elements on this page." — 2 reason bullets: "The destination file name "invoice.pdf.exe" has two extensions…" and "The suggested file name "statement.pdf.exe" has two extensions…"</li>
     <li><strong>New tab can reach back to this page</strong> — LOW — "Matched 1 element on this page." — 1 bullet naming <code>partner.example</code></li>
-    <li><strong>Form submits without encryption</strong> — HIGH — "Matched 3 elements on this page." — 4 bullets, the last "A submit button on the form sends it to collector.example…"</li>
-    <li><strong>Password form submits to another host</strong> — MEDIUM — "Matched 5 elements on this page." — 5 bullets: <code>login.example</code>, <code>accounts.example</code>, then three "one of its submit buttons" bullets naming <code>collector.example</code>, <code>images.example</code> and <code>detached.example</code></li>
+    <li><strong>Form's destination isn't encrypted</strong> — HIGH — "Matched 2 elements on this page." — 3 bullets: <code>login.example</code>, "The form declares a password field.", and "A submit button sends the form to collector.example…"</li>
+    <li><strong>Password form's destination is another host</strong> — MEDIUM — "Matched 6 elements on this page." — 6 bullets: <code>login.example</code>, <code>accounts.example</code>, three "one of its submit buttons" bullets naming <code>collector.example</code>, <code>images.example</code> and <code>detached.example</code>, then <code>signin.example</code></li>
   </ol>
   Each <em>type</em> counts once however many elements match it.
   <p><strong>Console check (URLs are stored without tokens):</strong> open this page's
@@ -144,8 +144,10 @@ form rules (unencrypted: HIGH because of the password field; other host: MEDIUM)
   <label>Password <input type="password" name="pass"></label>
 </form>
 
-<p>Newsletter form over plain http, no password — unencrypted, MEDIUM:</p>
-<form action="http://newsletter.example/subscribe">
+<p class="note">Newsletter form over plain http, no password — a <strong>control</strong>.
+This page is itself served over http, and Lesson 10.11.3 §4 reports a plain-http
+destination only from an https page. On an https page it would be MEDIUM.</p>
+<form data-control action="http://newsletter.example/subscribe">
   <label>Email <input type="email" name="email"></label>
 </form>
 
@@ -180,9 +182,19 @@ so the scanner has to find them separately:</p>
 </form>
 <button form="detached-login" formaction="https://detached.example/signin">Sign in (detached button)</button>
 
+<p>Password field that a "show password" toggle has switched to
+<code>type="text"</code>: its <code>autocomplete="current-password"</code> still
+declares it (Lesson 10.11.2 §5) — other host, MEDIUM:</p>
+<form action="https://signin.example/session" method="post">
+  <label>Password (shown) <input type="text" name="pass" autocomplete="current-password"></label>
+</form>
+
 <p class="note">Control forms — none should produce a finding:</p>
 <form data-control action="/login?csrf=SECRET-FORM" method="post">
   <label>Password (posts to this page's own localhost origin; its action carries a token) <input type="password" name="p"></label>
+</form>
+<form data-control action="https://named-only.example/session" method="post">
+  <label>A text field merely <em>named</em> "password" (names aren't evidence) <input type="text" name="password"></label>
 </form>
 <form data-control method="dialog">
   <label>Password (dialog form: submits nothing) <input type="password" name="p"></label>

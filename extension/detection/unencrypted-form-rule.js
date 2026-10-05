@@ -1,9 +1,23 @@
 // Detection rule: unencrypted-form-submission. A form whose action submits
 // over plain http:, so whatever the user types travels unencrypted.
 //
-// Takes one form observation (scanner/form-scanner.js). Unlike the link
-// rules this needs no page context: the protocol of the action URL is the
-// whole fact.
+// Takes one form observation (scanner/form-scanner.js) and the page it
+// came from (scanPage()'s `page`).
+//
+// Which pages it reports on (decided 2026-10-06, docs/phases.md):
+//
+//   - A form with a password field, on any page: the password itself would
+//     travel unencrypted. HIGH.
+//   - A form without one, only from an https: page. Lesson 10.11.3 §4
+//     ("External Submission") raises its insecure-destination signal only
+//     when "the page is https: and the form's action, or a button's
+//     override, is http:", and says "An http: page submitting to http: is
+//     not flagged, because the page's own transport is a separate
+//     question". A newsletter box on a plain-http site tells the user
+//     nothing the address bar doesn't. MEDIUM.
+//
+// With no page context at all the rule reports, so that missing data can't
+// quietly turn into "no finding".
 //
 // Loopback destinations are exempt. MDN's Secure Contexts page (checked
 // 2026-09-29) lists as "potentially trustworthy" a host of 127.0.0.0/8 or
@@ -44,8 +58,12 @@ function parseAction(action) {
   }
 }
 
-export function detectUnencryptedFormSubmission(form) {
+export function detectUnencryptedFormSubmission(form, context) {
   if (!form) {
+    return null;
+  }
+
+  if (!form.hasPasswordField && context?.page?.protocol === "http:") {
     return null;
   }
 
@@ -59,8 +77,8 @@ export function detectUnencryptedFormSubmission(form) {
     }
 
     const reason = submission.viaSubmitButton
-      ? `A submit button on the form sends it to ${action.host} over http:, which is not encrypted.`
-      : `The form submits to ${action.host} over http:, which is not encrypted.`;
+      ? `A submit button sends the form to ${action.host} over http:, which is not encrypted.`
+      : `The form's action resolves to ${action.host} over http:, which is not encrypted.`;
 
     if (!reasons.includes(reason)) {
       reasons.push(reason);
@@ -72,12 +90,12 @@ export function detectUnencryptedFormSubmission(form) {
   }
 
   // A password sent in the clear is the case that makes this more than a
-  // hygiene issue. Medium otherwise: unencrypted search or newsletter forms
-  // still exist, and what they carry is usually low-stakes.
+  // hygiene issue. Medium otherwise: what a search or newsletter form
+  // carries is usually low-stakes.
   let severity = "medium";
 
   if (form.hasPasswordField) {
-    reasons.push("The form contains a password field.");
+    reasons.push("The form declares a password field.");
     severity = "high";
   }
 

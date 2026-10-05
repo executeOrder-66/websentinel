@@ -29,8 +29,8 @@ const FINDING_TYPE_LABELS = {
   "text-destination-mismatch": "Link text does not match its destination",
   "download-indicator-link": "Link appears download-related",
   "new-tab-opener-access": "New tab can reach back to this page",
-  "unencrypted-form-submission": "Form submits without encryption",
-  "password-form-other-host": "Password form submits to another host"
+  "unencrypted-form-submission": "Form's destination isn't encrypted",
+  "password-form-other-host": "Password form's destination is another host"
 };
 
 function describeFindingType(type) {

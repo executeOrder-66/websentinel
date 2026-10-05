@@ -1070,6 +1070,48 @@ above 2. The other five findings were unchanged.
 The element count rose from 281 to 283, matching the two tags the Group 3
 rewrite added to the markup.
 
+### Form rules aligned with Lessons 10.11.2 and 10.11.3 — 2026-10-06
+
+Three changes from the comparison recorded in `docs/lesson-map.md`, agreed
+with the user:
+
+1. **Password fields declared by `autocomplete`.** `hasPasswordField` is
+   now also true for a field whose `autocomplete` declares
+   `current-password` or `new-password`, after an optional `section-*` and
+   the modifier tokens (Lesson 10.11.2 §4–§5). That is the field a "show
+   password" toggle has switched to `type="text"`. The scanner reads the
+   `autocomplete` property and still never `value`. Hidden and button-like
+   inputs are skipped, and a field merely *named* `password` doesn't count.
+   The fake DOM gained an `autocomplete` property for this. It lowercases
+   and collapses whitespace but doesn't model the browser returning `""`
+   for an ungrammatical value.
+2. **Wording.** Reasons now say "declares a password field", "its action
+   resolves to" and "A submit button sends the form to" instead of
+   "contains" and "submits to". Lesson 10.11.3 §5 says "contains" and
+   "submits" claim more than markup shows: page script can send the fields
+   anywhere (10.11.1 §7). The popup titles changed for the same reason:
+   "Form's destination isn't encrypted" and "Password form's destination is
+   another host".
+3. **Plain-http forms on plain-http pages.** A form without a password field
+   is reported for an `http:` destination only when the page isn't `http:`,
+   following 10.11.3 §4: "An http: page submitting to http: is not flagged,
+   because the page's own transport is a separate question." A form with a
+   password field is still HIGH on any page; the lesson wouldn't flag that
+   case on an http: page, and this is a deliberate difference. Missing page
+   context still reports.
+
+Fixture: the newsletter form is now a control (the page is served over
+http). A new form with a `type="text"` field declared
+`autocomplete="current-password"` posting to `signin.example` is reported,
+and a text field merely named `password` posting to another host is a
+control. 13 forms, 7 of them controls. Unencrypted: HIGH, 2 elements, 3
+reasons. Other host: MEDIUM, 6 elements, 6 reasons. The raw total is
+unchanged at 165. Mutation checks: reading `type` alone fails the new
+scanner test, and dropping the page condition fails 4 tests. Suite
+171 → 178.
+
+Not yet smoke-tested in Brave.
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking
