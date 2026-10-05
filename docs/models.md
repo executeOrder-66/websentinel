@@ -237,7 +237,7 @@ Current status:
 | --- | --- | --- |
 | `suspicious-url-structure` | `detection/url-structure-rule.js` | implemented (Phase 6) |
 | `text-destination-mismatch` | `detection/text-destination-mismatch-rule.js` | implemented |
-| `download-indicator-link` | `detection/download-indicator-rule.js` | implemented |
+| `download-indicator-link` | `detection/download-indicator-rule.js` | implemented; since 2026-10-05 double extensions only, at medium (`docs/phases.md`) |
 | `new-tab-opener-access` | `detection/new-tab-opener-rule.js` | implemented, **narrowed** from "new-tab navigation" — see below |
 | `unencrypted-form-submission` | `detection/unencrypted-form-rule.js` | implemented (form rule) |
 | `password-form-other-host` | `detection/password-form-other-host-rule.js` | implemented (form rule) |

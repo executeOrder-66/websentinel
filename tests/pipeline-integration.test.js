@@ -226,16 +226,16 @@ test("all three rule types can contribute on one page, each counted once", () =>
         signals: []
       },
       {
-        text: "Get the installer",
-        url: { href: "https://other.example/setup.exe", protocol: "https:", hostname: "other.example", pathname: "/setup.exe" },
+        text: "Your invoice",
+        url: { href: "https://other.example/invoice.pdf.exe", protocol: "https:", hostname: "other.example", pathname: "/invoice.pdf.exe" },
         destination: { category: "cross-origin", isHttp: true, sameOrigin: false },
         signals: [],
         hasDownloadAttribute: false,
         downloadFilename: null
       },
       {
-        text: "Also the installer",
-        url: { href: "https://other.example/setup2.exe", protocol: "https:", hostname: "other.example", pathname: "/setup2.exe" },
+        text: "Your photos",
+        url: { href: "https://other.example/photos.zip.scr", protocol: "https:", hostname: "other.example", pathname: "/photos.zip.scr" },
         destination: { category: "cross-origin", isHttp: true, sameOrigin: false },
         signals: [],
         hasDownloadAttribute: false,

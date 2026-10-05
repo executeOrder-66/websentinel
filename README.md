@@ -27,7 +27,8 @@ turn link and form observations into explainable `Finding`s:
 
 - suspicious URL structure
 - link text that names a different host than the link goes to
-- links that appear download-related
+- download links whose file name hides a program behind a document-style
+  extension (`invoice.pdf.exe`)
 - new-tab links that give the opened page a `window.opener` reference back
 - forms that submit over unencrypted `http:`
 - password forms that submit to a different, unrelated host

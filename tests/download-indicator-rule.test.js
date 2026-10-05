@@ -41,139 +41,141 @@ test("an ordinary link produces no finding", () => {
   assert.equal(detectDownloadIndicator(link({ href: "https://example.com/about" })), null);
 });
 
-test("a document link without a download attribute produces no finding", () => {
-  assert.equal(detectDownloadIndicator(link({ href: "https://example.com/report.pdf" })), null);
+// Lesson 10.13.2 §11: flagging every risky file type "would fire on every
+// software download". Decided 2026-10-05.
+test("a lone executable, archive, or download attribute produces no finding", () => {
+  const lone = [
+    link({ href: "https://other.example/setup.exe" }),
+    link({ href: "https://other.example/release/source.zip" }),
+    link({ href: "https://example.com/report.pdf", sameOrigin: true, hasDownloadAttribute: true }),
+    link({ href: "https://example.com/get", sameOrigin: true, hasDownloadAttribute: true, downloadFilename: "setup.msi" }),
+    link({ href: "data:application/octet-stream;base64,AAAA", hasDownloadAttribute: true, downloadFilename: "tool.exe" })
+  ];
+
+  for (const candidate of lone) {
+    assert.equal(detectDownloadIndicator(candidate), null, candidate.url.href);
+  }
 });
 
-test("a same-origin download attribute with no value is low severity", () => {
-  const result = detectDownloadIndicator(
-    link({ href: "https://example.com/report.pdf", sameOrigin: true, hasDownloadAttribute: true })
-  );
+test("a document extension in front of an executable one is a medium finding", () => {
+  const result = detectDownloadIndicator(link({ href: "https://other.example/invoice.pdf.exe" }));
 
   assert.equal(result.type, "download-indicator-link");
-  assert.equal(result.severity, "low");
-  assert.equal(result.score, 10);
-  assert.deepEqual(result.reasons, [
-    "The link has a download attribute, so the browser treats its destination as a file to save."
-  ]);
-});
-
-test("a cross-origin download attribute is ignored, as the browser ignores it", () => {
-  assert.equal(
-    detectDownloadIndicator(
-      link({ href: "https://other.example/report.pdf", hasDownloadAttribute: true, downloadFilename: "report.pdf" })
-    ),
-    null
-  );
-});
-
-test("cross-origin, the path's file name is used, not the ignored suggestion", () => {
-  const result = detectDownloadIndicator(
-    link({ href: "https://other.example/files/report.pdf", hasDownloadAttribute: true, downloadFilename: "setup.exe" })
-  );
-
-  assert.equal(result, null);
-});
-
-test("an executable path is medium severity even without a download attribute", () => {
-  const result = detectDownloadIndicator(link({ href: "https://other.example/setup.exe" }));
-
   assert.equal(result.severity, "medium");
   assert.equal(result.score, 25);
+  assert.equal(result.count, 1);
   assert.deepEqual(result.reasons, [
-    'The destination file name "setup.exe" ends in ".exe", an executable, installer, or script file type.'
+    'The destination file name "invoice.pdf.exe" has two extensions: ".pdf" looks like a document, and ".exe" is for a program or installer.'
   ]);
 });
 
-test("a same-origin suggested executable name reports both the attribute and the type", () => {
+test("each promise category in front of each risky category is reported", () => {
+  const cases = [
+    ["photos.zip.scr", "an archive", "a program or installer"],
+    ["holiday.jpg.js", "an image", "a script"],
+    ["song.mp3.lnk", "an audio or video file", "a shortcut"],
+    ["scan.pdf.iso", "a document", "a disk image"]
+  ];
+
+  for (const [name, innerPhrase, outerPhrase] of cases) {
+    const [reason] = detectDownloadIndicator(link({ href: `https://other.example/${name}` })).reasons;
+
+    assert.ok(reason.includes(`looks like ${innerPhrase}`), reason);
+    assert.ok(reason.includes(`is for ${outerPhrase}`), reason);
+  }
+});
+
+test("the reverse order, an executable extension in front of a document one, is not reported", () => {
+  assert.equal(detectDownloadIndicator(link({ href: "https://other.example/report.exe.pdf" })), null);
+});
+
+test("ordinary multi-part names are not treated as disguises", () => {
+  for (const name of ["backup.tar.gz", "app.min.js", "styles.css.map", "photo.jpg.html"]) {
+    assert.equal(detectDownloadIndicator(link({ href: `https://other.example/${name}` })), null, name);
+  }
+});
+
+// "com" and "app" are left out of the lesson's table on purpose -- see the rule.
+test("a path segment ending in a domain name is not a disguised executable", () => {
+  for (const path of ["redirect/example.com", "out/mp3.com", "go/photos.zip.app"]) {
+    assert.equal(detectDownloadIndicator(link({ href: `https://other.example/${path}` })), null, path);
+  }
+});
+
+test("names that collide with Object.prototype properties find no category", () => {
+  assert.equal(detectDownloadIndicator(link({ href: "https://other.example/a.pdf.constructor" })), null);
+  assert.equal(detectDownloadIndicator(link({ href: "https://other.example/a.__proto__.exe" })), null);
+});
+
+test("a same-origin suggested name is used, and said to be suggested", () => {
   const result = detectDownloadIndicator(
-    link({ href: "https://example.com/get", sameOrigin: true, hasDownloadAttribute: true, downloadFilename: "setup.msi" })
+    link({ href: "https://example.com/get", sameOrigin: true, hasDownloadAttribute: true, downloadFilename: "invoice.pdf.exe" })
   );
 
-  assert.equal(result.severity, "medium");
   assert.deepEqual(result.reasons, [
-    'The link has a download attribute suggesting the file name "setup.msi".',
-    'The suggested file name "setup.msi" ends in ".msi", an executable, installer, or script file type.'
+    'The suggested file name "invoice.pdf.exe" has two extensions: ".pdf" looks like a document, and ".exe" is for a program or installer.'
   ]);
 });
 
 test("the download attribute takes effect on blob: and data: URLs", () => {
   const blob = detectDownloadIndicator(
-    link({ href: "blob:https://example.com/0f1e2d3c", hasDownloadAttribute: true, downloadFilename: "export.csv" })
+    link({ href: "blob:https://example.com/0f1e2d3c", hasDownloadAttribute: true, downloadFilename: "export.csv.bat" })
   );
   const data = detectDownloadIndicator(
-    link({ href: "data:application/octet-stream;base64,AAAA", hasDownloadAttribute: true, downloadFilename: "tool.exe" })
+    link({ href: "data:application/octet-stream;base64,AAAA", hasDownloadAttribute: true, downloadFilename: "notes.txt.vbs" })
   );
 
-  assert.equal(blob.severity, "low");
+  assert.equal(blob.severity, "medium");
   assert.equal(data.severity, "medium");
 });
 
+test("cross-origin, the ignored suggestion is not used; the path is", () => {
+  assert.equal(
+    detectDownloadIndicator(
+      link({ href: "https://other.example/files/report.pdf", hasDownloadAttribute: true, downloadFilename: "report.pdf.exe" })
+    ),
+    null
+  );
+  assert.equal(
+    detectDownloadIndicator(
+      link({ href: "https://other.example/report.pdf.exe", hasDownloadAttribute: true, downloadFilename: "report.pdf" })
+    ).severity,
+    "medium"
+  );
+});
+
 test("a data: URL's payload is never mistaken for a file name", () => {
-  const result = detectDownloadIndicator(link({ href: "data:text/plain,hello.exe" }));
-
-  assert.equal(result, null);
-});
-
-test("an archive path is low severity", () => {
-  const result = detectDownloadIndicator(link({ href: "https://other.example/release/source.zip" }));
-
-  assert.equal(result.severity, "low");
-  assert.deepEqual(result.reasons, [
-    'The destination file name "source.zip" ends in ".zip", an archive or disk-image file type.'
-  ]);
-});
-
-test("a document extension disguising an executable is high severity", () => {
-  const result = detectDownloadIndicator(link({ href: "https://other.example/invoice.pdf.exe" }));
-
-  assert.equal(result.severity, "high");
-  assert.equal(result.score, 40);
-  assert.deepEqual(result.reasons, [
-    'The destination file name "invoice.pdf.exe" ends in ".exe", an executable, installer, or script file type.',
-    'The destination file name "invoice.pdf.exe" puts a document-style extension (".pdf") before an executable one (".exe").'
-  ]);
+  assert.equal(detectDownloadIndicator(link({ href: "data:text/plain,hello.pdf.exe" })), null);
 });
 
 test("percent-encoded dots are decoded before the extension check", () => {
-  const result = detectDownloadIndicator(link({ href: "https://other.example/Invoice%2Epdf%2Eexe" }));
-
-  assert.equal(result.severity, "high");
+  assert.equal(
+    detectDownloadIndicator(link({ href: "https://other.example/Invoice%2Epdf%2Eexe" })).severity,
+    "medium"
+  );
 });
 
 test("malformed percent-encoding falls back to the raw segment, not a crash", () => {
-  const result = detectDownloadIndicator(link({ href: "https://other.example/%E0%A4%A.exe" }));
-
-  assert.equal(result.severity, "medium");
+  assert.equal(
+    detectDownloadIndicator(link({ href: "https://other.example/%E0%A4%A.pdf.exe" })).severity,
+    "medium"
+  );
 });
 
 test("extension matching is case-insensitive", () => {
-  assert.equal(detectDownloadIndicator(link({ href: "https://other.example/SETUP.EXE" })).severity, "medium");
-});
-
-test("ordinary multi-part names are not treated as disguises", () => {
-  const tarball = detectDownloadIndicator(link({ href: "https://other.example/backup.tar.gz" }));
-
-  assert.equal(tarball.severity, "low");
-  assert.equal(tarball.reasons.length, 1);
-  assert.equal(detectDownloadIndicator(link({ href: "https://other.example/app.min.js" })), null);
-});
-
-// .com is omitted from the executable list on purpose -- see the rule.
-test("a path segment ending in a domain name is not an executable", () => {
-  assert.equal(detectDownloadIndicator(link({ href: "https://other.example/redirect/example.com" })), null);
+  assert.equal(detectDownloadIndicator(link({ href: "https://other.example/INVOICE.PDF.EXE" })).severity, "medium");
 });
 
 test("hidden-file names and extensionless paths produce no finding", () => {
-  assert.equal(detectDownloadIndicator(link({ href: "https://other.example/.bashrc" })), null);
+  assert.equal(detectDownloadIndicator(link({ href: "https://other.example/.pdf.exe" })), null);
   assert.equal(detectDownloadIndicator(link({ href: "https://other.example/downloads/" })), null);
-  assert.equal(detectDownloadIndicator(link({ href: "https://other.example/get?file=setup.exe" })), null);
+  assert.equal(detectDownloadIndicator(link({ href: "https://other.example/get?file=a.pdf.exe" })), null);
 });
 
 test("an observation without the download fields is not a crash", () => {
   const legacy = {
     text: "Old shape",
-    url: { href: "https://other.example/setup.exe", protocol: "https:", hostname: "other.example", pathname: "/setup.exe" },
+    url: { href: "https://other.example/a.pdf.exe", protocol: "https:", hostname: "other.example", pathname: "/a.pdf.exe" },
     destination: { category: "cross-origin", isHttp: true, sameOrigin: false },
     signals: []
   };

@@ -35,12 +35,12 @@ the explicit-port heuristic's count changes.</p>
 
 <div class="expect">
   <strong>Expected popup:</strong> Current Page reads <strong>localhost:8000</strong> (it said "Not scanned yet" before the scan).
-  Status line ends "<strong>37 links, 7 buttons, 11 forms, 1 iframe. Risk score: 100/100.</strong>" (raw total 180, capped).
+  Status line ends "<strong>40 links, 7 buttons, 11 forms, 1 iframe. Risk score: 100/100.</strong>" (raw total 165, capped).
   Exactly <strong>6 findings</strong>:
   <ol>
     <li><strong>Potentially suspicious URL structure</strong> — HIGH — "Matched 3 elements on this page." — 4 reason bullets: the <code>javascript:</code> scheme, "The link runs script code when followed…", the IPv4 host, and port 8080</li>
     <li><strong>Link text does not match its destination</strong> — MEDIUM — "Matched 3 elements on this page." — 3 reason bullets</li>
-    <li><strong>Link appears download-related</strong> — HIGH — "Matched 5 elements on this page." — 7 reason bullets</li>
+    <li><strong>Link appears download-related</strong> — MEDIUM — "Matched 2 elements on this page." — 2 reason bullets: "The destination file name "invoice.pdf.exe" has two extensions…" and "The suggested file name "statement.pdf.exe" has two extensions…"</li>
     <li><strong>New tab can reach back to this page</strong> — LOW — "Matched 1 element on this page." — 1 bullet naming <code>partner.example</code></li>
     <li><strong>Form submits without encryption</strong> — HIGH — "Matched 3 elements on this page." — 4 bullets, the last "A submit button on the form sends it to collector.example…"</li>
     <li><strong>Password form submits to another host</strong> — MEDIUM — "Matched 5 elements on this page." — 5 bullets: <code>login.example</code>, <code>accounts.example</code>, then three "one of its submit buttons" bullets naming <code>collector.example</code>, <code>images.example</code> and <code>detached.example</code></li>
@@ -98,18 +98,28 @@ Four reasons: the two script links share theirs.</p>
   </tbody>
 </table>
 
-<h2>Group 3 — download indicators (aggregates to one finding)</h2>
+<h2>Group 3 — download indicators (aggregates to one MEDIUM finding, count 2)</h2>
+<p>Only a double extension is reported: a document-, image-, media- or
+archive-style extension in front of one for a program, script, shortcut or
+disk image (Lesson 10.13.2 §4–§5).</p>
 <table>
-  <thead><tr><th>Link</th><th>Evidence</th><th>Its own severity</th></tr></thead>
+  <thead><tr><th>Link</th><th>File name read from</th></tr></thead>
   <tbody>
-    <tr><td><a href="/files/report.pdf" download>same-origin, bare download attribute</a></td><td>attribute takes effect (same-origin)</td><td>low</td></tr>
-    <tr><td><a href="/get" download="setup.msi">same-origin, suggested name setup.msi</a></td><td>attribute + installer type</td><td>medium</td></tr>
-    <tr><td><a href="https://other.example/setup.exe">installer on another site</a></td><td>executable type in path</td><td>medium</td></tr>
-    <tr><td><a href="https://other.example/release/source.zip">source archive</a></td><td>archive type in path</td><td>low</td></tr>
-    <tr><td><a href="https://other.example/invoice.pdf.exe">invoice (disguised)</a></td><td><code>.pdf</code> in front of <code>.exe</code></td><td>high</td></tr>
+    <tr><td><a href="https://other.example/invoice.pdf.exe">invoice (disguised)</a></td><td>the path: <code>.pdf</code> in front of <code>.exe</code></td></tr>
+    <tr><td><a href="/exports/statement" download="statement.pdf.exe">statement (disguised, same-origin)</a></td><td>the <code>download</code> attribute, which takes effect on a same-origin link</td></tr>
   </tbody>
 </table>
-<p class="note">The two relative links pick up port 8000 from the dev
+<p>A single file type or a <code>download</code> attribute alone produces
+<strong>no finding</strong> (Lesson 10.13.2 §11). All are controls:</p>
+<ul>
+  <li><a data-control href="/files/report.pdf" download>same-origin, bare download attribute</a></li>
+  <li><a data-control href="/get" download="setup.msi">same-origin, suggested name setup.msi</a> — an installer, one extension</li>
+  <li><a data-control href="https://other.example/setup.exe">installer on another site</a></li>
+  <li><a data-control href="https://other.example/release/source.zip">source archive</a></li>
+  <li><a data-control href="https://other.example/backup.tar.gz">backup tarball</a> — two extensions, neither runs code</li>
+  <li><a data-control href="https://other.example/files/report.pdf" download="report.pdf.exe">cross-origin link suggesting report.pdf.exe</a> — the browser ignores <code>download</code> cross-origin, so the path's <code>report.pdf</code> is the name</li>
+</ul>
+<p class="note">The three relative links pick up port 8000 from the dev
 server. A port alone is a single signal, so they add nothing to Group 1.</p>
 
 <h2>Group 4 — new tab that can reach back (one LOW finding)</h2>

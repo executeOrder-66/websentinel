@@ -46,7 +46,7 @@ const findings = collectFindings({ page, links, forms });
 const risk = calculateRisk(findings);
 
 test("the scanner sees every link and form on the fixture page", () => {
-  assert.equal(links.length, 37);
+  assert.equal(links.length, 40);
   assert.equal(forms.length, 11);
 });
 
@@ -61,7 +61,7 @@ test("findings match what the popup showed, type by type", () => {
     [
       { type: "suspicious-url-structure", severity: "high", count: 3, reasonCount: 4 },
       { type: "text-destination-mismatch", severity: "medium", count: 3, reasonCount: 3 },
-      { type: "download-indicator-link", severity: "high", count: 5, reasonCount: 7 },
+      { type: "download-indicator-link", severity: "medium", count: 2, reasonCount: 2 },
       { type: "new-tab-opener-access", severity: "low", count: 1, reasonCount: 1 },
       { type: "unencrypted-form-submission", severity: "high", count: 3, reasonCount: 4 },
       { type: "password-form-other-host", severity: "medium", count: 5, reasonCount: 5 }
@@ -69,8 +69,8 @@ test("findings match what the popup showed, type by type", () => {
   );
 });
 
-test("the score caps at 100 from a raw total of 180", () => {
-  assert.equal(findings.reduce((total, finding) => total + finding.score, 0), 180);
+test("the score caps at 100 from a raw total of 165", () => {
+  assert.equal(findings.reduce((total, finding) => total + finding.score, 0), 165);
   assert.equal(risk.score, 100);
 });
 
@@ -82,10 +82,10 @@ test("the lookalike and double-extension cases produce their specific reasons", 
       'The link text reads "paypal.com", but the destination host is "paypal.com.evil.example".'
     )
   );
-  assert.equal(
-    byType["download-indicator-link"].reasons.at(-1),
-    'The destination file name "invoice.pdf.exe" puts a document-style extension (".pdf") before an executable one (".exe").'
-  );
+  assert.deepEqual(byType["download-indicator-link"].reasons, [
+    'The destination file name "invoice.pdf.exe" has two extensions: ".pdf" looks like a document, and ".exe" is for a program or installer.',
+    'The suggested file name "statement.pdf.exe" has two extensions: ".pdf" looks like a document, and ".exe" is for a program or installer.'
+  ]);
 });
 
 // Checked link by link rather than inferred from the totals above: a control
@@ -96,7 +96,7 @@ test("no control link trips any rule", () => {
     .map((anchor, index) => ({ anchor, link: links[index] }))
     .filter(({ anchor }) => anchor.hasAttribute("data-control"));
 
-  assert.equal(controls.length, 25);
+  assert.equal(controls.length, 31);
 
   for (const { link } of controls) {
     for (const rule of LINK_RULES) {

@@ -1018,6 +1018,43 @@ Not run: the old build against `base-page.html` in Brave. That it scored
 0/100 there is shown by the Node tests failing against the old line, not
 by a browser run.
 
+### Download rule recalibrated — 2026-10-05
+
+Follows the comparison with Lesson 10.13.2 (see `docs/lesson-map.md`). The
+rule reported a lone executable name (medium), a lone archive name (low)
+and a working `download` attribute (low). 10.13.2 §11 calls flagging every
+risky file type a mistake, since it "would fire on every software
+download", and each is a single signal in Lesson 10.5.1 §4's sense.
+
+**Now:** only a double extension is reported, a document-, image-, media-
+or archive-style extension in front of one for a program, script, shortcut
+or disk image. Each such link adds one reason, at **medium**
+(decided with the user 2026-10-05). The lesson rates its own version
+medium because "nothing here observes what the file does", and our rule
+has less evidence than the lesson's: it reads the link, not the name the
+browser saved the file under. The extension table is the lesson's (§4),
+which cites its sources. Those sources were not re-read for this change.
+`com` and `app` are left out of it because both are top-level domains and
+a path like `/out/mp3.com` would match. The `download` attribute still
+decides where the file name comes from: its value where the browser
+honours it (same-origin, `blob:`, `data:`), the path otherwise.
+
+New reason wording, built from the lesson's category phrases: "The
+destination file name "invoice.pdf.exe" has two extensions: ".pdf" looks
+like a document, and ".exe" is for a program or installer." A
+`download`-attribute name says "suggested file name" instead.
+
+Fixture: Group 3 has two reported links (the path case and a same-origin
+`download="statement.pdf.exe"`) and six controls, including the four former
+findings, a `.tar.gz`, and a cross-origin link whose ignored `download`
+suggests `report.pdf.exe`. 40 links, 31 controls. The download finding is
+MEDIUM, 2 elements, 2 reasons, and the raw total falls from 180 to 165 (the
+score still caps at 100). Mutation check: dropping the inner-extension
+condition fails 4 unit tests. Suite 172 → 171, because the rewritten unit
+file has one test fewer.
+
+Not yet smoke-tested in Brave.
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking
