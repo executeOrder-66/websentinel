@@ -996,7 +996,27 @@ base-page findings test. Suite
 169 → 172. Also fixed: a stale note on the main fixture that still said
 its relative links trip the port heuristic.
 
-Not yet smoke-tested in Brave.
+Smoke-tested in Brave — see the tenth smoke test below.
+
+### Tenth smoke test — 2026-10-05, Brave, base-URL classification
+
+With the extension reloaded, `base-page.html`'s popup matched its expected
+box exactly: "Observed 77 elements, 2 links, 0 buttons, 2 forms, 0 iframes.
+Risk score: 35/100." **New tab can reach back to this page** was LOW, 1
+element, naming `collector.example`. **Password form submits to another
+host** was MEDIUM, 1 element, "submits to "collector.example", not to this
+page's host "localhost"." Both reasons naming `collector.example` show
+Brave resolved the relative URLs through the `<base>` element, and the
+findings existing at all show the comparison used `localhost:8000`. The two
+controls (absolute URLs back to `localhost:8000`) produced nothing.
+
+`smoke-page.html` still matched its box: the same six findings, counts and
+reasons, 100/100. Its element count went from 282 to 281 because the
+rewritten note lost its one `<code>` element.
+
+Not run: the old build against `base-page.html` in Brave. That it scored
+0/100 there is shown by the Node tests failing against the old line, not
+by a browser run.
 
 ## Explicitly out of scope for this build pass
 
