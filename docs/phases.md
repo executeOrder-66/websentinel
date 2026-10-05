@@ -1053,7 +1053,22 @@ score still caps at 100). Mutation check: dropping the inner-extension
 condition fails 4 unit tests. Suite 172 → 171, because the rewritten unit
 file has one test fewer.
 
-Not yet smoke-tested in Brave.
+Smoke-tested in Brave — see the eleventh smoke test below.
+
+### Eleventh smoke test — 2026-10-06, Brave, download rule
+
+With the extension reloaded, the fixture page's popup matched its expected
+box exactly: "Observed 283 elements, 40 links, 7 buttons, 11 forms, 1
+iframe. Risk score: 100/100." **Link appears download-related** was MEDIUM,
+"Matched 2 elements", with the two expected reasons, one naming the
+destination file name "invoice.pdf.exe" and one the suggested file name
+"statement.pdf.exe". The second shows Brave reports the `download`
+attribute's value and WebSentinel classified that relative link as
+same-origin. Had any of the six Group 3 controls fired, the count would be
+above 2. The other five findings were unchanged.
+
+The element count rose from 281 to 283, matching the two tags the Group 3
+rewrite added to the markup.
 
 ## Explicitly out of scope for this build pass
 
