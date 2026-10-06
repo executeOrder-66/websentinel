@@ -1110,7 +1110,32 @@ unchanged at 165. Mutation checks: reading `type` alone fails the new
 scanner test, and dropping the page condition fails 4 tests. Suite
 171 → 178.
 
-Not yet smoke-tested in Brave.
+Smoke-tested in Brave — see the twelfth smoke test below.
+
+### Twelfth smoke test — 2026-10-06, Brave, form rules
+
+With the extension reloaded, both fixture pages matched their expected
+boxes exactly.
+
+`smoke-page.html`: "Observed 296 elements, 40 links, 7 buttons, 13 forms, 1
+iframe. Risk score: 100/100." **Form's destination isn't encrypted** was
+HIGH, 2 elements, 3 reasons: the newsletter form, now a control on this
+http page, no longer appears. **Password form's destination is another
+host** was MEDIUM, 6 elements, 6 reasons, the last "…its action resolves
+to "signin.example"…". That form's field is `type="text"` with
+`autocomplete="current-password"`, so the reason shows Brave's
+`autocomplete` property returns the value the scanner matches. The text
+field merely named `password` produced nothing. The four link findings were
+unchanged, and every reason used the new wording and titles. The element
+count rose from 283 to 296, matching the 13 tags the change added.
+
+`base-page.html`: still 35/100 with the same two findings, the password
+finding now titled "Password form's destination is another host" and
+reading "…its action resolves to "collector.example"…".
+
+Not testable on the fixture: the https-page side of change 3 (a plain-http
+form without a password field reported from an https: page). The fixture
+is served over http, so that case rests on the unit tests.
 
 ## Explicitly out of scope for this build pass
 
