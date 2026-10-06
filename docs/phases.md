@@ -1137,6 +1137,53 @@ Not testable on the fixture: the https-page side of change 3 (a plain-http
 form without a password field reported from an https: page). The fixture
 is served over http, so that case rests on the unit tests.
 
+### Real-site scans — 2026-10-06, Brave
+
+The first real-site scans since the URL-structure, base-URL, download and
+form changes.
+
+| Site | Score | Findings |
+| --- | --- | --- |
+| thepiratebay.org/index.html | 0/100 | none (16 links, 1 form). Was 10/100 on 2026-09-30, from single-signal cryptocurrency links. |
+| www.youtube.com | 0/100 | none (140 links, 109 buttons, 1 form, 2 iframes) |
+| mangakatana.com, a chapter page | 0/100 | none (138 links, 19 buttons, 7 forms) |
+| yts.gg/movies/se7en-1995 | 25/100 | text/destination mismatch, MEDIUM, 4 elements: "The link text reads "720p.bluray", but the destination host is "yts.gg"", and the same for "1080p.bluray" |
+
+- **The Pirate Bay's drop to 0** is the single-signal change working on a
+  real page.
+- **The yts.gg finding is a false positive.** The quality tabs read
+  "720p.BluRay", which matches the rule's host shape, and "bluray" was not
+  in its filename list. Fixed in the next section.
+- **yts.gg is not the 2026-09-30 YTS clone** (`www13.yts.lu`), so these
+  scans say nothing about whether that site's `javascript:` link was a
+  placeholder.
+- **mangakatana.com is a new site,** not one of the two manga sites scanned
+  before. It shows an ad overlay in the screenshot, and 0/100 is expected:
+  overlays are behavioural, and overlay detection is deferred (decision
+  0002).
+
+### Mismatch rule needs a real top-level domain — 2026-10-06
+
+Link text now names a host only if its final label is a top-level domain
+in the DNS root zone. The list is `detection/top-level-domains.js`,
+generated from IANA's `tlds-alpha-by-domain.txt` (version 2026100500,
+downloaded 2026-10-06, 1,437 entries) and checked to match the downloaded
+file entry for entry. It is static data, and nothing is fetched at
+runtime. "bluray", "hdtv", "dvd" and "webrip" aren't TLDs, so quality
+labels like "720p.BluRay" no longer match.
+
+**Known limitation, pinned in a test:** "web", "film", "video", "movie",
+"stream" and "rip" *are* TLDs, so a "1080p.WEB" tab, common on YTS pages,
+still reads as a host and still produces a finding. Open for a decision.
+
+The filename list stays: "zip", "mov" and "md" are both file extensions
+and TLDs. A stale TLD list fails toward fewer findings, since a TLD added
+later isn't recognised. Fixture: one new control link, "720p.BluRay" (41
+links, 32 controls). Mutation check: dropping the TLD condition fails the
+regression test. Suite 178 → 184.
+
+Not yet smoke-tested in Brave.
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking

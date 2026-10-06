@@ -127,3 +127,30 @@ test("a link with no parseable URL is not a crash", () => {
   );
   assert.equal(detectTextDestinationMismatch(undefined), null);
 });
+
+// Regression: the 2026-10-06 real-site scans (docs/phases.md) found yts.gg
+// scoring 25/100 from quality tabs reading "720p.BluRay". Text names a host
+// only if its final label is a real top-level domain.
+test("text whose final label isn't a top-level domain is not a host claim", () => {
+  for (const text of ["720p.BluRay", "1080p.BluRay", "Season.HDTV", "Movie.DVD", "Film.WEBRip"]) {
+    assert.equal(detectTextDestinationMismatch(link(text, "yts.example")), null, text);
+  }
+});
+
+test("real top-level domains, old and new, are still recognised", () => {
+  for (const [text, claimed] of [
+    ["paypal.app", "paypal.app"],
+    ["bbc.co.uk", "bbc.co.uk"],
+    ["mybank.bank", "mybank.bank"]
+  ]) {
+    assert.deepEqual(detectTextDestinationMismatch(link(text, "account-verify.example")).reasons, [
+      `The link text reads "${claimed}", but the destination host is "account-verify.example".`
+    ]);
+  }
+});
+
+// Known limitation, pinned so a fix is a deliberate change: "web" is a real
+// TLD, so a "1080p.WEB" quality tab still reads as a host.
+test("known limitation: a quality label ending in a real TLD still matches", () => {
+  assert.equal(detectTextDestinationMismatch(link("1080p.WEB", "yts.example")).severity, "medium");
+});

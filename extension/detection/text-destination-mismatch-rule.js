@@ -25,6 +25,7 @@
 import { createFinding } from "./create-finding.js";
 import { getSeverityWeight } from "../risk/risk-engine.js";
 import { normalizeHost, hostsAreRelated } from "./host-relations.js";
+import { TOP_LEVEL_DOMAINS } from "./top-level-domains.js";
 
 const FINDING_TYPE = "text-destination-mismatch";
 
@@ -33,12 +34,22 @@ const FINDING_TYPE = "text-destination-mismatch";
 // which is what enforces the "entire text" rule described above.
 const WHOLE_TEXT_HOST = /^(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,})(?:[/?#].*)?$/i;
 
-// "index.html" and "report.pdf" match the host pattern above -- "html" and
-// "pdf" are perfectly good final labels as far as the regex is concerned --
-// and filenames are ordinary link text. There is no way to tell a filename
-// from a hostname by shape alone, so this list is the guard. It is a
-// heuristic with an obvious maintenance cost, kept because the alternative
-// is flagging every file-listing page on the web.
+// The shape above is not enough on its own: "720p.BluRay", a video-quality
+// label, matched it, and the 2026-10-06 real-site scans showed it scoring a
+// YTS movie page 25/100 (docs/phases.md). So text names a host only if its
+// final label is a real top-level domain (top-level-domains.js, IANA's root
+// zone list). Text ending in a label that isn't one can't name a site a
+// reader could be misled about.
+//
+// That still lets through real TLDs used as ordinary words: "web", "film",
+// "video" and "rip" are all TLDs, so "1080p.WEB" still matches. Recorded as
+// a known limitation in docs/phases.md.
+//
+// "index.html" and "report.pdf" match the host pattern too, and filenames
+// are ordinary link text. The TLD check now excludes most of them, but
+// "zip", "mov" and "md" are both file extensions and TLDs, so this list is
+// still the guard for those. Kept whole rather than cut to the overlap, so
+// a file extension that later becomes a TLD stays excluded.
 const FILENAME_ENDINGS = new Set([
   "htm", "html", "php", "asp", "aspx", "jsp", "js", "mjs", "css", "json",
   "xml", "csv", "txt", "md", "pdf", "doc", "docx", "xls", "xlsx", "ppt",
@@ -57,7 +68,7 @@ function claimedHostFromText(text) {
   const host = match[1].toLowerCase();
   const finalLabel = host.slice(host.lastIndexOf(".") + 1);
 
-  if (FILENAME_ENDINGS.has(finalLabel)) {
+  if (!TOP_LEVEL_DOMAINS.has(finalLabel) || FILENAME_ENDINGS.has(finalLabel)) {
     return null;
   }
 
