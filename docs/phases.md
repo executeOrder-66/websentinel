@@ -1195,7 +1195,28 @@ already allows for. Fixture: two new control links, "720p.BluRay" and
 condition fails the BluRay regression test, and dropping the writing check
 fails 2 tests. Suite 178 → 186.
 
-Not yet smoke-tested in Brave.
+Smoke-tested in Brave — see the thirteenth smoke test below.
+
+### Thirteenth smoke test — 2026-10-06, Brave, mismatch-rule host check
+
+With the extension reloaded:
+
+- **`yts.gg/movies/se7en-1995`: 0/100**, no findings (145 links, 7 buttons,
+  5 forms). It was 25/100 earlier the same day from the "720p.BluRay" and
+  "1080p.BluRay" buttons.
+- **`smoke-page.html`** matched its expected box: "Observed 300 elements, 42
+  links, 7 buttons, 13 forms, 1 iframe. Risk score: 100/100." **Link text
+  does not match its destination** still showed 3 elements, the three
+  intended mismatches, so neither new control ("720p.BluRay",
+  "1080p.WEB") fired. The other five findings were unchanged. The element
+  count rose from 296 to 300, matching the four tags the two controls
+  added.
+
+Not run: a real page with WEB-release buttons. The user notes yts.gg
+lists every quality on one movie page, with each button downloading a
+`.torrent` file. The fixture's "1080p.WEB" control is the in-browser check
+for that case. A `.torrent` name isn't in the download rule's risky
+categories, so those buttons aren't download findings either.
 
 ## Explicitly out of scope for this build pass
 
