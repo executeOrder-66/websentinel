@@ -1279,7 +1279,32 @@ reaches the popup. Mutation checks: removing the sender check fails the
 sender test, and reverting to the old reply check fails the malformed-reply
 test. Suite 186 → 188.
 
-Not yet smoke-tested in Brave.
+Smoke-tested in Brave — see the fourteenth smoke test below.
+
+### Fourteenth smoke test — 2026-10-06, Brave, message trust boundary
+
+With the extension reloaded:
+
+- **The real popup passes the sender check.** `smoke-page.html` scanned
+  exactly as before: "Observed 300 elements, 42 links, 7 buttons, 13 forms,
+  1 iframe. Risk score: 100/100.", same six findings. Had Brave's
+  `sender.url` for the popup differed from `chrome.runtime.getURL(...)`,
+  every scan would have failed.
+- **A content script's scan request is refused.** In the page's DevTools,
+  in a WebSentinel content-script context,
+  `chrome.runtime.sendMessage({ type: "scan-page" })` resolved to
+  `undefined` (Brave resolved rather than rejected). Before the fix it
+  would have returned the active tab's scan.
+
+The console's context dropdown listed **two** "WebSentinel" content-script
+contexts. In one, `chrome.runtime` was undefined ("Cannot read properties
+of undefined (reading 'sendMessage')"); the other is the one above. The
+likely explanation is a content script left over from before the extension
+was reloaded. The other is a second installed copy. Not yet told apart: a
+page reload that leaves one context would confirm the first.
+
+The popup's trimmed response (send only page and counts) is deferred to
+the summary-popup work, at the user's request.
 
 ## Explicitly out of scope for this build pass
 
