@@ -1172,15 +1172,28 @@ file entry for entry. It is static data, and nothing is fetched at
 runtime. "bluray", "hdtv", "dvd" and "webrip" aren't TLDs, so quality
 labels like "720p.BluRay" no longer match.
 
-**Known limitation, pinned in a test:** "web", "film", "video", "movie",
-"stream" and "rip" *are* TLDs, so a "1080p.WEB" tab, common on YTS pages,
-still reads as a host and still produces a finding. Open for a decision.
+**A second check, for real TLDs used as words.** "web", "film", "video",
+"movie", "stream" and "rip" *are* TLDs, so the TLD check alone still read a
+"1080p.WEB" tab, common on YTS pages, as a host. Of three options (leave it,
+check how the text is written, or require `https://`/`www.`/a path for newer
+TLDs), the user chose the second. Text isn't a host claim when its final
+label has capitals after lowercase letters earlier in the host: "1080p.WEB"
+and "Socket.IO" aren't, while "PayPal.com" and "PAYPAL.COM" still are.
+This is a judgment about how people write domains, not a sourced rule. Its
+two costs are pinned in tests: a page can write "paypal.COM" to avoid it
+(avoiding the rule was already easy), and title-cased "Amazon.Com" is
+missed.
 
 The filename list stays: "zip", "mov" and "md" are both file extensions
 and TLDs. A stale TLD list fails toward fewer findings, since a TLD added
-later isn't recognised. Fixture: one new control link, "720p.BluRay" (41
-links, 32 controls). Mutation check: dropping the TLD condition fails the
-regression test. Suite 178 → 184.
+later isn't recognised. The user also asked whether a link staying on the
+current site should be exempt. It shouldn't: a fake site's "paypal.com"
+link to its own login page stays on-site and is the case this rule exists
+for, while on-site redirectors are an innocent mismatch the wording
+already allows for. Fixture: two new control links, "720p.BluRay" and
+"1080p.WEB" (42 links, 33 controls). Mutation checks: dropping the TLD
+condition fails the BluRay regression test, and dropping the writing check
+fails 2 tests. Suite 178 → 186.
 
 Not yet smoke-tested in Brave.
 

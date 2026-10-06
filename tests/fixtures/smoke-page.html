@@ -35,7 +35,7 @@ the explicit-port heuristic's count changes.</p>
 
 <div class="expect">
   <strong>Expected popup:</strong> Current Page reads <strong>localhost:8000</strong> (it said "Not scanned yet" before the scan).
-  Status line ends "<strong>41 links, 7 buttons, 13 forms, 1 iframe. Risk score: 100/100.</strong>" (raw total 165, capped).
+  Status line ends "<strong>42 links, 7 buttons, 13 forms, 1 iframe. Risk score: 100/100.</strong>" (raw total 165, capped).
   Exactly <strong>6 findings</strong>:
   <ol>
     <li><strong>Potentially suspicious URL structure</strong> — HIGH — "Matched 3 elements on this page." — 4 reason bullets: the <code>javascript:</code> scheme, "The link runs script code when followed…", the IPv4 host, and port 8080</li>
@@ -217,6 +217,7 @@ declares it (Lesson 10.11.2 §5) — other host, MEDIUM:</p>
   <li><a data-control href="https://mail.google.com/">google.com</a> — subdomain of the named host</li>
   <li><a data-control href="https://example.com/files/index.html">index.html</a> — filename, not a host</li>
   <li><a data-control href="https://other.example/movie">720p.BluRay</a> — a video-quality label: "bluray" isn't a top-level domain</li>
+  <li><a data-control href="https://other.example/movie">1080p.WEB</a> — "web" is a top-level domain, but a capitalised ending after lowercase text isn't how a host is written</li>
   <li><a data-control href="https://evil.example/">Go to paypal.com to continue</a> — host inside a sentence is deliberately not matched</li>
   <li><a data-control href="https://other.example/report.pdf" download="setup.exe">cross-origin link with download="setup.exe"</a> — browsers ignore <code>download</code> cross-origin, so the suggested name doesn't count</li>
   <li><a data-control href="https://other.example/redirect/example.com">path ending in a domain</a> — <code>.com</code> is deliberately not an executable type</li>

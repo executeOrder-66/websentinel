@@ -149,8 +149,24 @@ test("real top-level domains, old and new, are still recognised", () => {
   }
 });
 
-// Known limitation, pinned so a fix is a deliberate change: "web" is a real
-// TLD, so a "1080p.WEB" quality tab still reads as a host.
-test("known limitation: a quality label ending in a real TLD still matches", () => {
-  assert.equal(detectTextDestinationMismatch(link("1080p.WEB", "yts.example")).severity, "medium");
+// "web" is a real TLD, so the TLD check alone let "1080p.WEB" through. A
+// final label in capitals after lowercase letters isn't how a host is
+// written (decided 2026-10-06).
+test("a capitalised final label after lowercase text is not a host claim", () => {
+  for (const text of ["1080p.WEB", "720p.WEB", "Socket.IO", "Monster.Film"]) {
+    assert.equal(detectTextDestinationMismatch(link(text, "yts.example")), null, text);
+  }
+});
+
+test("hosts written in brand case or all capitals are still host claims", () => {
+  for (const text of ["PayPal.com", "PAYPAL.COM", "www.PAYPAL.COM", "https://PayPal.com/Login", "PAYPAL.COM/login"]) {
+    assert.equal(detectTextDestinationMismatch(link(text, "account-verify.example"))?.severity, "medium", text);
+  }
+});
+
+// The costs of the writing-convention check, pinned so changing them is a
+// deliberate decision.
+test("known costs: a capitalised ending after lowercase text is missed, even when it names a real site", () => {
+  assert.equal(detectTextDestinationMismatch(link("paypal.COM", "account-verify.example")), null);
+  assert.equal(detectTextDestinationMismatch(link("Amazon.Com", "account-verify.example")), null);
 });

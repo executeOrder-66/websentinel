@@ -41,9 +41,9 @@ const WHOLE_TEXT_HOST = /^(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9](?:[a-z0-9-]*[a-
 // zone list). Text ending in a label that isn't one can't name a site a
 // reader could be misled about.
 //
-// That still lets through real TLDs used as ordinary words: "web", "film",
-// "video" and "rip" are all TLDs, so "1080p.WEB" still matches. Recorded as
-// a known limitation in docs/phases.md.
+// Real TLDs are also ordinary words: "web", "film", "video" and "rip" are
+// all TLDs, so the TLD check alone still let "1080p.WEB" through. Hence
+// writtenLikeAHost() below.
 //
 // "index.html" and "report.pdf" match the host pattern too, and filenames
 // are ordinary link text. The TLD check now excludes most of them, but
@@ -57,6 +57,30 @@ const FILENAME_ENDINGS = new Set([
   "ico", "mp3", "mp4", "mov", "avi", "exe", "dmg", "apk"
 ]);
 
+// How the text is written, as a second check (decided with the user
+// 2026-10-06). People write a domain's final label in lowercase ("PayPal.com")
+// unless the whole thing is in capitals ("PAYPAL.COM"). A final label with
+// capitals after lowercase letters earlier on -- "1080p.WEB", "Socket.IO" --
+// is a label or a product name, not a host as anyone would type it.
+//
+// This is a judgment about writing convention, not something a lesson or a
+// standard says. Its costs, both pinned in tests:
+//   - a page can write "paypal.COM" to avoid the rule. Avoiding it is
+//     already easy (text reading just "PayPal"), so little is lost;
+//   - title-cased text ("Amazon.Com") is missed too.
+// Only the host's labels are considered: a scheme or "www." in front, or a
+// path after, doesn't count.
+function writtenLikeAHost(writtenHost) {
+  const labels = writtenHost.split(".");
+  const finalLabel = labels.at(-1);
+
+  if (finalLabel === finalLabel.toLowerCase()) {
+    return true;
+  }
+
+  return !labels.slice(0, -1).some((label) => /[a-z]/.test(label));
+}
+
 function claimedHostFromText(text) {
   const trimmed = (text ?? "").trim();
   const match = WHOLE_TEXT_HOST.exec(trimmed);
@@ -69,6 +93,10 @@ function claimedHostFromText(text) {
   const finalLabel = host.slice(host.lastIndexOf(".") + 1);
 
   if (!TOP_LEVEL_DOMAINS.has(finalLabel) || FILENAME_ENDINGS.has(finalLabel)) {
+    return null;
+  }
+
+  if (!writtenLikeAHost(match[1])) {
     return null;
   }
 

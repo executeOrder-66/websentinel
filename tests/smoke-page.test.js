@@ -46,7 +46,7 @@ const findings = collectFindings({ page, links, forms });
 const risk = calculateRisk(findings);
 
 test("the scanner sees every link and form on the fixture page", () => {
-  assert.equal(links.length, 41);
+  assert.equal(links.length, 42);
   assert.equal(forms.length, 13);
 });
 
@@ -96,7 +96,7 @@ test("no control link trips any rule", () => {
     .map((anchor, index) => ({ anchor, link: links[index] }))
     .filter(({ anchor }) => anchor.hasAttribute("data-control"));
 
-  assert.equal(controls.length, 32);
+  assert.equal(controls.length, 33);
 
   for (const { link } of controls) {
     for (const rule of LINK_RULES) {
