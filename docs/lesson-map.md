@@ -50,6 +50,10 @@ code hasn't been compared with its text yet.
 | 10.5.1 Detection Engineering Fundamentals | principles across `detection/` | Checked (§3–§6). See the open tension below. |
 | 10.5.2 Risk Scoring | `risk/risk-engine.js` | Checked in full |
 | 10.5.3 Creating Findings | `detection/create-finding.js`, `detection/collect-findings.js` | Checked (§1–§6) |
+| 9.3.1 Popup | `popup/` | Checked in full 2026-10-06. Matches: presents only, extension-relative `default_popup`, calibrated wording. |
+| 9.3.2 Content Scripts | `content/content.js`, manifest `content_scripts` | Checked in full 2026-10-06. Matches; `run_at` is omitted, and Chrome's reference gives `document_idle`, the lesson's value, as the default. |
+| 9.3.3 Service Workers | `background/service-worker.js` | Checked in full 2026-10-06. Matches: event-driven, no in-memory state between events, no DOM access. |
+| 9.4.1 Message Passing | popup ↔ service worker ↔ content script | Checked in full 2026-10-06. Two trust-boundary gaps fixed (`docs/phases.md`). Same type name (`scan-page`) on both hops, where the lesson uses `inspect-page` then `scan-page`; harmless, not changed. |
 | 7.1.1 What Is Software Architecture | the scanner/detection/risk/UI split | Checked (§4) |
 | 7.2.1 Findings | Finding shape, empty-state wording | Checked (§6) |
 

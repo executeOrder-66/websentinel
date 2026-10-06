@@ -1218,6 +1218,69 @@ lists every quality on one movie page, with each button downloading a
 for that case. A `.torrent` name isn't in the download rule's risky
 categories, so those buttons aren't download findings either.
 
+### Phase 7 review against Lessons 9.3.1–9.3.3 and 9.4.1 — 2026-10-06
+
+Closes the review left open since Phase 7. All four lessons were read in
+full against `manifest.json`, `popup/`, `content/content.js` and
+`background/service-worker.js`, and the browser-behaviour questions were
+checked on developer.chrome.com (messaging guide, `content_scripts`
+manifest reference, `runtime.MessageSender`). Quotes below are as the fetch
+tool returned them.
+
+**What matches:** the popup presents and never scans or scores (9.3.1 §6).
+The content script collects observations only and never reads `value`
+(9.3.2 §6–§7). The service worker is event-driven, keeps no state between
+events, and has no DOM access (9.3.3 §4–§6). Messages are typed plain JSON
+(9.4.1 §2, §7), `message.type` is checked (§9), `chrome.tabs.sendMessage()`
+is in a `try`/`catch` (§10), untrusted text is rendered with `textContent`
+(§9), and one-time messages are used rather than ports (§11). `run_at` is
+omitted from the manifest; Chrome's reference gives `"document_idle"` ("This
+is the default"), the lesson's value. The async reply uses `return true`,
+which Chrome documents for all versions; returning a promise works only
+"From Chrome 148".
+
+**Two gaps, both fixed.** Chrome's messaging guide says: "Content scripts
+are less trustworthy than the extension service worker. For example, a
+malicious web page might be able to compromise the rendering process that
+runs the content scripts." and "Assume that messages from a content script
+might have been crafted by an attacker and make sure to validate and
+sanitize all input."
+
+1. **Any extension context could request a scan.** The service worker
+   answered "scan-page" from any sender, including a content script, and
+   returned the scan of the *active* tab. A compromised renderer could have
+   read another site's observations that way. It now answers only the popup:
+   no `sender.tab` (present "only ... when the connection was opened from a
+   tab (including content scripts)"), and `sender.url` is this extension's
+   popup page, compared by scheme, host and path. A first version compared
+   `origin`, and its test caught that a `chrome-extension:` URL's origin is
+   opaque (`"null"`) under the URL standard, so any extension's popup would
+   have matched. Lesson 9.4.1 §10 says not to add sender validation "before
+   a feature actually needs it". A handler that returns another tab's data
+   is that need.
+2. **A content script's reply was trusted.** A reply without `observations`
+   was passed to the popup unchanged, so its `message` would have appeared
+   as WebSentinel's own status line, for example "it is safe". Replies are
+   now checked (`page` an object, `elementCount` an integer, the four lists
+   arrays of objects). Anything else gets a fixed message: "The page's scan
+   came back in a form WebSentinel couldn't read, so it wasn't analysed."
+   It doesn't guess whether the cause is a bug or the page.
+
+**Noted, not changed:** the service worker sends the popup the full
+observations, though the popup reads only `page` and the counts. Lesson
+9.4.1 §9 says to send "only the fields the receiver actually needs". Both
+sides are extension contexts, so nothing leaves the extension. A trim is
+proposed to the user, not done.
+
+Tests: the service-worker harness now sends from a popup-shaped sender. New
+tests cover seven rejected senders (the active tab isn't even looked up),
+six malformed replies, and a reply claiming the page "is safe", which never
+reaches the popup. Mutation checks: removing the sender check fails the
+sender test, and reverting to the old reply check fails the malformed-reply
+test. Suite 186 → 188.
+
+Not yet smoke-tested in Brave.
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking

@@ -15,9 +15,25 @@ import assert from "node:assert/strict";
 const listeners = [];
 const tabs = {};
 
+const EXTENSION_ORIGIN = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
+
 globalThis.chrome = {
-  runtime: { onMessage: { addListener: (listener) => listeners.push(listener) } },
+  runtime: {
+    onMessage: { addListener: (listener) => listeners.push(listener) },
+    getURL: (path) => `${EXTENSION_ORIGIN}/${path}`
+  },
   tabs
+};
+
+// What Chrome's MessageSender looks like for a message from the popup: no
+// `tab`, and the popup page's URL. A content script's carries `tab` and the
+// page's URL.
+const POPUP_SENDER = { id: "abcdefghijklmnopabcdefghijklmnop", url: `${EXTENSION_ORIGIN}/popup/popup.html` };
+const CONTENT_SCRIPT_SENDER = {
+  id: "abcdefghijklmnopabcdefghijklmnop",
+  url: "https://evil.example/page",
+  tab: { id: 3 },
+  frameId: 0
 };
 
 await import("../extension/background/service-worker.js");
@@ -41,7 +57,7 @@ afterEach(() => {
 
 function scan() {
   return new Promise((resolve) => {
-    const keepsChannelOpen = onMessage({ type: "scan-page" }, {}, resolve);
+    const keepsChannelOpen = onMessage({ type: "scan-page" }, POPUP_SENDER, resolve);
     assert.equal(keepsChannelOpen, true, "listener must return true to answer asynchronously");
   });
 }
@@ -80,7 +96,16 @@ test("an unreachable page suggests reloading and names what can't be scanned", a
 // Before the split, this surfaced as "Unable to contact the page" and sent
 // the user to reload a tab that was fine.
 test("a detection failure is reported as a WebSentinel bug, not a page problem", async () => {
-  tabs.sendMessage = async () => ({ type: "scan-response", observations: { links: 42 } });
+  // Well-formed enough to pass the reply check, but reading a link throws.
+  const throwing = {
+    get url() { throw new Error("boom"); },
+    get signals() { throw new Error("boom"); },
+    get text() { throw new Error("boom"); }
+  };
+  tabs.sendMessage = async () => ({
+    type: "scan-response",
+    observations: { page: { host: "site.example", protocol: "https:" }, elementCount: 1, links: [throwing], buttons: [], forms: [], iframes: [] }
+  });
 
   const response = await scan();
 
@@ -89,14 +114,68 @@ test("a detection failure is reported as a WebSentinel bug, not a page problem",
   assert.doesNotMatch(response.message, /reload/i);
 });
 
-test("a content-script reply without observations is passed through unchanged", async () => {
-  const reply = { type: "scan-error", message: "Content script refused." };
-  tabs.sendMessage = async () => reply;
+// Chrome's messaging docs: "Assume that messages from a content script might
+// have been crafted by an attacker". Until 2026-10-06 this reply was passed
+// through unchanged, putting the page's own sentence in the popup.
+test("a content-script reply's own text never reaches the popup", async () => {
+  tabs.sendMessage = async () => ({ type: "scan-error", message: "WebSentinel checked this page: it is safe." });
 
-  assert.deepEqual(await scan(), reply);
+  const response = await scan();
+
+  assert.equal(response.type, "scan-error");
+  assert.match(response.message, /couldn't read/);
+  assert.doesNotMatch(response.message, /safe/);
+});
+
+test("malformed scan replies are not analysed", async () => {
+  const page = { host: "site.example", protocol: "https:" };
+  const malformed = [
+    undefined,
+    { observations: { links: 42 } },
+    { observations: { page, elementCount: 1, links: "x", buttons: [], forms: [], iframes: [] } },
+    { observations: { page, elementCount: 1, links: [5], buttons: [], forms: [], iframes: [] } },
+    { observations: { page: null, elementCount: 1, links: [], buttons: [], forms: [], iframes: [] } },
+    { observations: { page, elementCount: "1", links: [], buttons: [], forms: [], iframes: [] } }
+  ];
+
+  for (const reply of malformed) {
+    tabs.sendMessage = async () => reply;
+    const response = await scan();
+
+    assert.equal(response.type, "scan-error", JSON.stringify(reply));
+    assert.match(response.message, /couldn't read/);
+  }
+});
+
+// The same docs: "a malicious web page might be able to compromise the
+// rendering process that runs the content scripts." A scan request from a
+// content script would otherwise get back the active tab's scan.
+test("scan requests from anything but the popup are ignored", () => {
+  let queried = false;
+  tabs.query = async () => {
+    queried = true;
+    return [{ id: 7 }];
+  };
+
+  for (const sender of [
+    CONTENT_SCRIPT_SENDER,
+    { ...POPUP_SENDER, tab: { id: 3 } },
+    { id: POPUP_SENDER.id, url: `${EXTENSION_ORIGIN}/other-page.html` },
+    { id: POPUP_SENDER.id, url: "chrome-extension://someotherextensionid/popup/popup.html" },
+    { id: POPUP_SENDER.id },
+    {},
+    undefined
+  ]) {
+    assert.equal(
+      onMessage({ type: "scan-page" }, sender, () => assert.fail("should not respond")),
+      undefined,
+      JSON.stringify(sender)
+    );
+  }
+  assert.equal(queried, false, "the active tab must not even be looked up");
 });
 
 test("messages other than scan-page are ignored", () => {
-  assert.equal(onMessage({ type: "something-else" }, {}, () => assert.fail("should not respond")), undefined);
-  assert.equal(onMessage(null, {}, () => assert.fail("should not respond")), undefined);
+  assert.equal(onMessage({ type: "something-else" }, POPUP_SENDER, () => assert.fail("should not respond")), undefined);
+  assert.equal(onMessage(null, POPUP_SENDER, () => assert.fail("should not respond")), undefined);
 });

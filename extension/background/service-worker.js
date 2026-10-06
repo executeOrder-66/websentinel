@@ -47,13 +47,84 @@ const UNREACHABLE_PAGE_MESSAGE =
 const ANALYSIS_FAILED_MESSAGE =
   "The page was scanned, but WebSentinel hit an error while analysing it. " +
   "That's a bug in WebSentinel, not a sign of anything about the page.";
+// Unreadable scan: the content script answered with something that isn't a
+// scan result. Chrome's messaging docs (checked 2026-10-06): "Assume that
+// messages from a content script might have been crafted by an attacker and
+// make sure to validate and sanitize all input." So the reply is checked
+// before analysis, and a reply's own message text never reaches the popup
+// -- until 2026-10-06 a reply without observations was passed through unchanged,
+// which would have let a compromised page put any sentence in WebSentinel's
+// status line. The message doesn't guess at a cause: a WebSentinel bug and
+// a compromised page look the same from here.
+const UNREADABLE_SCAN_MESSAGE =
+  "The page's scan came back in a form WebSentinel couldn't read, so it " +
+  "wasn't analysed.";
+
+// Only the popup may ask for a scan. The same messaging docs: "Content
+// scripts are less trustworthy than the extension service worker. For
+// example, a malicious web page might be able to compromise the rendering
+// process that runs the content scripts." Without this check, a compromised
+// page's content script could send "scan-page" and receive the scan of
+// whichever tab is active -- possibly a different site's.
+//
+// MessageSender, per Chrome's runtime reference: `tab` is present "only ...
+// when the connection was opened from a tab (including content scripts)",
+// and `url` is "The URL of the page or frame that opened the connection".
+// The popup isn't a tab, and its URL is this extension's popup page.
+// Lesson 9.4.1 §10 ("Sender Information and Delivery Failures") says not to
+// add sender validation "before a feature actually needs it"; this handler
+// returns another tab's data, which is that need.
+const POPUP_PAGE = new URL(chrome.runtime.getURL("popup/popup.html"));
+
+function isFromPopup(sender) {
+  if (!sender || sender.tab !== undefined || typeof sender.url !== "string") {
+    return false;
+  }
+
+  // Compared by scheme, host and path, not by `origin`: for a
+  // chrome-extension: URL the URL standard gives an opaque origin, "null",
+  // which every extension's pages would share (caught by a test 2026-10-06).
+  try {
+    const url = new URL(sender.url);
+    return (
+      url.protocol === POPUP_PAGE.protocol &&
+      url.host === POPUP_PAGE.host &&
+      url.pathname === POPUP_PAGE.pathname
+    );
+  } catch {
+    return false;
+  }
+}
+
+// The shape scanPage() returns (docs/models.md). Checked only as far as the
+// analysis relies on: the four observation lists are arrays of objects, and
+// page/elementCount are present. The rules themselves read every field
+// defensively.
+const OBSERVATION_LISTS = ["links", "buttons", "forms", "iframes"];
+
+function isObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isScanReply(reply) {
+  const observations = reply?.observations;
+
+  return (
+    isObject(observations) &&
+    isObject(observations.page) &&
+    Number.isInteger(observations.elementCount) &&
+    OBSERVATION_LISTS.every(
+      (key) => Array.isArray(observations[key]) && observations[key].every(isObject)
+    )
+  );
+}
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message.type !== "string") {
     return;
   }
 
-  if (message.type !== "scan-page") {
+  if (message.type !== "scan-page" || !isFromPopup(sender)) {
     return;
   }
 
@@ -80,11 +151,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return;
     }
 
-    if (!response?.observations) {
-      // Nothing to detect or score without observations -- pass through
-      // whatever the content script sent (e.g. its own error shape)
-      // unchanged rather than guessing at a result.
-      sendResponse(response);
+    if (!isScanReply(response)) {
+      sendResponse({ type: "scan-error", message: UNREADABLE_SCAN_MESSAGE });
       return;
     }
 
