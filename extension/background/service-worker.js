@@ -1,7 +1,8 @@
 // Extension-level coordination point: relays the popup's scan request to
 // the content script in the active tab, then composes the returned
 // observations into Findings (detection/) and an overall risk assessment
-// (risk/) before responding to the popup. This module does not contain
+// (risk/), keeps the result for the full-report page (storage/), and
+// answers the popup with a summary. This module does not contain
 // scanning, detection, or scoring LOGIC itself -- each stage is delegated
 // to its own module, the same way content.js delegates scanning to
 // scanner.js rather than scanning inline. See CLAUDE.md's pipeline
@@ -18,12 +19,13 @@
 // leaves the service worker, which was already the message-passing hub
 // between popup and content script.
 //
-// No "tabs" permission needed here: only tab.id is read, and id is
-// available from tabs.query() without host access (url/title would
-// require it -- we don't use them).
+// No "tabs" permission needed here: only tab.id and tab.incognito are read,
+// and both are available from tabs.query() without it (the permission gates
+// url, pendingUrl, title and favIconUrl -- we don't use them).
 
 import { collectFindings } from "../detection/collect-findings.js";
 import { calculateRisk } from "../risk/risk-engine.js";
+import { buildScanRecord, saveScan, removeScan } from "../storage/scan-store.js";
 
 // Three different failures get three different messages, because they call
 // for different things from the user.
@@ -119,6 +121,52 @@ function isScanReply(reply) {
   );
 }
 
+// Keeps the scan for the full-report page (storage/scan-store.js), and says
+// what happened so the popup can offer the report or explain why not:
+// "saved", "private-window" (incognito tabs are never stored, Lesson
+// 10.10.3 §4), or "not-saved" (storage failed, e.g. over quota). A storage
+// failure costs the report, never the scan: the popup still gets its
+// summary.
+async function keepReport(tab, record) {
+  if (tab.incognito) {
+    return "private-window";
+  }
+
+  try {
+    await saveScan(tab.id, record);
+    return "saved";
+  } catch (error) {
+    console.warn("WebSentinel couldn't keep the report:", error?.name);
+    return "not-saved";
+  }
+}
+
+// What the popup shows, and nothing more (Lesson 9.4.1 §9, "Minimize
+// contents": "Send only the fields the receiver actually needs"). The
+// reasons and the score breakdown are in the stored record, for the report.
+function summaryFor(tab, record, report) {
+  return {
+    type: "scan-response",
+    tabId: tab.id,
+    report,
+    page: record.page,
+    counts: record.counts,
+    score: record.risk.score,
+    findings: record.findings.map(({ type, severity, count }) => ({ type, severity, count }))
+  };
+}
+
+// A closed tab's report goes with it (Lesson 10.10.3 §7). Registered at the
+// top level so the event can wake a stopped worker. tabs.onRemoved needs no
+// permission: Chrome's tabs reference says "Most features don't require any
+// permissions to use", and the "tabs" permission gates only url,
+// pendingUrl, title and favIconUrl.
+chrome.tabs.onRemoved.addListener((tabId) => {
+  removeScan(tabId).catch((error) => {
+    console.warn("WebSentinel couldn't remove a closed tab's report:", error?.name);
+  });
+});
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message.type !== "string") {
     return;
@@ -129,10 +177,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   (async () => {
+    let tab;
     let response;
 
     try {
-      const [tab] = await chrome.tabs.query({
+      [tab] = await chrome.tabs.query({
         active: true,
         lastFocusedWindow: true
       });
@@ -156,20 +205,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return;
     }
 
+    let record;
+
     try {
       const findings = collectFindings(response.observations);
       const risk = calculateRisk(findings);
 
-      sendResponse({
-        type: "scan-response",
+      record = buildScanRecord({
         observations: response.observations,
         findings,
-        risk
+        risk,
+        scannedAt: Date.now()
       });
     } catch (error) {
       console.error("Detection or risk scoring failed:", error);
       sendResponse({ type: "scan-error", message: ANALYSIS_FAILED_MESSAGE });
+      return;
     }
+
+    const report = await keepReport(tab, record);
+    sendResponse(summaryFor(tab, record, report));
   })();
 
   return true; // keep the message channel open for the async response above

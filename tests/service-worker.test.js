@@ -13,7 +13,9 @@ import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 
 const listeners = [];
-const tabs = {};
+const removedListeners = [];
+const tabs = { onRemoved: { addListener: (listener) => removedListeners.push(listener) } };
+const session = {};
 
 const EXTENSION_ORIGIN = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
 
@@ -22,7 +24,8 @@ globalThis.chrome = {
     onMessage: { addListener: (listener) => listeners.push(listener) },
     getURL: (path) => `${EXTENSION_ORIGIN}/${path}`
   },
-  tabs
+  tabs,
+  storage: { session }
 };
 
 // What Chrome's MessageSender looks like for a message from the popup: no
@@ -39,11 +42,18 @@ const CONTENT_SCRIPT_SENDER = {
 await import("../extension/background/service-worker.js");
 
 const [onMessage] = listeners;
+const [onTabRemoved] = removedListeners;
 const originalConsoleError = console.error;
+const originalConsoleWarn = console.warn;
+let stored;
 
 beforeEach(() => {
   // The worker logs failures; the tests assert on what the user is shown.
   console.error = () => {};
+  console.warn = () => {};
+  stored = {};
+  session.set = async (items) => Object.assign(stored, items);
+  session.remove = async (key) => delete stored[key];
   tabs.query = async () => [{ id: 7 }];
   tabs.sendMessage = async () => ({
     type: "scan-response",
@@ -53,6 +63,7 @@ beforeEach(() => {
 
 afterEach(() => {
   console.error = originalConsoleError;
+  console.warn = originalConsoleWarn;
 });
 
 function scan() {
@@ -62,17 +73,107 @@ function scan() {
   });
 }
 
-test("the worker registers exactly one message listener", () => {
+test("the worker registers exactly one message listener and one tab-removed listener", () => {
   assert.equal(listeners.length, 1);
+  assert.equal(removedListeners.length, 1);
 });
 
-test("a successful scan returns observations, findings, and a risk score", async () => {
+test("a successful scan returns the popup's summary", async () => {
+  const response = await scan();
+
+  assert.deepEqual(response, {
+    type: "scan-response",
+    tabId: 7,
+    report: "saved",
+    page: { host: "site.example", protocol: "https:" },
+    counts: { elements: 1, links: 0, buttons: 0, forms: 0, iframes: 0 },
+    score: 0,
+    findings: []
+  });
+});
+
+// Lesson 9.4.1 §9: "Send only the fields the receiver actually needs." The
+// popup shows each finding's type, severity and count; the reasons and the
+// raw observations stay out of its message.
+function observationsWithOneFinding() {
+  return {
+    page: { host: "bank.example", protocol: "https:" },
+    elementCount: 3,
+    links: [
+      {
+        text: "paypal.com",
+        url: { href: "https://evil.example/", protocol: "https:", hostname: "evil.example", pathname: "/" },
+        destination: { category: "cross-origin", isHttp: true, sameOrigin: false },
+        signals: []
+      }
+    ],
+    buttons: [],
+    forms: [],
+    iframes: []
+  };
+}
+
+test("the popup gets each finding's type, severity and count, not its reasons or the observations", async () => {
+  tabs.sendMessage = async () => ({ type: "scan-response", observations: observationsWithOneFinding() });
+
+  const response = await scan();
+
+  assert.deepEqual(response.findings, [{ type: "text-destination-mismatch", severity: "medium", count: 1 }]);
+  assert.equal(response.score, 25);
+  assert.equal("observations" in response, false);
+  assert.equal(JSON.stringify(response).includes("evil.example"), false);
+});
+
+test("the full scan is kept under the tab's key for the report page", async () => {
+  tabs.sendMessage = async () => ({ type: "scan-response", observations: observationsWithOneFinding() });
+
+  await scan();
+
+  const record = stored["scan:7"];
+  assert.deepEqual(Object.keys(stored), ["scan:7"]);
+  assert.deepEqual(Object.keys(record).sort(), ["counts", "findings", "page", "risk", "scannedAt"]);
+  assert.equal(typeof record.scannedAt, "number");
+  assert.deepEqual(record.findings[0].reasons, [
+    'The link text reads "paypal.com", but the destination host is "evil.example".'
+  ]);
+  assert.deepEqual(record.risk, {
+    score: 25,
+    contributions: [{ type: "text-destination-mismatch", severity: "medium", points: 25 }]
+  });
+  assert.equal("links" in record, false, "raw observations are not stored");
+});
+
+// Lesson 10.10.3 §4: one shared store would otherwise mix private-window
+// activity into a normal window's.
+test("an incognito tab is scanned but its report is not kept", async () => {
+  tabs.query = async () => [{ id: 7, incognito: true }];
+
   const response = await scan();
 
   assert.equal(response.type, "scan-response");
-  assert.deepEqual(response.findings, []);
-  assert.equal(response.risk.score, 0);
-  assert.equal(response.observations.page.host, "site.example");
+  assert.equal(response.report, "private-window");
+  assert.deepEqual(stored, {});
+});
+
+test("a storage failure costs the report, not the scan", async () => {
+  session.set = async () => {
+    throw new Error("Session storage quota bytes exceeded. Values were not stored.");
+  };
+
+  const response = await scan();
+
+  assert.equal(response.type, "scan-response");
+  assert.equal(response.report, "not-saved");
+});
+
+test("closing a tab removes its report", async () => {
+  stored["scan:7"] = { kept: true };
+  stored["scan:8"] = { kept: true };
+
+  onTabRemoved(7, { windowId: 1, isWindowClosing: false });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.deepEqual(Object.keys(stored), ["scan:8"]);
 });
 
 test("with no active tab, the user is told exactly that", async () => {

@@ -36,6 +36,7 @@ WebSentinel/                  (repo root)
 ├── extension/                 ← Chrome "Load unpacked" points here
 │   ├── manifest.json
 │   ├── popup/
+│   ├── report/                 (full-report page, opened from the popup)
 │   ├── content/
 │   ├── background/
 │   ├── scanner/
@@ -75,8 +76,15 @@ detection/      — applies heuristics to signals/observations → Findings
 risk/           — combines Findings into an overall assessment
      │
      ▼
-popup/          — presents results to the user
+popup/          — presents a summary to the user
+report/         — presents the full scan (read from storage/)
 ```
+
+Since 2026-10-06 the service worker also keeps each tab's latest scan in
+`chrome.storage.session` (`storage/scan-store.js`) for the full-report page.
+The popup gets a summary message; the report page reads the record itself.
+Both present, and neither scans, scores, or detects. Shapes are in
+`docs/models.md` ("Scan record and popup summary").
 
 `analyzer/` is listed as optional: Lesson 7.3.1 introduces it conceptually, but the
 MVP's detection rules (Lessons 10.5.1–10.5.3) operate directly on scanner output plus
@@ -135,6 +143,6 @@ alone.
 
 | Permission | Added in phase | Feature that requires it |
 |---|---|---|
-| *(none yet)* | — | — |
+| `storage` | Summary popup + full report (2026-10-06) | `chrome.storage.session` keeps each tab's latest scan (`storage/scan-store.js`) so the full-report page (`report/report.html`) can show it. Held in memory only; removed when the tab closes, and cleared when the extension reloads or the browser restarts; incognito tabs are never stored. Chrome shows no install warning for `storage` (permissions list, checked 2026-10-06). Remove it and the "Open full report" button has nothing to show. |
 
 Update this table in the same commit that adds a permission to the manifest.

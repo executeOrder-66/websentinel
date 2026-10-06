@@ -4,7 +4,7 @@
 // Runs the real scanner files (loaded as classic scripts in manifest order),
 // the real collectFindings(), and the real risk engine over the fixture's own
 // links, and asserts what the popup showed in Brave on 2026-09-29. The
-// fixture's "Expected popup" box describes the same numbers for a human; if a
+// fixture's expected popup and full-report boxes describe the same numbers for a human; if a
 // change moves one, update both.
 //
 // The page URL is fixed at http://localhost:8000/smoke-page.html, where the

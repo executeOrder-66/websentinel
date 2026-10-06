@@ -1,0 +1,198 @@
+// The full report for one tab's most recent scan: every finding with its
+// reasons, the page counts, and how the score adds up. Opened from the
+// popup's "Open full report" button as report.html?tab=<id>.
+//
+// It reads the scan the service worker stored (storage/scan-store.js)
+// straight from chrome.storage.session. Extension pages may; content
+// scripts may not, and there is deliberately no message that returns it
+// (Lesson 10.10.3 §6, "Reading Events"). Like the popup, it only presents:
+// nothing here detects, scores, or decides severity.
+//
+// Everything is rendered with textContent. Reasons contain text that came
+// from the page -- link text, host names, file names -- and Lesson 9.4.1 §9
+// says to render untrusted text that way, never as HTML.
+//
+// Depends on ../popup/presentation.js, loaded before it by report.html.
+
+// Must match SCAN_KEY_PREFIX in storage/scan-store.js. That file is an ES
+// module for the service worker, and this page loads classic scripts, so
+// the prefix is repeated here; tests/report.test.js checks the two agree.
+const REPORT_KEY_PREFIX = "scan:";
+
+const UNAVAILABLE_TEXT =
+  "This report isn't available any more. WebSentinel keeps a report only " +
+  "until its tab is closed, the extension is reloaded, or the browser " +
+  "restarts. Scan the page again from the WebSentinel popup and open the " +
+  "report from there.";
+
+const REPORT_NOTE =
+  "WebSentinel reports patterns it can see in this page's code. A finding " +
+  "is a reason to look more closely, not proof of harm, and no findings is " +
+  "not the same as the page being safe.";
+
+const SCORE_EXPLANATION =
+  "Each finding type adds points once, according to its severity. The " +
+  "score is the total, capped at 100.";
+
+const root = document.getElementById("report");
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+
+  if (className) {
+    node.className = className;
+  }
+
+  if (text !== undefined) {
+    node.textContent = text;
+  }
+
+  return node;
+}
+
+// "?tab=123" -> 123. Anything else -> null.
+function tabIdFrom(search) {
+  const value = new URLSearchParams(search).get("tab");
+
+  return value !== null && /^\d{1,15}$/.test(value) ? Number(value) : null;
+}
+
+// The record comes from WebSentinel's own service worker, but check its
+// shape anyway, so a record from an older version can't crash the page.
+function isScanRecord(record) {
+  return (
+    record !== null &&
+    typeof record === "object" &&
+    Number.isFinite(record.scannedAt) &&
+    record.page !== null &&
+    typeof record.page === "object" &&
+    record.counts !== null &&
+    typeof record.counts === "object" &&
+    Array.isArray(record.findings) &&
+    record.risk !== null &&
+    typeof record.risk === "object" &&
+    Number.isFinite(record.risk.score) &&
+    Array.isArray(record.risk.contributions)
+  );
+}
+
+function renderFinding(finding) {
+  const item = element("li", "finding");
+
+  item.append(
+    element("h3", "finding-type", describeFindingType(finding.type)),
+    element("p", "finding-severity", `Severity: ${finding.severity}`),
+    element("p", "finding-count", `Matched ${countOf(finding.count, "element")} on this page.`)
+  );
+
+  const reasons = element("ul", "finding-reasons");
+  for (const reason of finding.reasons ?? []) {
+    reasons.appendChild(element("li", undefined, reason));
+  }
+  item.appendChild(reasons);
+
+  return item;
+}
+
+function renderFindings(findings) {
+  const section = element("section", "findings");
+  section.appendChild(element("h2", undefined, "Findings"));
+
+  if (findings.length === 0) {
+    section.appendChild(element("p", "findings-empty", NO_FINDINGS_TEXT));
+    return section;
+  }
+
+  const list = element("ul", "findings-list");
+  for (const finding of bySeverity(findings)) {
+    list.appendChild(renderFinding(finding));
+  }
+  section.appendChild(list);
+
+  return section;
+}
+
+// The risk engine's own breakdown (risk/risk-engine.js `contributions`), so
+// the number in the headline can be traced back to the findings above.
+function renderScore(risk) {
+  const section = element("section", "score");
+  section.append(
+    element("h2", undefined, "How the score adds up"),
+    element("p", "score-explanation", SCORE_EXPLANATION)
+  );
+
+  if (risk.contributions.length > 0) {
+    const list = element("ul", "score-list");
+    for (const { type, severity, points } of bySeverity(risk.contributions)) {
+      list.appendChild(
+        element("li", undefined, `${describeFindingType(type)} (${severity}): ${countOf(points, "point")}`)
+      );
+    }
+    section.appendChild(list);
+  }
+
+  const total = risk.contributions.reduce((sum, { points }) => sum + points, 0);
+  section.appendChild(
+    element(
+      "p",
+      "score-total",
+      total > risk.score
+        ? `Total: ${countOf(total, "point")}, capped at ${risk.score}.`
+        : `Total: ${countOf(total, "point")}.`
+    )
+  );
+
+  return section;
+}
+
+function renderReport(record) {
+  const pageName = describePage(record.page);
+  document.title = `WebSentinel report: ${pageName}`;
+
+  const header = element("header", "report-header");
+  header.append(
+    element("p", "report-brand", "WebSentinel report"),
+    element("h1", undefined, pageName),
+    element("p", "report-time", `Scanned ${new Date(record.scannedAt).toLocaleString()}`)
+  );
+
+  const summary = element("section", "summary");
+  summary.append(
+    element("p", "headline", describeHeadline(record.findings, record.risk.score)),
+    element("p", "counts", describeCounts(record.counts)),
+    element("p", "report-note", REPORT_NOTE)
+  );
+
+  root.replaceChildren(header, summary, renderFindings(record.findings), renderScore(record.risk));
+}
+
+function renderUnavailable() {
+  root.replaceChildren(
+    element("p", "report-brand", "WebSentinel report"),
+    element("p", "report-unavailable", UNAVAILABLE_TEXT)
+  );
+}
+
+async function showReport() {
+  const tabId = tabIdFrom(location.search);
+
+  if (tabId === null) {
+    renderUnavailable();
+    return;
+  }
+
+  const key = `${REPORT_KEY_PREFIX}${tabId}`;
+  const stored = (await chrome.storage.session.get(key))[key];
+
+  if (isScanRecord(stored)) {
+    renderReport(stored);
+  } else {
+    renderUnavailable();
+  }
+}
+
+// Kept in a name only so tests/report.test.js can wait for rendering to end.
+const reportShown = showReport().catch((error) => {
+  console.error("Couldn't show the report:", error?.name);
+  renderUnavailable();
+});

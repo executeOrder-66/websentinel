@@ -88,7 +88,7 @@ problems this phase doesn't have yet.
 
 `extension/` is the Chrome-loadable root (`manifest.json` lives there). Subdirectories
 are responsibility-oriented (`scanner/`, `detection/`, `risk/`, `models/`, `popup/`,
-`content/`, `background/`, `storage/`) and are created when a phase first puts a real
+`report/`, `content/`, `background/`, `storage/`) and are created when a phase first puts a real
 file in them — not speculatively. Full reasoning: `docs/architecture.md`.
 
 Pipeline: `scanner (observe)` → `detection (apply heuristics → Findings)` →
@@ -103,7 +103,8 @@ so shapes stay consistent across phases. Keep the pipeline separation:
   no accompanying reasons is a bug, not a simplification — explainability is the
   project's core differentiator (see `README.md`).
 - **The popup presents. It does not scan, score, or detect.** If popup.js grows a
-  DOM-scanning function, that's a sign it drifted from its job.
+  DOM-scanning function, that's a sign it drifted from its job. The same holds
+  for the full-report page (`report/`), which reads the stored scan and shows it.
 
 ## Build phases
 

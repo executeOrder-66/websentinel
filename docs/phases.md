@@ -1306,6 +1306,60 @@ page reload that leaves one context would confirm the first.
 The popup's trimmed response (send only page and counts) is deferred to
 the summary-popup work, at the user's request.
 
+### Summary popup and full-report page — 2026-10-06
+
+The user asked earlier for "a short but useful summary at a glance", with the
+detail on a full-report tab. The project proposal says the same (§7: the
+popup is a "remote control"; §8: "Detailed results will open in a dedicated
+WebSentinel dashboard tab rather than being squeezed into the extension
+popup"). The dashboard lessons (10.16) aren't in `curriculum/` yet, so the
+proposal was the design source. Two decisions were the user's:
+
+- **The report's data is kept in `chrome.storage.session`** (option chosen
+  over re-scanning the tab when the report opens), so the report shows
+  exactly the scan the popup summarised. This adds the **`storage`
+  permission**, the manifest's first. It's recorded in the permission ledger
+  (`docs/architecture.md`). Chrome's permissions list shows no install
+  warning for it.
+- **The headline is the highest severity and the score**: "Highest
+  severity: high. Risk score: 100/100." It isn't a risk-level label like
+  the proposal's "ELEVATED": neither the risk engine nor Lesson 10.5.2
+  defines score bands, so those cut-offs would have been invented.
+
+**How it works.** After a scan the service worker builds a record (page,
+counts, findings with reasons, risk breakdown; no raw observations) and
+stores it under `scan:<tabId>` (`storage/scan-store.js`). It follows Lesson
+10.10.3: only the worker writes, extension pages read directly, and there is
+no message that returns a stored scan. Closing the tab removes its record
+(`tabs.onRemoved`, no permission needed per Chrome's tabs reference).
+Incognito tabs are scanned but not stored, and the popup says why. A storage
+failure costs the report, not the scan.
+
+The popup now gets only what it shows: page, counts, score, and each
+finding's type, severity and count. It doesn't get the reasons or the raw
+observations. This is the Lesson 9.4.1 §9 trim deferred from the Phase 7
+review. It shows the headline, one line per finding type (highest severity
+first), a note ("These are patterns in the page's code, not proof of
+harm…"), and **Open full report**, which opens `report/report.html?tab=<id>`.
+The report shows the page, scan time, headline, counts, every finding with
+its reasons, and "How the score adds up" from the risk engine's
+`contributions`, including the cap. Everything is rendered with
+`textContent`. Labels and ordering live in `popup/presentation.js`, shared by
+both pages, so they always agree.
+
+Tests: the service worker stores the record, keeps reasons and observations
+out of the popup's message, skips incognito, survives a storage failure,
+and removes a closed tab's record. The popup tests cover the headline,
+severity ordering and the report offer for each `report` value. A new
+`tests/report.test.js` covers rendering, the score breakdown and cap, the
+unavailable state (missing, malformed, unreadable, bad tab id) and the key
+matching `scan-store.js`; it also checks no HTML insertion. Mutation checks:
+storing incognito tabs, sending reasons to the popup, a mismatched key, and
+unsorted popup lines each fail at least one test. Both fixtures' expected
+boxes are split into popup and full report. Suite 188 → 207.
+
+Not yet smoke-tested in Brave.
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking

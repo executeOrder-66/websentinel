@@ -35,17 +35,25 @@ the explicit-port heuristic's count changes.</p>
 
 <div class="expect">
   <strong>Expected popup:</strong> Current Page reads <strong>localhost:8000</strong> (it said "Not scanned yet" before the scan).
-  Status line ends "<strong>42 links, 7 buttons, 13 forms, 1 iframe. Risk score: 100/100.</strong>" (raw total 165, capped).
-  Exactly <strong>6 findings</strong>:
+  Status reads "<strong>Highest severity: high. Risk score: 100/100.</strong>" (raw total 165, capped).
+  Exactly <strong>6 finding lines</strong>, highest severity first, each with its severity and element count and no reasons:
+  Potentially suspicious URL structure (HIGH, 3), Form's destination isn't encrypted (HIGH, 2),
+  Link text does not match its destination (MEDIUM, 3), Link appears download-related (MEDIUM, 2),
+  Password form's destination is another host (MEDIUM, 6), New tab can reach back to this page (LOW, 1).
+  Under them: "These are patterns in the page's code, not proof of harm…" and an <strong>Open full report</strong> button.
+  <p><strong>Expected full report</strong> (press that button; it opens in a new tab):
+  the heading reads <strong>localhost:8000</strong>, with "Scanned" and the time under it, the same headline, and
+  "Observed … elements, <strong>42 links, 7 buttons, 13 forms, 1 iframe.</strong>" Then the six findings in the same order:</p>
   <ol>
     <li><strong>Potentially suspicious URL structure</strong> — HIGH — "Matched 3 elements on this page." — 4 reason bullets: the <code>javascript:</code> scheme, "The link runs script code when followed…", the IPv4 host, and port 8080</li>
+    <li><strong>Form's destination isn't encrypted</strong> — HIGH — "Matched 2 elements on this page." — 3 bullets: <code>login.example</code>, "The form declares a password field.", and "A submit button sends the form to collector.example…"</li>
     <li><strong>Link text does not match its destination</strong> — MEDIUM — "Matched 3 elements on this page." — 3 reason bullets</li>
     <li><strong>Link appears download-related</strong> — MEDIUM — "Matched 2 elements on this page." — 2 reason bullets: "The destination file name "invoice.pdf.exe" has two extensions…" and "The suggested file name "statement.pdf.exe" has two extensions…"</li>
-    <li><strong>New tab can reach back to this page</strong> — LOW — "Matched 1 element on this page." — 1 bullet naming <code>partner.example</code></li>
-    <li><strong>Form's destination isn't encrypted</strong> — HIGH — "Matched 2 elements on this page." — 3 bullets: <code>login.example</code>, "The form declares a password field.", and "A submit button sends the form to collector.example…"</li>
     <li><strong>Password form's destination is another host</strong> — MEDIUM — "Matched 6 elements on this page." — 6 bullets: <code>login.example</code>, <code>accounts.example</code>, three "one of its submit buttons" bullets naming <code>collector.example</code>, <code>images.example</code> and <code>detached.example</code>, then <code>signin.example</code></li>
+    <li><strong>New tab can reach back to this page</strong> — LOW — "Matched 1 element on this page." — 1 bullet naming <code>partner.example</code></li>
   </ol>
-  Each <em>type</em> counts once however many elements match it.
+  <p>"How the score adds up" lists the six types with their points (40, 40, 25, 25, 25, 10)
+  and ends "<strong>Total: 165 points, capped at 100.</strong>" Each <em>type</em> counts once however many elements match it.</p>
   <p><strong>Console check (URLs are stored without tokens):</strong> open this page's
   DevTools console (Cmd+Option+J), switch the context dropdown at the top of the console
   from <code>top</code> to <strong>WebSentinel</strong> (the extension's content script), and run

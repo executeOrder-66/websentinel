@@ -3,6 +3,7 @@
   "name": "WebSentinel",
   "version": "0.1.0",
   "description": "Explainable, privacy-conscious browser interaction security.",
+  "permissions": ["storage"],
   "action": {
     "default_popup": "popup/popup.html"
   },

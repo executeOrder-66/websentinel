@@ -265,7 +265,8 @@ are out of scope for this pass — deferred per decision 0002.
 
 **Purpose:** the Risk Engine's combination of findings into an overall result.
 **Owner:** `extension/risk/risk-engine.js` (Phase 6, Lesson 10.5.2).
-**Consumed by:** popup/ (Phase 7).
+**Consumed by:** the full-report page, through the stored scan record below.
+The popup gets only `score`.
 **Implemented in:** Phase 6. The shape below is what `calculateRisk()` actually
 returns, per Lesson 10.5.2 — it supersedes the placeholder shape this section
 speculated in Phase 3 (see "Course correction" below).
@@ -302,6 +303,54 @@ record worth preserving. The actual lesson doesn't produce an overall
 `contributions`). The current Lesson 10.5.2 defines no score-range labels at
 all, and Lesson 10.9.2 §4 later labels findings by severity ("High concern")
 rather than by score range, so no overall bucket is invented here.
+
+---
+
+## Scan record and popup summary
+
+**Purpose:** what the service worker keeps for the full-report page, and the
+smaller message it sends the popup. Added 2026-10-06 with the summary popup
+(`docs/phases.md`).
+**Owner:** `extension/background/service-worker.js`, with
+`extension/storage/scan-store.js` building and storing the record.
+**Consumed by:** `report/report.js` reads the record from
+`chrome.storage.session`; `popup/popup.js` gets the summary.
+
+The **scan record**, stored under `scan:<tabId>`, one per tab and replaced by
+each new scan:
+
+```javascript
+{
+  scannedAt: 1791288000000,                 // Date.now() when analysed
+  page: { host: "localhost:8000", protocol: "http:" },
+  counts: { elements: 300, links: 42, buttons: 7, forms: 13, iframes: 1 },
+  findings: [ /* Findings as above, with reasons */ ],
+  risk: { score: 100, contributions: [ /* as above */ ] }
+}
+```
+
+No raw observations are kept. It lives in `chrome.storage.session`: memory
+only, closed to content scripts by default, removed when its tab closes, and
+cleared when the extension reloads or the browser restarts. Incognito tabs
+are never stored (Lesson 10.10.3 §4).
+
+The **popup summary**, the service worker's reply to `scan-page`. It holds
+what the popup shows and nothing more (Lesson 9.4.1 §9):
+
+```javascript
+{
+  type: "scan-response",
+  tabId: 7,
+  report: "saved",          // or "private-window", or "not-saved" (storage failed)
+  page: { host: "localhost:8000", protocol: "http:" },
+  counts: { elements: 300, links: 42, buttons: 7, forms: 13, iframes: 1 },
+  score: 100,
+  findings: [ { type: "suspicious-url-structure", severity: "high", count: 3 } ]
+}
+```
+
+Failures reply `{ type: "scan-error", message }` with one of the service
+worker's fixed messages, never text from the page.
 
 ---
 

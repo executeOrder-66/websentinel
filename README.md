@@ -36,8 +36,12 @@ turn link and form observations into explainable `Finding`s:
 
 Findings are aggregated to one per type. A tested risk engine
 (`extension/risk/`) combines them into a bounded 0–100 score with its full
-evidence trail. The popup shows which page was scanned, the score, and
-each finding's severity, element count, and reasons.
+evidence trail. The popup shows a short summary: which page was scanned, the
+highest severity found, the score, and one line per finding type. Its
+**Open full report** button opens a tab with every finding's reasons, the
+page counts, and how the score adds up. The report is kept in session memory
+until its tab closes (`storage` permission; never on disk, never for
+incognito tabs).
 
 Smoke-tested in Brave (Chromium-based) on 2026-09-29, on real sites and on a
 local fixture page built to trip every rule. Every rule, all three

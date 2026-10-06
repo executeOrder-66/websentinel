@@ -1,7 +1,7 @@
 // Regression test over tests/fixtures/base-page.html, the manual smoke-test
 // page for destinations on a page with a <base href> element. Runs the real
 // scanner files, collectFindings() and the risk engine, and asserts what the
-// page's "Expected popup" box says. If one changes, change both.
+// page's expected popup and full-report boxes say. If one changes, change both.
 //
 // The fake DOM doesn't parse <base>, so the base URL is passed in by hand;
 // the first test checks it matches the fixture's own element.

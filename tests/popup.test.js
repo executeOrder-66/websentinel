@@ -1,9 +1,10 @@
 // Tests for extension/popup/popup.js -- which renders, and must not compute.
 //
 // popup.js is a classic script that reads the DOM and chrome.runtime at load
-// time, so it runs here in a node:vm sandbox with a fake of each. The fake
-// DOM is only as rich as popup.js needs; the popup's real rendering is
-// checked by the browser smoke tests in docs/phases.md.
+// time, so it runs here in a node:vm sandbox with a fake of each, after
+// presentation.js, the way popup.html loads them. The fake DOM is only as
+// rich as popup.js needs; the popup's real rendering is checked by the
+// browser smoke tests in docs/phases.md.
 //
 // Run with: node --test "tests/**/*.test.js"
 
@@ -14,9 +15,11 @@ import vm from "node:vm";
 import path from "node:path";
 import { EXTENSION_ROOT } from "./helpers/content-script-sandbox.js";
 
-const POPUP_SOURCE = readFileSync(path.join(EXTENSION_ROOT, "popup/popup.js"), "utf8");
-const INITIAL_PAGE_STATUS = readFileSync(path.join(EXTENSION_ROOT, "popup/popup.html"), "utf8")
-  .match(/<p id="page-status">([^<]*)<\/p>/)[1];
+const POPUP_SOURCES = ["popup/presentation.js", "popup/popup.js"].map((file) =>
+  readFileSync(path.join(EXTENSION_ROOT, file), "utf8")
+);
+const POPUP_HTML = readFileSync(path.join(EXTENSION_ROOT, "popup/popup.html"), "utf8");
+const INITIAL_PAGE_STATUS = POPUP_HTML.match(/<p id="page-status">([^<]*)<\/p>/)[1];
 
 function fakeElement() {
   return {
@@ -32,124 +35,176 @@ function fakeElement() {
   };
 }
 
-// Loads popup.js, clicks Scan Page, and returns the DOM it rendered into.
+// Loads the popup's scripts, clicks Scan Page, and returns the DOM it
+// rendered into plus the tabs it asked to open.
 async function scanWith(sendMessage) {
   const nodes = {
     "scan-button": fakeElement(),
     "page-status": fakeElement(),
     status: fakeElement(),
     "findings-section": fakeElement(),
-    "findings-list": fakeElement()
+    "findings-list": fakeElement(),
+    "findings-note": fakeElement(),
+    "report-button": fakeElement()
   };
   nodes["page-status"].textContent = INITIAL_PAGE_STATUS;
+  nodes["report-button"].hidden = true;
 
-  vm.runInContext(
-    POPUP_SOURCE,
-    vm.createContext({
-      console: { ...console, error() {} },
-      document: { getElementById: (id) => nodes[id], createElement: fakeElement },
-      chrome: { runtime: { sendMessage } }
-    })
-  );
+  const opened = [];
+  const context = vm.createContext({
+    console: { ...console, error() {} },
+    document: { getElementById: (id) => nodes[id], createElement: fakeElement },
+    chrome: {
+      runtime: { sendMessage, getURL: (file) => `chrome-extension://abc/${file}` },
+      tabs: { create: (options) => opened.push(options.url) }
+    }
+  });
+
+  for (const source of POPUP_SOURCES) {
+    vm.runInContext(source, context);
+  }
 
   await nodes["scan-button"].handlers.click();
-  return nodes;
+  return { ...nodes, opened };
 }
 
-function observations(overrides = {}) {
+function summary(overrides = {}) {
   return {
+    type: "scan-response",
+    tabId: 7,
+    report: "saved",
     page: { host: "youtube.com", protocol: "https:" },
-    elementCount: 1,
-    links: [{}],
-    buttons: [{}, {}],
-    forms: [{}],
-    iframes: [],
+    counts: { elements: 1, links: 1, buttons: 2, forms: 1, iframes: 0 },
+    score: 0,
+    findings: [],
     ...overrides
   };
 }
 
 function part(findingItem, className) {
-  return findingItem.children.find((child) => child.className === className).textContent;
+  return findingItem.children.find((child) => child.className === className)?.textContent;
 }
 
 test("before any scan, the page line says it hasn't been scanned", () => {
   assert.equal(INITIAL_PAGE_STATUS, "Not scanned yet");
 });
 
-test("after a scan: page host, singular/plural counts, and the score", async () => {
-  const nodes = await scanWith(async () => ({
-    observations: observations(),
-    findings: [],
-    risk: { score: 0 }
-  }));
-
-  assert.equal(nodes["page-status"].textContent, "youtube.com");
-  assert.equal(
-    nodes.status.textContent,
-    "Observed 1 element, 1 link, 2 buttons, 1 form, 0 iframes. Risk score: 0/100."
-  );
+test("popup.html loads presentation.js before popup.js", () => {
+  assert.ok(POPUP_HTML.indexOf('src="presentation.js"') < POPUP_HTML.indexOf('src="popup.js"'));
 });
 
-test("a finding renders its label, severity, count, and reasons", async () => {
-  const nodes = await scanWith(async () => ({
-    observations: observations(),
-    findings: [
-      { type: "new-tab-opener-access", severity: "low", score: 10, count: 1, reasons: ["Reason A"] },
-      { type: "suspicious-url-structure", severity: "high", score: 40, count: 9, reasons: ["B", "C"] }
-    ],
-    risk: { score: 50 }
-  }));
+test("with no findings, the headline is the score alone", async () => {
+  const nodes = await scanWith(async () => summary());
 
-  const [single, several] = nodes["findings-list"].children;
+  assert.equal(nodes["page-status"].textContent, "youtube.com");
+  assert.equal(nodes.status.textContent, "Risk score: 0/100.");
+});
 
-  assert.equal(part(single, "finding-type"), "New tab can reach back to this page");
-  assert.equal(part(single, "finding-severity"), "Severity: low");
-  assert.equal(part(single, "finding-count"), "Matched 1 element on this page.");
-  assert.equal(part(several, "finding-count"), "Matched 9 elements on this page.");
-  assert.equal(several.children.find((c) => c.className === "finding-reasons").children.length, 2);
+test("with findings, the headline names the highest severity, then the score", async () => {
+  const nodes = await scanWith(async () =>
+    summary({
+      score: 50,
+      findings: [
+        { type: "new-tab-opener-access", severity: "low", count: 1 },
+        { type: "suspicious-url-structure", severity: "high", count: 9 }
+      ]
+    })
+  );
+
+  assert.equal(nodes.status.textContent, "Highest severity: high. Risk score: 50/100.");
+});
+
+test("each finding type gets one line, highest severity first, without reasons", async () => {
+  const nodes = await scanWith(async () =>
+    summary({
+      score: 75,
+      findings: [
+        { type: "new-tab-opener-access", severity: "low", count: 1 },
+        { type: "text-destination-mismatch", severity: "medium", count: 3 },
+        { type: "suspicious-url-structure", severity: "high", count: 9 }
+      ]
+    })
+  );
+
+  const lines = nodes["findings-list"].children;
+  assert.deepEqual(
+    lines.map((line) => part(line, "finding-type")),
+    [
+      "Potentially suspicious URL structure",
+      "Link text does not match its destination",
+      "New tab can reach back to this page"
+    ]
+  );
+  assert.equal(part(lines[0], "finding-severity"), "Severity: high");
+  assert.equal(part(lines[0], "finding-count"), "Matched 9 elements on this page.");
+  assert.equal(part(lines[2], "finding-count"), "Matched 1 element on this page.");
+  assert.equal(part(lines[0], "finding-reasons"), undefined);
 });
 
 test("an unknown finding type falls back to its raw type rather than vanishing", async () => {
-  const nodes = await scanWith(async () => ({
-    observations: observations(),
-    findings: [{ type: "some-future-type", severity: "low", score: 10, count: 1, reasons: [] }],
-    risk: { score: 10 }
-  }));
+  const nodes = await scanWith(async () =>
+    summary({ score: 10, findings: [{ type: "some-future-type", severity: "low", count: 1 }] })
+  );
 
   assert.equal(part(nodes["findings-list"].children[0], "finding-type"), "some-future-type");
 });
 
 // Hard boundary #4: an empty list must not read as a clean bill of health.
 test("no findings says so without calling the page safe", async () => {
-  const nodes = await scanWith(async () => ({ observations: observations(), findings: [], risk: { score: 0 } }));
+  const nodes = await scanWith(async () => summary());
   const message = nodes["findings-list"].children[0].textContent;
 
   assert.match(message, /not the same as the page being safe/);
   assert.doesNotMatch(message.replace("not the same as the page being safe", ""), /\bsafe\b/i);
 });
 
+test("a kept report is offered, and opens the report page for that tab", async () => {
+  const nodes = await scanWith(async () =>
+    summary({ score: 10, findings: [{ type: "new-tab-opener-access", severity: "low", count: 1 }] })
+  );
+
+  assert.equal(nodes["report-button"].hidden, false);
+  assert.match(nodes["findings-note"].textContent, /not proof of harm/);
+
+  nodes["report-button"].handlers.click();
+  assert.deepEqual(nodes.opened, ["chrome-extension://abc/report/report.html?tab=7"]);
+});
+
+test("a kept report is offered even when nothing was found", async () => {
+  const nodes = await scanWith(async () => summary());
+
+  assert.equal(nodes["report-button"].hidden, false);
+  assert.equal(nodes["findings-note"].hidden, true);
+});
+
+test("no report offered for a private window or a failed save, and the note says why", async () => {
+  const privateNodes = await scanWith(async () => summary({ report: "private-window" }));
+  const failedNodes = await scanWith(async () => summary({ report: "not-saved" }));
+
+  for (const nodes of [privateNodes, failedNodes]) {
+    assert.equal(nodes["report-button"].hidden, true);
+    nodes["report-button"].handlers.click();
+    assert.deepEqual(nodes.opened, []);
+  }
+  assert.match(privateNodes["findings-note"].textContent, /private windows/);
+  assert.match(failedNodes["findings-note"].textContent, /couldn't be kept/);
+});
+
 test("pages with no host fall back to their protocol, never a blank line", async () => {
-  const fileNodes = await scanWith(async () => ({
-    observations: observations({ page: { host: "", protocol: "file:" } }),
-    findings: [],
-    risk: { score: 0 }
-  }));
-  const missingNodes = await scanWith(async () => ({
-    observations: observations({ page: undefined }),
-    findings: [],
-    risk: { score: 0 }
-  }));
+  const fileNodes = await scanWith(async () => summary({ page: { host: "", protocol: "file:" } }));
+  const missingNodes = await scanWith(async () => summary({ page: undefined }));
 
   assert.equal(fileNodes["page-status"].textContent, "file:");
   assert.equal(missingNodes["page-status"].textContent, "Unknown page");
 });
 
-test("a failed scan says so on both lines", async () => {
+test("a failed scan says so on both lines, and offers no report", async () => {
   const errorNodes = await scanWith(async () => ({ type: "scan-error", message: "Unable to contact the page." }));
   const thrownNodes = await scanWith(async () => { throw new Error("no receiver"); });
 
   assert.equal(errorNodes["page-status"].textContent, "Not scanned");
   assert.equal(errorNodes.status.textContent, "Unable to contact the page.");
+  assert.equal(errorNodes["report-button"].hidden, true);
   assert.equal(thrownNodes["page-status"].textContent, "Not scanned");
   assert.equal(thrownNodes.status.textContent, "Unable to request a scan.");
 });
