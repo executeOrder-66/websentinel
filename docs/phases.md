@@ -1358,7 +1358,40 @@ storing incognito tabs, sending reasons to the popup, a mismatched key, and
 unsorted popup lines each fail at least one test. Both fixtures' expected
 boxes are split into popup and full report. Suite 188 → 207.
 
-Not yet smoke-tested in Brave.
+Smoke-tested in Brave — see the fifteenth smoke test below.
+
+### Fifteenth smoke test — 2026-10-09, Brave, summary popup and full report
+
+With the extension reloaded (new `storage` permission) and the fixture tabs
+reloaded:
+
+- **`smoke-page.html` popup:** "Highest severity: high. Risk score:
+  100/100.", then six lines highest first: URL structure (HIGH, 3),
+  unencrypted form (HIGH, 2), mismatch (MEDIUM, 3), download (MEDIUM, 2),
+  password form (MEDIUM, 6), new tab (LOW, 1). Then the note and **Open full
+  report**. No reasons in the popup.
+- **Its full report** (saved as HTML by the user and compared line by line):
+  heading `localhost:8000`, "Scanned 10/9/2026, 11:21:46 AM", the same
+  headline, "Observed 307 elements, 42 links, 7 buttons, 13 forms, 1
+  iframe.", all six findings in the same order with every reason as in the
+  expected box, the score breakdown 40, 40, 25, 25, 25, 10, and "Total: 165
+  points, capped at 100." It opened as
+  `chrome-extension://…/report/report.html?tab=<id>`.
+- **Clean-up:** after the `smoke-page.html` tab was closed, reloading the
+  report showed "This report isn't available any more…". So
+  `tabs.onRemoved` deleted the record in Brave without the `tabs`
+  permission.
+- **`base-page.html`:** popup "Highest severity: medium. Risk score:
+  35/100." with the password-form line (MEDIUM, 1) then the new-tab line
+  (LOW, 1). The report showed "Observed 83 elements, 2 links, 0 buttons, 2
+  forms, 0 iframes.", both reasons naming `collector.example`, and "Total:
+  35 points."
+
+The element counts rose from 300 to 307 and from 77 to 83, matching the
+tags the rewritten expected boxes added (7 and 6).
+
+Not run: an incognito window (the extension isn't allowed there by
+default), and a storage failure. Both rest on the unit tests.
 
 ## Explicitly out of scope for this build pass
 
