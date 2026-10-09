@@ -1436,6 +1436,36 @@ Smoke-tested in Brave — see the sixteenth smoke test below.
   element". The report's breakdown reads "(Medium): 25 points", "(Low): 10
   points", "Total: 35 points."
 
+### Real-site scans with the summary popup — 2026-10-09, Brave
+
+| Site | Score | Findings |
+| --- | --- | --- |
+| www.youtube.com (home) | 0/100 | none |
+| yts.gg/browse-movies | 0/100 | none |
+| en.yts.lu, a movie page | 0/100 | none |
+| thepiratebay.org/index.html | 0/100 | none |
+| www.miruro.to (anime streaming) | 0/100 | none |
+| mangadex.org | 0/100 | none |
+
+- **The empty state reads as intended on real pages:** "Risk score:
+  0/100." then "None of the patterns WebSentinel checks for were detected in
+  this scan. That is not the same as the page being safe.", with **Open
+  full report** still offered.
+- **No false positives on any of the six,** where the 2026-09-30 and
+  2026-10-06 scans had them (Pirate Bay's single-signal links, yts.gg's
+  quality buttons).
+- **It is also no detection on sites the user reports as ad-heavy,** with
+  click-triggered new tabs. The six rules read markup: link destinations,
+  file names, form destinations. What makes these sites unpleasant is
+  behaviour, such as page-wide click handlers, overlays and redirect
+  chains, which the markup doesn't show. That is the job of overlay
+  detection (Lessons 10.6.1–10.6.4, now in `curriculum/`) and navigation
+  observation (10.14). Decision 0002 defers overlay detection to a later
+  phase. Which mechanism these particular sites use was not inspected.
+- **`en.yts.lu` is not the 2026-09-30 clone** (`www13.yts.lu`), so these
+  scans still say nothing about whether that page's `javascript:` link was
+  a placeholder.
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking
