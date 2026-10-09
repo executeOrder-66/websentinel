@@ -86,11 +86,11 @@ section h2 {
   font-size: 15px;
 }
 
-/* Severity is shown as text, not colour alone, as in the popup. */
+/* Severity is shown as text, not colour alone, as in the popup, and
+   capitalised in the text (presentation.js) rather than uppercased here. */
 .finding-severity {
   margin: 2px 0 0;
   font-size: 12px;
-  text-transform: uppercase;
   color: #666;
 }
 

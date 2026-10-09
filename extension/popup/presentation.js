@@ -47,6 +47,16 @@ function describePage(page) {
   return page?.host || page?.protocol || "Unknown page";
 }
 
+// "high" -> "High". Every page shows severity through this, so the headline,
+// the finding lines and the score breakdown always read the same way
+// (decided 2026-10-09: capitalised in the text, not uppercased by CSS). An
+// unknown value is shown as it arrived rather than hidden.
+function describeSeverity(severity) {
+  return SEVERITY_ORDER.includes(severity)
+    ? `${severity[0].toUpperCase()}${severity.slice(1)}`
+    : String(severity);
+}
+
 function severityRank(severity) {
   const rank = SEVERITY_ORDER.indexOf(severity);
   return rank === -1 ? SEVERITY_ORDER.length : rank;
@@ -67,7 +77,7 @@ function describeHeadline(findings, score) {
     return `Risk score: ${score}/100.`;
   }
 
-  return `Highest severity: ${bySeverity(findings)[0].severity}. Risk score: ${score}/100.`;
+  return `Highest severity: ${describeSeverity(bySeverity(findings)[0].severity)}. Risk score: ${score}/100.`;
 }
 
 function describeCounts(counts) {

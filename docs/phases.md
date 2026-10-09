@@ -1393,6 +1393,31 @@ tags the rewritten expected boxes added (7 and 6).
 Not run: an incognito window (the extension isn't allowed there by
 default), and a storage failure. Both rest on the unit tests.
 
+### Popup tweaks: one line per finding, capitalised severity — 2026-10-09
+
+Two things seen in the fifteenth smoke test's screenshots, fixed at the
+user's request:
+
+1. **The popup scrolled on the fixture page.** With six finding types, the
+   header was scrolled out of view. Each popup finding is now its label over
+   one line, "Severity: High · 3 elements", instead of two lines (severity,
+   then "Matched 3 elements on this page."). The report keeps the longer
+   wording. Whether six types now fit without scrolling is for the Brave
+   check; it wasn't measured here.
+2. **Severity read two ways.** The headline said "Highest severity: high"
+   while the lines were uppercased by CSS ("SEVERITY: HIGH"). Severity is
+   now capitalised in the text by one helper, `describeSeverity()` in
+   `popup/presentation.js` ("High", "Medium", "Low"), and the CSS
+   `text-transform` is gone from the popup and the report. Headline, lines
+   and the report's score breakdown now read the same. An unknown severity
+   value is shown as it arrived rather than hidden.
+
+The popup's unused `.finding-reasons` style was removed, since the popup
+has shown no reasons since the summary change. Both fixtures' expected boxes
+quote the new wording. Suite 207 → 208.
+
+Not yet smoke-tested in Brave.
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking

@@ -85,6 +85,14 @@ function part(findingItem, className) {
   return findingItem.children.find((child) => child.className === className)?.textContent;
 }
 
+// The one line under a finding's label: "Severity: High · 3 elements".
+function meta(findingItem) {
+  return findingItem.children
+    .find((child) => child.className === "finding-meta")
+    .children.map((span) => span.textContent)
+    .join("");
+}
+
 test("before any scan, the page line says it hasn't been scanned", () => {
   assert.equal(INITIAL_PAGE_STATUS, "Not scanned yet");
 });
@@ -111,7 +119,7 @@ test("with findings, the headline names the highest severity, then the score", a
     })
   );
 
-  assert.equal(nodes.status.textContent, "Highest severity: high. Risk score: 50/100.");
+  assert.equal(nodes.status.textContent, "Highest severity: High. Risk score: 50/100.");
 });
 
 test("each finding type gets one line, highest severity first, without reasons", async () => {
@@ -135,9 +143,12 @@ test("each finding type gets one line, highest severity first, without reasons",
       "New tab can reach back to this page"
     ]
   );
-  assert.equal(part(lines[0], "finding-severity"), "Severity: high");
-  assert.equal(part(lines[0], "finding-count"), "Matched 9 elements on this page.");
-  assert.equal(part(lines[2], "finding-count"), "Matched 1 element on this page.");
+  // Severity and count share one line, so six finding types fit without
+  // the popup scrolling as far (2026-10-09 smoke test).
+  assert.equal(meta(lines[0]), "Severity: High · 9 elements");
+  assert.equal(meta(lines[1]), "Severity: Medium · 3 elements");
+  assert.equal(meta(lines[2]), "Severity: Low · 1 element");
+  assert.equal(lines[0].children.length, 2, "label and one meta line, nothing else");
   assert.equal(part(lines[0], "finding-reasons"), undefined);
 });
 

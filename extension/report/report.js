@@ -81,7 +81,7 @@ function renderFinding(finding) {
 
   item.append(
     element("h3", "finding-type", describeFindingType(finding.type)),
-    element("p", "finding-severity", `Severity: ${finding.severity}`),
+    element("p", "finding-severity", `Severity: ${describeSeverity(finding.severity)}`),
     element("p", "finding-count", `Matched ${countOf(finding.count, "element")} on this page.`)
   );
 
@@ -125,7 +125,7 @@ function renderScore(risk) {
     const list = element("ul", "score-list");
     for (const { type, severity, points } of bySeverity(risk.contributions)) {
       list.appendChild(
-        element("li", undefined, `${describeFindingType(type)} (${severity}): ${countOf(points, "point")}`)
+        element("li", undefined, `${describeFindingType(type)} (${describeSeverity(severity)}): ${countOf(points, "point")}`)
       );
     }
     section.appendChild(list);

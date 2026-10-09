@@ -63,19 +63,26 @@ function renderSummary(findings) {
     typeEl.className = "finding-type";
     typeEl.textContent = describeFindingType(finding.type);
 
-    // Severity is shown as text, not colour alone. The count says how many
-    // elements this one entry stands for: findings arrive merged by type
-    // (detection/aggregate-findings.js), and a pattern on forty elements
-    // and on one are different situations.
-    const severityEl = document.createElement("p");
+    // One line under the label: "Severity: High · 3 elements". Two lines
+    // per finding made the popup scroll on a page with six finding types
+    // (2026-10-09 smoke test). Severity is shown as text, not colour alone.
+    // The count says how many elements this one entry stands for: findings
+    // arrive merged by type (detection/aggregate-findings.js), and a
+    // pattern on forty elements and on one are different situations. The
+    // report page keeps the longer "Matched N elements on this page."
+    const metaEl = document.createElement("p");
+    metaEl.className = "finding-meta";
+
+    const severityEl = document.createElement("span");
     severityEl.className = "finding-severity";
-    severityEl.textContent = `Severity: ${finding.severity}`;
+    severityEl.textContent = `Severity: ${describeSeverity(finding.severity)}`;
 
-    const countEl = document.createElement("p");
+    const countEl = document.createElement("span");
     countEl.className = "finding-count";
-    countEl.textContent = `Matched ${countOf(finding.count, "element")} on this page.`;
+    countEl.textContent = ` · ${countOf(finding.count, "element")}`;
 
-    item.append(typeEl, severityEl, countEl);
+    metaEl.append(severityEl, countEl);
+    item.append(typeEl, metaEl);
     findingsList.appendChild(item);
   }
 }

@@ -70,27 +70,14 @@ section p {
   font-size: 13px;
 }
 
-/* Severity is shown as text ("Severity: medium"), not color alone, so the
-   distinction isn't lost for anyone who can't rely on color. */
-.finding-severity {
-  margin: 2px 0 0;
-  font-size: 11px;
-  text-transform: uppercase;
-  color: #666;
-}
-
-/* Sentence case, not uppercase like the severity line above it: this reads
-   as a fact about the page, and shouting it would give it more weight than
-   the severity it sits under. */
-.finding-count {
+/* "Severity: High · 3 elements" on one line. Severity is shown as text, not
+   colour alone, so the distinction isn't lost for anyone who can't rely on
+   colour. It is capitalised in the text (presentation.js), not here, so it
+   reads the same as the headline. */
+.finding-meta {
   margin: 2px 0 0;
   font-size: 11px;
   color: #666;
-}
-
-.finding-reasons {
-  margin: 4px 0 0;
-  padding-left: 18px;
 }
 
 .findings-empty {

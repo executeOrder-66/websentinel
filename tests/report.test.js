@@ -143,7 +143,8 @@ test("a stored scan renders the page, headline, counts, and every reason", async
 
   assert.equal(document.title, "WebSentinel report: localhost:8000");
   assert.ok(all.includes("localhost:8000"));
-  assert.ok(all.includes("Highest severity: high. Risk score: 75/100."));
+  assert.ok(all.includes("Highest severity: High. Risk score: 75/100."));
+  assert.ok(all.includes("Severity: Medium"));
   assert.ok(all.includes("Observed 300 elements, 42 links, 7 buttons, 13 forms, 1 iframe."));
   assert.ok(all.includes("The destination uses port 8080."));
   assert.ok(all.includes("Matched 6 elements on this page."));
@@ -177,7 +178,7 @@ test("the score breakdown shows each type's points and the cap", async () => {
   const { root } = await openReport("?tab=7", { "scan:7": capped });
   const plain = await openReport("?tab=7", { "scan:7": record() });
 
-  assert.ok(texts(root).includes("Potentially suspicious URL structure (high): 40 points"));
+  assert.ok(texts(root).includes("Potentially suspicious URL structure (High): 40 points"));
   assert.equal(findAll(root, "score-total")[0].textContent, "Total: 105 points, capped at 100.");
   assert.equal(findAll(plain.root, "score-total")[0].textContent, "Total: 75 points.");
 });
@@ -224,4 +225,16 @@ test("a bad tab id in the address doesn't touch storage", async () => {
 // HTML. The fake DOM has no innerHTML, so check the source as well.
 test("the report never inserts HTML", () => {
   assert.doesNotMatch(REPORT_SOURCES[1], /innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
+});
+
+// The popup and the report both show severity through describeSeverity(),
+// so they can't drift apart.
+test("severity reads the same everywhere, and an unknown value isn't hidden", () => {
+  const context = vm.createContext({});
+  vm.runInContext(REPORT_SOURCES[0], context);
+
+  assert.deepEqual(
+    ["high", "medium", "low", "critical"].map((value) => vm.runInContext(`describeSeverity(${JSON.stringify(value)})`, context)),
+    ["High", "Medium", "Low", "critical"]
+  );
 });
