@@ -1416,7 +1416,25 @@ The popup's unused `.finding-reasons` style was removed, since the popup
 has shown no reasons since the summary change. Both fixtures' expected boxes
 quote the new wording. Suite 207 → 208.
 
-Not yet smoke-tested in Brave.
+Smoke-tested in Brave — see the sixteenth smoke test below.
+
+### Sixteenth smoke test — 2026-10-09, Brave, popup tweaks
+
+- **`smoke-page.html` popup:** "Highest severity: High. Risk score:
+  100/100.", then six findings, each its label over one line ("Severity:
+  High · 3 elements" … "Severity: Low · 1 element"), in the expected order.
+  The WebSentinel header stays in view and every line down to **Open full
+  report** shows without scrolling. A scrollbar still appears at the
+  popup's edge, its handle filling nearly the whole height, so a few pixels
+  overflow, probably the bottom padding. Six finding types is the most any
+  page can produce today, so this is the worst case.
+- **Its full report** (pasted as text) matched the expected box line for
+  line, with "Severity: High"/"Medium"/"Low", the breakdown "(High): 40
+  points" and so on, and "Total: 165 points, capped at 100."
+- **`base-page.html`:** popup "Highest severity: Medium. Risk score:
+  35/100." with "Severity: Medium · 1 element" and "Severity: Low · 1
+  element". The report's breakdown reads "(Medium): 25 points", "(Low): 10
+  points", "Total: 35 points."
 
 ## Explicitly out of scope for this build pass
 
