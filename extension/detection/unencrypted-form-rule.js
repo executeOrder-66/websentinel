@@ -6,9 +6,11 @@
 //
 // Which pages it reports on (decided 2026-10-06, docs/phases.md):
 //
-//   - A form with a password field, on any page: the password itself would
-//     travel unencrypted. HIGH.
-//   - A form without one, only from an https: page. Lesson 10.11.3 §4
+//   - A form that declares a password, payment-card or one-time-code field
+//     (sensitive-fields.js), on any page: what goes in it would travel
+//     unencrypted. HIGH. Payment-card and one-time-code fields were added
+//     2026-10-09, following Lesson 10.11.3 §5.
+//   - A form without any of those, only from an https: page. Lesson 10.11.3 §4
 //     ("External Submission") raises its insecure-destination signal only
 //     when "the page is https: and the form's action, or a button's
 //     override, is http:", and says "An http: page submitting to http: is
@@ -36,6 +38,7 @@
 import { createFinding } from "./create-finding.js";
 import { getSeverityWeight } from "../risk/risk-engine.js";
 import { formSubmissions } from "./form-submissions.js";
+import { describeSensitiveFields } from "./sensitive-fields.js";
 
 const FINDING_TYPE = "unencrypted-form-submission";
 
@@ -63,7 +66,9 @@ export function detectUnencryptedFormSubmission(form, context) {
     return null;
   }
 
-  if (!form.hasPasswordField && context?.page?.protocol === "http:") {
+  const sensitiveFields = describeSensitiveFields(form);
+
+  if (!sensitiveFields && context?.page?.protocol === "http:") {
     return null;
   }
 
@@ -89,13 +94,13 @@ export function detectUnencryptedFormSubmission(form, context) {
     return null;
   }
 
-  // A password sent in the clear is the case that makes this more than a
-  // hygiene issue. Medium otherwise: what a search or newsletter form
-  // carries is usually low-stakes.
+  // A password, card number or code sent in the clear is what makes this
+  // more than a hygiene issue. Medium otherwise: what a search or newsletter
+  // form carries is usually low-stakes.
   let severity = "medium";
 
-  if (form.hasPasswordField) {
-    reasons.push("The form declares a password field.");
+  if (sensitiveFields) {
+    reasons.push(`The form declares ${sensitiveFields}.`);
     severity = "high";
   }
 

@@ -20,7 +20,7 @@ import { detectTextDestinationMismatch } from "./text-destination-mismatch-rule.
 import { detectDownloadIndicator } from "./download-indicator-rule.js";
 import { detectNewTabOpenerAccess } from "./new-tab-opener-rule.js";
 import { detectUnencryptedFormSubmission } from "./unencrypted-form-rule.js";
-import { detectPasswordFormOtherHost } from "./password-form-other-host-rule.js";
+import { detectSensitiveFormOtherHost } from "./sensitive-form-other-host-rule.js";
 import { aggregateFindings } from "./aggregate-findings.js";
 
 // Every detection rule that takes a single link observation. Adding a rule
@@ -38,7 +38,7 @@ export const LINK_RULES = [
 // between the two. Link rules don't take it: none needs it yet.
 export const FORM_RULES = [
   detectUnencryptedFormSubmission,
-  detectPasswordFormOtherHost
+  detectSensitiveFormOtherHost
 ];
 
 function runRules(rules, observations, context, findings) {

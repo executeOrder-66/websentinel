@@ -16,7 +16,7 @@ const FINDING_TYPE_LABELS = {
   "download-indicator-link": "Link appears download-related",
   "new-tab-opener-access": "New tab can reach back to this page",
   "unencrypted-form-submission": "Form's destination isn't encrypted",
-  "password-form-other-host": "Password form's destination is another host"
+  "sensitive-form-other-host": "Sensitive form's destination is another host"
 };
 
 // Highest first. Severity values come from the risk engine's weights

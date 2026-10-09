@@ -19,7 +19,7 @@
 // or eTLD+1. destination-classifier.js already explains why the project
 // does not invent one the browser's own origin model doesn't provide. The
 // consequence is spelled out in host-relations.js, shared with the
-// password-form rule: text naming "google.com" on a link to
+// sensitive-form rule: text naming "google.com" on a link to
 // "mail.google.com" is related, not a mismatch.
 
 import { createFinding } from "./create-finding.js";

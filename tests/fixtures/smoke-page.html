@@ -37,19 +37,19 @@ the explicit-port heuristic's count changes.</p>
   <strong>Expected popup:</strong> Current Page reads <strong>localhost:8000</strong> (it said "Not scanned yet" before the scan).
   Status reads "<strong>Highest severity: High. Risk score: 100/100.</strong>" (raw total 165, capped).
   Exactly <strong>6 finding lines</strong>, highest severity first. Each is its label over one line such as "Severity: High · 3 elements", with no reasons:
-  Potentially suspicious URL structure (High, 3), Form's destination isn't encrypted (High, 2),
+  Potentially suspicious URL structure (High, 3), Form's destination isn't encrypted (High, 3),
   Link text does not match its destination (Medium, 3), Link appears download-related (Medium, 2),
-  Password form's destination is another host (Medium, 6), New tab can reach back to this page (Low, 1).
+  Sensitive form's destination is another host (Medium, 8), New tab can reach back to this page (Low, 1).
   Under them: "These are patterns in the page's code, not proof of harm…" and an <strong>Open full report</strong> button.
   <p><strong>Expected full report</strong> (press that button; it opens in a new tab):
   the heading reads <strong>localhost:8000</strong>, with "Scanned" and the time under it, the same headline, and
-  "Observed … elements, <strong>42 links, 7 buttons, 13 forms, 1 iframe.</strong>" Then the six findings in the same order:</p>
+  "Observed … elements, <strong>42 links, 7 buttons, 16 forms, 1 iframe.</strong>" Then the six findings in the same order:</p>
   <ol>
     <li><strong>Potentially suspicious URL structure</strong> — High — "Matched 3 elements on this page." — 4 reason bullets: the <code>javascript:</code> scheme, "The link runs script code when followed…", the IPv4 host, and port 8080</li>
-    <li><strong>Form's destination isn't encrypted</strong> — High — "Matched 2 elements on this page." — 3 bullets: <code>login.example</code>, "The form declares a password field.", and "A submit button sends the form to collector.example…"</li>
+    <li><strong>Form's destination isn't encrypted</strong> — High — "Matched 3 elements on this page." — 5 bullets: <code>login.example</code>, "The form declares a password field.", "A submit button sends the form to collector.example…", <code>verify.example</code>, and "The form declares a one-time-code field."</li>
     <li><strong>Link text does not match its destination</strong> — Medium — "Matched 3 elements on this page." — 3 reason bullets</li>
     <li><strong>Link appears download-related</strong> — Medium — "Matched 2 elements on this page." — 2 reason bullets: "The destination file name "invoice.pdf.exe" has two extensions…" and "The suggested file name "statement.pdf.exe" has two extensions…"</li>
-    <li><strong>Password form's destination is another host</strong> — Medium — "Matched 6 elements on this page." — 6 bullets: <code>login.example</code>, <code>accounts.example</code>, three "one of its submit buttons" bullets naming <code>collector.example</code>, <code>images.example</code> and <code>detached.example</code>, then <code>signin.example</code></li>
+    <li><strong>Sensitive form's destination is another host</strong> — Medium — "Matched 8 elements on this page." — 8 bullets: <code>login.example</code>, <code>accounts.example</code>, three "one of its submit buttons" bullets naming <code>collector.example</code>, <code>images.example</code> and <code>detached.example</code>, then <code>signin.example</code>, then "declares a payment-card field" naming <code>pay.example</code> and "declares a one-time-code field" naming <code>verify.example</code></li>
     <li><strong>New tab can reach back to this page</strong> — Low — "Matched 1 element on this page." — 1 bullet naming <code>partner.example</code></li>
   </ol>
   <p>"How the score adds up" lists the six types with their points (40, 40, 25, 25, 25, 10)
@@ -197,9 +197,27 @@ declares it (Lesson 10.11.2 §5) — other host, MEDIUM:</p>
   <label>Password (shown) <input type="text" name="pass" autocomplete="current-password"></label>
 </form>
 
+<p>Payment form posting to another host. Card fields are known only by their
+<code>autocomplete</code> (<code>cc-number</code>, <code>cc-exp-month</code>), and a
+<code>&lt;select&gt;</code> counts (Lesson 10.11.2 §5) — other host, MEDIUM:</p>
+<form action="https://pay.example/charge" method="post">
+  <label>Card number <input type="text" name="card" autocomplete="cc-number"></label>
+  <label>Expiry month <select name="month" autocomplete="cc-exp-month"><option>01</option></select></label>
+</form>
+
+<p>One-time-code form posting over plain http to another host — trips <strong>both</strong>
+form rules (unencrypted: HIGH because of the code field; other host: MEDIUM):</p>
+<form action="http://verify.example/otp" method="post">
+  <label>Code <input type="text" name="code" autocomplete="one-time-code" inputmode="numeric"></label>
+</form>
+
 <p class="note">Control forms — none should produce a finding:</p>
 <form data-control action="/login?csrf=SECRET-FORM" method="post">
   <label>Password (posts to this page's own localhost origin; its action carries a token) <input type="password" name="p"></label>
+</form>
+<form data-control action="https://hidden-card.example/charge" method="post">
+  <input type="hidden" name="card" autocomplete="cc-number">
+  <label>A hidden input declaring <code>cc-number</code> (nothing is typed into a hidden field) <input type="text" name="note"></label>
 </form>
 <form data-control action="https://named-only.example/session" method="post">
   <label>A text field merely <em>named</em> "password" (names aren't evidence) <input type="text" name="password"></label>

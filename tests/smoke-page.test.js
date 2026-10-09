@@ -47,7 +47,7 @@ const risk = calculateRisk(findings);
 
 test("the scanner sees every link and form on the fixture page", () => {
   assert.equal(links.length, 42);
-  assert.equal(forms.length, 13);
+  assert.equal(forms.length, 16);
 });
 
 test("findings match what the popup showed, type by type", () => {
@@ -63,8 +63,8 @@ test("findings match what the popup showed, type by type", () => {
       { type: "text-destination-mismatch", severity: "medium", count: 3, reasonCount: 3 },
       { type: "download-indicator-link", severity: "medium", count: 2, reasonCount: 2 },
       { type: "new-tab-opener-access", severity: "low", count: 1, reasonCount: 1 },
-      { type: "unencrypted-form-submission", severity: "high", count: 2, reasonCount: 3 },
-      { type: "password-form-other-host", severity: "medium", count: 6, reasonCount: 6 }
+      { type: "unencrypted-form-submission", severity: "high", count: 3, reasonCount: 5 },
+      { type: "sensitive-form-other-host", severity: "medium", count: 8, reasonCount: 8 }
     ]
   );
 });
@@ -114,7 +114,7 @@ test("the WordPress-style form is read by its real action, not its hidden field"
 
   assert.ok(forms.some((form) => form.action === "https://accounts.example/login"));
   assert.ok(
-    byType["password-form-other-host"].reasons.includes(
+    byType["sensitive-form-other-host"].reasons.includes(
       'The form declares a password field, and its action resolves to "accounts.example", not to this page\'s host "localhost".'
     )
   );
@@ -125,7 +125,7 @@ test("no control form trips any form rule", () => {
     .map((element, index) => ({ element, form: forms[index] }))
     .filter(({ element }) => element.hasAttribute("data-control"));
 
-  assert.equal(controls.length, 7);
+  assert.equal(controls.length, 8);
 
   for (const { form } of controls) {
     for (const rule of FORM_RULES) {
@@ -139,10 +139,27 @@ test("no control form trips any form rule", () => {
 test("a password field declared only by autocomplete is caught", () => {
   const byType = Object.fromEntries(findings.map((finding) => [finding.type, finding]));
 
-  assert.equal(
-    byType["password-form-other-host"].reasons.at(-1),
-    'The form declares a password field, and its action resolves to "signin.example", not to this page\'s host "localhost".'
+  assert.ok(
+    byType["sensitive-form-other-host"].reasons.includes(
+      'The form declares a password field, and its action resolves to "signin.example", not to this page\'s host "localhost".'
+    )
   );
+});
+
+// Lesson 10.11.3 §5: payment-card and one-time-code fields count too
+// (added 2026-10-09). The hidden cc-number input is a control.
+test("payment-card and one-time-code forms are caught by the form rules", () => {
+  const byType = Object.fromEntries(findings.map((finding) => [finding.type, finding]));
+
+  assert.deepEqual(byType["sensitive-form-other-host"].reasons.slice(-2), [
+    'The form declares a payment-card field, and its action resolves to "pay.example", not to this page\'s host "localhost".',
+    'The form declares a one-time-code field, and its action resolves to "verify.example", not to this page\'s host "localhost".'
+  ]);
+  assert.deepEqual(byType["unencrypted-form-submission"].reasons.slice(-2), [
+    "The form's action resolves to verify.example over http:, which is not encrypted.",
+    "The form declares a one-time-code field."
+  ]);
+  assert.equal(JSON.stringify(findings).includes("hidden-card.example"), false);
 });
 
 // The three formaction routes around the form rules: a button inside the
@@ -150,11 +167,12 @@ test("a password field declared only by autocomplete is caught", () => {
 // form linked by form="...".
 test("submit buttons that redirect a form are caught by both form rules", () => {
   const byType = Object.fromEntries(findings.map((finding) => [finding.type, finding]));
-  const otherHost = byType["password-form-other-host"].reasons;
+  const otherHost = byType["sensitive-form-other-host"].reasons;
 
-  assert.equal(
-    byType["unencrypted-form-submission"].reasons.at(-1),
-    "A submit button sends the form to collector.example over http:, which is not encrypted."
+  assert.ok(
+    byType["unencrypted-form-submission"].reasons.includes(
+      "A submit button sends the form to collector.example over http:, which is not encrypted."
+    )
   );
   for (const host of ["collector.example", "images.example", "detached.example"]) {
     assert.ok(

@@ -64,7 +64,7 @@ test("findings match the expected popup", () => {
         ]
       },
       {
-        type: "password-form-other-host",
+        type: "sensitive-form-other-host",
         severity: "medium",
         count: 1,
         reasons: [

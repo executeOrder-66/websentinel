@@ -112,6 +112,8 @@ The whole scan result (`scanner/scanner.js`'s `scanPage()`) wraps these:
   target: "",                                // raw attribute, "" if absent
   controlCount: 2,
   hasPasswordField: true,                    // type "password", or autocomplete current-/new-password -- never its value
+  hasPaymentCardField: false,                // autocomplete "cc-…" (added 2026-10-09)
+  hasOneTimeCodeField: false,                // autocomplete "one-time-code" (added 2026-10-09)
   destination: { category, isHttp, sameOrigin },
   submitters: [                              // submit controls overriding action or method
     { action: "https://collector.example/post", method: "post", destination: { ... } }
@@ -126,6 +128,12 @@ from `elements`: MDN says `elements` omits `<input type="image">`, and a
 button outside the `<form>` can belong to it through `form="…"`. Both form
 rules check every submission (`detection/form-submissions.js`), skipping
 any whose method is `dialog`.
+
+The list is not capped. Lesson 10.11.3 §2 caps its own, but counts every
+button before cutting the examples; here the rules read the list itself, so
+a cap would hide destinations from them. A cap tried on 2026-10-09 let five
+decoy buttons push a password form's real `http:` destination out, and the
+form produced no finding (`docs/phases.md`).
 
 `action`, `method`, `target` and the control list are read through
 `HTMLFormElement.prototype`'s getters, because a control named `action` (common
@@ -241,7 +249,7 @@ Current status:
 | `download-indicator-link` | `detection/download-indicator-rule.js` | implemented; since 2026-10-05 double extensions only, at medium (`docs/phases.md`) |
 | `new-tab-opener-access` | `detection/new-tab-opener-rule.js` | implemented, **narrowed** from "new-tab navigation" — see below |
 | `unencrypted-form-submission` | `detection/unencrypted-form-rule.js` | implemented (form rule) |
-| `password-form-other-host` | `detection/password-form-other-host-rule.js` | implemented (form rule) |
+| `sensitive-form-other-host` | `detection/sensitive-form-other-host-rule.js` | implemented (form rule). Was `password-form-other-host` until 2026-10-09; now also payment-card and one-time-code fields |
 | external destination | — | **not planned as its own rule** |
 
 `external-destination` is deliberately not on the roadmap as a standalone

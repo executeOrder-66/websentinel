@@ -1,10 +1,16 @@
-// Detection rule: password-form-other-host. A form containing a password
-// field whose action points at a different, unrelated host than the page it
-// sits on.
+// Detection rule: sensitive-form-other-host. A form that declares a
+// password, payment-card or one-time-code field (sensitive-fields.js) and
+// whose action points at a different, unrelated host than the page it sits
+// on.
 //
-// This is the observable shape of a common credential-phishing pattern: a
-// login page that looks like one service and posts what the user types to a
-// collector somewhere else. It is also the shape of some legitimate setups
+// Until 2026-10-09 this was password-form-other-host and looked at password
+// fields only. Lesson 10.11.3 §5 ("Creating Form Findings") lets the same
+// three kinds of field trigger its finding, so card and code fields now count
+// too, and the type was renamed to say so.
+//
+// This is the observable shape of a common phishing pattern: a sign-in or
+// payment page that looks like one service and posts what the user types to
+// a collector somewhere else. It is also the shape of some legitimate setups
 // -- single sign-on providers, a marketing site posting to a separately
 // hosted app -- so the reason text states the two hosts and stops there
 // (CLAUDE.md hard boundary #4). The finding makes the mismatch visible; the
@@ -30,8 +36,9 @@ import { createFinding } from "./create-finding.js";
 import { getSeverityWeight } from "../risk/risk-engine.js";
 import { hostsAreRelated } from "./host-relations.js";
 import { formSubmissions } from "./form-submissions.js";
+import { describeSensitiveFields } from "./sensitive-fields.js";
 
-const FINDING_TYPE = "password-form-other-host";
+const FINDING_TYPE = "sensitive-form-other-host";
 
 function hostnameOf(value) {
   try {
@@ -41,8 +48,10 @@ function hostnameOf(value) {
   }
 }
 
-export function detectPasswordFormOtherHost(form, context) {
-  if (!form?.hasPasswordField) {
+export function detectSensitiveFormOtherHost(form, context) {
+  const sensitiveFields = describeSensitiveFields(form);
+
+  if (!sensitiveFields) {
     return null;
   }
 
@@ -68,8 +77,8 @@ export function detectPasswordFormOtherHost(form, context) {
     }
 
     const reason = submission.viaSubmitButton
-      ? `The form declares a password field, and one of its submit buttons sends it to "${actionHost}", not to this page's host "${pageHost}".`
-      : `The form declares a password field, and its action resolves to "${actionHost}", not to this page's host "${pageHost}".`;
+      ? `The form declares ${sensitiveFields}, and one of its submit buttons sends it to "${actionHost}", not to this page's host "${pageHost}".`
+      : `The form declares ${sensitiveFields}, and its action resolves to "${actionHost}", not to this page's host "${pageHost}".`;
 
     if (!reasons.includes(reason)) {
       reasons.push(reason);

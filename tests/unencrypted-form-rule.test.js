@@ -169,3 +169,20 @@ test("on an http: page, a button's http override without a password field is not
     null
   );
 });
+
+// Payment-card and one-time-code fields are treated like a password field
+// (Lesson 10.11.3 §5; added 2026-10-09): HIGH, on any page.
+test("a payment-card or one-time-code form over http is high on either kind of page", () => {
+  const cardForm = { ...form({ action: "http://pay.example/charge" }), hasPaymentCardField: true };
+  const codeForm = { ...form({ action: "http://verify.example/otp" }), hasOneTimeCodeField: true };
+
+  for (const context of [httpPage, httpsPage]) {
+    assert.equal(detectUnencryptedFormSubmission(cardForm, context).severity, "high");
+    assert.equal(detectUnencryptedFormSubmission(codeForm, context).severity, "high");
+  }
+  assert.deepEqual(detectUnencryptedFormSubmission(cardForm, httpPage).reasons, [
+    "The form's action resolves to pay.example over http:, which is not encrypted.",
+    "The form declares a payment-card field."
+  ]);
+  assert.equal(detectUnencryptedFormSubmission(codeForm, httpPage).reasons[1], "The form declares a one-time-code field.");
+});

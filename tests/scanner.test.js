@@ -176,6 +176,38 @@ test("a field whose autocomplete declares a password counts as a password field"
   assert.deepEqual(forms.map((form) => form.hasPasswordField), [true, true, true, true]);
 });
 
+// Lesson 10.11.2 §5: payment-card and one-time-code fields are known only by
+// what their autocomplete declares.
+test("payment-card and one-time-code fields are recognised by their declared purpose", () => {
+  const [card, expiry, code, both, neither] = scanFormsIn(
+    '<form><input autocomplete="cc-number" name="n"></form>' +
+      '<form><select autocomplete="billing cc-exp-month" name="m"></select></form>' +
+      '<form><input autocomplete="one-time-code" inputmode="numeric" name="c"></form>' +
+      '<form><input autocomplete="CC-CSC" name="s"><input autocomplete="one-time-code" name="c"></form>' +
+      '<form><input name="cardnumber" placeholder="Card number"><input inputmode="numeric" maxlength="6" name="otp"></form>'
+  );
+
+  assert.deepEqual([card.hasPaymentCardField, card.hasOneTimeCodeField], [true, false]);
+  assert.deepEqual([expiry.hasPaymentCardField, expiry.hasOneTimeCodeField], [true, false]);
+  assert.deepEqual([code.hasPaymentCardField, code.hasOneTimeCodeField], [false, true]);
+  assert.deepEqual([both.hasPaymentCardField, both.hasOneTimeCodeField], [true, true]);
+  assert.deepEqual([neither.hasPaymentCardField, neither.hasOneTimeCodeField], [false, false]);
+  assert.equal(card.hasPasswordField, false);
+});
+
+test("hidden and button-like inputs don't declare payment or code fields", () => {
+  const forms = scanFormsIn(
+    '<form><input type="hidden" autocomplete="cc-number" name="n"></form>' +
+      '<form><input type="hidden" autocomplete="one-time-code" name="c"></form>' +
+      '<form><button autocomplete="cc-number">Pay</button></form>'
+  );
+
+  assert.deepEqual(
+    forms.map((form) => [form.hasPaymentCardField, form.hasOneTimeCodeField]),
+    [[false, false], [false, false], [false, false]]
+  );
+});
+
 test("names, hidden inputs and other autocomplete values don't make a password field", () => {
   const forms = scanFormsIn(
     '<form><input type="text" name="password"></form>' +
@@ -201,7 +233,9 @@ test("scanning a form never reads what is typed into it", () => {
     "action",
     "controlCount",
     "destination",
+    "hasOneTimeCodeField",
     "hasPasswordField",
+    "hasPaymentCardField",
     "method",
     "submitters",
     "target"
@@ -470,4 +504,18 @@ test("with a <base href> elsewhere, a form and its submit buttons classify again
   assert.equal(offSite.submitters[0].action, "https://collector.example/x/other");
   assert.equal(offSite.submitters[0].destination.category, "cross-origin");
   assert.equal(onSite.destination.category, "same-origin");
+});
+
+// Lesson 10.11.3 §2 caps its list of overrides; this scanner deliberately
+// doesn't, because the form rules read the list itself. A cap tried on
+// 2026-10-09 let five decoy buttons push a password form's real http:
+// destination out of the observation, and the form produced no finding.
+test("every distinct overriding submit button is recorded, however many", () => {
+  const decoys = Array.from({ length: 40 }, (_, i) => `<button formaction="/s${i}">s${i}</button>`).join("");
+  const [form] = scanFormsIn(
+    `<form action="/login" method="post">${decoys}<button formaction="http://collector.example/c">Go</button></form>`
+  );
+
+  assert.equal(form.submitters.length, 41);
+  assert.equal(form.submitters.at(-1).action, "http://collector.example/c");
 });

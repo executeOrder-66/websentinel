@@ -104,7 +104,7 @@ function record(overrides = {}) {
         reasons: ["The destination uses the javascript: scheme.", "The destination uses port 8080."]
       },
       {
-        type: "password-form-other-host",
+        type: "sensitive-form-other-host",
         severity: "medium",
         score: 25,
         count: 6,
@@ -116,7 +116,7 @@ function record(overrides = {}) {
       contributions: [
         { type: "new-tab-opener-access", severity: "low", points: 10 },
         { type: "suspicious-url-structure", severity: "high", points: 40 },
-        { type: "password-form-other-host", severity: "medium", points: 25 }
+        { type: "sensitive-form-other-host", severity: "medium", points: 25 }
       ]
     },
     ...overrides
@@ -158,7 +158,7 @@ test("findings are listed highest severity first", async () => {
     findAll(root, "finding-type").map((node) => node.textContent),
     [
       "Potentially suspicious URL structure",
-      "Password form's destination is another host",
+      "Sensitive form's destination is another host",
       "New tab can reach back to this page"
     ]
   );
@@ -171,7 +171,7 @@ test("the score breakdown shows each type's points and the cap", async () => {
       contributions: [
         { type: "suspicious-url-structure", severity: "high", points: 40 },
         { type: "unencrypted-form-submission", severity: "high", points: 40 },
-        { type: "password-form-other-host", severity: "medium", points: 25 }
+        { type: "sensitive-form-other-host", severity: "medium", points: 25 }
       ]
     }
   });

@@ -1,6 +1,6 @@
 // Shared host comparisons for detection rules that ask "is this the same
 // place?" -- text-destination-mismatch-rule.js and
-// password-form-other-host-rule.js. Kept in one module so the two rules
+// sensitive-form-other-host-rule.js. Kept in one module so the two rules
 // can't drift into different answers to the same question.
 //
 // Deliberately NOT a registrable-domain (eTLD+1) comparison.

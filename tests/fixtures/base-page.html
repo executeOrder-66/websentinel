@@ -40,11 +40,11 @@ made everything below look same-origin, so neither finding appeared.</p>
 <div class="expect">
   <strong>Expected popup:</strong> Current Page reads <strong>localhost:8000</strong>.
   Status reads "<strong>Highest severity: Medium. Risk score: 35/100.</strong>"
-  Exactly <strong>2 finding lines</strong>: Password form's destination is another host (Medium, 1),
+  Exactly <strong>2 finding lines</strong>: Sensitive form's destination is another host (Medium, 1),
   then New tab can reach back to this page (Low, 1), and an <strong>Open full report</strong> button.
   <p><strong>Expected full report:</strong> "Observed … elements, <strong>2 links, 0 buttons, 2 forms, 0 iframes.</strong>", then:</p>
   <ol>
-    <li><strong>Password form's destination is another host</strong> — Medium — "Matched 1 element on this page." — 1 bullet: its action resolves to "<code>collector.example</code>", not to this page's host "<code>localhost</code>"</li>
+    <li><strong>Sensitive form's destination is another host</strong> — Medium — "Matched 1 element on this page." — 1 bullet: its action resolves to "<code>collector.example</code>", not to this page's host "<code>localhost</code>"</li>
     <li><strong>New tab can reach back to this page</strong> — Low — "Matched 1 element on this page." — 1 bullet naming <code>collector.example</code></li>
   </ol>
   <p>"How the score adds up" ends "<strong>Total: 35 points.</strong>"</p>

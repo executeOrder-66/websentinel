@@ -26,7 +26,8 @@
 // link-scanner.js. For a password form it matters most: with
 // <base href="https://collector.example/"> and action="steal", the form
 // posts to collector.example, and comparing against the base called that
-// same-origin, so password-form-other-host never fired.
+// same-origin, so the password-form rule (now sensitive-form-other-host)
+// never fired.
 
 // Reading form properties safely. MDN (HTMLFormElement, checked
 // 2026-09-29): "Named inputs are added to their owner form instance as
@@ -89,18 +90,36 @@ function autofillFieldName(autocomplete) {
   return remaining.length === 1 ? remaining[0] : null;
 }
 
+// The field name a control's autocomplete declares, or null for hidden and
+// button-like inputs, which nothing is typed into.
+function declaredFieldName(control) {
+  return NON_ENTRY_INPUT_TYPES.has(control.type) ? null : autofillFieldName(control.autocomplete);
+}
+
 function isPasswordField(control) {
   if (control.type === "password") {
     return true;
   }
 
-  if (NON_ENTRY_INPUT_TYPES.has(control.type)) {
-    return false;
-  }
-
-  const fieldName = autofillFieldName(control.autocomplete);
+  const fieldName = declaredFieldName(control);
 
   return fieldName === "current-password" || fieldName === "new-password";
+}
+
+// `hasPaymentCardField` and `hasOneTimeCodeField` (added 2026-10-09) follow
+// Lesson 10.11.2 §5 the same way. A payment-card field declares any
+// autocomplete name starting "cc-" (cc-number, cc-exp, cc-csc, cc-name and
+// the rest). A one-time-code field declares "one-time-code". Both are
+// declarations only: there is no input type for either, and Section 7 of
+// that lesson measured why field shape (inputmode, maxlength, pattern) can't
+// tell a code from a postal code. Selects and textareas count, so
+// <select autocomplete="cc-exp-month"> does.
+function isPaymentCardField(control) {
+  return declaredFieldName(control)?.startsWith("cc-") === true;
+}
+
+function isOneTimeCodeField(control) {
+  return declaredFieldName(control) === "one-time-code";
 }
 //
 // `submitters` lists the form's submit controls that override where or how
@@ -123,6 +142,15 @@ function isPasswordField(control) {
 // browser's normalised `type` already reflects.
 const SUBMIT_CONTROL_SELECTOR = 'button, input[type="submit" i], input[type="image" i]';
 
+// Every distinct override is recorded; the list is not capped. Lesson
+// 10.11.3 §2 caps its own list, but there the signals are counted over all
+// buttons before the examples are cut. Here the form rules read this list
+// itself, so a cap would hide destinations from them. Tried 2026-10-09: with
+// five buttons to the page's own subdomain listed first, a password form's
+// real button to http://collector.example was dropped and the form produced
+// no finding at all. The scanner can't pick which entries are safe to drop,
+// because "related host" is decided later, in detection/. Links aren't
+// capped either; see docs/phases.md.
 function describeOverridingSubmitters(form, formAction, formMethod, submitControls, currentUrl) {
   const seen = new Set();
   const submitters = [];
@@ -174,13 +202,14 @@ function scanForms() {
     const formMethod = readFormProperty(form, "method");
     const destinationUrl = toUrl(formAction, document.baseURI);
     const controls = Array.from(readFormProperty(form, "elements"));
-
     return {
       action: destinationUrl ? sanitizedHref(destinationUrl) : null,
       method: formMethod,
       target: readFormProperty(form, "target"),
       controlCount: controls.length,
       hasPasswordField: controls.some(isPasswordField),
+      hasPaymentCardField: controls.some(isPaymentCardField),
+      hasOneTimeCodeField: controls.some(isOneTimeCodeField),
       destination: classifyDestination(currentUrl, destinationUrl),
       submitters: describeOverridingSubmitters(form, formAction, formMethod, submitControls, currentUrl)
     };

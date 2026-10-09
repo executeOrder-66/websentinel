@@ -1466,6 +1466,59 @@ Smoke-tested in Brave — see the sixteenth smoke test below.
   scans still say nothing about whether that page's `javascript:` link was
   a placeholder.
 
+### Payment-card and one-time-code fields; the submitter cap declined — 2026-10-09
+
+The two "later" form items from the Lesson 10.11 comparison.
+
+**1. Payment-card and one-time-code fields count as sensitive.** Lesson
+10.11.3 §5 lets three kinds of declared field trigger its finding: password,
+payment-card and one-time-code. Email, username and phone don't. The form
+scanner now also records `hasPaymentCardField` (any `autocomplete` name
+starting `cc-`) and `hasOneTimeCodeField` (`one-time-code`), by Lesson
+10.11.2 §5's rules: only the declaration counts, selects and textareas
+count, hidden and button-like inputs don't, and no value is read. A shared
+`detection/sensitive-fields.js` turns the three flags into the words a
+reason uses ("a password field, a payment-card field and a one-time-code
+field").
+
+- `unencrypted-form-submission`: any sensitive field makes it HIGH on any
+  page, with "The form declares a payment-card field." and so on.
+- `password-form-other-host` is renamed **`sensitive-form-other-host`**
+  (popup title "Sensitive form's destination is another host"), since it is
+  no longer password-only. Reasons name what's declared: "The form declares
+  a payment-card field, and its action resolves to "pay.example", …".
+  Session-stored reports from before the rename show the raw old type as
+  their label until rescanned.
+
+**2. The submitter cap was built, tested, and taken out.** Lesson 10.11.3 §2
+caps its list of formaction overrides at five examples, choosing off-site
+ones first, so a page can't bloat the output or hide a cross-origin button
+behind same-origin ones. A version of that was written here (5 kept,
+off-site first, plus a total). A check against the real pipeline then showed
+it opens a hole the lesson's version doesn't have. A password form on
+`bank.example` with five buttons to `login.bank.example` (a related host,
+not reportable) listed before a button to `http://collector.example`
+recorded only the five decoys, and **produced no finding at all**. Without
+the cap the same form gets HIGH and MEDIUM findings. The lesson's version is
+safe because it counts every button before cutting the examples; here the
+rules read the recorded list, and the scanner can't know which entries are
+safe to drop, since "related host" is decided later in detection. Any
+ordering is defeated the same way. So the list stays uncapped, as links
+already are. A test now pins that 41 overrides are all recorded. If size
+needs bounding, the place is after detection, for example capping each
+finding's displayed reasons. That isn't done.
+
+Fixture: a payment form (`cc-number`, plus a `<select>` with
+`cc-exp-month`) to `pay.example`, a one-time-code form over plain http to
+`verify.example`, and a control with a hidden `cc-number` input. 16 forms,
+8 controls. Unencrypted: HIGH, 3 elements, 5 reasons. Sensitive other host:
+MEDIUM, 8 elements, 8 reasons. The raw total is unchanged at 165, since no
+new finding *type* appeared. Mutation checks: dropping payment fields from
+`sensitive-fields.js` fails 3 tests, and a scanner that never sees
+one-time-code fields fails 1. Suite 208 → 218.
+
+Not yet smoke-tested in Brave.
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking
