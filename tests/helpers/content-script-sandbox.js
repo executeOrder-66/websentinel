@@ -23,8 +23,43 @@ export const EXTENSION_ROOT = path.resolve(
   "../../extension"
 );
 
+// A stand-in for the browser's Element, for overlay-scanner.js, which reads
+// tagName and getBoundingClientRect() through Element.prototype so a form's
+// named controls can't shadow them. A fake element describes itself with
+// __tagName, __rect and __style; one without __rect has a zero-size box and
+// is skipped, which is what every link/form/iframe fake needs.
+export class FakeElement {}
+
+Object.defineProperty(FakeElement.prototype, "tagName", {
+  get() {
+    return this.__tagName ?? "DIV";
+  }
+});
+
+FakeElement.prototype.getBoundingClientRect = function () {
+  return this.__rect ?? { left: 0, top: 0, width: 0, height: 0 };
+};
+
+// Computed style, as far as overlay-scanner.js reads it. Defaults are the
+// browser's initial values: opacity 1, pointer-events auto.
+export function fakeGetComputedStyle(element) {
+  return {
+    opacity: element.__style?.opacity ?? "1",
+    pointerEvents: element.__style?.pointerEvents ?? "auto"
+  };
+}
+
+export const FAKE_VIEWPORT = { innerWidth: 1280, innerHeight: 720 };
+
 export function loadScannerScripts(globals) {
-  const context = vm.createContext({ console, URL, ...globals });
+  const context = vm.createContext({
+    console,
+    URL,
+    Element: FakeElement,
+    getComputedStyle: fakeGetComputedStyle,
+    window: { ...FAKE_VIEWPORT },
+    ...globals
+  });
   const manifest = JSON.parse(
     readFileSync(path.join(EXTENSION_ROOT, "manifest.json"), "utf8")
   );
@@ -265,7 +300,9 @@ export function parseIframes(html, { baseURI }) {
 // `baseURI` defaults to the page URL. Pass a different one to model a page
 // with a <base href> element; parseForms() and parseIframes() must be given
 // the same base so the fake elements resolve against it too.
-export function fakeDocument({ url, baseURI = url, anchors = [], forms = [], controls = [], iframes = [] }) {
+// `elements` adds other elements to the page, seen only by the "*" query
+// (scanPage()'s element count and the overlay scanner).
+export function fakeDocument({ url, baseURI = url, anchors = [], forms = [], controls = [], iframes = [], elements = [] }) {
   const submitControls = controls.filter(
     (control) =>
       control.tag === "button" ||
@@ -274,7 +311,7 @@ export function fakeDocument({ url, baseURI = url, anchors = [], forms = [], con
 
   const bySelector = {
     // scanPage() only takes the length, for its element count.
-    "*": [...anchors, ...forms, ...controls, ...iframes],
+    "*": [...anchors, ...forms, ...controls, ...iframes, ...elements],
     a: anchors,
     form: forms,
     iframe: iframes,

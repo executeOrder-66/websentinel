@@ -57,7 +57,7 @@ beforeEach(() => {
   tabs.query = async () => [{ id: 7 }];
   tabs.sendMessage = async () => ({
     type: "scan-response",
-    observations: { page: { host: "site.example", protocol: "https:" }, elementCount: 1, links: [], buttons: [], forms: [], iframes: [] }
+    observations: { page: { host: "site.example", protocol: "https:" }, elementCount: 1, viewport: { width: 1280, height: 720 }, links: [], buttons: [], forms: [], iframes: [], overlays: [] }
   });
 });
 
@@ -99,6 +99,7 @@ function observationsWithOneFinding() {
   return {
     page: { host: "bank.example", protocol: "https:" },
     elementCount: 3,
+    viewport: { width: 1280, height: 720 },
     links: [
       {
         text: "paypal.com",
@@ -109,7 +110,8 @@ function observationsWithOneFinding() {
     ],
     buttons: [],
     forms: [],
-    iframes: []
+    iframes: [],
+    overlays: []
   };
 }
 
@@ -205,7 +207,7 @@ test("a detection failure is reported as a WebSentinel bug, not a page problem",
   };
   tabs.sendMessage = async () => ({
     type: "scan-response",
-    observations: { page: { host: "site.example", protocol: "https:" }, elementCount: 1, links: [throwing], buttons: [], forms: [], iframes: [] }
+    observations: { page: { host: "site.example", protocol: "https:" }, elementCount: 1, viewport: { width: 1280, height: 720 }, links: [throwing], buttons: [], forms: [], iframes: [], overlays: [] }
   });
 
   const response = await scan();
@@ -230,12 +232,13 @@ test("a content-script reply's own text never reaches the popup", async () => {
 
 test("malformed scan replies are not analysed", async () => {
   const page = { host: "site.example", protocol: "https:" };
+  const viewport = { width: 1280, height: 720 };
   const malformed = [
     undefined,
     { observations: { links: 42 } },
     { observations: { page, elementCount: 1, links: "x", buttons: [], forms: [], iframes: [] } },
     { observations: { page, elementCount: 1, links: [5], buttons: [], forms: [], iframes: [] } },
-    { observations: { page: null, elementCount: 1, links: [], buttons: [], forms: [], iframes: [] } },
+    { observations: { page: null, elementCount: 1, viewport: { width: 1280, height: 720 }, links: [], buttons: [], forms: [], iframes: [], overlays: [] } },
     { observations: { page, elementCount: "1", links: [], buttons: [], forms: [], iframes: [] } }
   ];
 

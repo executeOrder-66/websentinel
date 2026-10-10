@@ -40,7 +40,7 @@ WebSentinel/                  (repo root)
 │   ├── content/
 │   ├── background/
 │   ├── scanner/
-│   ├── analyzer/               (only if/when interpretation logic needs its own layer)
+│   ├── analyzer/               (overlay signals, since Phase 8)
 │   ├── detection/
 │   ├── risk/
 │   ├── models/
@@ -86,11 +86,12 @@ The popup gets a summary message; the report page reads the record itself.
 Both present, and neither scans, scores, or detects. Shapes are in
 `docs/models.md` ("Scan record and popup summary").
 
-`analyzer/` is listed as optional: Lesson 7.3.1 introduces it conceptually, but the
+`analyzer/` was listed as optional: Lesson 7.3.1 introduces it conceptually, but the
 MVP's detection rules (Lessons 10.5.1–10.5.3) operate directly on scanner output plus
-URL/destination analysis (Lessons 10.4.1–10.4.3). A separate analyzer layer is added
-only if a detection rule accumulates enough interpretation logic to justify pulling it
-out — not created speculatively.
+URL/destination analysis (Lessons 10.4.1–10.4.3). It was created in Phase 8, when the
+overlay lessons gave it a job: Lesson 10.6.2 computes signals in an analyzer and
+leaves the decision to the rule. `analyzer/overlay-analyzer.js` is an ES module run in
+the service worker beside `detection/`.
 
 ## Tooling
 

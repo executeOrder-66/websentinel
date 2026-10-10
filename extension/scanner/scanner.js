@@ -4,9 +4,10 @@
 // content.js calls; individual observation categories (links, buttons,
 // forms) live in their own modules and get merged here as they're added.
 
-// Depends on link-scanner.js, button-scanner.js, form-scanner.js, and
-// iframe-scanner.js, loaded earlier by manifest.json's content_scripts "js"
-// array. Classic script, not an ES module -- see link-scanner.js.
+// Depends on link-scanner.js, button-scanner.js, form-scanner.js,
+// iframe-scanner.js and overlay-scanner.js, loaded earlier by
+// manifest.json's content_scripts "js" array. Classic script, not an ES
+// module -- see link-scanner.js.
 
 // `page` identifies which page was scanned, so the popup can show it. Host
 // and protocol only -- deliberately not the full URL, whose path and query
@@ -24,10 +25,17 @@ function scanPage() {
       host: location.host,
       protocol: location.protocol
     },
+    // The viewport's size, for the overlay rule's coverage ratio (Lesson
+    // 10.6.1 §4). innerWidth/innerHeight, as Lesson 10.6.3 §4 uses.
+    viewport: {
+      width: window.innerWidth,
+      height: window.innerHeight
+    },
     elementCount: elements.length,
     links: scanLinks(),
     buttons: scanButtons(),
     forms: scanForms(),
-    iframes: scanIframes()
+    iframes: scanIframes(),
+    overlays: scanOverlayCandidates(elements)
   };
 }

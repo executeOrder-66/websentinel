@@ -54,6 +54,10 @@ code hasn't been compared with its text yet.
 | 9.3.2 Content Scripts | `content/content.js`, manifest `content_scripts` | Checked in full 2026-10-06. Matches; `run_at` is omitted, and Chrome's reference gives `document_idle`, the lesson's value, as the default. |
 | 9.3.3 Service Workers | `background/service-worker.js` | Checked in full 2026-10-06. Matches: event-driven, no in-memory state between events, no DOM access. |
 | 9.4.1 Message Passing | popup ↔ service worker ↔ content script | Checked in full 2026-10-06. Two trust-boundary gaps fixed (`docs/phases.md`). Same type name (`scan-page`) on both hops, where the lesson uses `inspect-page` then `scan-page`; harmless, not changed. |
+| 10.6.1 Understanding Click Overlays | concepts behind `scanner/overlay-scanner.js` and the rule | Checked in full 2026-10-10 |
+| 10.6.2 Overlay Detection Signals | `analyzer/overlay-analyzer.js` | Checked in full 2026-10-10. Same three signals, same thresholds (0.1, 0.7), named constants, measured values kept. |
+| 10.6.3 Building the Overlay Detector | `scanner/overlay-scanner.js`, `analyzer/overlay-analyzer.js`, `detection/click-interception-rule.js` | Checked in full 2026-10-10. **Differences:** the analyzer and rule run in the service worker (repo layout); the rule is wired into Scan Page, where the lesson's `scanForOverlayFindings()` has no caller; reasons state measured values, worded "has N% of the visible page's area" because the lesson's ratio uses the whole box. Hit-test stretch exercise: next step. |
+| 10.6.4 Testing Overlay Detection | `tests/fixtures/overlay-page.html`, `overlay-cases.js`, `tests/overlay-page.test.js`, analyzer/rule tests | Checked in full 2026-10-10. Six-row matrix plus varied, zero-opacity, clobbering, `visibility: hidden`, underlay and off-screen cases; boundaries in Node. |
 | 7.1.1 What Is Software Architecture | the scanner/detection/risk/UI split | Checked (§4) |
 | 7.2.1 Findings | Finding shape, empty-state wording | Checked (§6) |
 
@@ -76,7 +80,7 @@ proposed to the user, not yet done.
 
 | Chapter | Status in this repo |
 | --- | --- |
-| 10.6 Overlay detection | In progress since 2026-10-10 (decision 0003). The kind of trick it targets, a nearly invisible layer over the page, is one suspected on the manga sites. Whether those sites use one was never checked (`docs/phases.md`). |
+| 10.6 Overlay detection | In progress since 2026-10-10 (decision 0003); see the 10.6.x rows above. The kind of trick it targets, a nearly invisible layer over the page, is one suspected on the manga sites. Whether those sites use one was never checked (`docs/phases.md`). |
 | 10.7 Inspect mode | Deferred by decision 0002 |
 | 10.8–10.9 Element profiles, inspection panel | Not built |
 | 10.10 Activity events and storage | Not built |

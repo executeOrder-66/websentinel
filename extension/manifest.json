@@ -22,6 +22,7 @@
         "scanner/button-scanner.js",
         "scanner/form-scanner.js",
         "scanner/iframe-scanner.js",
+        "scanner/overlay-scanner.js",
         "scanner/scanner.js",
         "content/content.js"
       ]

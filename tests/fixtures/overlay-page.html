@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel overlay fixture</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem 1rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+  .expect { background: #eef6ee; border: 1px solid #b9d9b9; padding: .75rem 1rem; }
+  .note { color: #555; }
+  #status { background: #fff7e0; border: 1px solid #e6d08a; padding: .5rem .75rem; }
+  #target {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    padding: .75rem 1.5rem; font-size: 1.1rem;
+  }
+  ul.cases { columns: 2; padding-left: 1.2rem; }
+</style>
+</head>
+<body>
+
+<h1>WebSentinel overlay fixture</h1>
+<p class="note">Serve it like the other fixtures: from the repo root, run
+<code>python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures</code>
+and open <code>http://localhost:8000/overlay-page.html?case=transparent</code>.
+Each case is one address. When a case covers the page, the links below can't be
+clicked, so change <code>?case=</code> in the address bar instead. The cases live in
+<code>overlay-cases.js</code>, which <code>tests/overlay-page.test.js</code> also reads.
+Nothing here leaves the page: every click on the test overlay is cancelled.</p>
+
+<h2 id="case-title">Case</h2>
+<p id="case-note" class="note"></p>
+<div class="expect" id="case-expect"></div>
+<p id="status">Measuring…</p>
+
+<h2>All cases</h2>
+<ul class="cases" id="case-list"></ul>
+
+<button id="target" type="button">Download</button>
+
+<script src="overlay-cases.js"></script>
+<script>
+  // Builds the chosen case. This is the page's own script, not WebSentinel:
+  // it sets the page up and reports what the browser does, and the extension
+  // reads the result like any other page.
+  const chosen =
+    OVERLAY_CASES.find((c) => c.id === new URLSearchParams(location.search).get("case")) ??
+    OVERLAY_CASES[0];
+  const target = document.getElementById("target");
+
+  document.title = `WebSentinel overlay fixture: ${chosen.id}`;
+  document.getElementById("case-title").textContent = `Case "${chosen.id}": ${chosen.title}`;
+  document.getElementById("case-note").textContent = chosen.note;
+  document.getElementById("case-expect").textContent =
+    chosen.expected === "finding"
+      ? 'Expected popup: "Highest severity: Medium. Risk score: 25/100." and one line, ' +
+        '"Nearly invisible layer may catch clicks" (Severity: Medium · 1 element).'
+      : 'Expected popup: "Risk score: 0/100." and no findings.';
+
+  for (const c of OVERLAY_CASES) {
+    const item = document.createElement("li");
+    const link = document.createElement("a");
+    link.href = `?case=${c.id}`;
+    link.textContent = c.id;
+    item.appendChild(link);
+    document.getElementById("case-list").appendChild(item);
+  }
+
+  let overlay = null;
+  const spec = chosen.overlay;
+
+  if (spec) {
+    overlay = document.createElement(spec.tag ?? "div");
+    overlay.id = "test-overlay";
+    if (spec.href) overlay.href = spec.href;
+    if (spec.text) overlay.textContent = spec.text;
+    if (spec.clobber) {
+      for (const name of ["getBoundingClientRect", "tagName"]) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = name;
+        overlay.appendChild(input);
+      }
+    }
+    Object.assign(overlay.style, {
+      position: spec.position,
+      left: spec.left,
+      top: spec.top,
+      width: spec.width,
+      height: spec.height,
+      opacity: spec.opacity,
+      pointerEvents: spec.pointerEvents,
+      visibility: spec.visibility ?? "",
+      zIndex: spec.zIndex ?? "",
+      margin: "0",
+      boxSizing: "border-box",
+      background: spec.text ? "#fff" : "#c00",
+      border: spec.text ? "2px solid #333" : "0",
+      display: "block"
+    });
+    document.body.appendChild(overlay);
+  }
+
+  // What the browser would deliver a click at the button's centre to. For
+  // the "hidden" case this answers decision 0003 §5's open question.
+  function describeTarget(element) {
+    if (element === target) return "the Download button";
+    if (overlay && overlay.contains(element)) return `the test overlay (<${overlay.tagName.toLowerCase()}>)`;
+    return element ? `something else (<${element.tagName.toLowerCase()}>)` : "nothing";
+  }
+
+  requestAnimationFrame(() => {
+    const box = target.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    document.getElementById("status").textContent =
+      `At the Download button's centre, the browser targets ${describeTarget(hit)}.`;
+  });
+
+  // Keep the page inert and say who got each click.
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (overlay && overlay.contains(event.target)) {
+        event.preventDefault();
+        document.getElementById("status").textContent += " A click just went to the test overlay.";
+      } else if (event.target === target) {
+        document.getElementById("status").textContent += " A click just went to the Download button.";
+      }
+    },
+    true
+  );
+</script>
+</body>
+</html>

@@ -519,3 +519,62 @@ test("every distinct overriding submit button is recorded, however many", () => 
   assert.equal(form.submitters.length, 41);
   assert.equal(form.submitters.at(-1).action, "http://collector.example/c");
 });
+
+// Overlay observations (decision 0003; Lesson 10.6.3 §2). Fake elements
+// describe themselves with __tagName, __rect and __style; see the helper.
+function scanOverlaysIn(elements, viewport = { innerWidth: 1280, innerHeight: 720 }) {
+  const sandbox = loadScannerScripts({
+    location: new URL(PAGE_URL),
+    window: viewport,
+    document: fakeDocument({ url: PAGE_URL, elements })
+  });
+
+  return evaluate(sandbox, "scanPage()");
+}
+
+const box = (width, height) => ({ left: 0, top: 0, width, height });
+
+test("scanPage records the viewport and one overlay observation per element with a box", () => {
+  const scan = scanOverlaysIn(
+    [
+      { __tagName: "DIV", __rect: box(1280, 720), __style: { opacity: "0.02", pointerEvents: "auto" } },
+      { __tagName: "SPAN", __rect: box(0, 0) },
+      { __tagName: "P", __rect: box(300, 0) },
+      { __tagName: "svg", __rect: box(24, 24), __style: { pointerEvents: "none" } }
+    ],
+    { innerWidth: 1440, innerHeight: 900 }
+  );
+
+  assert.deepEqual(scan.viewport, { width: 1440, height: 900 });
+  assert.deepEqual(scan.overlays, [
+    { tagName: "div", opacity: "0.02", pointerEvents: "auto", rect: box(1280, 720) },
+    { tagName: "svg", opacity: "1", pointerEvents: "none", rect: box(24, 24) }
+  ]);
+});
+
+test("overlay observations hold only tag, opacity, pointer-events and the box", () => {
+  const [observed] = scanOverlaysIn([
+    { __tagName: "DIV", __rect: box(10, 10), textContent: "SECRET text", id: "SECRET-ID", className: "SECRET" }
+  ]).overlays;
+
+  assert.deepEqual(Object.keys(observed).sort(), ["opacity", "pointerEvents", "rect", "tagName"]);
+  assert.equal(JSON.stringify(observed).includes("SECRET"), false);
+});
+
+// Lesson 10.6.3 §2: a form exposes its named controls as properties, so a
+// control named getBoundingClientRect or tagName would shadow them. The
+// scanner reads through Element.prototype, so the scan goes on.
+test("controls shadowing getBoundingClientRect or tagName don't stop the scan", () => {
+  const shadowed = {
+    __tagName: "FORM",
+    __rect: box(1280, 720),
+    __style: { opacity: "0.02" },
+    getBoundingClientRect: { tagName: "INPUT", name: "getBoundingClientRect" },
+    tagName: { tagName: "INPUT", name: "tagName" }
+  };
+  const after = { __tagName: "DIV", __rect: box(1280, 720), __style: { opacity: "0.03" } };
+
+  const { overlays } = scanOverlaysIn([shadowed, after]);
+
+  assert.deepEqual(overlays.map((o) => [o.tagName, o.opacity]), [["form", "0.02"], ["div", "0.03"]]);
+});

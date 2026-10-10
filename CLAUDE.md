@@ -87,7 +87,7 @@ problems this phase doesn't have yet.
 ## Directory architecture
 
 `extension/` is the Chrome-loadable root (`manifest.json` lives there). Subdirectories
-are responsibility-oriented (`scanner/`, `detection/`, `risk/`, `models/`, `popup/`,
+are responsibility-oriented (`scanner/`, `analyzer/`, `detection/`, `risk/`, `models/`, `popup/`,
 `report/`, `content/`, `background/`, `storage/`) and are created when a phase first puts a real
 file in them — not speculatively. Full reasoning: `docs/architecture.md`.
 
@@ -153,7 +153,7 @@ Each phase lands as its own branch and commit(s), reviewed before merging to `ma
 4. Check any new user-facing copy against the calibrated-language rule.
 5. Load unpacked in Brave (the verification browser, per decision 0002 §1)
    and smoke-test before approving — on real sites and on
-   `tests/fixtures/smoke-page.html` and `tests/fixtures/base-page.html` (serving instructions are on the pages) — a phase that doesn't
+   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html` and `tests/fixtures/overlay-page.html` (serving instructions are on the pages) — a phase that doesn't
    load is not done, regardless of how the code reads.
 6. Only then: normal code review (naming, duplication, test coverage, etc).
 
@@ -168,5 +168,6 @@ minimal fake DOM (`tests/helpers/`), and the service worker by importing it afte
 installing a fake `chrome` global; that's regression coverage, not a substitute
 for the browser smoke test. Each page in `tests/fixtures/` is both a manual
 smoke-test page and the input to its own test (`smoke-page.html` →
-`tests/smoke-page.test.js`, `base-page.html` → `tests/base-page.test.js`) —
+`tests/smoke-page.test.js`, `base-page.html` → `tests/base-page.test.js`,
+`overlay-page.html` and its `overlay-cases.js` → `tests/overlay-page.test.js`) —
 change them together.

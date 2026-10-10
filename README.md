@@ -22,8 +22,8 @@ zero verdicts, per `docs/models.md`'s Observation contract. Link and form
 destinations are parsed, classified (same-origin/cross-origin/special-scheme/
 invalid), and checked against a small set of explainable URL structure
 heuristics (IP-address hostname, explicit port, long/deep hostname,
-punycode, special scheme). Six detection rules (`extension/detection/`)
-turn link and form observations into explainable `Finding`s:
+punycode, special scheme). Seven detection rules (`extension/detection/`)
+turn link, form and overlay observations into explainable `Finding`s:
 
 - suspicious URL structure
 - link text that names a different host than the link goes to
@@ -35,6 +35,8 @@ turn link and form observations into explainable `Finding`s:
   or one-time-code field
 - forms declaring one of those fields whose action resolves to a different,
   unrelated host
+- a nearly invisible element that is set to take clicks and is about as
+  large as the visible page (a possible click-catching layer)
 
 Findings are aggregated to one per type. A tested risk engine
 (`extension/risk/`) combines them into a bounded 0–100 score with its full
@@ -110,10 +112,12 @@ extension loaded:
 python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures
 # then open http://localhost:8000/smoke-page.html and press Scan Page
 # and http://localhost:8000/base-page.html, a page with a <base href>
+# and http://localhost:8000/overlay-page.html?case=transparent (one overlay case per address)
 ```
 
-Each page lists the popup output to expect, and `tests/smoke-page.test.js`
-and `tests/base-page.test.js` assert the same output under Node.
+Each page lists the popup output to expect, and `tests/smoke-page.test.js`,
+`tests/base-page.test.js` and `tests/overlay-page.test.js` assert the same
+output under Node.
 
 ## Project structure
 

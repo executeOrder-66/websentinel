@@ -21,6 +21,7 @@ import { detectDownloadIndicator } from "./download-indicator-rule.js";
 import { detectNewTabOpenerAccess } from "./new-tab-opener-rule.js";
 import { detectUnencryptedFormSubmission } from "./unencrypted-form-rule.js";
 import { detectSensitiveFormOtherHost } from "./sensitive-form-other-host-rule.js";
+import { detectClickInterception } from "./click-interception-rule.js";
 import { aggregateFindings } from "./aggregate-findings.js";
 
 // Every detection rule that takes a single link observation. Adding a rule
@@ -41,6 +42,11 @@ export const FORM_RULES = [
   detectSensitiveFormOtherHost
 ];
 
+// Every detection rule that takes a single overlay observation
+// (scanner/overlay-scanner.js). They receive the viewport size through the
+// context, for the coverage ratio.
+export const OVERLAY_RULES = [detectClickInterception];
+
 function runRules(rules, observations, context, findings) {
   for (const observation of observations) {
     for (const rule of rules) {
@@ -54,11 +60,12 @@ function runRules(rules, observations, context, findings) {
 }
 
 export function collectFindings(observations) {
-  const context = { page: observations?.page ?? null };
+  const context = { page: observations?.page ?? null, viewport: observations?.viewport ?? null };
   const findings = [];
 
   runRules(LINK_RULES, observations?.links ?? [], context, findings);
   runRules(FORM_RULES, observations?.forms ?? [], context, findings);
+  runRules(OVERLAY_RULES, observations?.overlays ?? [], context, findings);
 
   return aggregateFindings(findings);
 }

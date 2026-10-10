@@ -99,10 +99,10 @@ function isFromPopup(sender) {
 }
 
 // The shape scanPage() returns (docs/models.md). Checked only as far as the
-// analysis relies on: the four observation lists are arrays of objects, and
-// page/elementCount are present. The rules themselves read every field
+// analysis relies on: the five observation lists are arrays of objects, and
+// page, viewport and elementCount are present. The rules themselves read every field
 // defensively.
-const OBSERVATION_LISTS = ["links", "buttons", "forms", "iframes"];
+const OBSERVATION_LISTS = ["links", "buttons", "forms", "iframes", "overlays"];
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -114,6 +114,7 @@ function isScanReply(reply) {
   return (
     isObject(observations) &&
     isObject(observations.page) &&
+    isObject(observations.viewport) &&
     Number.isInteger(observations.elementCount) &&
     OBSERVATION_LISTS.every(
       (key) => Array.isArray(observations[key]) && observations[key].every(isObject)

@@ -1553,6 +1553,53 @@ step from Lesson 10.6.3's stretch exercise as a separate commit and smoke
 test. No new permission. Three questions are left for measurement during the
 phase (decision 0003 §5).
 
+### Step 1 — the three-signal rule — 2026-10-10
+
+Built as decision 0003 §2 describes, following Lessons 10.6.1–10.6.3:
+
+- **`scanner/overlay-scanner.js`** records `tagName`, computed `opacity` and
+  `pointer-events`, and the `getBoundingClientRect()` box for every element
+  with a non-zero box, uncapped. Reads go through `Element.prototype`, so a
+  form with controls named `getBoundingClientRect` or `tagName` can't end
+  the scan (Lesson 10.6.3 §2). `scanPage()` gains `viewport`
+  (innerWidth/innerHeight) and `overlays`.
+- **`analyzer/overlay-analyzer.js`**, the repo's first `analyzer/` file:
+  the lesson's three signals with its thresholds (opacity < 0.1, coverage >
+  0.7), named, keeping the measured `opacity` and `coverageRatio`. One
+  deliberate difference: a blank opacity string is unreadable, not 0
+  (`Number("")` is 0, which would read as fully transparent). A browser
+  always reports a value, so this only guards against malformed input.
+- **`detection/click-interception-rule.js`**: `possible-click-interception`,
+  medium, only when all three signals hold. Popup title "Nearly invisible
+  layer may catch clicks". Reasons state measured values: 'An element of
+  type "div" has 100% of the visible page's area.', "Its opacity is 0.02,
+  so it is nearly invisible.", 'It is set to receive clicks: its
+  pointer-events value is "auto".' Two wording choices. "Has N% of the
+  visible page's area", not "covers", because the lesson's ratio uses the
+  whole box (decision 0003 §5). And no article before the tag, since "a a
+  element" and "a img element" would read wrong.
+- **Wiring:** `OVERLAY_RULES` in `collect-findings.js`, with the viewport in
+  the rules' context; the service worker's reply check now requires
+  `viewport` and `overlays`.
+
+**Fixture:** `tests/fixtures/overlay-page.html` builds one case per address
+(`?case=<id>`) from `tests/fixtures/overlay-cases.js`, which
+`tests/overlay-page.test.js` also reads. The cases are Lesson 10.6.4 §3's
+six rows (none, transparent, modal, decorative, small, panel), plus varied
+values, opacity 0, a form overlay with shadowing controls, `visibility:
+hidden`, an underlay (z-index -1) and an off-screen box. The page's own
+script reports what the browser targets at a button's centre, which
+answers decision 0003 §5's `visibility: hidden` question in Brave. The
+boundaries (opacity 0.09/0.10/0.11, coverage 0.69/0.70/0.71) and viewport
+normalisation are tested in Node, where the numbers are exact.
+
+Mutation checks: reading the box directly instead of through the prototype
+fails 18 tests; a rule that ignores pointer-events fails 2; an inclusive
+coverage boundary fails 1; not running the overlay rules fails 8. Suite
+218 → 251.
+
+Not yet smoke-tested in Brave.
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md` and

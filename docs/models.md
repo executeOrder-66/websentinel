@@ -96,11 +96,30 @@ The whole scan result (`scanner/scanner.js`'s `scanPage()`) wraps these:
 ```javascript
 {
   page: { host: "youtube.com", protocol: "https:" },  // host only, never path/query
+  viewport: { width: 1440, height: 900 },             // innerWidth/innerHeight (Phase 8)
   elementCount: 4654,
   links: [ /* link observations, above */ ],
-  buttons: [...], forms: [...], iframes: [...]
+  buttons: [...], forms: [...], iframes: [...],
+  overlays: [ /* overlay observations, below */ ]     // Phase 8
 }
 ```
+
+**Overlay observation, as implemented** (`scanner/overlay-scanner.js`, Phase 8,
+decision 0003). One per element with a non-zero box, uncapped:
+
+```javascript
+{
+  tagName: "div",              // lowercased
+  opacity: "0.02",             // getComputedStyle(), as the browser reports it
+  pointerEvents: "auto",       // getComputedStyle()
+  rect: { left: 0, top: 0, width: 1440, height: 900 }  // getBoundingClientRect(), viewport-relative
+}
+```
+
+Nothing else: no text, id, class or attribute values. `analyzer/overlay-analyzer.js`
+turns one of these plus the viewport into signals (`nearlyTransparent`,
+`acceptsPointerEvents`, `coversMostViewport`, keeping `opacity` and
+`coverageRatio`); `detection/click-interception-rule.js` decides.
 
 **Form observation, as implemented** (`scanner/form-scanner.js`):
 
@@ -250,6 +269,7 @@ Current status:
 | `new-tab-opener-access` | `detection/new-tab-opener-rule.js` | implemented, **narrowed** from "new-tab navigation" — see below |
 | `unencrypted-form-submission` | `detection/unencrypted-form-rule.js` | implemented (form rule) |
 | `sensitive-form-other-host` | `detection/sensitive-form-other-host-rule.js` | implemented (form rule). Was `password-form-other-host` until 2026-10-09; now also payment-card and one-time-code fields |
+| `possible-click-interception` | `detection/click-interception-rule.js` | implemented in Phase 8 (decision 0003): three signals, medium; the hit-test step comes next |
 | external destination | — | **not planned as its own rule** |
 
 `external-destination` is deliberately not on the roadmap as a standalone
@@ -264,8 +284,9 @@ protected by default — per MDN, `target="_blank"` implies `rel="noopener"` —
 so "opens a new tab" on its own describes most outbound links and isn't
 evidence. The rule reports only a page explicitly opting back in with
 `rel="opener"` on a cross-origin `target="_blank"` link, which gives the opened
-page a `window.opener` reference to the original tab. Overlay/clickjacking types (`possible-click-interception`)
-are out of scope for this pass — deferred per decision 0002.
+page a `window.opener` reference to the original tab. Overlay detection
+(`possible-click-interception`) was deferred by decision 0002 and brought into
+scope by decision 0003.
 
 ---
 
