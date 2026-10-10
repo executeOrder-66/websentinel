@@ -1517,7 +1517,31 @@ new finding *type* appeared. Mutation checks: dropping payment fields from
 `sensitive-fields.js` fails 3 tests, and a scanner that never sees
 one-time-code fields fails 1. Suite 208 → 218.
 
-Not yet smoke-tested in Brave.
+Smoke-tested in Brave — see the seventeenth smoke test below.
+
+### Seventeenth smoke test — 2026-10-10, Brave, payment-card and one-time-code fields
+
+With the extension reloaded and the fixture tabs reloaded:
+
+- **`smoke-page.html` popup:** "Highest severity: High. Risk score:
+  100/100." The two changed lines were "Form's destination isn't encrypted"
+  (Severity: High · 3 elements) and "Sensitive form's destination is another
+  host" (Severity: Medium · 8 elements). The other four were unchanged.
+- **Its full report** (saved as HTML by the user): "Observed 331 elements,
+  42 links, 7 buttons, 16 forms, 1 iframe." The unencrypted finding's five
+  reasons end with `verify.example` and "The form declares a one-time-code
+  field." The other-host finding's eight reasons end with "declares a
+  payment-card field … "pay.example"" and "declares a one-time-code field …
+  "verify.example"". `hidden-card.example` appears nowhere. Total: 165
+  points, capped at 100.
+- **`base-page.html`:** unchanged result under the new title: "Highest
+  severity: Medium. Risk score: 35/100.", report "Total: 35 points."
+
+The `pay.example` reason shows Brave's `autocomplete` property reported a
+`cc-` value on that form's card input or its `<select>`. The report can't
+say which, since either makes the form count. The `verify.example` reasons
+show the same for `one-time-code`. The element count rose from 307 to 331,
+matching the 24 tags the three new forms and their notes added.
 
 ## Explicitly out of scope for this build pass
 
