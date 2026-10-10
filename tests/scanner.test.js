@@ -547,17 +547,17 @@ test("scanPage records the viewport and one overlay observation per element with
 
   assert.deepEqual(scan.viewport, { width: 1440, height: 900 });
   assert.deepEqual(scan.overlays, [
-    { tagName: "div", opacity: "0.02", pointerEvents: "auto", rect: box(1280, 720) },
-    { tagName: "svg", opacity: "1", pointerEvents: "none", rect: box(24, 24) }
+    { tagName: "div", opacity: "0.02", pointerEvents: "auto", visibility: "visible", rect: box(1280, 720) },
+    { tagName: "svg", opacity: "1", pointerEvents: "none", visibility: "visible", rect: box(24, 24) }
   ]);
 });
 
-test("overlay observations hold only tag, opacity, pointer-events and the box", () => {
+test("overlay observations hold only tag, opacity, pointer-events, visibility and the box", () => {
   const [observed] = scanOverlaysIn([
     { __tagName: "DIV", __rect: box(10, 10), textContent: "SECRET text", id: "SECRET-ID", className: "SECRET" }
   ]).overlays;
 
-  assert.deepEqual(Object.keys(observed).sort(), ["opacity", "pointerEvents", "rect", "tagName"]);
+  assert.deepEqual(Object.keys(observed).sort(), ["opacity", "pointerEvents", "rect", "tagName", "visibility"]);
   assert.equal(JSON.stringify(observed).includes("SECRET"), false);
 });
 

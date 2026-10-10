@@ -39,7 +39,7 @@ function overlayElement(spec) {
   const element = {
     __tagName: (spec.tag ?? "div").toUpperCase(),
     __rect: { left: length(spec.left), top: length(spec.top), width: length(spec.width), height: length(spec.height) },
-    __style: { opacity: spec.opacity, pointerEvents: spec.pointerEvents }
+    __style: { opacity: spec.opacity, pointerEvents: spec.pointerEvents, visibility: spec.visibility ?? "visible" }
   };
 
   // The case's <input name="getBoundingClientRect"> and name="tagName",

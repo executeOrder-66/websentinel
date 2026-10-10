@@ -76,9 +76,9 @@ const OVERLAY_CASES = [
   {
     id: "hidden",
     title: "Transparent overlay with visibility: hidden",
-    note: "Open question (decision 0003 §5): can a visibility: hidden element take clicks? Step 1 doesn't read visibility, so it reports this. The status line below says what the browser actually targets.",
+    note: "Can a visibility: hidden element take clicks? In Brave on 2026-10-10 it didn't: the click reached the button (decision 0003 §5). So the rule reads visibility and doesn't report this. The status line below shows what the browser targets.",
     overlay: { position: "fixed", left: "0px", top: "0px", width: "100vw", height: "100vh", opacity: "0.02", pointerEvents: "auto", visibility: "hidden" },
-    expected: "finding"
+    expected: "none"
   },
   {
     id: "underlay",
@@ -90,7 +90,7 @@ const OVERLAY_CASES = [
   {
     id: "offscreen",
     title: "Transparent overlay below the fold",
-    note: "Full size, but placed two screens down. The lesson's ratio counts its whole area anyway (decision 0003 §5).",
+    note: "Full size, but placed two screens down. The lesson's ratio counts its whole area anyway, and it would catch clicks once scrolled to (decision 0003 §5).",
     overlay: { position: "absolute", left: "0px", top: "200vh", width: "100vw", height: "100vh", opacity: "0.02", pointerEvents: "auto" },
     expected: "finding"
   }

@@ -4,7 +4,9 @@
 // of a layer that could take a click the user meant for something beneath
 // it.
 //
-// All three signals are required (overlay-analyzer.js). Any one of them is
+// All three signals are required (overlay-analyzer.js), and the element
+// must not be visibility: hidden, which Brave showed lets clicks through
+// (decision 0003 §5, settled 2026-10-10). Any one of the three is
 // ordinary: modals, cookie banners, menus, tooltips and drag layers are
 // large, fixed or click-catching all the time (Lesson 10.6.1 §7, "Legitimate
 // Overlays Are the Common Case"; Lesson 10.5.1 §4, "Why One Signal Is Rarely
@@ -46,7 +48,10 @@ export function detectClickInterception(overlay, context) {
 
   const signals = analyzeOverlaySignals(overlay, viewport);
 
-  if (!(signals.nearlyTransparent && signals.acceptsPointerEvents && signals.coversMostViewport)) {
+  if (
+    !(signals.nearlyTransparent && signals.acceptsPointerEvents && signals.coversMostViewport) ||
+    !signals.notHiddenByVisibility
+  ) {
     return null;
   }
 

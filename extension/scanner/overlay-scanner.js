@@ -8,10 +8,12 @@
 //
 // Scope, from Lesson 10.6.3 §2 ("The Overlay Scanner"):
 //
-//   - Only opacity, pointer-events and geometry. Not position, z-index,
-//     visibility or display, which the rule doesn't use. Whether visibility
-//     needs recording is an open question (decision 0003 §5), to be settled
-//     by measurement, not assumed.
+//   - Only opacity, pointer-events, visibility and geometry. Not position,
+//     z-index or display, which the rule doesn't use. Visibility was added
+//     2026-10-10 (decision 0003 §5): the lesson leaves it out, but in Brave a
+//     full-viewport layer with visibility: hidden let a click through to
+//     the button underneath (docs/phases.md), so without it the rule
+//     reports layers that can't catch anything.
 //   - Zero-area elements are skipped: they can't cover anything.
 //   - Computed style, never element.style, which holds only inline
 //     declarations.
@@ -48,6 +50,7 @@ function scanOverlayCandidates(elements) {
       tagName: readTagName.call(element).toLowerCase(),
       opacity: styles.opacity,
       pointerEvents: styles.pointerEvents,
+      visibility: styles.visibility,
       rect: { left: box.left, top: box.top, width: box.width, height: box.height }
     });
   }

@@ -26,8 +26,19 @@ test("a full-viewport transparent clickable element sets all three signals", () 
     coverageRatio: 1,
     nearlyTransparent: true,
     acceptsPointerEvents: true,
+    notHiddenByVisibility: true,
     coversMostViewport: true
   });
+});
+
+// Decision 0003 §5, settled 2026-10-10: in Brave a visibility: hidden layer
+// let the click reach the button beneath. "collapse" wasn't measured, and a
+// missing value counts as visible.
+test("only visibility: hidden marks an element as hidden", () => {
+  const at = (visibility) =>
+    analyzeOverlaySignals({ ...observation(), visibility }, VIEWPORT).notHiddenByVisibility;
+
+  assert.deepEqual([at("hidden"), at("visible"), at("collapse"), at(undefined)], [false, true, true, true]);
 });
 
 // Lesson 10.6.4 §4: test the values either side of each threshold, and the

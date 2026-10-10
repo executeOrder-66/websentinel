@@ -41,11 +41,13 @@ FakeElement.prototype.getBoundingClientRect = function () {
 };
 
 // Computed style, as far as overlay-scanner.js reads it. Defaults are the
-// browser's initial values: opacity 1, pointer-events auto.
+// browser's initial values: opacity 1, pointer-events auto, visibility
+// visible.
 export function fakeGetComputedStyle(element) {
   return {
     opacity: element.__style?.opacity ?? "1",
-    pointerEvents: element.__style?.pointerEvents ?? "auto"
+    pointerEvents: element.__style?.pointerEvents ?? "auto",
+    visibility: element.__style?.visibility ?? "visible"
   };
 }
 

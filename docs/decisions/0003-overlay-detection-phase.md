@@ -135,6 +135,24 @@ and comes back here.
 
 ## 5. Open questions, settled during the phase by measurement or docs
 
+**All three settled 2026-10-10 by the step-1 Brave smoke test**
+(`docs/phases.md`, eighteenth smoke test):
+
+- *visibility: hidden* — it doesn't catch clicks. With a full-viewport
+  `visibility: hidden` layer over the button, the browser targeted the
+  button and clicks reached it. So `visibility` is now recorded, and a
+  `hidden` element isn't reported. `collapse` wasn't measured and stays
+  counted.
+- *Raw area or the visible part* — the lesson's raw area is kept. An
+  off-screen layer is reported. It doesn't catch clicks while off-screen
+  (the browser targeted the button), but it would catch them once scrolled
+  to, so reporting it is defensible. The reason says "area", not "covers".
+- *Size and speed* — fine as built. On YouTube's home page, `scanPage()` took
+  16 ms for 5,256 elements, with 2,621 overlay observations and a 398 KB
+  scan. No narrowing.
+
+The questions as originally posed:
+
 - **Does `visibility: hidden` stop an element receiving clicks?** MDN's
   `visibility` page (checked 2026-10-10) says only that a hidden element
   "cannot receive focus", and says nothing about pointer events. If hidden

@@ -1598,7 +1598,44 @@ fails 18 tests; a rule that ignores pointer-events fails 2; an inclusive
 coverage boundary fails 1; not running the overlay rules fails 8. Suite
 218 → 251.
 
-Not yet smoke-tested in Brave.
+Smoke-tested in Brave — see the eighteenth smoke test below, which led to
+one change before merge.
+
+### Eighteenth smoke test — 2026-10-10, Brave, overlay step 1
+
+On `overlay-page.html`, one address per case:
+
+- **Reported, "Highest severity: Medium. Risk score: 25/100."**, one line
+  "Nearly invisible layer may catch clicks" (Severity: Medium · 1 element):
+  `transparent`, `varied` (an `<a>`, absolute, 95%, opacity 0.04),
+  `opacity-zero`, `clobber` (the overlay is a form with controls named
+  `getBoundingClientRect` and `tagName`; the scan completed), and also
+  `hidden`, `underlay` and `offscreen`.
+- **"Risk score: 0/100."**, no findings: `none`, `modal`, `decorative`,
+  `small`, `panel`.
+- **The page's own hit-test line** ("At the Download button's centre, the
+  browser targets …") read **the Download button** for `hidden`, `underlay`
+  and `offscreen`, and the user's clicks reached the button in each. None
+  of those layers catches clicks there.
+- `smoke-page.html` (100/100, the same six findings) and `base-page.html`
+  (35/100) were unchanged: nothing on them matches.
+- **Size and speed on YouTube's home page**, in the content-script console:
+  `{ms: 16, elements: 5256, overlays: 2621, kb: 398}`. That's the whole
+  `scanPage()`, and the JSON size is the whole scan, not just the overlays.
+  A first attempt ran in the leftover second WebSentinel context, where
+  `scanPage` isn't defined.
+
+**What it settled (decision 0003 §5).** `visibility: hidden` lets clicks
+through, so the `hidden` result was a false positive. **Changed before
+merge:** the scanner now records computed `visibility`, the analyzer adds
+`notHiddenByVisibility` (only `"hidden"` excluded, since `collapse` wasn't
+measured), and the rule requires it. The `hidden` case now expects no
+finding. The off-screen result is kept as the lesson's formula gives it. The
+`underlay` result is what the hit-test step (step 2) addresses: it will stay
+medium there, and only a confirmed hit becomes high. Mutation check:
+dropping the visibility condition fails 2 tests. Suite 251 → 252.
+
+The `hidden` case needs one recheck in Brave with this change.
 
 ## Explicitly out of scope for this build pass
 

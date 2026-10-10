@@ -112,14 +112,15 @@ decision 0003). One per element with a non-zero box, uncapped:
   tagName: "div",              // lowercased
   opacity: "0.02",             // getComputedStyle(), as the browser reports it
   pointerEvents: "auto",       // getComputedStyle()
+  visibility: "visible",       // getComputedStyle(); added 2026-10-10 (decision 0003 §5)
   rect: { left: 0, top: 0, width: 1440, height: 900 }  // getBoundingClientRect(), viewport-relative
 }
 ```
 
 Nothing else: no text, id, class or attribute values. `analyzer/overlay-analyzer.js`
 turns one of these plus the viewport into signals (`nearlyTransparent`,
-`acceptsPointerEvents`, `coversMostViewport`, keeping `opacity` and
-`coverageRatio`); `detection/click-interception-rule.js` decides.
+`acceptsPointerEvents`, `coversMostViewport`, plus `notHiddenByVisibility`,
+keeping `opacity` and `coverageRatio`); `detection/click-interception-rule.js` decides.
 
 **Form observation, as implemented** (`scanner/form-scanner.js`):
 

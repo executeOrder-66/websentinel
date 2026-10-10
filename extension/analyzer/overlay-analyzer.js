@@ -58,6 +58,12 @@ export function analyzeOverlaySignals(observation, viewport) {
     // that can't be read doesn't count as transparent.
     nearlyTransparent: opacity < OVERLAY_THRESHOLDS.nearlyTransparentOpacity,
     acceptsPointerEvents: observation.pointerEvents !== "none",
+    // Not one of the lesson's signals; added 2026-10-10 from a measurement
+    // (decision 0003 §5). In Brave, a visibility: hidden layer over a
+    // button let the click reach the button. Only "hidden" is excluded:
+    // "collapse" wasn't measured, and a missing value (an older
+    // observation) counts as visible, so the gap falls toward reporting.
+    notHiddenByVisibility: observation.visibility !== "hidden",
     coversMostViewport: coverageRatio > OVERLAY_THRESHOLDS.coversMostViewportRatio
   };
 }

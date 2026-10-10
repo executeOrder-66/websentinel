@@ -36,7 +36,8 @@ test("removing any one signal removes the finding", () => {
   const cases = {
     "visible full-screen element (opacity 1)": overlay({ opacity: "1" }),
     "decorative transparent element (pointer-events none)": overlay({ opacity: "0.05", pointerEvents: "none" }),
-    "small transparent overlay (100x100)": overlay({ width: 100, height: 100 })
+    "small transparent overlay (100x100)": overlay({ width: 100, height: 100 }),
+    "visibility: hidden layer (lets clicks through, measured in Brave)": { ...overlay(), visibility: "hidden" }
   };
 
   for (const [name, candidate] of Object.entries(cases)) {
