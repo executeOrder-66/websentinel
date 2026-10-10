@@ -1,8 +1,8 @@
 # WebSentinel — Overlay Detection Phase
 
 **Date:** 2026-10-10
-**Status:** Proposed — awaiting the maintainer's approval. Nothing below is
-built until it is accepted.
+**Status:** Accepted 2026-10-10 by the maintainer, as written, with the
+hit-test step (§2) included.
 **Amends:** decision 0002, "Scope for this build pass", which defers
 "Overlay/clickjacking detection and inspect mode (Lessons 10.6–10.8)".
 

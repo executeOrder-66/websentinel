@@ -1,7 +1,8 @@
 # WebSentinel — Constraint Envelope Decision
 
 **Date:** 2026-09-22
-**Status:** Accepted; §1 amended 2026-09-29 (verification browser)
+**Status:** Accepted; §1 amended 2026-09-29 (verification browser); scope
+amended 2026-10-10 by decision 0003 (overlay detection)
 **Resolves:** the "Open items" entry in `WebSentinel_MVP_Scope_Decisions.md` —
 "Constraint envelope not yet pinned."
 
@@ -141,7 +142,10 @@ popup UI and messaging/storage needed to display results end-to-end.**
 Explicitly out of scope for this pass (deferred to later phases, matching the
 curriculum's own Version 2+ roadmap in `WebSentinel_Project_Context.md`):
 
-- Overlay/clickjacking detection and inspect mode (Lessons 10.6–10.8)
+- Overlay/clickjacking detection and inspect mode (Lessons 10.6–10.8).
+  **Amended 2026-10-10:** hidden-overlay detection (Lessons 10.6.1–10.6.4) is
+  now in scope, per `0003-overlay-detection-phase.md`. Inspect mode and the
+  element panel (Lessons 10.7–10.9) stay deferred.
 - Destination Blocking Ruleset / DNR rules (from the prior decisions log, §1)
 - Credential Hygiene Advisor (from the prior decisions log, §4)
 - Any threat-intelligence or reputation lookups

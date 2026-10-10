@@ -134,9 +134,13 @@ browser for this phase; the code still targets Chrome's extension platform.
 See decision 0002 §1's amendment for what a Brave pass does and does not
 establish.
 
-Explicitly out of scope for this build pass (see decision 0002):
-overlay/clickjacking detection, inspect mode, destination blocking ruleset,
-credential hygiene advisor.
+8. Hidden-overlay detection (decision 0003, Lessons 10.6.1–10.6.4) — in
+   progress: the three-signal `possible-click-interception` rule, then the
+   hit-test step
+
+Explicitly out of scope for this build pass (see decisions 0002 and 0003):
+inspect mode, destination blocking ruleset, credential hygiene advisor,
+navigation observation. Overlay detection moved into scope with decision 0003.
 
 ## Review workflow
 

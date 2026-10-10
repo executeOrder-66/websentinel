@@ -76,7 +76,7 @@ proposed to the user, not yet done.
 
 | Chapter | Status in this repo |
 | --- | --- |
-| 10.6 Overlay detection | Deferred by decision 0002. This is what would catch click-hijacking overlays like the ones seen on the manga sites (`docs/phases.md`). |
+| 10.6 Overlay detection | In progress since 2026-10-10 (decision 0003). The kind of trick it targets, a nearly invisible layer over the page, is one suspected on the manga sites. Whether those sites use one was never checked (`docs/phases.md`). |
 | 10.7 Inspect mode | Deferred by decision 0002 |
 | 10.8–10.9 Element profiles, inspection panel | Not built |
 | 10.10 Activity events and storage | Not built |

@@ -1543,8 +1543,19 @@ say which, since either makes the form count. The `verify.example` reasons
 show the same for `one-time-code`. The element count rose from 307 to 331,
 matching the 24 tags the three new forms and their notes added.
 
+## Phase 8 — Hidden-overlay detection
+
+Accepted 2026-10-10 as decision 0003 (`docs/decisions/0003-overlay-detection-phase.md`),
+which amends decision 0002's scope. Follows Lessons 10.6.1–10.6.4: an overlay
+scanner, the lesson's three signals with its thresholds, a
+`possible-click-interception` rule wired into Scan Page, and then the hit-test
+step from Lesson 10.6.3's stretch exercise as a separate commit and smoke
+test. No new permission. Three questions are left for measurement during the
+phase (decision 0003 §5).
+
 ## Explicitly out of scope for this build pass
 
-See `docs/decisions/0002-constraint-envelope.md`: overlay/clickjacking
-detection, inspect mode, destination blocking ruleset, credential hygiene
-advisor.
+See `docs/decisions/0002-constraint-envelope.md` and
+`docs/decisions/0003-overlay-detection-phase.md`: inspect mode, destination
+blocking ruleset, credential hygiene advisor, and navigation observation.
+Overlay detection moved into scope with decision 0003.
