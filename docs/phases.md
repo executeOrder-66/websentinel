@@ -1635,7 +1635,13 @@ finding. The off-screen result is kept as the lesson's formula gives it. The
 medium there, and only a confirmed hit becomes high. Mutation check:
 dropping the visibility condition fails 2 tests. Suite 251 → 252.
 
-The `hidden` case needs one recheck in Brave with this change.
+**Recheck, 2026-10-11, with the visibility change:** `?case=hidden` showed
+"Risk score: 0/100." and no findings, with the page's line still reading
+"the browser targets the Download button". `?case=transparent` still showed
+Medium, 25/100, and its line read **"the browser targets the test overlay
+(<div>). A click just went to the test overlay."** That is the in-browser
+evidence that a transparent full-viewport layer does catch the click, which
+step 2 will check automatically.
 
 ## Explicitly out of scope for this build pass
 
