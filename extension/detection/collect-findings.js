@@ -43,14 +43,15 @@ export const FORM_RULES = [
 ];
 
 // Every detection rule that takes a single overlay observation
-// (scanner/overlay-scanner.js). They receive the viewport size through the
-// context, for the coverage ratio.
+// (scanner/overlay-scanner.js). They receive the viewport size and the hit
+// tests through the context, and the observation's position, which the hit
+// tests refer to, as a third argument.
 export const OVERLAY_RULES = [detectClickInterception];
 
 function runRules(rules, observations, context, findings) {
-  for (const observation of observations) {
+  for (const [index, observation] of observations.entries()) {
     for (const rule of rules) {
-      const finding = rule(observation, context);
+      const finding = rule(observation, context, index);
 
       if (finding) {
         findings.push(finding);
@@ -60,7 +61,11 @@ function runRules(rules, observations, context, findings) {
 }
 
 export function collectFindings(observations) {
-  const context = { page: observations?.page ?? null, viewport: observations?.viewport ?? null };
+  const context = {
+    page: observations?.page ?? null,
+    viewport: observations?.viewport ?? null,
+    hitTests: observations?.hitTests ?? []
+  };
   const findings = [];
 
   runRules(LINK_RULES, observations?.links ?? [], context, findings);

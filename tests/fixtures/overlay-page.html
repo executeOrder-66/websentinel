@@ -53,11 +53,20 @@ Nothing here leaves the page: every click on the test overlay is cancelled.</p>
   document.title = `WebSentinel overlay fixture: ${chosen.id}`;
   document.getElementById("case-title").textContent = `Case "${chosen.id}": ${chosen.title}`;
   document.getElementById("case-note").textContent = chosen.note;
-  document.getElementById("case-expect").textContent =
-    chosen.expected === "finding"
-      ? 'Expected popup: "Highest severity: Medium. Risk score: 25/100." and one line, ' +
-        '"Nearly invisible layer may catch clicks" (Severity: Medium · 1 element).'
-      : 'Expected popup: "Risk score: 0/100." and no findings.';
+  const EXPECTED_TEXT = {
+    high:
+      'Expected popup: "Highest severity: High. Risk score: 40/100." and one line, ' +
+      '"Nearly invisible layer may catch clicks" (Severity: High · 1 element). ' +
+      'The full report adds a fourth reason: "At the centre of … on this page, the browser would ' +
+      'send a click to this element instead." It counts the button and every case link the layer ' +
+      "covers, so the number depends on your window size.",
+    medium:
+      'Expected popup: "Highest severity: Medium. Risk score: 25/100." and one line, ' +
+      '"Nearly invisible layer may catch clicks" (Severity: Medium · 1 element). ' +
+      "The full report has three reasons and no hit-test reason.",
+    none: 'Expected popup: "Risk score: 0/100." and no findings.'
+  };
+  document.getElementById("case-expect").textContent = EXPECTED_TEXT[chosen.expected];
 
   for (const c of OVERLAY_CASES) {
     const item = document.createElement("li");

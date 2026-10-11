@@ -47,9 +47,27 @@ function parseOpacity(value) {
   return typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
 }
 
-export function analyzeOverlaySignals(observation, viewport) {
+// The tags of the interactive elements whose centre the browser would send
+// to this overlay instead (scanner/overlay-scanner.js `hitTests`, which
+// refer to overlays by position). A hit test that couldn't run (coveredBy
+// null) counts for nothing.
+function interceptedControlsOf(index, hitTests) {
+  if (!Number.isInteger(index) || !Array.isArray(hitTests)) {
+    return [];
+  }
+
+  return hitTests
+    .filter((hitTest) => Array.isArray(hitTest?.coveredBy) && hitTest.coveredBy.includes(index))
+    .map((hitTest) => hitTest.tagName);
+}
+
+// `index` is this observation's position in the scan's overlay list, and
+// `hitTests` the scan's hit tests. Both are optional: without them,
+// hitTestMismatch is false.
+export function analyzeOverlaySignals(observation, viewport, { index, hitTests } = {}) {
   const opacity = parseOpacity(observation.opacity);
   const coverageRatio = coverageRatioOf(observation.rect, viewport);
+  const interceptedControls = interceptedControlsOf(index, hitTests);
 
   return {
     opacity,
@@ -64,6 +82,12 @@ export function analyzeOverlaySignals(observation, viewport) {
     // "collapse" wasn't measured, and a missing value (an older
     // observation) counts as visible, so the gap falls toward reporting.
     notHiddenByVisibility: observation.visibility !== "hidden",
-    coversMostViewport: coverageRatio > OVERLAY_THRESHOLDS.coversMostViewportRatio
+    coversMostViewport: coverageRatio > OVERLAY_THRESHOLDS.coversMostViewportRatio,
+    // Lesson 10.6.2 §3's relationship signals. The browser delivering a
+    // control's click to this element at the control's centre is the
+    // hit-test mismatch, and it implies the overlap (the lesson's other
+    // signal), so that isn't computed separately.
+    interceptedControls,
+    hitTestMismatch: interceptedControls.length > 0
   };
 }

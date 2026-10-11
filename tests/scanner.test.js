@@ -578,3 +578,102 @@ test("controls shadowing getBoundingClientRect or tagName don't stop the scan", 
 
   assert.deepEqual(overlays.map((o) => [o.tagName, o.opacity]), [["form", "0.02"], ["div", "0.03"]]);
 });
+
+// Hit tests (decision 0003 §2, step 2). Fake elements link to parents with
+// __parent; elementFromPoint is the test's own stand-in for the browser.
+function scanHitTestsIn({ elements, interactive, hitAt }) {
+  const sandbox = loadScannerScripts({
+    location: new URL(PAGE_URL),
+    window: { innerWidth: 1280, innerHeight: 720 },
+    document: fakeDocument({ url: PAGE_URL, elements, interactive, elementFromPoint: hitAt })
+  });
+
+  return evaluate(sandbox, "scanPage()");
+}
+
+test("each interactive element's centre is hit-tested, and covering overlays are named by position", () => {
+  const body = { __tagName: "BODY", __rect: box(1280, 720) };
+  const overlay = { __tagName: "DIV", __parent: body, __rect: box(1280, 720), __style: { opacity: "0.02" } };
+  const overlayChild = { __tagName: "SPAN", __parent: overlay, __rect: box(200, 50) };
+  const covered = { __tagName: "BUTTON", __parent: body, __rect: { left: 600, top: 300, width: 80, height: 40 } };
+  const open = { __tagName: "A", __parent: body, __rect: { left: 10, top: 10, width: 80, height: 20 } };
+  const label = { __tagName: "SPAN", __parent: open, __rect: { left: 10, top: 10, width: 80, height: 20 } };
+  const underChild = { __tagName: "INPUT", __parent: body, __rect: { left: 100, top: 600, width: 100, height: 20 } };
+
+  const scan = scanHitTestsIn({
+    elements: [body, overlay, overlayChild, covered, open, label, underChild],
+    interactive: [covered, open, underChild],
+    // The overlay is over the button, the link's own label is on top of the
+    // link, and the overlay's child is over the input.
+    hitAt: (x, y) => (y < 50 ? label : y > 500 ? overlayChild : overlay)
+  });
+
+  // overlays: body 0, overlay 1, overlayChild 2, button 3, link 4, label 5, input 6
+  assert.deepEqual(scan.hitTests, [
+    { tagName: "button", coveredBy: [1] },
+    { tagName: "a", coveredBy: [] },
+    { tagName: "input", coveredBy: [2, 1] }
+  ]);
+});
+
+test("a control inside the overlay, or the shared <body>, doesn't count as covered", () => {
+  const body = { __tagName: "BODY", __rect: box(1280, 720) };
+  const modal = { __tagName: "DIV", __parent: body, __rect: box(1280, 720) };
+  const inside = { __tagName: "BUTTON", __parent: modal, __rect: { left: 600, top: 300, width: 80, height: 40 } };
+  const outside = { __tagName: "BUTTON", __parent: body, __rect: { left: 10, top: 10, width: 80, height: 40 } };
+
+  const scan = scanHitTestsIn({
+    elements: [body, modal, inside, outside],
+    interactive: [inside, outside],
+    hitAt: (x, y) => (y > 200 ? inside : body)
+  });
+
+  assert.deepEqual(scan.hitTests, [
+    { tagName: "button", coveredBy: [] },
+    { tagName: "button", coveredBy: [] }
+  ]);
+});
+
+test("controls centred outside the viewport, or with no box, aren't hit-tested", () => {
+  const offscreen = { __tagName: "A", __rect: { left: 0, top: 2000, width: 80, height: 20 } };
+  const leftOf = { __tagName: "A", __rect: { left: -200, top: 10, width: 80, height: 20 } };
+  const empty = { __tagName: "BUTTON" };
+  const asked = [];
+
+  const scan = scanHitTestsIn({
+    elements: [offscreen, leftOf, empty],
+    interactive: [offscreen, leftOf, empty],
+    hitAt: (x, y) => {
+      asked.push([x, y]);
+      return null;
+    }
+  });
+
+  assert.deepEqual(scan.hitTests, []);
+  assert.deepEqual(asked, []);
+});
+
+test("a hit test the browser can't answer is recorded as untested, not as clear", () => {
+  const button = { __tagName: "BUTTON", __rect: { left: 600, top: 300, width: 80, height: 40 } };
+  const scan = scanHitTestsIn({ elements: [button], interactive: [button], hitAt: () => null });
+
+  assert.deepEqual(scan.hitTests, [{ tagName: "button", coveredBy: null }]);
+});
+
+// Lesson 10.11.1 §6: a form's named controls replace contains and
+// parentElement too. The walk reads them through Node.prototype.
+test("a covering form with controls named contains or parentElement doesn't break the walk", () => {
+  const body = { __tagName: "BODY", __rect: box(1280, 720) };
+  const form = {
+    __tagName: "FORM",
+    __parent: body,
+    __rect: box(1280, 720),
+    contains: { tagName: "INPUT", name: "contains" },
+    parentElement: { tagName: "INPUT", name: "parentElement" }
+  };
+  const button = { __tagName: "BUTTON", __parent: body, __rect: { left: 600, top: 300, width: 80, height: 40 } };
+
+  const scan = scanHitTestsIn({ elements: [body, form, button], interactive: [button], hitAt: () => form });
+
+  assert.deepEqual(scan.hitTests, [{ tagName: "button", coveredBy: [1] }]);
+});

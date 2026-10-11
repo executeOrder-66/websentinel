@@ -19,6 +19,7 @@
 // page this is.
 function scanPage() {
   const elements = document.querySelectorAll("*");
+  const { overlays, hitTests } = scanOverlays(elements);
 
   return {
     page: {
@@ -36,6 +37,7 @@ function scanPage() {
     buttons: scanButtons(),
     forms: scanForms(),
     iframes: scanIframes(),
-    overlays: scanOverlayCandidates(elements)
+    overlays,
+    hitTests
   };
 }

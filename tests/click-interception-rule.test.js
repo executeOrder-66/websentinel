@@ -85,3 +85,61 @@ test("the reasons describe layout, not intent", () => {
 
   assert.doesNotMatch(text, /malicious|hijack|steal|attack|trick|scam|fake|safe\b/i);
 });
+
+// Step 2 (decision 0003 §2; Lesson 10.6.3 §8): the browser's hit test
+// confirming the layer takes a control's click raises it to high.
+test("a layer the browser would send a link's or button's click to is high, and says how many", () => {
+  const context = {
+    ...CONTEXT,
+    hitTests: [
+      { tagName: "a", coveredBy: [0] },
+      { tagName: "a", coveredBy: [2, 0] },
+      { tagName: "button", coveredBy: [0] },
+      { tagName: "input", coveredBy: [0] },
+      { tagName: "a", coveredBy: [] }
+    ]
+  };
+  const result = detectClickInterception(overlay(), context, 0);
+
+  assert.equal(result.severity, "high");
+  assert.equal(result.score, 40);
+  assert.equal(
+    result.reasons.at(-1),
+    "At the centre of 2 links, 1 button and 1 form field on this page, the browser would send a click to this element instead."
+  );
+});
+
+test("the count reads naturally for one kind of control", () => {
+  const one = detectClickInterception(overlay(), { ...CONTEXT, hitTests: [{ tagName: "button", coveredBy: [0] }] }, 0);
+  const two = detectClickInterception(
+    overlay(),
+    { ...CONTEXT, hitTests: [{ tagName: "a", coveredBy: [0] }, { tagName: "select", coveredBy: [0] }] },
+    0
+  );
+
+  assert.match(one.reasons.at(-1), /^At the centre of 1 button on this page,/);
+  assert.match(two.reasons.at(-1), /^At the centre of 1 link and 1 form field on this page,/);
+});
+
+// The underlay and off-screen cases from the 2026-10-10 smoke test: the
+// three signals hold, but the browser sends the clicks to the controls.
+test("without a confirmed hit, the finding stays medium with three reasons", () => {
+  const context = { ...CONTEXT, hitTests: [{ tagName: "button", coveredBy: [] }, { tagName: "a", coveredBy: [7] }] };
+  const result = detectClickInterception(overlay(), context, 0);
+
+  assert.equal(result.severity, "medium");
+  assert.equal(result.reasons.length, 3);
+});
+
+test("a confirmed hit doesn't create a finding the three signals don't support", () => {
+  const context = { ...CONTEXT, hitTests: [{ tagName: "button", coveredBy: [0] }] };
+
+  assert.equal(detectClickInterception(overlay({ opacity: "1" }), context, 0), null);
+  assert.equal(detectClickInterception({ ...overlay(), visibility: "hidden" }, context, 0), null);
+});
+
+test("hit tests naming tags other than links, buttons and form fields don't count", () => {
+  const context = { ...CONTEXT, hitTests: [{ tagName: "div", coveredBy: [0] }] };
+
+  assert.equal(detectClickInterception(overlay(), context, 0).severity, "medium");
+});

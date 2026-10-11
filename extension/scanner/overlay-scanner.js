@@ -33,9 +33,86 @@
 
 const readTagName = Object.getOwnPropertyDescriptor(Element.prototype, "tagName").get;
 const readBoundingBox = Element.prototype.getBoundingClientRect;
+const nodeContains = Node.prototype.contains;
+const readParentElement = Object.getOwnPropertyDescriptor(Node.prototype, "parentElement").get;
 
-function scanOverlayCandidates(elements) {
-  const observations = [];
+// The interactive elements whose centres are hit-tested (Lesson 10.6.2 §3:
+// "a button, link, or form control"; 10.6.3 §8 names <a>, <button>,
+// <input>). Selects and textareas are form controls too. Links without an
+// href and hidden inputs aren't interactive.
+const INTERACTIVE_SELECTOR = 'a[href], button, input:not([type="hidden" i]), select, textarea';
+
+// Hit tests (decision 0003 §2, step 2; Lesson 10.6.3 §8, the stretch
+// exercise). For each interactive element whose centre is inside the
+// viewport, ask the browser which element a click there would go to
+// (document.elementFromPoint(), Lesson 10.6.1 §6) and record which of the
+// recorded overlay elements that is, as positions in `overlays`. That's
+// the browser's own answer, an observation, not a judgment.
+//
+// The lesson runs this pass only for elements "whose core signals already
+// look suspicious", but here that decision belongs to the analyzer in the
+// service worker, so every control is tested instead. That's a few hundred
+// calls on a large page.
+//
+// `coveredBy` lists the hit element and its ancestors that are recorded
+// overlays, stopping at the first one that also contains the control: a
+// shared ancestor like <body> isn't covering anything. [] means the click
+// goes to the control itself or something inside it. A centre outside the
+// viewport isn't tested, since elementFromPoint() can't answer there.
+//
+// Only the control's tag and those positions are kept: no text, no address.
+// Node.prototype reads, like the Element.prototype ones above, keep a form
+// with controls named "contains" or "parentElement" from breaking the walk
+// (Lesson 10.11.1 §6 lists both among the members a named control
+// replaces).
+function coveringOverlayIndices(hit, control, indexOf) {
+  if (nodeContains.call(control, hit)) {
+    return [];
+  }
+
+  const indices = [];
+
+  for (let element = hit; element !== null; element = readParentElement.call(element)) {
+    if (nodeContains.call(element, control)) {
+      break;
+    }
+
+    if (indexOf.has(element)) {
+      indices.push(indexOf.get(element));
+    }
+  }
+
+  return indices;
+}
+
+function scanHitTests(indexOf) {
+  const hitTests = [];
+
+  for (const control of document.querySelectorAll(INTERACTIVE_SELECTOR)) {
+    const box = readBoundingBox.call(control);
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+
+    if (!(box.width > 0 && box.height > 0) || x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) {
+      continue;
+    }
+
+    const hit = document.elementFromPoint(x, y);
+
+    hitTests.push({
+      tagName: readTagName.call(control).toLowerCase(),
+      coveredBy: hit ? coveringOverlayIndices(hit, control, indexOf) : null
+    });
+  }
+
+  return hitTests;
+}
+
+// Returns both lists: `overlays`, one observation per element with a box,
+// and `hitTests`, which refer to overlays by position.
+function scanOverlays(elements) {
+  const overlays = [];
+  const indexOf = new Map();
 
   for (const element of elements) {
     const box = readBoundingBox.call(element);
@@ -46,7 +123,8 @@ function scanOverlayCandidates(elements) {
 
     const styles = getComputedStyle(element);
 
-    observations.push({
+    indexOf.set(element, overlays.length);
+    overlays.push({
       tagName: readTagName.call(element).toLowerCase(),
       opacity: styles.opacity,
       pointerEvents: styles.pointerEvents,
@@ -55,5 +133,5 @@ function scanOverlayCandidates(elements) {
     });
   }
 
-  return observations;
+  return { overlays, hitTests: scanHitTests(indexOf) };
 }

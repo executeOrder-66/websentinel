@@ -57,7 +57,7 @@ beforeEach(() => {
   tabs.query = async () => [{ id: 7 }];
   tabs.sendMessage = async () => ({
     type: "scan-response",
-    observations: { page: { host: "site.example", protocol: "https:" }, elementCount: 1, viewport: { width: 1280, height: 720 }, links: [], buttons: [], forms: [], iframes: [], overlays: [] }
+    observations: { page: { host: "site.example", protocol: "https:" }, elementCount: 1, viewport: { width: 1280, height: 720 }, links: [], buttons: [], forms: [], iframes: [], overlays: [], hitTests: [] }
   });
 });
 
@@ -111,7 +111,8 @@ function observationsWithOneFinding() {
     buttons: [],
     forms: [],
     iframes: [],
-    overlays: []
+    overlays: [],
+    hitTests: []
   };
 }
 
@@ -207,7 +208,7 @@ test("a detection failure is reported as a WebSentinel bug, not a page problem",
   };
   tabs.sendMessage = async () => ({
     type: "scan-response",
-    observations: { page: { host: "site.example", protocol: "https:" }, elementCount: 1, viewport: { width: 1280, height: 720 }, links: [throwing], buttons: [], forms: [], iframes: [], overlays: [] }
+    observations: { page: { host: "site.example", protocol: "https:" }, elementCount: 1, viewport: { width: 1280, height: 720 }, links: [throwing], buttons: [], forms: [], iframes: [], overlays: [], hitTests: [] }
   });
 
   const response = await scan();
@@ -231,16 +232,41 @@ test("a content-script reply's own text never reaches the popup", async () => {
 });
 
 test("malformed scan replies are not analysed", async () => {
-  const page = { host: "site.example", protocol: "https:" };
-  const viewport = { width: 1280, height: 720 };
+  // A valid reply, then the same reply with exactly one thing wrong, so each
+  // case shows that one check working.
+  const valid = {
+    page: { host: "site.example", protocol: "https:" },
+    viewport: { width: 1280, height: 720 },
+    elementCount: 1,
+    links: [],
+    buttons: [],
+    forms: [],
+    iframes: [],
+    overlays: [],
+    hitTests: []
+  };
+  const without = (key) => {
+    const copy = { ...valid };
+    delete copy[key];
+    return copy;
+  };
   const malformed = [
     undefined,
-    { observations: { links: 42 } },
-    { observations: { page, elementCount: 1, links: "x", buttons: [], forms: [], iframes: [] } },
-    { observations: { page, elementCount: 1, links: [5], buttons: [], forms: [], iframes: [] } },
-    { observations: { page: null, elementCount: 1, viewport: { width: 1280, height: 720 }, links: [], buttons: [], forms: [], iframes: [], overlays: [] } },
-    { observations: { page, elementCount: "1", links: [], buttons: [], forms: [], iframes: [] } }
+    { observations: null },
+    { observations: { ...valid, links: "x" } },
+    { observations: { ...valid, links: [5] } },
+    { observations: { ...valid, page: null } },
+    { observations: { ...valid, elementCount: "1" } },
+    { observations: { ...valid, viewport: null } },
+    { observations: without("viewport") },
+    { observations: without("overlays") },
+    { observations: without("hitTests") },
+    { observations: { ...valid, overlays: [7] } },
+    { observations: { ...valid, hitTests: ["a"] } }
   ];
+
+  tabs.sendMessage = async () => ({ type: "scan-response", observations: valid });
+  assert.equal((await scan()).type, "scan-response", "precondition: the valid reply is accepted");
 
   for (const reply of malformed) {
     tabs.sendMessage = async () => reply;

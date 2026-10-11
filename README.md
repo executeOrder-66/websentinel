@@ -36,7 +36,8 @@ turn link, form and overlay observations into explainable `Finding`s:
 - forms declaring one of those fields whose action resolves to a different,
   unrelated host
 - a nearly invisible element that is set to take clicks and is about as
-  large as the visible page (a possible click-catching layer)
+  large as the visible page (a possible click-catching layer), rated higher
+  when the browser's own hit test sends a link's or button's click to it
 
 Findings are aggregated to one per type. A tested risk engine
 (`extension/risk/`) combines them into a bounded 0–100 score with its full

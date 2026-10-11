@@ -40,6 +40,26 @@ FakeElement.prototype.getBoundingClientRect = function () {
   return this.__rect ?? { left: 0, top: 0, width: 0, height: 0 };
 };
 
+// A stand-in for the browser's Node, for the hit-test walk in
+// overlay-scanner.js, which reads contains() and parentElement through
+// Node.prototype. A fake element's parent is its __parent.
+export class FakeNode {}
+
+FakeNode.prototype.contains = function (other) {
+  for (let node = other; node; node = node.__parent ?? null) {
+    if (node === this) {
+      return true;
+    }
+  }
+  return false;
+};
+
+Object.defineProperty(FakeNode.prototype, "parentElement", {
+  get() {
+    return this.__parent ?? null;
+  }
+});
+
 // Computed style, as far as overlay-scanner.js reads it. Defaults are the
 // browser's initial values: opacity 1, pointer-events auto, visibility
 // visible.
@@ -58,6 +78,7 @@ export function loadScannerScripts(globals) {
     console,
     URL,
     Element: FakeElement,
+    Node: FakeNode,
     getComputedStyle: fakeGetComputedStyle,
     window: { ...FAKE_VIEWPORT },
     ...globals
@@ -303,8 +324,20 @@ export function parseIframes(html, { baseURI }) {
 // with a <base href> element; parseForms() and parseIframes() must be given
 // the same base so the fake elements resolve against it too.
 // `elements` adds other elements to the page, seen only by the "*" query
-// (scanPage()'s element count and the overlay scanner).
-export function fakeDocument({ url, baseURI = url, anchors = [], forms = [], controls = [], iframes = [], elements = [] }) {
+// (scanPage()'s element count and the overlay scanner). `interactive` is
+// what the overlay scanner's hit-test query returns, and `elementFromPoint`
+// stands in for the browser's hit test; by default nothing is hit-tested.
+export function fakeDocument({
+  url,
+  baseURI = url,
+  anchors = [],
+  forms = [],
+  controls = [],
+  iframes = [],
+  elements = [],
+  interactive = [],
+  elementFromPoint = () => null
+}) {
   const submitControls = controls.filter(
     (control) =>
       control.tag === "button" ||
@@ -318,12 +351,14 @@ export function fakeDocument({ url, baseURI = url, anchors = [], forms = [], con
     form: forms,
     iframe: iframes,
     button: controls.filter((control) => control.tag === "button"),
-    'button, input[type="submit" i], input[type="image" i]': submitControls
+    'button, input[type="submit" i], input[type="image" i]': submitControls,
+    'a[href], button, input:not([type="hidden" i]), select, textarea': interactive
   };
 
   return {
     baseURI,
     URL: url,
+    elementFromPoint,
     querySelectorAll(selector) {
       if (!(selector in bySelector)) {
         throw new Error(`fake document doesn't support selector ${JSON.stringify(selector)}`);

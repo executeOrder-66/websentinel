@@ -4,10 +4,11 @@
 //
 // The browser lays a case out from CSS; here each case's lengths are
 // resolved against a 1280x720 viewport and handed to the real scanner as
-// fake elements, then the real collectFindings() runs. What this can't
-// check is anything layout decides: stacking, visibility, hit testing. The
-// page's own status line reports those in the browser, and the Brave smoke
-// test reads it.
+// fake elements, then the real collectFindings() runs. Layout decides the
+// hit test, which Node can't compute, so each case's `hitAtButton` stands
+// in for document.elementFromPoint() at the button's centre. The page's own
+// status line reports the real result in the browser, and the Brave smoke
+// test compares the two.
 //
 // Run with: node --test "tests/**/*.test.js"
 
@@ -54,11 +55,17 @@ function overlayElement(spec) {
 
 function scanCase(testCase) {
   const button = { __tagName: "BUTTON", __rect: { left: 590, top: 340, width: 100, height: 40 } };
-  const elements = testCase.overlay ? [button, overlayElement(testCase.overlay)] : [button];
+  const overlay = testCase.overlay ? overlayElement(testCase.overlay) : null;
+  const elements = overlay ? [button, overlay] : [button];
   const sandbox = loadScannerScripts({
     location: new URL(`${PAGE_URL}?case=${testCase.id}`),
     window: VIEWPORT,
-    document: fakeDocument({ url: `${PAGE_URL}?case=${testCase.id}`, elements })
+    document: fakeDocument({
+      url: `${PAGE_URL}?case=${testCase.id}`,
+      elements,
+      interactive: [button],
+      elementFromPoint: () => (testCase.hitAtButton === "overlay" && overlay ? overlay : button)
+    })
   });
 
   return collectFindings(evaluate(sandbox, "scanPage()"));
@@ -77,10 +84,11 @@ test("the cases include the lesson's six-row matrix", () => {
     assert.ok(ids.includes(id), id);
   }
   assert.ok(CASES.filter((c) => c.expected === "none").length >= 5);
+  assert.ok(CASES.every((c) => ["high", "medium", "none"].includes(c.expected) && ["overlay", "button"].includes(c.hitAtButton)));
 });
 
 for (const testCase of CASES) {
-  test(`case "${testCase.id}": ${testCase.expected === "finding" ? "one finding" : "no finding"}`, () => {
+  test(`case "${testCase.id}": ${testCase.expected === "none" ? "no finding" : `one ${testCase.expected} finding`}`, () => {
     const findings = scanCase(testCase);
 
     if (testCase.expected === "none") {
@@ -90,7 +98,12 @@ for (const testCase of CASES) {
 
     assert.deepEqual(
       findings.map(({ type, severity, count }) => ({ type, severity, count })),
-      [{ type: "possible-click-interception", severity: "medium", count: 1 }]
+      [{ type: "possible-click-interception", severity: testCase.expected, count: 1 }]
+    );
+    assert.equal(
+      findings[0].reasons.length,
+      testCase.expected === "high" ? 4 : 3,
+      "a high finding carries the hit-test reason; a medium one doesn't"
     );
   });
 }
@@ -101,7 +114,8 @@ test("the findings' reasons describe each case's own element", () => {
   assert.deepEqual(scanCase(byId.transparent)[0].reasons, [
     'An element of type "div" has 100% of the visible page\'s area.',
     "Its opacity is 0.02, so it is nearly invisible.",
-    'It is set to receive clicks: its pointer-events value is "auto".'
+    'It is set to receive clicks: its pointer-events value is "auto".',
+    "At the centre of 1 button on this page, the browser would send a click to this element instead."
   ]);
   assert.equal(scanCase(byId.varied)[0].reasons[0], 'An element of type "a" has 90% of the visible page\'s area.');
   assert.equal(scanCase(byId["opacity-zero"])[0].reasons[1], "Its opacity is 0, so it can't be seen.");

@@ -27,7 +27,9 @@ test("a full-viewport transparent clickable element sets all three signals", () 
     nearlyTransparent: true,
     acceptsPointerEvents: true,
     notHiddenByVisibility: true,
-    coversMostViewport: true
+    coversMostViewport: true,
+    interceptedControls: [],
+    hitTestMismatch: false
   });
 });
 
@@ -86,4 +88,30 @@ test("unreadable opacity and a zero-size viewport set nothing", () => {
     assert.equal(analyzeOverlaySignals(unreadable, VIEWPORT).nearlyTransparent, false, String(opacity));
   }
   assert.equal(analyzeOverlaySignals(observation(), { width: 0, height: 0 }).coversMostViewport, false);
+});
+
+// Step 2 (decision 0003 §2): which controls' clicks the browser would send
+// to this overlay, from the scan's hit tests, which name overlays by
+// position.
+test("hit tests that name this overlay's position are its intercepted controls", () => {
+  const hitTests = [
+    { tagName: "a", coveredBy: [3] },
+    { tagName: "button", coveredBy: [5, 3] },
+    { tagName: "input", coveredBy: [] },
+    { tagName: "select", coveredBy: null },
+    { tagName: "textarea", coveredBy: [4] }
+  ];
+  const signals = analyzeOverlaySignals(observation(), VIEWPORT, { index: 3, hitTests });
+
+  assert.deepEqual(signals.interceptedControls, ["a", "button"]);
+  assert.equal(signals.hitTestMismatch, true);
+  assert.equal(analyzeOverlaySignals(observation(), VIEWPORT, { index: 9, hitTests }).hitTestMismatch, false);
+});
+
+test("without a position or hit tests, nothing counts as intercepted", () => {
+  const hitTests = [{ tagName: "a", coveredBy: [0] }];
+
+  for (const extra of [{}, { hitTests }, { index: 0 }, { index: "0", hitTests }, { index: 0, hitTests: "x" }]) {
+    assert.equal(analyzeOverlaySignals(observation(), VIEWPORT, extra).hitTestMismatch, false, JSON.stringify(extra));
+  }
 });

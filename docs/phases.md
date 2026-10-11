@@ -1643,6 +1643,52 @@ Medium, 25/100, and its line read **"the browser targets the test overlay
 evidence that a transparent full-viewport layer does catch the click, which
 step 2 will check automatically.
 
+### Step 2 — the hit test — 2026-10-11
+
+Decision 0003 §2's second step, Lesson 10.6.3 §8's stretch exercise.
+
+- **Scanner.** `scanOverlays()` now returns `overlays` and `hitTests`. For
+  every interactive element (`a[href]`, `button`, non-hidden `input`,
+  `select`, `textarea`) whose centre is inside the viewport, it asks
+  `document.elementFromPoint()` at that centre. It records which recorded
+  overlays the click would go to, by position: the hit element and its
+  ancestors, up to one that also contains the control. A shared `<body>` is
+  not "covering", and a control inside a modal isn't covered by the modal.
+  Reads go through `Node.prototype` (`contains`, `parentElement`) as well as
+  `Element.prototype`, because Lesson 10.11.1 §6 lists both among what a
+  form's named controls replace. **Difference from the lesson:** it tests
+  every control, not only those behind candidates that "already look
+  suspicious". That pre-selection is the analyzer's job, which here runs in
+  the service worker.
+- **Analyzer.** `interceptedControls` (the tags of controls whose click goes
+  to this overlay) and `hitTestMismatch`. The lesson's separate overlap
+  signal is implied by a hit and not computed.
+- **Rule.** Three signals, not hidden, *and* a confirmed hit give **high**
+  (40), with a fourth reason such as "At the centre of 2 links and 1 button
+  on this page, the browser would send a click to this element instead."
+  Without a hit it stays **medium**, which is the underlay and off-screen
+  cases. A hit never creates a finding the three signals don't support.
+- **Runner and reply check.** `collect-findings.js` passes each observation's
+  position to rules as a third argument, and the context carries `hitTests`.
+  The service worker's reply check requires the list. Its malformed-reply
+  test was rewritten so each case differs from one valid reply by exactly
+  one thing (the earlier list had drifted into cases wrong in several ways
+  at once).
+
+**Fixture.** Each case gains `hitAtButton`, what the browser targets at the
+button's centre, which the Node test uses as its stand-in for
+`elementFromPoint()`. Five were measured in Brave (transparent → overlay;
+hidden, underlay, offscreen, none → button). The others are predictions from
+the CSS, for this smoke test to confirm against the page's own status line.
+Expected results: high for transparent, varied, opacity-zero and clobber;
+medium for underlay and offscreen; none for the rest.
+
+Mutation checks: a walk that doesn't stop at a shared ancestor fails 3
+tests; always-high fails 5; counting any covered control regardless of which
+overlay fails 2; not passing positions to rules fails 5. Suite 252 → 264.
+
+Not yet smoke-tested in Brave.
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md` and

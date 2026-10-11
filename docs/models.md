@@ -100,7 +100,8 @@ The whole scan result (`scanner/scanner.js`'s `scanPage()`) wraps these:
   elementCount: 4654,
   links: [ /* link observations, above */ ],
   buttons: [...], forms: [...], iframes: [...],
-  overlays: [ /* overlay observations, below */ ]     // Phase 8
+  overlays: [ /* overlay observations, below */ ],    // Phase 8
+  hitTests: [ /* hit tests, below */ ]                // Phase 8, step 2
 }
 ```
 
@@ -120,7 +121,26 @@ decision 0003). One per element with a non-zero box, uncapped:
 Nothing else: no text, id, class or attribute values. `analyzer/overlay-analyzer.js`
 turns one of these plus the viewport into signals (`nearlyTransparent`,
 `acceptsPointerEvents`, `coversMostViewport`, plus `notHiddenByVisibility`,
-keeping `opacity` and `coverageRatio`); `detection/click-interception-rule.js` decides.
+`interceptedControls` and `hitTestMismatch`, keeping `opacity` and
+`coverageRatio`); `detection/click-interception-rule.js` decides.
+
+**Hit test** (`scanner/overlay-scanner.js`, Phase 8 step 2). One per
+interactive element (`a[href]`, `button`, non-hidden `input`, `select`,
+`textarea`) whose centre is inside the viewport:
+
+```javascript
+{
+  tagName: "button",
+  coveredBy: [12]      // positions in `overlays` of the element document.elementFromPoint()
+                       // returned at the centre and its ancestors, up to one that also
+                       // contains the control; [] = the click reaches the control;
+                       // null = the browser returned nothing
+}
+```
+
+The rule's overlay is at position `index` in `overlays`. It is passed as the
+third argument by `collect-findings.js`, and the overlay intercepts a control
+when `coveredBy` includes that index.
 
 **Form observation, as implemented** (`scanner/form-scanner.js`):
 
@@ -270,7 +290,7 @@ Current status:
 | `new-tab-opener-access` | `detection/new-tab-opener-rule.js` | implemented, **narrowed** from "new-tab navigation" — see below |
 | `unencrypted-form-submission` | `detection/unencrypted-form-rule.js` | implemented (form rule) |
 | `sensitive-form-other-host` | `detection/sensitive-form-other-host-rule.js` | implemented (form rule). Was `password-form-other-host` until 2026-10-09; now also payment-card and one-time-code fields |
-| `possible-click-interception` | `detection/click-interception-rule.js` | implemented in Phase 8 (decision 0003): three signals, medium; the hit-test step comes next |
+| `possible-click-interception` | `detection/click-interception-rule.js` | implemented in Phase 8 (decision 0003): three signals and not `visibility: hidden` give medium; high when the browser's hit test sends a link's, button's or form field's click to it |
 | external destination | — | **not planned as its own rule** |
 
 `external-destination` is deliberately not on the roadmap as a standalone

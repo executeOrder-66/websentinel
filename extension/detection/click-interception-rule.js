@@ -10,8 +10,14 @@
 // ordinary: modals, cookie banners, menus, tooltips and drag layers are
 // large, fixed or click-catching all the time (Lesson 10.6.1 §7, "Legitimate
 // Overlays Are the Common Case"; Lesson 10.5.1 §4, "Why One Signal Is Rarely
-// Enough"). Medium, as in the lesson. The hit-test step that can raise it
-// to high comes next (decision 0003 §2).
+// Enough"). Medium, as in the lesson.
+//
+// High when the browser's own hit test confirms it: at the centre of at
+// least one link, button or form field, a click would go to this element
+// instead (Lesson 10.6.3 §8, the stretch exercise; decision 0003 §2, step
+// 2). Without that, a transparent layer underneath the content, or one
+// scrolled out of view, matches the three signals but intercepts nothing
+// at scan time; the 2026-10-10 smoke test showed both. Those stay medium.
 //
 // The reasons state the measured values (Lesson 10.6.2 §6) and describe
 // layout, never intent: "An overlay is an observable condition, not proof of
@@ -20,8 +26,9 @@
 // whole area over the viewport's, so a box that is off-screen or larger than
 // the window still counts at its full size (decision 0003 §5).
 //
-// Takes one overlay observation and the scan's context, which carries the
-// viewport size (scanner.js).
+// Takes one overlay observation, the scan's context (the viewport size and
+// the hit tests, from scanner.js), and the observation's position in the
+// overlay list, which the hit tests refer to.
 
 import { createFinding } from "./create-finding.js";
 import { getSeverityWeight } from "../risk/risk-engine.js";
@@ -33,20 +40,36 @@ function isViewport(viewport) {
   return Number.isFinite(viewport?.width) && Number.isFinite(viewport?.height);
 }
 
+const CONTROL_KINDS = [
+  ["link", "links", (tag) => tag === "a"],
+  ["button", "buttons", (tag) => tag === "button"],
+  ["form field", "form fields", (tag) => tag === "input" || tag === "select" || tag === "textarea"]
+];
+
+// ["a", "a", "button"] -> "2 links and 1 button".
+function describeControls(tags) {
+  const parts = CONTROL_KINDS.map(([singular, plural, matches]) => {
+    const count = tags.filter(matches).length;
+    return count === 0 ? null : `${count} ${count === 1 ? singular : plural}`;
+  }).filter(Boolean);
+
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+
 function describeOpacity(opacity) {
   return opacity === 0
     ? "Its opacity is 0, so it can't be seen."
     : `Its opacity is ${opacity}, so it is nearly invisible.`;
 }
 
-export function detectClickInterception(overlay, context) {
+export function detectClickInterception(overlay, context, index) {
   const viewport = context?.viewport;
 
   if (!overlay?.rect || !isViewport(viewport)) {
     return null;
   }
 
-  const signals = analyzeOverlaySignals(overlay, viewport);
+  const signals = analyzeOverlaySignals(overlay, viewport, { index, hitTests: context.hitTests });
 
   if (
     !(signals.nearlyTransparent && signals.acceptsPointerEvents && signals.coversMostViewport) ||
@@ -55,12 +78,26 @@ export function detectClickInterception(overlay, context) {
     return null;
   }
 
-  const severity = "medium";
-
-  return createFinding(FINDING_TYPE, severity, getSeverityWeight(severity), [
+  const reasons = [
     // No article before the tag: "a" and "img" would need "an", "div" "a".
     `An element of type "${overlay.tagName}" has ${Math.round(signals.coverageRatio * 100)}% of the visible page's area.`,
     describeOpacity(signals.opacity),
     `It is set to receive clicks: its pointer-events value is "${overlay.pointerEvents}".`
-  ]);
+  ];
+
+  // Only tags the hit tests name as links, buttons or form fields are
+  // counted; the scanner's selector allows nothing else.
+  const intercepted = signals.interceptedControls.filter((tag) =>
+    CONTROL_KINDS.some(([, , matches]) => matches(tag))
+  );
+
+  if (intercepted.length > 0) {
+    reasons.push(
+      `At the centre of ${describeControls(intercepted)} on this page, the browser would send a click to this element instead.`
+    );
+  }
+
+  const severity = intercepted.length > 0 ? "high" : "medium";
+
+  return createFinding(FINDING_TYPE, severity, getSeverityWeight(severity), reasons);
 }
