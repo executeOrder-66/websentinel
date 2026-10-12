@@ -1763,6 +1763,17 @@ before clicking:
   (`IMG`, opacity 1, `position: static`, 38% of the viewport). No invisible
   layer at that point.
 
+Expanded, the `mousedown` handler's source begins
+`lE=>{const BF=BE;if(this[BF(0x2b8)][BF(0x416)](),this[BF(0x203)])this[BF(0x2b8)]['_rtl']();…`.
+It is obfuscated: method names are hidden behind a lookup function
+(`BF(0x2b8)`), so the check's `callsOpen: false` means only that the word
+`open` doesn't appear in the text. Whether the handler opens tabs can't be
+read from its source. Obfuscation isn't evidence on its own: ad scripts use
+it, and so do bot-detection and CAPTCHA scripts, and this page showed an
+image CAPTCHA during the scans. A static look at a page's handlers is a dead
+end. Only the behaviour, a tab opening right after a press, can be
+observed reliably.
+
 Reading: on this page the new tab most likely comes from a page-wide
 `mousedown` handler, the first mechanism, not from a layer. That is
 consistent with overlay detection finding nothing. It isn't proven, since a
