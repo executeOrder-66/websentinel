@@ -14,7 +14,11 @@ import assert from "node:assert/strict";
 
 const listeners = [];
 const removedListeners = [];
-const tabs = { onRemoved: { addListener: (listener) => removedListeners.push(listener) } };
+const createdListeners = [];
+const tabs = {
+  onRemoved: { addListener: (listener) => removedListeners.push(listener) },
+  onCreated: { addListener: (listener) => createdListeners.push(listener) }
+};
 const session = {};
 
 const EXTENSION_ORIGIN = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
@@ -43,6 +47,7 @@ await import("../extension/background/service-worker.js");
 
 const [onMessage] = listeners;
 const [onTabRemoved] = removedListeners;
+const [onTabCreated] = createdListeners;
 const originalConsoleError = console.error;
 const originalConsoleWarn = console.warn;
 let stored;
@@ -57,7 +62,7 @@ beforeEach(() => {
   tabs.query = async () => [{ id: 7 }];
   tabs.sendMessage = async () => ({
     type: "scan-response",
-    observations: { page: { host: "site.example", protocol: "https:" }, elementCount: 1, viewport: { width: 1280, height: 720 }, links: [], buttons: [], forms: [], iframes: [], overlays: [], hitTests: [] }
+    observations: { page: { host: "site.example", protocol: "https:" }, elementCount: 1, viewport: { width: 1280, height: 720 }, links: [], buttons: [], forms: [], iframes: [], overlays: [], hitTests: [], newTabs: [] }
   });
 });
 
@@ -73,9 +78,10 @@ function scan() {
   });
 }
 
-test("the worker registers exactly one message listener and one tab-removed listener", () => {
+test("the worker registers exactly one message listener, one tab-removed and one tab-created listener", () => {
   assert.equal(listeners.length, 1);
   assert.equal(removedListeners.length, 1);
+  assert.equal(createdListeners.length, 1);
 });
 
 test("a successful scan returns the popup's summary", async () => {
@@ -112,7 +118,8 @@ function observationsWithOneFinding() {
     forms: [],
     iframes: [],
     overlays: [],
-    hitTests: []
+    hitTests: [],
+    newTabs: []
   };
 }
 
@@ -208,7 +215,7 @@ test("a detection failure is reported as a WebSentinel bug, not a page problem",
   };
   tabs.sendMessage = async () => ({
     type: "scan-response",
-    observations: { page: { host: "site.example", protocol: "https:" }, elementCount: 1, viewport: { width: 1280, height: 720 }, links: [throwing], buttons: [], forms: [], iframes: [], overlays: [], hitTests: [] }
+    observations: { page: { host: "site.example", protocol: "https:" }, elementCount: 1, viewport: { width: 1280, height: 720 }, links: [throwing], buttons: [], forms: [], iframes: [], overlays: [], hitTests: [], newTabs: [] }
   });
 
   const response = await scan();
@@ -243,7 +250,8 @@ test("malformed scan replies are not analysed", async () => {
     forms: [],
     iframes: [],
     overlays: [],
-    hitTests: []
+    hitTests: [],
+    newTabs: []
   };
   const without = (key) => {
     const copy = { ...valid };
@@ -262,7 +270,9 @@ test("malformed scan replies are not analysed", async () => {
     { observations: without("overlays") },
     { observations: without("hitTests") },
     { observations: { ...valid, overlays: [7] } },
-    { observations: { ...valid, hitTests: ["a"] } }
+    { observations: { ...valid, hitTests: ["a"] } },
+    { observations: without("newTabs") },
+    { observations: { ...valid, newTabs: [null] } }
   ];
 
   tabs.sendMessage = async () => ({ type: "scan-response", observations: valid });
@@ -308,4 +318,65 @@ test("scan requests from anything but the popup are ignored", () => {
 test("messages other than scan-page are ignored", () => {
   assert.equal(onMessage({ type: "something-else" }, POPUP_SENDER, () => assert.fail("should not respond")), undefined);
   assert.equal(onMessage(null, POPUP_SENDER, () => assert.fail("should not respond")), undefined);
+});
+
+// New-tab observation (decision 0004): a tab opened from another tells the
+// opener's top frame, whose observer logs its last press.
+function relaySends(tab) {
+  const sent = [];
+  tabs.sendMessage = async (...args) => {
+    sent.push(args);
+  };
+  onTabCreated(tab);
+  return sent;
+}
+
+test("a tab opened from another tells the opener's top frame", () => {
+  assert.deepEqual(relaySends({ id: 12, openerTabId: 7, incognito: false }), [
+    [7, { type: "tab-opened-from-here" }, { frameId: 0 }]
+  ]);
+});
+
+test("a tab with no opener, or in a private window, tells no one", () => {
+  for (const tab of [
+    { id: 12, incognito: false },
+    { id: 12, openerTabId: -1, incognito: false },
+    { id: 12, openerTabId: "7", incognito: false },
+    { id: 12, openerTabId: 7, incognito: true },
+    { id: 12, openerTabId: 7 }
+  ]) {
+    assert.deepEqual(relaySends(tab), [], JSON.stringify(tab));
+  }
+});
+
+// With host permissions the Tab may carry the new tab's url and pendingUrl
+// (Chrome's tabs reference). The relay must not touch them, or anything
+// else it doesn't need.
+test("the relay reads only openerTabId and incognito from the tab", () => {
+  const read = new Set();
+  const tab = new Proxy(
+    { id: 12, openerTabId: 7, incognito: false, url: "https://ads.example/x", pendingUrl: "https://ads.example/x", title: "Ad" },
+    {
+      get(target, key) {
+        read.add(key);
+        return target[key];
+      }
+    }
+  );
+
+  assert.equal(relaySends(tab).length, 1);
+  assert.deepEqual([...read].sort(), ["incognito", "openerTabId"]);
+});
+
+test("a failed relay is swallowed", async () => {
+  let rejected = false;
+  tabs.sendMessage = () => {
+    rejected = true;
+    return Promise.reject(new Error("Could not establish connection. Receiving end does not exist."));
+  };
+
+  onTabCreated({ id: 12, openerTabId: 7, incognito: false });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(rejected, true);
 });

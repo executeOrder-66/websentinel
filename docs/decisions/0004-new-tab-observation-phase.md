@@ -1,7 +1,7 @@
 # WebSentinel — New-Tab Observation Phase
 
 **Date:** 2026-10-12
-**Status:** Proposed. Not yet accepted.
+**Status:** Accepted 2026-10-12 by the maintainer, as written.
 **Amends:** decision 0003 §6, which defers "Click listeners and navigation
 observation (Chapter 10.14)" to "a later phase, with its own record". This
 is that record, for one part of it.
@@ -162,6 +162,23 @@ window that short in this rule makes a press long before an unrelated tab
 (a bookmark opened in a new tab, say) less likely to be paired. It includes
 messaging time, because the age is taken when the worker's message arrives.
 To be measured (§5).
+
+**Build notes, 2026-10-12.** Three changes from the text above, made while
+building, none of them to scope:
+
+- **The window is applied by the rule, not the observer.** Step 3 above has
+  the observer log only presses within the window. A threshold is a
+  judgment, and scanners don't judge (CLAUDE.md), so the observer logs
+  every tab with its press's age, or with no press, and
+  `NEW_TAB_PRESS_WINDOW_MS` lives in the rule.
+- **Entries aren't coalesced.** Merging identical presses and keeping the
+  shortest age would have merged a 20 ms entry with a 50 s one into a count
+  of 2, inside the window. The log is a plain list; it is still uncapped
+  and still bounded by gestures.
+- **Targets follow HTML's "get an element's target"**, read from the
+  attributes: a `target` (or a submitter's `formtarget`) that is present,
+  even empty, wins over `<base target>`. The reflected properties return
+  "" for both absent and empty, so they can't tell the cases apart.
 
 ---
 

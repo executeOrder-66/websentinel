@@ -1780,9 +1780,159 @@ consistent with overlay detection finding nothing. It isn't proven, since a
 `document` mousedown handler also has ordinary uses (closing menus, for
 example).
 
+## Phase 9 — New-tab observation
+
+Accepted 2026-10-12 as decision 0004 (`docs/decisions/0004-new-tab-observation-phase.md`),
+which amends decision 0003 §6. Prompted by the Pirate Bay diagnostic above.
+Takes Lesson 10.14.2's press recording (`document_start`, `isTrusted`,
+`pointerdown`/`click`/`keydown`, monotonic ages) and its opener route, but
+not its design: the log is kept in the opener page's own memory, the press
+is reduced to labels (element kind, button, modifiers), and a
+`new-tab-after-press` rule reports it (medium after a press on nothing
+interactive, low after a same-tab link). No new permission. Six questions
+are left for measurement in Brave (decision 0004 §5).
+
+### Build, 2026-10-12
+
+- `scanner/new-tab-observer.js`, its own manifest entry at
+  `document_start`. It defines one global, `newTabsOpenedFromThisPage()`,
+  and keeps everything else in a closure. A first version declared its
+  helpers at the top level, and the Node sandbox, which loads every entry
+  into one scope as the browser does, failed with "Identifier 'readTagName'
+  has already been declared": the overlay scanner has one too. In the
+  browser that SyntaxError would have stopped `overlay-scanner.js` loading
+  and every scan with it.
+- `background/service-worker.js`: a top-level `tabs.onCreated` listener
+  that messages the opener's top frame. A test reads the tab through a
+  Proxy and fails if anything but `openerTabId` and `incognito` is touched;
+  the worker's tabs may carry `url` and `pendingUrl` under host permissions.
+- `detection/new-tab-after-press-rule.js`, wired through `NEW_TAB_RULES`.
+  The popup and report say "2 new tabs", not "2 elements", for its count.
+- `tests/fixtures/new-tab-page.html` with `new-tab-cases.js` (eleven cases,
+  seventeen presses, eleven of them "none") and `new-tab-landing.html`, the
+  only place its tabs go.
+- Three changes from the decision's text are in its §2 build notes: the
+  window moved to the rule, entries aren't coalesced, and targets follow
+  HTML's algorithm (an empty `target` wins over `<base>`; checked in the
+  spec, 2026-10-12).
+- 314 tests pass. Mutation checks, each confirmed to fail a test and then
+  restored: no `isTrusted` test, reading `event.key`, `matches()` or
+  `tagName` read off the element, the form's target read directly, an
+  empty target falling back to `<base>`, a capped log, bubble-phase
+  listeners, no sender check, the worker reading `pendingUrl`, relaying
+  from incognito, no `.catch` on the relay, the rule ignoring controls or
+  modifiers, an exclusive window, case-sensitive targets, the rule left out
+  of `collectFindings()`, and a reply without `newTabs` accepted.
+
+### Brave smoke test, first pass — 2026-10-12
+
+Case `page-wide`, after a reload, one press on the same-tab link: the popup
+said Medium where the page expected Low, and the user reports Medium for
+every press in that case. The full report: "Matched 1 new tab on this
+page.", "A new tab opened within 174 ms of a press on an element of type
+"html" on this page.", "The press wasn't on a link or a form control."
+
+So one tab was logged, which rules out presses adding up, and the press it
+carried was on `<html>`, which nothing on the page asks for. The observer
+recorded `pointerdown` on the link, then a trusted `click` replaced it.
+The page's handler opens the tab on `mousedown`, so the release isn't on
+the link, and the click went to an element the press and the release
+share, `<html>`. That last step is inferred from the report, not watched:
+the fixture now logs where each trusted `pointerdown`, `pointerup`, `click`
+and `keydown` lands, so the next pass can confirm it. What it does confirm:
+Brave gives `openerTabId` for a tab opened from a `mousedown` handler, and
+the observer and the scanners share one isolated world (decision 0004 §5).
+
+Fix: the click that ends a pointer press keeps the `pointerdown`'s facts
+and refreshes its time; a click with no `pointerdown` before it (assistive
+technology, say) is still a press of its own. The Node fixture test had
+modelled the click on the pressed element, which is why it passed; it now
+models the click on `<html>` for the `document-mousedown` cases. Without
+the fix, five tests fail, including `page-wide`'s link (low) and button
+(none) presses; absorbing every click instead fails two.
+
+### Brave smoke test, second pass — 2026-10-12
+
+After the fix, case `page-wide`, one press per reload, all as expected:
+the text gave Medium (25/100, 1 new tab), the same-tab link Low (10/100, 1
+new tab), and the button no finding (0/100). The page's event log confirms
+the first pass's inference for all three presses: `pointerdown on <p>` (or
+`<a>`, `<button>`) `→ pointerup on <html> → click on <html>`. Some runs show
+`keydown` entries after the click, on `<body>` or on the focused link,
+from keys pressed after the tab had opened; they come after the log entry
+was made and don't change it.
+
+### Brave smoke test, third pass — 2026-10-12
+
+The other ten cases, one press per reload: every result as the page
+expected.
+
+| Case | Press | Result | Event log |
+| --- | --- | --- | --- |
+| `key-anywhere` | click the text, then a key | Medium, 1 new tab | `… click on <p> → keydown on <body>` |
+| `button-opens` | the button | none (tab opened) | `pointerdown/pointerup/click on <button>` |
+| `button-opens` | the text | none (no tab) | `… on <p>` |
+| `blank-link` | the link | none (tab opened) | `… on <a>` |
+| `base-blank` | the link | none (tab opened) | `… on <a>` |
+| `form-blank` | Submit | none (tab opened) | `… on <button>` |
+| `shadow-blank` | the link | none (tab opened) | `… on <a>` (the page's log reads `composedPath()[0]`) |
+| `modified` | middle, Cmd and context-menu opens | none, all three | one run starts `keydown on <body>` (the Cmd key); one has no `click` (the right-click) |
+| `clobber` | the text in the form | Medium, 1 new tab; scan completed | `pointerdown on <p> → pointerup on <html> → click on <html>` |
+| `forged` | nothing | none; `window.open()` returned null | "No press events yet." |
+| `none` | the text | none (no tab) | `… on <p>` |
+
+What this does and doesn't show. Brave blocked the forged case's tab, as
+predicted, so the observer's `isTrusted` test wasn't exercised in the
+browser; the Node tests cover it. And a "none" on a case where a tab opened
+can mean the rule excluded the press or that no entry was logged (no
+`openerTabId` for that kind of tab); the popup can't tell them apart. Only
+the `window.open()` cases (`page-wide`, `key-anywhere`, `clobber`) show
+Brave giving `openerTabId`. Reading the log directly, by running
+`newTabsOpenedFromThisPage()` in the page's WebSentinel console context,
+would separate them.
+
+The `shadow-blank` note said the page sees the press on the shadow host;
+that is `event.target` at a page listener, while `composedPath()` (which
+the page's log and WebSentinel both read) starts at the link. Reworded.
+
+### Real sites — 2026-10-12, Brave
+
+| Site | What was done | Result |
+| --- | --- | --- |
+| thepiratebay.org/index.html | a press on the page, away from links; a new tab opened and was closed | Medium, 25/100, 1 new tab: "A new tab opened within 89 ms of a press on an element of type "nav" on this page." |
+| www.youtube.com | a couple of links opened in new tabs | 0/100, no findings |
+| www.theguardian.com/international | a couple of links opened in new tabs | 0/100, no findings |
+
+Pirate Bay's tab, which overlay detection couldn't see (above), is now
+reported. The `nav` is the strip around the "Search Torrents | Browse
+Torrents | …" links; a press between them lands on it. 89 ms is well
+inside the 1,000 ms window, and the fixtures' window.open() cases sat in
+the same range, so the window isn't changed (decision 0004 §5): there is
+no measurement yet of a real-site press that should pair but came later.
+The YouTube and Guardian zeros carry the caveat in the third pass: they
+show no false report, not whether those tabs were logged and excluded.
+
+With this, Phase 9's planned scope (decision 0004 §2) is built and
+smoke-tested.
+
+**Open flag, not fixed in this phase: `document` members can be clobbered
+too.** The HTML spec declares `Document`'s named getter
+`[LegacyOverrideBuiltIns]` (checked 2026-10-12), and an `embed`, `form`,
+`iframe`, `img` or `object` with a matching `name` becomes a property of
+`document` that shadows built-ins. So `<img name="querySelectorAll">` would
+make `document.querySelectorAll` an element, and the existing scanners call
+it directly (`link-scanner.js`, `form-scanner.js`, `scanner.js` and the
+rest), as they read `document.baseURI`. If it holds in the isolated world,
+as Lesson 10.11.1 §6 measured for forms, one tag would make every scan of
+that page fail. The new observer reads `document` through
+`Document.prototype`. Not measured in Brave; worth a fixture case and a
+fix of its own.
+
 ## Explicitly out of scope for this build pass
 
-See `docs/decisions/0002-constraint-envelope.md` and
-`docs/decisions/0003-overlay-detection-phase.md`: inspect mode, destination
-blocking ruleset, credential hygiene advisor, and navigation observation.
-Overlay detection moved into scope with decision 0003.
+See `docs/decisions/0002-constraint-envelope.md`,
+`docs/decisions/0003-overlay-detection-phase.md` and
+`docs/decisions/0004-new-tab-observation-phase.md`: inspect mode,
+destination blocking ruleset, credential hygiene advisor, same-tab
+navigation pairing, and presses inside iframes. Overlay detection moved
+into scope with decision 0003, new-tab observation with decision 0004.

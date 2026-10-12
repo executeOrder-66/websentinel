@@ -147,3 +147,11 @@ alone.
 | `storage` | Summary popup + full report (2026-10-06) | `chrome.storage.session` keeps each tab's latest scan (`storage/scan-store.js`) so the full-report page (`report/report.html`) can show it. Held in memory only; removed when the tab closes, and cleared when the extension reloads or the browser restarts; incognito tabs are never stored. Chrome shows no install warning for `storage` (permissions list, checked 2026-10-06). Remove it and the "Open full report" button has nothing to show. |
 
 Update this table in the same commit that adds a permission to the manifest.
+
+APIs used without a permission, so they don't appear above:
+`chrome.tabs.query()`, `sendMessage()`, `create()`, `onRemoved` and
+`onCreated`. Chrome's tabs reference says the `"tabs"` permission concerns
+only four `Tab` properties (`url`, `pendingUrl`, `title`, `favIconUrl`).
+Host permissions, which the `<all_urls>` content scripts give, also expose
+those four on matching tabs, so the service worker reads only `id`,
+`incognito` and (Phase 9, decision 0004 §4) `openerTabId`.

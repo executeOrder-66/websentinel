@@ -19,9 +19,10 @@
 // leaves the service worker, which was already the message-passing hub
 // between popup and content script.
 //
-// No "tabs" permission needed here: only tab.id and tab.incognito are read,
-// and both are available from tabs.query() without it (the permission gates
-// url, pendingUrl, title and favIconUrl -- we don't use them).
+// No "tabs" permission needed here: only tab.id, tab.incognito and
+// tab.openerTabId are read, and they are available without it (the
+// permission gates url, pendingUrl, title and favIconUrl -- we don't use
+// them).
 
 import { collectFindings } from "../detection/collect-findings.js";
 import { calculateRisk } from "../risk/risk-engine.js";
@@ -99,10 +100,10 @@ function isFromPopup(sender) {
 }
 
 // The shape scanPage() returns (docs/models.md). Checked only as far as the
-// analysis relies on: the six observation lists are arrays of objects, and
+// analysis relies on: the seven observation lists are arrays of objects, and
 // page, viewport and elementCount are present. The rules themselves read every field
 // defensively.
-const OBSERVATION_LISTS = ["links", "buttons", "forms", "iframes", "overlays", "hitTests"];
+const OBSERVATION_LISTS = ["links", "buttons", "forms", "iframes", "overlays", "hitTests", "newTabs"];
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -166,6 +167,34 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   removeScan(tabId).catch((error) => {
     console.warn("WebSentinel couldn't remove a closed tab's report:", error?.name);
   });
+});
+
+// New-tab observation (decision 0004): when a tab is opened from another,
+// tell the opener's top frame, whose observer (scanner/new-tab-observer.js)
+// logs its last press. Chrome's tabs reference on openerTabId: "This
+// property is only present if the opener tab still exists." Needs no
+// permission, for the same reason as onRemoved.
+//
+// Reads openerTabId and incognito and nothing else. Because the content
+// scripts match <all_urls>, this extension holds host permissions, and
+// Chrome's tabs reference says those "allow an extension to read and query
+// a matching tab's four sensitive tabs.Tab properties" -- so `tab` here
+// may carry the new tab's url or pendingUrl. Reading them would mean
+// watching the address of every tab the person opens (hard boundary #3).
+//
+// Private tabs are skipped, as their reports are. A failed message (no
+// observer in the opener, as on the browser's own pages, or the opener
+// gone) means nothing is logged, which is all it can mean.
+chrome.tabs.onCreated.addListener((tab) => {
+  const { openerTabId, incognito } = tab;
+
+  if (!Number.isInteger(openerTabId) || openerTabId < 0 || incognito !== false) {
+    return;
+  }
+
+  chrome.tabs
+    .sendMessage(openerTabId, { type: "tab-opened-from-here" }, { frameId: 0 })
+    .catch(() => {});
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

@@ -152,6 +152,17 @@ test("each finding type gets one line, highest severity first, without reasons",
   assert.equal(part(lines[0], "finding-reasons"), undefined);
 });
 
+// The new-tab rule runs per tab opened, not per element (decision 0004).
+test("a new-tab finding counts tabs, not elements", async () => {
+  const nodes = await scanWith(async () =>
+    summary({ score: 25, findings: [{ type: "new-tab-after-press", severity: "medium", count: 2 }] })
+  );
+  const [line] = nodes["findings-list"].children;
+
+  assert.equal(part(line, "finding-type"), "New tab opened after a press on this page");
+  assert.equal(meta(line), "Severity: Medium · 2 new tabs");
+});
+
 test("an unknown finding type falls back to its raw type rather than vanishing", async () => {
   const nodes = await scanWith(async () =>
     summary({ score: 10, findings: [{ type: "some-future-type", severity: "low", count: 1 }] })

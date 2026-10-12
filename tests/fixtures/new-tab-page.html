@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel new-tab fixture</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem 1rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+  .note { color: #555; }
+  .presses li { margin-bottom: .5rem; }
+  .expect { background: #eef6ee; border: 1px solid #b9d9b9; padding: .1rem .4rem; }
+  #case-area { border: 2px dashed #999; padding: 1rem; margin: 1rem 0; }
+  #case-area button, #case-area a { font-size: 1.05rem; }
+  #status { background: #fff7e0; border: 1px solid #e6d08a; padding: .5rem .75rem; white-space: pre-line; }
+  ul.cases { columns: 2; padding-left: 1.2rem; }
+</style>
+</head>
+<body>
+
+<h1>WebSentinel new-tab fixture</h1>
+<p class="note">Serve it like the other fixtures: from the repo root, run
+<code>python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures</code>
+and open <code>http://localhost:8000/new-tab-page.html?case=page-wide</code>.
+Each case is one address; change <code>?case=</code> in the address bar, since on some
+cases a press on the links below opens a tab too. The cases live in
+<code>new-tab-cases.js</code>, which <code>tests/new-tab-page.test.js</code> also reads.
+Every tab this page opens goes to <code>new-tab-landing.html</code> on this server.</p>
+
+<p class="note"><strong>Reload this page before each press below</strong>, so WebSentinel's log
+for the page holds only that press. After the press, switch back to this tab (you can close
+the new one), open WebSentinel and press Scan Page.</p>
+
+<h2 id="case-title">Case</h2>
+<p id="case-note" class="note"></p>
+<ol class="presses" id="presses"></ol>
+
+<div id="case-area"></div>
+
+<p id="status">The page's own script hasn't opened anything yet.</p>
+<p class="note">Where the browser delivered each trusted press event, as this page's own
+script sees it (newest last). A click lands on the element the press and the release share,
+so it can differ from the pointerdown.</p>
+<p id="events" class="note">No press events yet.</p>
+
+<h2>All cases</h2>
+<ul class="cases" id="case-list"></ul>
+
+<script src="new-tab-cases.js"></script>
+<script>
+  // Builds the chosen case. This is the page's own script, not WebSentinel:
+  // it sets the page up and says what it did, and the extension observes
+  // the page like any other.
+  const chosen =
+    NEW_TAB_CASES.find((c) => c.id === new URLSearchParams(location.search).get("case")) ??
+    NEW_TAB_CASES[0];
+  const area = document.getElementById("case-area");
+  const status = document.getElementById("status");
+
+  document.title = `WebSentinel new-tab fixture: ${chosen.id}`;
+  document.getElementById("case-title").textContent = `Case "${chosen.id}": ${chosen.title}`;
+  document.getElementById("case-note").textContent = chosen.note;
+
+  const HOW_TEXT = {
+    press: (on) => `Click ${on}.`,
+    middle: (on) => `Middle-click ${on}.`,
+    modified: (on) => `Ctrl-click (Cmd-click on a Mac) ${on}.`,
+    "context-menu": (on) => `Right-click ${on} and choose "Open link in new tab".`,
+    key: () => "Press a key, as the text in the box says.",
+    wait: () => "Press nothing. Wait two seconds."
+  };
+  const EXPECTED_TEXT = {
+    medium:
+      'Expected popup: "Highest severity: Medium. Risk score: 25/100." and one line, ' +
+      '"New tab opened after a press on this page" (Severity: Medium · 1 new tab).',
+    low:
+      'Expected popup: "Highest severity: Low. Risk score: 10/100." and one line, ' +
+      '"New tab opened after a press on this page" (Severity: Low · 1 new tab).',
+    none: 'Expected popup: "Risk score: 0/100." and no findings.'
+  };
+
+  function describeTarget(id) {
+    if (id === "body") return "the page";
+    const spec = chosen.elements.find((element) => element.id === id);
+    return `"${spec.text ?? spec.tag}"`;
+  }
+
+  for (const press of chosen.presses) {
+    const item = document.createElement("li");
+    const expect = document.createElement("span");
+    expect.className = "expect";
+    expect.textContent = EXPECTED_TEXT[press.expected] + (press.why ? ` (Why: ${press.why}.)` : "");
+    item.append(`${HOW_TEXT[press.how](describeTarget(press.on))} `, expect);
+    document.getElementById("presses").appendChild(item);
+  }
+
+  if (chosen.base) {
+    const base = document.createElement("base");
+    base.setAttribute("target", chosen.base);
+    document.head.appendChild(base);
+  }
+
+  const built = {};
+  for (const spec of chosen.elements) {
+    const element = document.createElement(spec.tag);
+    element.id = spec.id;
+    for (const [name, value] of Object.entries(spec.attrs ?? {})) element.setAttribute(name, value);
+    if (spec.text) element.textContent = spec.text;
+    for (const name of spec.clobber ?? []) {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = name;
+      element.appendChild(input);
+    }
+    const parent = spec.parent ? built[spec.parent] : area;
+    if (spec.shadow) {
+      (parent.shadowRoot ?? parent.attachShadow({ mode: "open" })).appendChild(element);
+    } else {
+      parent.appendChild(element);
+    }
+    built[spec.id] = element;
+  }
+
+  function openTab(why) {
+    const opened = window.open("new-tab-landing.html");
+    status.textContent +=
+      `\n${why}: window.open() ` + (opened ? "opened a tab." : "returned null, so the browser blocked it.");
+  }
+
+  if (chosen.handler === "document-mousedown") {
+    document.addEventListener("mousedown", () => openTab("A mousedown on the page"));
+  } else if (chosen.handler === "document-keydown") {
+    document.addEventListener("keydown", () => openTab("A key press on the page"));
+  } else if (chosen.handler === "button-click") {
+    built.opener.addEventListener("click", () => openTab("A click on the button"));
+  } else if (chosen.handler === "forged") {
+    setTimeout(() => {
+      document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      document.body.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      openTab("After forged pointerdown and click events");
+    }, 1000);
+  }
+
+  // Logs where each trusted press event landed, so a smoke test can see
+  // what the browser did rather than infer it (2026-10-12: the click after
+  // a press on a link landed on <html> in case page-wide). Tag names are
+  // read through Element.prototype, as WebSentinel does, because the
+  // "clobber" case's form has a control named tagName.
+  const eventLog = document.getElementById("events");
+  const tagOf = (element) =>
+    element instanceof Element
+      ? `<${Object.getOwnPropertyDescriptor(Element.prototype, "tagName").get.call(element).toLowerCase()}>`
+      : String(element?.nodeName ?? element);
+  const seen = [];
+  for (const type of ["pointerdown", "pointerup", "click", "keydown"]) {
+    window.addEventListener(
+      type,
+      (event) => {
+        if (!event.isTrusted) return;
+        seen.push(`${type} on ${tagOf(event.composedPath()[0])}`);
+        eventLog.textContent = seen.slice(-8).join(" → ");
+      },
+      true
+    );
+  }
+
+  // The same-tab link points at this anchor, so following it stays on the page.
+  const anchor = document.createElement("p");
+  anchor.id = "same-tab";
+  anchor.className = "note";
+  anchor.textContent = "(#same-tab: the same-tab link's destination.)";
+  area.appendChild(anchor);
+
+  for (const c of NEW_TAB_CASES) {
+    const item = document.createElement("li");
+    const link = document.createElement("a");
+    link.href = `?case=${c.id}`;
+    link.target = "_self";
+    link.textContent = c.id;
+    item.appendChild(link);
+    document.getElementById("case-list").appendChild(item);
+  }
+</script>
+</body>
+</html>
