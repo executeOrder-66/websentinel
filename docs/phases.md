@@ -1723,6 +1723,34 @@ result for the case was already as expected.
 With this, Phase 8's planned scope (decision 0003 §2: the three-signal rule
 and the hit-test step) is built and smoke-tested.
 
+### Real-site scans with overlay detection — 2026-10-12, Brave
+
+| Site | Score |
+| --- | --- |
+| ww3.mangafreak.me | 0/100 |
+| mangakatana.com, a chapter page (ad slots and a "New message!" bubble on screen) | 0/100 |
+| yts.gg/home | 0/100 |
+| thepiratebay.org/index.html (an image-CAPTCHA panel on screen) | 0/100 |
+| www.youtube.com | 0/100 |
+
+The user scanned before clicking and again after clicking on the pirate
+and manga sites with ad blocking off. New tabs opened on those clicks
+(closed by the user), and the rescans still found nothing.
+
+What that shows: whatever opens those tabs is not, at scan time, a nearly
+transparent (opacity < 0.1) element that is set to take clicks and is about
+as large as the viewport. What it doesn't show is which mechanism it is.
+Two common ones fit, and neither was inspected:
+
+- **A page-wide click listener** (`document` or `window`) that opens a tab.
+  It leaves no layer to find, and a content script can't list a page's
+  listeners. That is navigation observation's ground (Chapter 10.14).
+- **A layer that is invisible without low opacity**, for example an empty
+  element with a transparent background at opacity 1. It paints nothing, so
+  it can't be seen, but the lesson's signal only reads opacity.
+
+A DevTools diagnostic to tell them apart was proposed to the user.
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md` and
