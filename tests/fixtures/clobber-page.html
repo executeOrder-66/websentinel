@@ -25,8 +25,11 @@ and open <code>http://localhost:8000/clobber-page.html</code>.
 <p>Four elements below have a <code>name</code> that the HTML Standard makes a property
 of <code>document</code>, shadowing its built-in member of the same name:
 <code>querySelectorAll</code>, <code>querySelector</code>, <code>elementFromPoint</code>
-and <code>baseURI</code>. WebSentinel's scanners call the first three and read the last.
-Before the fix, a scan here would throw before it finished. The form's submit button
+and <code>baseURI</code>. WebSentinel's scanners call the first three and read the last,
+through the prototypes (<code>scanner/document-reads.js</code>). In Brave on 2026-10-12
+the shadowing reached only the page's own script, not WebSentinel's isolated world, so
+direct reads would have worked too; this page checks the scan still finishes either way.
+The form's submit button
 has its own <code>formaction</code>, whose destination is recorded only if the base URL
 the scanner reads is real.</p>
 
@@ -51,8 +54,9 @@ lines, "Link text does not match its destination" (Severity: Medium · 1 element
 <p class="note">To see what WebSentinel's content scripts see: open DevTools on this tab,
 choose WebSentinel in the console's context menu (the one that says "top"), and run
 <code>typeof document.querySelectorAll</code> and <code>String(document.baseURI)</code>.
-"object" and "[object HTMLFormElement]" mean the shadowing reaches the extension's
-isolated world too, as the status line above shows it does for the page.</p>
+"object" and "[object HTMLFormElement]" would mean the shadowing reaches the
+extension's isolated world too, as the status line above shows it does for the page.
+On 2026-10-12, Brave gave "function" and the page's real address.</p>
 
 <script>
   // Keep the page inert: the form's button would otherwise submit to

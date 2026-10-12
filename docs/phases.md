@@ -1919,9 +1919,10 @@ smoke-tested.
 The HTML spec declares `Document`'s named getter `[LegacyOverrideBuiltIns]`
 (checked 2026-10-12), so a page's named `<img>` or `<form>` could replace
 `document.querySelectorAll` or `document.baseURI`, which every scanner
-used directly. Fixed after Phase 9; see the next section.
+used directly. Measured afterwards: in Brave it doesn't reach the
+extension's isolated world, so it wasn't a live bug. See the next section.
 
-## Fix: `document` clobbering — 2026-10-12
+## Hardening: `document` reads through the prototypes — 2026-10-12
 
 `scanner/document-reads.js`, loaded first in the main content-script entry,
 reads `document` through the prototypes: `queryDocument(selector)`
@@ -1950,11 +1951,28 @@ in the link scanner and in the helper itself; and a direct
 mutations first survived, because the fixture had no `formaction` and the
 test hit-tested nothing; both were added.
 
-Not yet measured: whether the shadowing reaches the extension's isolated
-world in Brave. The spec says it is part of the document, and Lesson
-10.11.1 §6 measured the form version reaching a content script in
-Chromium 141, but this page is the first check of `document`. The fixture
-says how to look from WebSentinel's console context.
+### Brave check — 2026-10-12
+
+`clobber-page.html` scanned as expected: Medium, 50/100, "Link text does
+not match its destination" and "Link appears download-related". In the
+tab's DevTools console, in WebSentinel's context, `typeof
+document.querySelectorAll` was `'function'` and `String(document.baseURI)`
+was `'http://localhost:8000/clobber-page.html'`: **the page's named
+elements did not reach the isolated world.** So the flag above was not a
+live bug in Brave, and the old direct reads would have scanned this page
+correctly. The page's own status line, which reports the main world, wasn't
+captured. Why Chromium keeps document's named properties out of the
+isolated world wasn't checked, and I found no documentation of it; a
+form's named controls do reach content scripts (Lesson 10.11.1 §6), so the
+two differ.
+
+The change is kept as hardening, so the scanners don't depend on that
+undocumented separation; comments and the fixture were reworded to say so.
+
+Regression rescans after the change, all as expected: `smoke-page.html`
+(High, 100/100, six findings), `base-page.html` (Medium, 35/100),
+`new-tab-page.html?case=page-wide` (text press, Medium, 25/100) and
+`overlay-page.html?case=varied` (High, 40/100).
 
 ## Explicitly out of scope for this build pass
 
