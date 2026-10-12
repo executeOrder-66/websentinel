@@ -1751,6 +1751,24 @@ Two common ones fit, and neither was inspected:
 
 A DevTools diagnostic to tell them apart was proposed to the user.
 
+**Diagnostic on thepiratebay.org/index.html, 2026-10-12** (the page opens a
+new tab on click), in the page's own console (`top`), after load and
+before clicking:
+
+- `getEventListeners()` on `window`, `document` and `document.body`, for
+  `click`, `mousedown` and `pointerdown`: one listener, a **`mousedown` on
+  `document`**, and nothing else. The entry wasn't expanded, so whether
+  its source mentions `open(` is unknown.
+- `document.elementFromPoint()` at the viewport centre: the site's logo
+  (`IMG`, opacity 1, `position: static`, 38% of the viewport). No invisible
+  layer at that point.
+
+Reading: on this page the new tab most likely comes from a page-wide
+`mousedown` handler, the first mechanism, not from a layer. That is
+consistent with overlay detection finding nothing. It isn't proven, since a
+`document` mousedown handler also has ordinary uses (closing menus, for
+example).
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md` and
