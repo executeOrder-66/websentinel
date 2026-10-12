@@ -1,7 +1,7 @@
 # WebSentinel — New-Tab Observation Phase
 
 **Date:** 2026-10-12
-**Status:** Proposed. Not yet accepted.
+**Status:** Accepted 2026-10-12 by the maintainer, as written.
 **Amends:** decision 0003 §6, which defers "Click listeners and navigation
 observation (Chapter 10.14)" to "a later phase, with its own record". This
 is that record, for one part of it.

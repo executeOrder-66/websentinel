@@ -138,10 +138,15 @@ establish.
    smoke-tested in Brave 2026-10-12: the three-signal
    `possible-click-interception` rule (medium), raised to high when the
    browser's hit test sends a control's click to the layer
+9. New-tab observation (decision 0004, after Lessons 10.14.1–10.14.2) —
+   in progress: a `document_start` press observer, a `tabs.onCreated`
+   relay and the `new-tab-after-press` rule
 
-Explicitly out of scope for this build pass (see decisions 0002 and 0003):
-inspect mode, destination blocking ruleset, credential hygiene advisor,
-navigation observation. Overlay detection moved into scope with decision 0003.
+Explicitly out of scope for this build pass (see decisions 0002, 0003 and
+0004): inspect mode, destination blocking ruleset, credential hygiene
+advisor, same-tab navigation pairing, and presses inside iframes. Overlay
+detection moved into scope with decision 0003, new-tab observation with
+decision 0004.
 
 ## Review workflow
 

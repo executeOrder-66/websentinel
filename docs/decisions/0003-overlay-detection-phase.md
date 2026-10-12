@@ -181,6 +181,9 @@ The questions as originally posed:
   `document`-wide click handler that opens a tab leaves no layer to find, and
   observing it needs a `document_start` recorder and a navigation design
   (Lessons 10.14.1–10.14.2). A later phase, with its own record.
+  **Amended 2026-10-12:** new tabs opened from a page after a press on it
+  are now in scope, per `0004-new-tab-observation-phase.md`. Same-tab
+  navigation pairing stays out.
 - **Anything inside cross-origin iframes.** The content script runs in the top
   frame only. An ad *iframe* that is itself transparent and full-viewport *is*
   visible to this scanner, because the iframe element belongs to the page.

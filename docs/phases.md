@@ -1780,9 +1780,23 @@ consistent with overlay detection finding nothing. It isn't proven, since a
 `document` mousedown handler also has ordinary uses (closing menus, for
 example).
 
+## Phase 9 — New-tab observation
+
+Accepted 2026-10-12 as decision 0004 (`docs/decisions/0004-new-tab-observation-phase.md`),
+which amends decision 0003 §6. Prompted by the Pirate Bay diagnostic above.
+Takes Lesson 10.14.2's press recording (`document_start`, `isTrusted`,
+`pointerdown`/`click`/`keydown`, monotonic ages) and its opener route, but
+not its design: the log is kept in the opener page's own memory, the press
+is reduced to labels (element kind, button, modifiers), and a
+`new-tab-after-press` rule reports it (medium after a press on nothing
+interactive, low after a same-tab link). No new permission. Six questions
+are left for measurement in Brave (decision 0004 §5).
+
 ## Explicitly out of scope for this build pass
 
-See `docs/decisions/0002-constraint-envelope.md` and
-`docs/decisions/0003-overlay-detection-phase.md`: inspect mode, destination
-blocking ruleset, credential hygiene advisor, and navigation observation.
-Overlay detection moved into scope with decision 0003.
+See `docs/decisions/0002-constraint-envelope.md`,
+`docs/decisions/0003-overlay-detection-phase.md` and
+`docs/decisions/0004-new-tab-observation-phase.md`: inspect mode,
+destination blocking ruleset, credential hygiene advisor, same-tab
+navigation pairing, and presses inside iframes. Overlay detection moved
+into scope with decision 0003, new-tab observation with decision 0004.
