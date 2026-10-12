@@ -1862,6 +1862,39 @@ the first pass's inference for all three presses: `pointerdown on <p>` (or
 from keys pressed after the tab had opened; they come after the log entry
 was made and don't change it.
 
+### Brave smoke test, third pass — 2026-10-12
+
+The other ten cases, one press per reload: every result as the page
+expected.
+
+| Case | Press | Result | Event log |
+| --- | --- | --- | --- |
+| `key-anywhere` | click the text, then a key | Medium, 1 new tab | `… click on <p> → keydown on <body>` |
+| `button-opens` | the button | none (tab opened) | `pointerdown/pointerup/click on <button>` |
+| `button-opens` | the text | none (no tab) | `… on <p>` |
+| `blank-link` | the link | none (tab opened) | `… on <a>` |
+| `base-blank` | the link | none (tab opened) | `… on <a>` |
+| `form-blank` | Submit | none (tab opened) | `… on <button>` |
+| `shadow-blank` | the link | none (tab opened) | `… on <a>` (the page's log reads `composedPath()[0]`) |
+| `modified` | middle, Cmd and context-menu opens | none, all three | one run starts `keydown on <body>` (the Cmd key); one has no `click` (the right-click) |
+| `clobber` | the text in the form | Medium, 1 new tab; scan completed | `pointerdown on <p> → pointerup on <html> → click on <html>` |
+| `forged` | nothing | none; `window.open()` returned null | "No press events yet." |
+| `none` | the text | none (no tab) | `… on <p>` |
+
+What this does and doesn't show. Brave blocked the forged case's tab, as
+predicted, so the observer's `isTrusted` test wasn't exercised in the
+browser; the Node tests cover it. And a "none" on a case where a tab opened
+can mean the rule excluded the press or that no entry was logged (no
+`openerTabId` for that kind of tab); the popup can't tell them apart. Only
+the `window.open()` cases (`page-wide`, `key-anywhere`, `clobber`) show
+Brave giving `openerTabId`. Reading the log directly, by running
+`newTabsOpenedFromThisPage()` in the page's WebSentinel console context,
+would separate them.
+
+The `shadow-blank` note said the page sees the press on the shadow host;
+that is `event.target` at a page listener, while `composedPath()` (which
+the page's log and WebSentinel both read) starts at the link. Reworded.
+
 **Open flag, not fixed in this phase: `document` members can be clobbered
 too.** The HTML spec declares `Document`'s named getter
 `[LegacyOverrideBuiltIns]` (checked 2026-10-12), and an `embed`, `form`,

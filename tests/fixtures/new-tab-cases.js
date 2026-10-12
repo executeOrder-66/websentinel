@@ -102,7 +102,7 @@ const NEW_TAB_CASES = [
   {
     id: "shadow-blank",
     title: "A target=\"_blank\" link inside a shadow root",
-    note: "The link is in an open shadow root, so the page sees the press land on the shadow host, not on the link.",
+    note: "The link is in an open shadow root. To a listener on the page, event.target is the shadow host; composedPath(), which WebSentinel reads, still starts at the link.",
     handler: null,
     elements: [
       { id: "host", tag: "div" },
