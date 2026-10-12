@@ -134,9 +134,10 @@ browser for this phase; the code still targets Chrome's extension platform.
 See decision 0002 §1's amendment for what a Brave pass does and does not
 establish.
 
-8. Hidden-overlay detection (decision 0003, Lessons 10.6.1–10.6.4) — in
-   progress: the three-signal `possible-click-interception` rule, then the
-   hit-test step
+8. Hidden-overlay detection (decision 0003, Lessons 10.6.1–10.6.4) — done,
+   smoke-tested in Brave 2026-10-12: the three-signal
+   `possible-click-interception` rule (medium), raised to high when the
+   browser's hit test sends a control's click to the layer
 
 Explicitly out of scope for this build pass (see decisions 0002 and 0003):
 inspect mode, destination blocking ruleset, credential hygiene advisor,

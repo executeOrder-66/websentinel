@@ -1716,7 +1716,12 @@ Smoke-tested in Brave — see the nineteenth smoke test below.
 - **YouTube's home page, with hit tests:** `{ms: 27, elements: 5254,
   overlays: 2605, kb: 455}`, against 16 ms and 398 KB before step 2.
 
-The `clobber` status line needs one recheck with the fixed page.
+**Recheck, 2026-10-12:** the user reported that `?case=clobber`'s status
+line now resolves with the fixed page (no screenshot this time). WebSentinel's
+result for the case was already as expected.
+
+With this, Phase 8's planned scope (decision 0003 §2: the three-signal rule
+and the hit-test step) is built and smoke-tested.
 
 ## Explicitly out of scope for this build pass
 
