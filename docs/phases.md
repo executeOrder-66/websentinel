@@ -1851,6 +1851,17 @@ models the click on `<html>` for the `document-mousedown` cases. Without
 the fix, five tests fail, including `page-wide`'s link (low) and button
 (none) presses; absorbing every click instead fails two.
 
+### Brave smoke test, second pass — 2026-10-12
+
+After the fix, case `page-wide`, one press per reload, all as expected:
+the text gave Medium (25/100, 1 new tab), the same-tab link Low (10/100, 1
+new tab), and the button no finding (0/100). The page's event log confirms
+the first pass's inference for all three presses: `pointerdown on <p>` (or
+`<a>`, `<button>`) `→ pointerup on <html> → click on <html>`. Some runs show
+`keydown` entries after the click, on `<body>` or on the focused link,
+from keys pressed after the tab had opened; they come after the log entry
+was made and don't change it.
+
 **Open flag, not fixed in this phase: `document` members can be clobbered
 too.** The HTML spec declares `Document`'s named getter
 `[LegacyOverrideBuiltIns]` (checked 2026-10-12), and an `embed`, `form`,
