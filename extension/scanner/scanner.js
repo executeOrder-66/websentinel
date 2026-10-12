@@ -19,7 +19,7 @@
 // document.baseURI: a <base> element changes how links resolve, not which
 // page this is.
 function scanPage() {
-  const elements = document.querySelectorAll("*");
+  const elements = queryDocument("*");
   const { overlays, hitTests } = scanOverlays(elements);
 
   return {

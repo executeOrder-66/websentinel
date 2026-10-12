@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel document-clobbering fixture</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem 1rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+  .expect { background: #eef6ee; border: 1px solid #b9d9b9; padding: .75rem 1rem; }
+  .note { color: #555; }
+  #status { background: #fff7e0; border: 1px solid #e6d08a; padding: .5rem .75rem; white-space: pre-line; }
+</style>
+</head>
+<body>
+
+<h1>WebSentinel document-clobbering fixture</h1>
+<p class="note">Serve it like the other fixtures: from the repo root, run
+<code>python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures</code>
+and open <code>http://localhost:8000/clobber-page.html</code>.
+<code>tests/clobber-page.test.js</code> reads this page.</p>
+
+<p>Four elements below have a <code>name</code> that the HTML Standard makes a property
+of <code>document</code>, shadowing its built-in member of the same name:
+<code>querySelectorAll</code>, <code>querySelector</code>, <code>elementFromPoint</code>
+and <code>baseURI</code>. WebSentinel's scanners call the first three and read the last.
+Before the fix, a scan here would throw before it finished. The form's submit button
+has its own <code>formaction</code>, whose destination is recorded only if the base URL
+the scanner reads is real.</p>
+
+<img name="querySelectorAll" alt="">
+<img name="querySelector" alt="">
+<img name="elementFromPoint" alt="">
+<form name="baseURI"><button formaction="https://collector.example/post">A submit button with its own formaction</button></form>
+
+<p>Two links whose findings are known, so a finished scan is visible:</p>
+<ul>
+  <li><a href="https://evil.example/login">paypal.com</a>: its text names another host.</li>
+  <li><a href="files/invoice.pdf.exe">The invoice</a>: a relative address, which only
+  resolves if the scanner reads the real base URL; its file name has two extensions.</li>
+</ul>
+
+<p class="expect">Expected popup: "Highest severity: Medium. Risk score: 50/100." and two
+lines, "Link text does not match its destination" (Severity: Medium · 1 element) and
+"Link appears download-related" (Severity: Medium · 1 element).</p>
+
+<p id="status">Checking…</p>
+
+<p class="note">To see what WebSentinel's content scripts see: open DevTools on this tab,
+choose WebSentinel in the console's context menu (the one that says "top"), and run
+<code>typeof document.querySelectorAll</code> and <code>String(document.baseURI)</code>.
+"object" and "[object HTMLFormElement]" mean the shadowing reaches the extension's
+isolated world too, as the status line above shows it does for the page.</p>
+
+<script>
+  // Keep the page inert: the form's button would otherwise submit to
+  // collector.example.
+  document.getElementsByName("baseURI")[0].addEventListener("submit", (event) => event.preventDefault());
+
+  // The page's own script: reports what `document` looks like from here.
+  document.getElementById("status").textContent =
+    `From this page's own script, typeof document.querySelectorAll is "${typeof document.querySelectorAll}"` +
+    `, and String(document.baseURI) is "${String(document.baseURI)}".`;
+</script>
+</body>
+</html>

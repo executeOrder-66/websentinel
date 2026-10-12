@@ -27,6 +27,7 @@ than that are history and keep their original section numbers.
 | Finding: `{ type, severity, score, reasons }` (Lesson 7.2.1; Lesson 10.5.3 §2) | The same, plus `count`, and findings merged one per type | Lesson 10.5.3 §6 names double-counting and defers deduplication ("a later concern"). See `detection/aggregate-findings.js`. |
 | `parseUrl()` returns a `URL`; `describeUrl()` stores a sanitized `href` (Lesson 10.4.1 §6) | `toUrl()` returns a `URL`; `parseUrl()` returns the plain object; `sanitizedHref()` does the sanitizing, also used for form actions and iframe `src` | Names differ; same behavior since 2026-10-01 |
 | `readDomProperty()` walks the prototype chain to read form properties (Lesson 10.4.1 §7) | `readFormProperty()` uses `HTMLFormElement.prototype` directly | Same defence against named-control clobbering |
+| The lesson's scanners call `document.querySelectorAll` and read `document.baseURI` directly (Lesson 10.4.1 §7) | `scanner/document-reads.js` reads both, and `elementFromPoint`, through the prototypes (2026-10-12) | **Gap in the course.** A named `<img>` or `<form>` shadows `document`'s members too (HTML Standard, `[LegacyOverrideBuiltIns]`), so the lesson's own `scanLinks()` can be made to throw. Not reported to the course |
 
 ## Lessons implemented here
 

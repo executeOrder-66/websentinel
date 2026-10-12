@@ -88,7 +88,7 @@ function coveringOverlayIndices(hit, control, indexOf) {
 function scanHitTests(indexOf) {
   const hitTests = [];
 
-  for (const control of document.querySelectorAll(INTERACTIVE_SELECTOR)) {
+  for (const control of queryDocument(INTERACTIVE_SELECTOR)) {
     const box = readBoundingBox.call(control);
     const x = box.left + box.width / 2;
     const y = box.top + box.height / 2;
@@ -97,7 +97,7 @@ function scanHitTests(indexOf) {
       continue;
     }
 
-    const hit = document.elementFromPoint(x, y);
+    const hit = documentElementAt(x, y);
 
     hitTests.push({
       tagName: readTagName.call(control).toLowerCase(),

@@ -20,6 +20,7 @@
     {
       "matches": ["<all_urls>"],
       "js": [
+        "scanner/document-reads.js",
         "scanner/url-utils.js",
         "scanner/destination-classifier.js",
         "scanner/url-heuristics.js",
