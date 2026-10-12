@@ -114,10 +114,18 @@ Nothing here leaves the page: every click on the test overlay is cancelled.</p>
 
   // What the browser would deliver a click at the button's centre to. For
   // the "hidden" case this answers decision 0003 §5's open question.
+  //
+  // Tag names are read through Element.prototype, as WebSentinel does: in
+  // the "clobber" case the overlay is a form with <input name="tagName">, so
+  // overlay.tagName is that input, not "FORM". Reading it directly made this
+  // line throw and stay on "Measuring…" (2026-10-12 smoke test).
+  const tagOf = (element) =>
+    Object.getOwnPropertyDescriptor(Element.prototype, "tagName").get.call(element).toLowerCase();
+
   function describeTarget(element) {
     if (element === target) return "the Download button";
-    if (overlay && overlay.contains(element)) return `the test overlay (<${overlay.tagName.toLowerCase()}>)`;
-    return element ? `something else (<${element.tagName.toLowerCase()}>)` : "nothing";
+    if (overlay && overlay.contains(element)) return `the test overlay (<${tagOf(overlay)}>)`;
+    return element ? `something else (<${tagOf(element)}>)` : "nothing";
   }
 
   requestAnimationFrame(() => {

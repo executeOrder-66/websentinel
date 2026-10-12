@@ -1687,7 +1687,36 @@ Mutation checks: a walk that doesn't stop at a shared ancestor fails 3
 tests; always-high fails 5; counting any covered control regardless of which
 overlay fails 2; not passing positions to rules fails 5. Suite 252 → 264.
 
-Not yet smoke-tested in Brave.
+Smoke-tested in Brave — see the nineteenth smoke test below.
+
+### Nineteenth smoke test — 2026-10-12, Brave, overlay step 2
+
+- **Every `overlay-page.html` case gave its expected popup** (the user's
+  report): High 40/100 for `transparent`, `varied`, `opacity-zero` and
+  `clobber`; Medium 25/100 for `underlay` and `offscreen`; 0/100 for `none`,
+  `modal`, `decorative`, `small`, `panel` and `hidden`. The page's status line
+  agreed with every `hitAtButton` value, including the seven that were
+  predictions, except `clobber`, below.
+- **`?case=transparent` full report:** High, four reasons, the last "At the
+  centre of 6 links and 1 button on this page, the browser would send a
+  click to this element instead." The six links are the case links visible
+  behind the layer; the count depends on the window size, as the page says.
+- **`clobber`'s status line stayed on "Measuring…"**, a bug in the fixture
+  page, not WebSentinel. The page's own script read `overlay.tagName`, and
+  the overlay is a form containing `<input name="tagName">`, so that read
+  returned the input and `.toLowerCase()` threw. It is the clobbering the
+  case exists to test (Lesson 10.11.1 §6), caught in the page's own code.
+  WebSentinel's scan, which reads through `Element.prototype`, reported High
+  as expected, and the page's click logger, which doesn't read `tagName`,
+  showed both of the user's clicks going to the test overlay, matching the
+  prediction. Fixed: the page now reads tag names through `Element.prototype`
+  too.
+- `smoke-page.html` (100/100, six findings) and `base-page.html` (35/100)
+  unchanged.
+- **YouTube's home page, with hit tests:** `{ms: 27, elements: 5254,
+  overlays: 2605, kb: 455}`, against 16 ms and 398 KB before step 2.
+
+The `clobber` status line needs one recheck with the fixed page.
 
 ## Explicitly out of scope for this build pass
 
