@@ -22,8 +22,9 @@ zero verdicts, per `docs/models.md`'s Observation contract. Link and form
 destinations are parsed, classified (same-origin/cross-origin/special-scheme/
 invalid), and checked against a small set of explainable URL structure
 heuristics (IP-address hostname, explicit port, long/deep hostname,
-punycode, special scheme). Seven detection rules (`extension/detection/`)
-turn link, form and overlay observations into explainable `Finding`s:
+punycode, special scheme). Eight detection rules (`extension/detection/`)
+turn link, form, overlay and new-tab observations into explainable
+`Finding`s:
 
 - suspicious URL structure
 - link text that names a different host than the link goes to
@@ -38,6 +39,10 @@ turn link, form and overlay observations into explainable `Finding`s:
 - a nearly invisible element that is set to take clicks and is about as
   large as the visible page (a possible click-catching layer), rated higher
   when the browser's own hit test sends a link's or button's click to it
+- a new tab opened from the page within a second of a plain press on it
+  that wasn't on a link or form control (medium), or was on a link that
+  opens in the same tab (low). WebSentinel records the timing and what was
+  pressed, never the new tab's address
 
 Findings are aggregated to one per type. A tested risk engine
 (`extension/risk/`) combines them into a bounded 0–100 score with its full
@@ -114,11 +119,12 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures
 # then open http://localhost:8000/smoke-page.html and press Scan Page
 # and http://localhost:8000/base-page.html, a page with a <base href>
 # and http://localhost:8000/overlay-page.html?case=transparent (one overlay case per address)
+# and http://localhost:8000/new-tab-page.html?case=page-wide (one new-tab case per address)
 ```
 
 Each page lists the popup output to expect, and `tests/smoke-page.test.js`,
-`tests/base-page.test.js` and `tests/overlay-page.test.js` assert the same
-output under Node.
+`tests/base-page.test.js`, `tests/overlay-page.test.js` and
+`tests/new-tab-page.test.js` assert the same output under Node.
 
 ## Project structure
 

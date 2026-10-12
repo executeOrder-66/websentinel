@@ -22,6 +22,7 @@ import { detectNewTabOpenerAccess } from "./new-tab-opener-rule.js";
 import { detectUnencryptedFormSubmission } from "./unencrypted-form-rule.js";
 import { detectSensitiveFormOtherHost } from "./sensitive-form-other-host-rule.js";
 import { detectClickInterception } from "./click-interception-rule.js";
+import { detectNewTabAfterPress } from "./new-tab-after-press-rule.js";
 import { aggregateFindings } from "./aggregate-findings.js";
 
 // Every detection rule that takes a single link observation. Adding a rule
@@ -48,6 +49,11 @@ export const FORM_RULES = [
 // tests refer to, as a third argument.
 export const OVERLAY_RULES = [detectClickInterception];
 
+// Every detection rule that takes one entry of the new-tab log
+// (scanner/new-tab-observer.js): a tab opened from this page, with the last
+// press before it.
+export const NEW_TAB_RULES = [detectNewTabAfterPress];
+
 function runRules(rules, observations, context, findings) {
   for (const [index, observation] of observations.entries()) {
     for (const rule of rules) {
@@ -71,6 +77,7 @@ export function collectFindings(observations) {
   runRules(LINK_RULES, observations?.links ?? [], context, findings);
   runRules(FORM_RULES, observations?.forms ?? [], context, findings);
   runRules(OVERLAY_RULES, observations?.overlays ?? [], context, findings);
+  runRules(NEW_TAB_RULES, observations?.newTabs ?? [], context, findings);
 
   return aggregateFindings(findings);
 }

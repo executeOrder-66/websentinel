@@ -151,6 +151,24 @@ test("a stored scan renders the page, headline, counts, and every reason", async
   assert.ok(all.some((text) => text.startsWith("Scanned ")));
 });
 
+test("a new-tab finding's count says tabs", async () => {
+  const { root } = await openReport("?tab=7", {
+    "scan:7": record({
+      findings: [
+        {
+          type: "new-tab-after-press",
+          severity: "low",
+          score: 10,
+          count: 1,
+          reasons: ["The press was on a link that opens in the same tab."]
+        }
+      ]
+    })
+  });
+
+  assert.ok(texts(root).includes("Matched 1 new tab on this page."));
+});
+
 test("findings are listed highest severity first", async () => {
   const { root } = await openReport("?tab=7", { "scan:7": record() });
 

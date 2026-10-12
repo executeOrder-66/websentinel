@@ -82,7 +82,7 @@ function renderFinding(finding) {
   item.append(
     element("h3", "finding-type", describeFindingType(finding.type)),
     element("p", "finding-severity", `Severity: ${describeSeverity(finding.severity)}`),
-    element("p", "finding-count", `Matched ${countOf(finding.count, "element")} on this page.`)
+    element("p", "finding-count", `Matched ${describeFindingCount(finding)} on this page.`)
   );
 
   const reasons = element("ul", "finding-reasons");

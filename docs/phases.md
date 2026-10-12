@@ -1792,6 +1792,51 @@ is reduced to labels (element kind, button, modifiers), and a
 interactive, low after a same-tab link). No new permission. Six questions
 are left for measurement in Brave (decision 0004 §5).
 
+### Build, 2026-10-12
+
+- `scanner/new-tab-observer.js`, its own manifest entry at
+  `document_start`. It defines one global, `newTabsOpenedFromThisPage()`,
+  and keeps everything else in a closure. A first version declared its
+  helpers at the top level, and the Node sandbox, which loads every entry
+  into one scope as the browser does, failed with "Identifier 'readTagName'
+  has already been declared": the overlay scanner has one too. In the
+  browser that SyntaxError would have stopped `overlay-scanner.js` loading
+  and every scan with it.
+- `background/service-worker.js`: a top-level `tabs.onCreated` listener
+  that messages the opener's top frame. A test reads the tab through a
+  Proxy and fails if anything but `openerTabId` and `incognito` is touched;
+  the worker's tabs may carry `url` and `pendingUrl` under host permissions.
+- `detection/new-tab-after-press-rule.js`, wired through `NEW_TAB_RULES`.
+  The popup and report say "2 new tabs", not "2 elements", for its count.
+- `tests/fixtures/new-tab-page.html` with `new-tab-cases.js` (eleven cases,
+  seventeen presses, eleven of them "none") and `new-tab-landing.html`, the
+  only place its tabs go.
+- Three changes from the decision's text are in its §2 build notes: the
+  window moved to the rule, entries aren't coalesced, and targets follow
+  HTML's algorithm (an empty `target` wins over `<base>`; checked in the
+  spec, 2026-10-12).
+- 314 tests pass. Mutation checks, each confirmed to fail a test and then
+  restored: no `isTrusted` test, reading `event.key`, `matches()` or
+  `tagName` read off the element, the form's target read directly, an
+  empty target falling back to `<base>`, a capped log, bubble-phase
+  listeners, no sender check, the worker reading `pendingUrl`, relaying
+  from incognito, no `.catch` on the relay, the rule ignoring controls or
+  modifiers, an exclusive window, case-sensitive targets, the rule left out
+  of `collectFindings()`, and a reply without `newTabs` accepted.
+
+**Open flag, not fixed in this phase: `document` members can be clobbered
+too.** The HTML spec declares `Document`'s named getter
+`[LegacyOverrideBuiltIns]` (checked 2026-10-12), and an `embed`, `form`,
+`iframe`, `img` or `object` with a matching `name` becomes a property of
+`document` that shadows built-ins. So `<img name="querySelectorAll">` would
+make `document.querySelectorAll` an element, and the existing scanners call
+it directly (`link-scanner.js`, `form-scanner.js`, `scanner.js` and the
+rest), as they read `document.baseURI`. If it holds in the isolated world,
+as Lesson 10.11.1 §6 measured for forms, one tag would make every scan of
+that page fail. The new observer reads `document` through
+`Document.prototype`. Not measured in Brave; worth a fixture case and a
+fix of its own.
+
 ## Explicitly out of scope for this build pass
 
 See `docs/decisions/0002-constraint-envelope.md`,

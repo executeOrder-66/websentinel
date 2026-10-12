@@ -17,8 +17,21 @@ const FINDING_TYPE_LABELS = {
   "new-tab-opener-access": "New tab can reach back to this page",
   "unencrypted-form-submission": "Form's destination isn't encrypted",
   "sensitive-form-other-host": "Sensitive form's destination is another host",
-  "possible-click-interception": "Nearly invisible layer may catch clicks"
+  "possible-click-interception": "Nearly invisible layer may catch clicks",
+  "new-tab-after-press": "New tab opened after a press on this page"
 };
+
+// What a finding's count counts. Most rules run per element; the new-tab
+// rule runs per tab opened, so "3 elements" would misdescribe it.
+const FINDING_COUNT_NOUNS = {
+  "new-tab-after-press": ["new tab", "new tabs"]
+};
+
+// "3 elements", "1 new tab".
+function describeFindingCount(finding) {
+  const [singular, plural] = FINDING_COUNT_NOUNS[finding.type] ?? ["element", "elements"];
+  return countOf(finding.count, singular, plural);
+}
 
 // Highest first. Severity values come from the risk engine's weights
 // (risk/risk-engine.js); anything else sorts last.

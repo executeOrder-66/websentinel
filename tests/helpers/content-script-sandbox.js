@@ -3,10 +3,13 @@
 //
 // The scanner files are classic scripts, not ES modules (docs/phases.md,
 // "Post-Phase 7 fix"), so they can't be imported. The browser loads them in
-// manifest.json's content_scripts order into one shared scope; this helper
-// does the same with node:vm, reading that order from the manifest itself so
-// the two can't disagree. content/content.js is skipped -- it only wires
-// scanPage() to chrome.runtime messaging, which Node doesn't have.
+// manifest.json's content_scripts order into one shared scope (the
+// extension's isolated world, shared by every entry); this helper does the
+// same with node:vm, reading that order from the manifest itself so the two
+// can't disagree. The entries are loaded in manifest order, which puts the
+// document_start one (new-tab-observer.js) first, as the browser runs it.
+// content/content.js is skipped -- it only wires scanPage() to
+// chrome.runtime messaging, which Node doesn't have.
 //
 // No new dependency: node:vm is built in. The fake DOM is deliberately
 // minimal and is NOT an HTML parser -- see parseElements() for exactly what
@@ -35,6 +38,54 @@ Object.defineProperty(FakeElement.prototype, "tagName", {
     return this.__tagName ?? "DIV";
   }
 });
+
+// What new-tab-observer.js reads from a pressed element's path:
+// getAttribute() from __attributes, and matches() for exactly its two
+// selectors. Any other selector throws, so an observer change that asks
+// something new fails here instead of silently matching nothing.
+// (FakeHTMLFormElement keeps its attributes in a Map; other fakes in an object.)
+FakeElement.prototype.getAttribute = function (name) {
+  const attributes = this.__attributes;
+
+  if (attributes instanceof Map) {
+    return attributes.has(name) ? attributes.get(name) : null;
+  }
+  return attributes && Object.hasOwn(attributes, name) ? attributes[name] : null;
+};
+
+const LINK_TAGS = ["A", "AREA"];
+const CONTROL_TAGS = ["BUTTON", "INPUT", "SELECT", "TEXTAREA", "LABEL", "SUMMARY", "OPTION"];
+const FAKE_SELECTORS = {
+  "a[href], area[href]": (element) =>
+    LINK_TAGS.includes(element.tagName) && element.getAttribute("href") !== null,
+  "button, input, select, textarea, label, summary, option": (element) =>
+    CONTROL_TAGS.includes(element.tagName)
+};
+
+FakeElement.prototype.matches = function (selector) {
+  if (!(selector in FAKE_SELECTORS)) {
+    throw new Error(`fake element doesn't support selector ${JSON.stringify(selector)}`);
+  }
+  return FAKE_SELECTORS[selector](this);
+};
+
+// A stand-in for the browser's Document, for new-tab-observer.js, which
+// looks <base target> up through Document.prototype.querySelector. It asks
+// the fake document's own __querySelector, or finds nothing.
+export class FakeDocument {}
+
+FakeDocument.prototype.querySelector = function (selector) {
+  return this.__querySelector ? this.__querySelector(selector) : null;
+};
+
+// A stand-in for the browser's Event, for composedPath(), which the
+// observer calls through Event.prototype. A fake event lists its path in
+// __path, innermost first.
+export class FakeEvent {}
+
+FakeEvent.prototype.composedPath = function () {
+  return this.__path ?? [];
+};
 
 FakeElement.prototype.getBoundingClientRect = function () {
   return this.__rect ?? { left: 0, top: 0, width: 0, height: 0 };
@@ -73,21 +124,35 @@ export function fakeGetComputedStyle(element) {
 
 export const FAKE_VIEWPORT = { innerWidth: 1280, innerHeight: 720 };
 
-export function loadScannerScripts(globals) {
+// What new-tab-observer.js needs to load: a chrome.runtime to register its
+// message listener with, and a window to register its press listeners on.
+// Tests that drive the observer pass their own chrome and window; the
+// window's viewport size is kept unless a test passes its own.
+export const FAKE_EXTENSION_ID = "abcdefghijklmnopabcdefghijklmnop";
+
+function inertChrome() {
+  return { runtime: { id: FAKE_EXTENSION_ID, onMessage: { addListener() {} } } };
+}
+
+export function loadScannerScripts({ window: windowGlobals, ...globals } = {}) {
   const context = vm.createContext({
     console,
     URL,
+    performance,
     Element: FakeElement,
     Node: FakeNode,
+    Document: FakeDocument,
+    Event: FakeEvent,
     getComputedStyle: fakeGetComputedStyle,
-    window: { ...FAKE_VIEWPORT },
-    ...globals
+    chrome: inertChrome(),
+    ...globals,
+    window: { ...FAKE_VIEWPORT, addEventListener() {}, ...windowGlobals }
   });
   const manifest = JSON.parse(
     readFileSync(path.join(EXTENSION_ROOT, "manifest.json"), "utf8")
   );
 
-  for (const file of manifest.content_scripts[0].js) {
+  for (const file of manifest.content_scripts.flatMap((entry) => entry.js)) {
     if (!file.startsWith("scanner/")) {
       continue;
     }
@@ -155,7 +220,11 @@ export function parseElements(html, tagName) {
 //               (MDN <form>: those are the only allowed values, get default)
 //   target   -- the raw attribute, "" when missing
 //   elements -- the form's controls
-export class FakeHTMLFormElement {}
+//
+// It extends FakeElement because a real form is an Element: the new-tab
+// observer walks a press's path and must meet the form there, clobbered
+// members and all.
+export class FakeHTMLFormElement extends FakeElement {}
 
 Object.defineProperties(FakeHTMLFormElement.prototype, {
   action: {

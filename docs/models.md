@@ -101,7 +101,8 @@ The whole scan result (`scanner/scanner.js`'s `scanPage()`) wraps these:
   links: [ /* link observations, above */ ],
   buttons: [...], forms: [...], iframes: [...],
   overlays: [ /* overlay observations, below */ ],    // Phase 8
-  hitTests: [ /* hit tests, below */ ]                // Phase 8, step 2
+  hitTests: [ /* hit tests, below */ ],               // Phase 8, step 2
+  newTabs: [ /* new-tab log entries, below */ ]       // Phase 9
 }
 ```
 
@@ -141,6 +142,31 @@ interactive element (`a[href]`, `button`, non-hidden `input`, `select`,
 The rule's overlay is at position `index` in `overlays`. It is passed as the
 third argument by `collect-findings.js`, and the overlay intercepts a control
 when `coveredBy` includes that index.
+
+**New-tab log entry** (`scanner/new-tab-observer.js`, Phase 9, decision 0004).
+One per tab opened from this page since it loaded, uncapped, in the order the
+worker reported them. Kept in the page document's memory, not in storage:
+
+```javascript
+{
+  press: {                     // the last trusted press before the tab, or null if none yet
+    kind: "pointer",           // "pointer" (pointerdown, click) | "key" (keydown)
+    button: 0,                 // MouseEvent.button for a pointer press; null for a key
+    modifiers: false,          // Ctrl, Meta, Shift or Alt held. The key itself is never read.
+    tagName: "img",            // the pressed element (composedPath()[0]), lowercased
+    link: null,                // nearest a[href]/area[href] on the path: { target }, its
+                               // own target or else <base target>, or "" -- else null
+    control: null,             // tag of the nearest button/input/select/textarea/
+                               // label/summary/option on the path, or null
+    submitTarget: null         // for a submit control in a form: formtarget, else the
+                               // form's target, else <base target>; else null
+  },
+  ageMs: 35                    // press to log entry, whole ms; null when press is null
+}
+```
+
+No text, address, id, class or key value. `detection/new-tab-after-press-rule.js`
+applies the time window and decides.
 
 **Form observation, as implemented** (`scanner/form-scanner.js`):
 
@@ -291,6 +317,7 @@ Current status:
 | `unencrypted-form-submission` | `detection/unencrypted-form-rule.js` | implemented (form rule) |
 | `sensitive-form-other-host` | `detection/sensitive-form-other-host-rule.js` | implemented (form rule). Was `password-form-other-host` until 2026-10-09; now also payment-card and one-time-code fields |
 | `possible-click-interception` | `detection/click-interception-rule.js` | implemented in Phase 8 (decision 0003): three signals and not `visibility: hidden` give medium; high when the browser's hit test sends a link's, button's or form field's click to it |
+| `new-tab-after-press` | `detection/new-tab-after-press-rule.js` | implemented in Phase 9 (decision 0004): a tab opened within 1,000 ms of a plain press; medium on nothing interactive, low on a same-tab link, nothing for new-tab links and submissions, other form controls, modifier keys or other buttons. Its `count` counts tabs, not elements |
 | external destination | — | **not planned as its own rule** |
 
 `external-destination` is deliberately not on the roadmap as a standalone

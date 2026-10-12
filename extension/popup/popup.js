@@ -66,10 +66,11 @@ function renderSummary(findings) {
     // One line under the label: "Severity: High · 3 elements". Two lines
     // per finding made the popup scroll on a page with six finding types
     // (2026-10-09 smoke test). Severity is shown as text, not colour alone.
-    // The count says how many elements this one entry stands for: findings
-    // arrive merged by type (detection/aggregate-findings.js), and a
-    // pattern on forty elements and on one are different situations. The
-    // report page keeps the longer "Matched N elements on this page."
+    // The count says how many elements (or, for the new-tab rule, tabs)
+    // this one entry stands for: findings arrive merged by type
+    // (detection/aggregate-findings.js), and a pattern on forty elements
+    // and on one are different situations. The report page keeps the
+    // longer "Matched N elements on this page."
     const metaEl = document.createElement("p");
     metaEl.className = "finding-meta";
 
@@ -79,7 +80,7 @@ function renderSummary(findings) {
 
     const countEl = document.createElement("span");
     countEl.className = "finding-count";
-    countEl.textContent = ` · ${countOf(finding.count, "element")}`;
+    countEl.textContent = ` · ${describeFindingCount(finding)}`;
 
     metaEl.append(severityEl, countEl);
     item.append(typeEl, metaEl);
