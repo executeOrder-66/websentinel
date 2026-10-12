@@ -1895,6 +1895,26 @@ The `shadow-blank` note said the page sees the press on the shadow host;
 that is `event.target` at a page listener, while `composedPath()` (which
 the page's log and WebSentinel both read) starts at the link. Reworded.
 
+### Real sites — 2026-10-12, Brave
+
+| Site | What was done | Result |
+| --- | --- | --- |
+| thepiratebay.org/index.html | a press on the page, away from links; a new tab opened and was closed | Medium, 25/100, 1 new tab: "A new tab opened within 89 ms of a press on an element of type "nav" on this page." |
+| www.youtube.com | a couple of links opened in new tabs | 0/100, no findings |
+| www.theguardian.com/international | a couple of links opened in new tabs | 0/100, no findings |
+
+Pirate Bay's tab, which overlay detection couldn't see (above), is now
+reported. The `nav` is the strip around the "Search Torrents | Browse
+Torrents | …" links; a press between them lands on it. 89 ms is well
+inside the 1,000 ms window, and the fixtures' window.open() cases sat in
+the same range, so the window isn't changed (decision 0004 §5): there is
+no measurement yet of a real-site press that should pair but came later.
+The YouTube and Guardian zeros carry the caveat in the third pass: they
+show no false report, not whether those tabs were logged and excluded.
+
+With this, Phase 9's planned scope (decision 0004 §2) is built and
+smoke-tested.
+
 **Open flag, not fixed in this phase: `document` members can be clobbered
 too.** The HTML spec declares `Document`'s named getter
 `[LegacyOverrideBuiltIns]` (checked 2026-10-12), and an `embed`, `form`,

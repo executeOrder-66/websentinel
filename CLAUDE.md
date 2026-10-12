@@ -139,8 +139,9 @@ establish.
    `possible-click-interception` rule (medium), raised to high when the
    browser's hit test sends a control's click to the layer
 9. New-tab observation (decision 0004, after Lessons 10.14.1–10.14.2) —
-   in progress: a `document_start` press observer, a `tabs.onCreated`
-   relay and the `new-tab-after-press` rule
+   done, smoke-tested in Brave 2026-10-12: a `document_start` press
+   observer, a `tabs.onCreated` relay and the `new-tab-after-press` rule
+   (medium after a press on nothing interactive, low after a same-tab link)
 
 Explicitly out of scope for this build pass (see decisions 0002, 0003 and
 0004): inspect mode, destination blocking ruleset, credential hygiene
