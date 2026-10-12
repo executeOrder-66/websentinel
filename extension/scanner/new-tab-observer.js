@@ -54,6 +54,9 @@ const newTabsOpenedFromThisPage = (() => {
 
   const newTabLog = [];
   let lastPress = null;
+  // True from a pointerdown until the click that ends it, or until any
+  // other press.
+  let pointerPressOpen = false;
 
   function readTagName(element) {
     return Object.getOwnPropertyDescriptor(Element.prototype, "tagName").get.call(element).toLowerCase();
@@ -127,17 +130,36 @@ const newTabsOpenedFromThisPage = (() => {
     };
   }
 
+  // A pointer press is described by its pointerdown. The click that ends it
+  // is the same press, so it refreshes the time and keeps what pointerdown
+  // saw: the click can land elsewhere. The browser sends it to the nearest
+  // element the press and the release share, and when a page opens a tab
+  // on mousedown, the release isn't on what was pressed. In Brave
+  // (2026-10-12, new-tab fixture, case page-wide), a press on a same-tab
+  // link was logged as a press on "html", and so reported as medium, until
+  // this. A click with no pointerdown before it (from assistive technology,
+  // say) is a press of its own.
   function rememberPress(event) {
     if (!event.isTrusted) {
       return;
     }
 
     try {
-      lastPress = { at: performance.now(), facts: pressFacts(event) };
+      const at = performance.now();
+
+      if (event.type === "click" && pointerPressOpen && lastPress) {
+        lastPress = { at, facts: lastPress.facts };
+        pointerPressOpen = false;
+        return;
+      }
+
+      lastPress = { at, facts: pressFacts(event) };
+      pointerPressOpen = event.type === "pointerdown";
     } catch (error) {
       // Never let the observer break the page's own handling of the press.
       // The press is forgotten rather than half-recorded.
       lastPress = null;
+      pointerPressOpen = false;
     }
   }
 

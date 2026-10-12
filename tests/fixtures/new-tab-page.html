@@ -40,6 +40,10 @@ the new one), open WebSentinel and press Scan Page.</p>
 <div id="case-area"></div>
 
 <p id="status">The page's own script hasn't opened anything yet.</p>
+<p class="note">Where the browser delivered each trusted press event, as this page's own
+script sees it (newest last). A click lands on the element the press and the release share,
+so it can differ from the pointerdown.</p>
+<p id="events" class="note">No press events yet.</p>
 
 <h2>All cases</h2>
 <ul class="cases" id="case-list"></ul>
@@ -137,6 +141,29 @@ the new one), open WebSentinel and press Scan Page.</p>
       document.body.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       openTab("After forged pointerdown and click events");
     }, 1000);
+  }
+
+  // Logs where each trusted press event landed, so a smoke test can see
+  // what the browser did rather than infer it (2026-10-12: the click after
+  // a press on a link landed on <html> in case page-wide). Tag names are
+  // read through Element.prototype, as WebSentinel does, because the
+  // "clobber" case's form has a control named tagName.
+  const eventLog = document.getElementById("events");
+  const tagOf = (element) =>
+    element instanceof Element
+      ? `<${Object.getOwnPropertyDescriptor(Element.prototype, "tagName").get.call(element).toLowerCase()}>`
+      : String(element?.nodeName ?? element);
+  const seen = [];
+  for (const type of ["pointerdown", "pointerup", "click", "keydown"]) {
+    window.addEventListener(
+      type,
+      (event) => {
+        if (!event.isTrusted) return;
+        seen.push(`${type} on ${tagOf(event.composedPath()[0])}`);
+        eventLog.textContent = seen.slice(-8).join(" → ");
+      },
+      true
+    );
   }
 
   // The same-tab link points at this anchor, so following it stays on the page.

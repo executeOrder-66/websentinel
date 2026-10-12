@@ -96,8 +96,16 @@ function event(type, path, fields = {}) {
 }
 
 // What the browser delivers for each way of pressing (decision 0004 §2).
+// For a plain press, the click goes to the element the press and the
+// release share. When the page opens a tab on mousedown, the release isn't
+// on the pressed element: in Brave (2026-10-12, case page-wide) the click
+// after a press on the same-tab link landed on <html>, so that's modelled
+// for every press in a document-mousedown case.
 const EVENTS = {
-  press: (path) => [event("pointerdown", path), event("click", path)],
+  press: (path, testCase) => [
+    event("pointerdown", path),
+    event("click", testCase.handler === "document-mousedown" ? path.slice(-3) : path)
+  ],
   middle: (path) => [event("pointerdown", path, { button: 1 })],
   modified: (path) => [event("pointerdown", path, { ctrlKey: true }), event("click", path, { ctrlKey: true })],
   "context-menu": (path) => [event("pointerdown", path, { button: 2 })],
@@ -122,7 +130,7 @@ function runPress(testCase, press) {
     })
   });
 
-  for (const pressEvent of EVENTS[press.how](pathOf(built[press.on]))) {
+  for (const pressEvent of EVENTS[press.how](pathOf(built[press.on]), testCase)) {
     for (const listener of listeners[pressEvent.type] ?? []) listener(pressEvent);
   }
   if (press.opensTab) {

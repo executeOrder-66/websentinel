@@ -125,11 +125,58 @@ test("only the latest press is kept", () => {
 
   page.press(press("pointerdown", [element("img")]));
   page.clock.now = 200;
-  page.press(press("click", [element("p")], { button: 0 }));
+  page.press(press("keydown", [element("p")], { button: undefined }));
   page.clock.now = 250;
   page.openTab();
 
-  assert.deepEqual(page.log(), [{ press: { ...PLAIN_IMG_PRESS, tagName: "p" }, ageMs: 50 }]);
+  assert.deepEqual(page.log(), [{ press: { ...PLAIN_IMG_PRESS, kind: "key", button: null, tagName: "p" }, ageMs: 50 }]);
+});
+
+// Measured in Brave, 2026-10-12: with a page that opens a tab on
+// mousedown, the click after a press on a link landed on <html>.
+test("the click that ends a pointer press keeps the press's facts and refreshes its time", () => {
+  const page = observer();
+  const link = element("a", { href: "#same-tab" });
+
+  page.press(press("pointerdown", [link]));
+  page.clock.now = 100;
+  page.press(press("click", [element("html")]));
+  page.clock.now = 174;
+  page.openTab();
+
+  assert.deepEqual(page.log(), [
+    { press: { ...PLAIN_IMG_PRESS, tagName: "a", link: { target: "" } }, ageMs: 74 }
+  ]);
+});
+
+test("a click with no pointerdown before it is a press of its own", () => {
+  const page = observer();
+
+  // Only one click per pointerdown is absorbed.
+  page.press(press("pointerdown", [element("img")]));
+  page.press(press("click", [element("img")]));
+  page.press(press("click", [element("p")]));
+  page.openTab();
+  // A key press in between ends the pointer press.
+  page.press(press("pointerdown", [element("img")]));
+  page.press(press("keydown", [element("body")], { button: undefined }));
+  page.press(press("click", [element("button")]));
+  page.openTab();
+
+  const [afterTwoClicks, afterKey] = page.log();
+  assert.equal(afterTwoClicks.press.tagName, "p");
+  assert.deepEqual([afterKey.press.tagName, afterKey.press.control], ["button", "button"]);
+});
+
+test("a forged click doesn't end a real pointer press", () => {
+  const page = observer();
+
+  page.press(press("pointerdown", [element("img")]));
+  page.press(press("click", [element("html")], { isTrusted: false }));
+  page.press(press("click", [element("p")]));
+  page.openTab();
+
+  assert.equal(page.log()[0].press.tagName, "img");
 });
 
 test("a tab opened with no press yet is logged without one", () => {
@@ -272,7 +319,7 @@ test("a clobbered form on the path doesn't break the press record", () => {
 
   page.press(press("pointerdown", [element("p"), clobbered]));
   page.openTab();
-  page.press(press("click", [submit, clobbered]));
+  page.press(press("pointerdown", [submit, clobbered]));
   page.openTab();
   page.press(press("pointerdown", [clobbered]));
   page.openTab();

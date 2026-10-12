@@ -1824,6 +1824,33 @@ are left for measurement in Brave (decision 0004 §5).
   modifiers, an exclusive window, case-sensitive targets, the rule left out
   of `collectFindings()`, and a reply without `newTabs` accepted.
 
+### Brave smoke test, first pass — 2026-10-12
+
+Case `page-wide`, after a reload, one press on the same-tab link: the popup
+said Medium where the page expected Low, and the user reports Medium for
+every press in that case. The full report: "Matched 1 new tab on this
+page.", "A new tab opened within 174 ms of a press on an element of type
+"html" on this page.", "The press wasn't on a link or a form control."
+
+So one tab was logged, which rules out presses adding up, and the press it
+carried was on `<html>`, which nothing on the page asks for. The observer
+recorded `pointerdown` on the link, then a trusted `click` replaced it.
+The page's handler opens the tab on `mousedown`, so the release isn't on
+the link, and the click went to an element the press and the release
+share, `<html>`. That last step is inferred from the report, not watched:
+the fixture now logs where each trusted `pointerdown`, `pointerup`, `click`
+and `keydown` lands, so the next pass can confirm it. What it does confirm:
+Brave gives `openerTabId` for a tab opened from a `mousedown` handler, and
+the observer and the scanners share one isolated world (decision 0004 §5).
+
+Fix: the click that ends a pointer press keeps the `pointerdown`'s facts
+and refreshes its time; a click with no `pointerdown` before it (assistive
+technology, say) is still a press of its own. The Node fixture test had
+modelled the click on the pressed element, which is why it passed; it now
+models the click on `<html>` for the `document-mousedown` cases. Without
+the fix, five tests fail, including `page-wide`'s link (low) and button
+(none) presses; absorbing every click instead fails two.
+
 **Open flag, not fixed in this phase: `document` members can be clobbered
 too.** The HTML spec declares `Document`'s named getter
 `[LegacyOverrideBuiltIns]` (checked 2026-10-12), and an `embed`, `form`,
