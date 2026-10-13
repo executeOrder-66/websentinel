@@ -44,7 +44,9 @@ WebSentinel/                  (repo root)
 │   ├── detection/
 │   ├── risk/
 │   ├── models/
-│   └── storage/
+│   ├── storage/
+│   └── blocking/               (filter-list rulesets and the per-site switch, since Phase 10)
+├── tools/                     (developer scripts, not loaded by Chrome: the filter-list converter)
 ├── tests/
 ├── curriculum/                (course lesson docs, local only — gitignored except README)
 └── docs/
@@ -98,6 +100,15 @@ the service worker beside `detection/`.
 No Node.js/npm build step for the extension itself (Lesson 1.2.1, "Mistake 7").
 Plain JavaScript, loaded as-is by Chrome.
 
+**Generated data (decided in Phase 10, decision 0005):** the filter-list
+rulesets in `extension/blocking/rules/` are made by
+`tools/filter-lists/convert.js` from the lists pinned in
+`tools/filter-lists/sources/`, run by hand, with no dependency. The output
+and its `conversion-report.json` are committed, so Chrome still loads plain
+files, and a reviewer sees what ships. `tests/blocking-rulesets.test.js`
+fails if the committed rules aren't exactly what the converter makes from
+the committed sources.
+
 **Test runner (decided in Phase 6):** Node's built-in `node:test` and
 `node:assert/strict` modules — no npm dependency, no `package.json`, no
 test framework to install. `risk/` and `detection/` are pure functions over
@@ -144,6 +155,7 @@ alone.
 
 | Permission | Added in phase | Feature that requires it |
 |---|---|---|
+| `declarativeNetRequest` | Phase 10, filter-list blocking (decision 0005, 2026-10-13) | The bundled EasyList and EasyPrivacy rulesets (`blocking/rules/`, declared under `declarative_net_request`) block matching network requests, and the popup's per-site switch adds or removes one `allowAllRequests` dynamic rule (`blocking/site-switch.js`). Chrome's install warning is "Block content on any page." (Lesson 10.15.2 §5). Block and allow rules need no host permissions with it. No `declarativeNetRequestFeedback`: its warning is "Read your browsing history." Remove it and nothing is blocked. |
 | `storage` | Summary popup + full report (2026-10-06) | `chrome.storage.session` keeps each tab's latest scan (`storage/scan-store.js`) so the full-report page (`report/report.html`) can show it. Held in memory only; removed when the tab closes, and cleared when the extension reloads or the browser restarts; incognito tabs are never stored. Chrome shows no install warning for `storage` (permissions list, checked 2026-10-06). Remove it and the "Open full report" button has nothing to show. |
 
 Update this table in the same commit that adds a permission to the manifest.

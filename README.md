@@ -44,6 +44,11 @@ turn link, form, overlay and new-tab observations into explainable
   opens in the same tab (low). WebSentinel records the timing and what was
   pressed, never the new tab's address
 
+It also blocks network requests that match the EasyList (ads) and
+EasyPrivacy (trackers) filter lists, bundled as converted Chrome rules
+(`extension/blocking/`, licence in `LICENSE-filter-lists.md`), with a
+per-site off switch in the popup.
+
 Findings are aggregated to one per type. A tested risk engine
 (`extension/risk/`) combines them into a bounded 0–100 score with its full
 evidence trail. The popup shows a short summary: which page was scanned, the
@@ -121,12 +126,13 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures
 # and http://localhost:8000/overlay-page.html?case=transparent (one overlay case per address)
 # and http://localhost:8000/new-tab-page.html?case=page-wide (one new-tab case per address)
 # and http://localhost:8000/clobber-page.html, a page that shadows document's members
+# and http://localhost:8000/blocking-page.html (turn Brave Shields off for it first)
 ```
 
 Each page lists the popup output to expect, and `tests/smoke-page.test.js`,
 `tests/base-page.test.js`, `tests/overlay-page.test.js`,
-`tests/new-tab-page.test.js` and `tests/clobber-page.test.js` assert the
-same output under Node.
+`tests/new-tab-page.test.js`, `tests/clobber-page.test.js` and
+`tests/blocking-page.test.js` assert the same output under Node.
 
 ## Project structure
 

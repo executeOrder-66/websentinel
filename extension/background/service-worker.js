@@ -22,11 +22,13 @@
 // No "tabs" permission needed here: only tab.id, tab.incognito and
 // tab.openerTabId are read, and they are available without it (the
 // permission gates url, pendingUrl, title and favIconUrl -- we don't use
-// them).
+// them). declarativeNetRequest (the per-site blocking switch) needs its own
+// permission, in manifest.json and the ledger.
 
 import { collectFindings } from "../detection/collect-findings.js";
 import { calculateRisk } from "../risk/risk-engine.js";
 import { buildScanRecord, saveScan, removeScan } from "../storage/scan-store.js";
+import { isSiteHost, siteAllowRule, findSiteAllowRule, nextRuleId } from "../blocking/site-switch.js";
 
 // Three different failures get three different messages, because they call
 // for different things from the user.
@@ -197,65 +199,135 @@ chrome.tabs.onCreated.addListener((tab) => {
     .catch(() => {});
 });
 
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (!message || typeof message.type !== "string") {
+// Answers the popup's scan request: the active tab's observations, analysed
+// and kept for the report.
+async function answerScan(sendResponse) {
+  let tab;
+  let response;
+
+  try {
+    [tab] = await chrome.tabs.query({
+      active: true,
+      lastFocusedWindow: true
+    });
+
+    if (!tab?.id) {
+      sendResponse({ type: "scan-error", message: NO_TAB_MESSAGE });
+      return;
+    }
+
+    response = await chrome.tabs.sendMessage(tab.id, {
+      type: "scan-page"
+    });
+  } catch (error) {
+    console.error("Failed to contact content script:", error);
+    sendResponse({ type: "scan-error", message: UNREACHABLE_PAGE_MESSAGE });
     return;
   }
 
-  if (message.type !== "scan-page" || !isFromPopup(sender)) {
+  if (!isScanReply(response)) {
+    sendResponse({ type: "scan-error", message: UNREADABLE_SCAN_MESSAGE });
     return;
   }
 
-  (async () => {
-    let tab;
-    let response;
+  let record;
 
-    try {
-      [tab] = await chrome.tabs.query({
-        active: true,
-        lastFocusedWindow: true
-      });
+  try {
+    const findings = collectFindings(response.observations);
+    const risk = calculateRisk(findings);
 
-      if (!tab?.id) {
-        sendResponse({ type: "scan-error", message: NO_TAB_MESSAGE });
-        return;
+    record = buildScanRecord({
+      observations: response.observations,
+      findings,
+      risk,
+      scannedAt: Date.now()
+    });
+  } catch (error) {
+    console.error("Detection or risk scoring failed:", error);
+    sendResponse({ type: "scan-error", message: ANALYSIS_FAILED_MESSAGE });
+    return;
+  }
+
+  const report = await keepReport(tab, record);
+  sendResponse(summaryFor(tab, record, report));
+}
+
+// The per-site blocking switch (decision 0005 §2; blocking/site-switch.js).
+// The site is the active tab's hostname, which the content script reads
+// from location (unforgeable from the page, as noted in
+// scanner/document-reads.js) and this worker validates. Private windows
+// get no switch: a dynamic rule would keep the private site's hostname.
+// Replies carry a reason code, and the popup words it:
+//   { type: "blocking-state", host, blocking }
+//   { type: "blocking-unavailable", reason: "no-tab" | "private-window" | "unreachable" }
+//   { type: "blocking-error" }   (a declarativeNetRequest call failed)
+async function blockingTarget() {
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+
+  if (!tab?.id) {
+    return { unavailable: "no-tab" };
+  }
+  if (tab.incognito) {
+    return { unavailable: "private-window" };
+  }
+
+  let reply;
+  try {
+    reply = await chrome.tabs.sendMessage(tab.id, { type: "page-host" });
+  } catch {
+    return { unavailable: "unreachable" };
+  }
+
+  const host = reply?.type === "page-host" ? reply.host : null;
+  return isSiteHost(host) ? { host } : { unavailable: "unreachable" };
+}
+
+async function answerBlocking(message, sendResponse) {
+  const target = await blockingTarget().catch(() => ({ unavailable: "unreachable" }));
+
+  if (target.unavailable) {
+    sendResponse({ type: "blocking-unavailable", reason: target.unavailable });
+    return;
+  }
+
+  try {
+    const rules = await chrome.declarativeNetRequest.getDynamicRules();
+    let allowRule = findSiteAllowRule(rules, target.host);
+
+    if (message.type === "set-blocking" && message.blocking === (allowRule !== null)) {
+      if (allowRule) {
+        await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [allowRule.id] });
+        allowRule = null;
+      } else {
+        allowRule = siteAllowRule(nextRuleId(rules), target.host);
+        await chrome.declarativeNetRequest.updateDynamicRules({ addRules: [allowRule] });
       }
-
-      response = await chrome.tabs.sendMessage(tab.id, {
-        type: "scan-page"
-      });
-    } catch (error) {
-      console.error("Failed to contact content script:", error);
-      sendResponse({ type: "scan-error", message: UNREACHABLE_PAGE_MESSAGE });
-      return;
     }
 
-    if (!isScanReply(response)) {
-      sendResponse({ type: "scan-error", message: UNREADABLE_SCAN_MESSAGE });
-      return;
-    }
+    sendResponse({ type: "blocking-state", host: target.host, blocking: allowRule === null });
+  } catch (error) {
+    console.warn("WebSentinel couldn't read or change the blocking rules:", error?.message);
+    sendResponse({ type: "blocking-error" });
+  }
+}
 
-    let record;
+// Every message this worker answers comes from the popup (isFromPopup);
+// content scripts only reply to the worker's own messages.
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (!message || typeof message.type !== "string" || !isFromPopup(sender)) {
+    return;
+  }
 
-    try {
-      const findings = collectFindings(response.observations);
-      const risk = calculateRisk(findings);
+  if (message.type === "scan-page") {
+    answerScan(sendResponse);
+    return true; // keep the message channel open for the async response
+  }
 
-      record = buildScanRecord({
-        observations: response.observations,
-        findings,
-        risk,
-        scannedAt: Date.now()
-      });
-    } catch (error) {
-      console.error("Detection or risk scoring failed:", error);
-      sendResponse({ type: "scan-error", message: ANALYSIS_FAILED_MESSAGE });
-      return;
-    }
-
-    const report = await keepReport(tab, record);
-    sendResponse(summaryFor(tab, record, report));
-  })();
-
-  return true; // keep the message channel open for the async response above
+  if (
+    message.type === "blocking-state" ||
+    (message.type === "set-blocking" && typeof message.blocking === "boolean")
+  ) {
+    answerBlocking(message, sendResponse);
+    return true;
+  }
 });

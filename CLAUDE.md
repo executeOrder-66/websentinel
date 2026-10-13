@@ -165,14 +165,17 @@ Each phase lands as its own branch and commit(s), reviewed before merging to `ma
 4. Check any new user-facing copy against the calibrated-language rule.
 5. Load unpacked in Brave (the verification browser, per decision 0002 §1)
    and smoke-test before approving — on real sites and on
-   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html` and `tests/fixtures/clobber-page.html` (serving instructions are on the pages) — a phase that doesn't
+   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html`, `tests/fixtures/clobber-page.html` and `tests/fixtures/blocking-page.html` (serving instructions are on the pages) — a phase that doesn't
    load is not done, regardless of how the code reads.
 6. Only then: normal code review (naming, duplication, test coverage, etc).
 
 ## Style
 
 Plain JavaScript, no build step, no framework (per the curriculum's own scope —
-Node/React/Vue are explicitly out of scope for this milestone). Tests use Node's
+Node/React/Vue are explicitly out of scope for this milestone). One exception,
+decided in decision 0005: the filter-list rulesets are generated data, made
+by `tools/filter-lists/convert.js` and committed; the extension still loads
+plain files. Tests use Node's
 built-in test runner — a testing-only dependency, not a build step for the extension
 itself. `detection/` and `risk/` are tested directly as pure functions. `scanner/` and
 `popup/` are tested by running the real files in a `node:vm` sandbox against a
@@ -183,5 +186,6 @@ smoke-test page and the input to its own test (`smoke-page.html` →
 `tests/smoke-page.test.js`, `base-page.html` → `tests/base-page.test.js`,
 `overlay-page.html` and its `overlay-cases.js` → `tests/overlay-page.test.js`,
 `new-tab-page.html` and its `new-tab-cases.js` → `tests/new-tab-page.test.js`,
-`clobber-page.html` → `tests/clobber-page.test.js`) —
+`clobber-page.html` → `tests/clobber-page.test.js`,
+`blocking-page.html` → `tests/blocking-page.test.js`) —
 change them together.

@@ -26,4 +26,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       observations
     });
   }
+
+  // The site the per-site blocking switch acts on (decision 0005): the
+  // hostname only, no port or path.
+  if (message.type === "page-host") {
+    sendResponse({ type: "page-host", host: location.hostname });
+  }
 });

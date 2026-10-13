@@ -1986,6 +1986,59 @@ adds the popup summary and the badge. No lesson covers broad list-based
 blocking; the design rests on Chrome's documentation and Lesson 10.15.2's
 measurements.
 
+### Build, 2026-10-13
+
+- **Converter.** `tools/filter-lists/convert.js`, no dependencies. The
+  sources, EasyList and EasyPrivacy version `202610131011`, are pinned in
+  `tools/filter-lists/sources/`. Its output and
+  `extension/blocking/conversion-report.json` are committed:
+
+  | | EasyList | EasyPrivacy |
+  | --- | --- | --- |
+  | Network rules | 57,094 | 56,278 |
+  | Converted | 53,333 | 56,228 |
+  | Grouped domains | 49,673 | 47,327 |
+  | Chrome rules | 3,856 | 9,129 |
+  | Skipped, largest reasons | `$popup` 2,958, `$document` 594, `$generichide` 169 | `$redirect` 22, `$important` 10 |
+
+  12,985 rules in all, against Chrome's guaranteed 30,000,
+  with 1,000 domains to a grouped rule. 100 grouped rules are over 2KB as
+  JSON. Whether Chrome's "each rule must be less than 2KB once compiled"
+  applies to them is the Brave check's first question: an unpacked build
+  reports invalid static rules.
+- **Manifest.** `declarativeNetRequest` in `permissions`, with its ledger
+  row. Both rulesets are under `declarative_net_request`, enabled.
+- **Per-site switch.**
+  - `blocking/site-switch.js` holds the rule helpers.
+  - The service worker answers `blocking-state` and `set-blocking`, from
+    the popup only. It reads the site from the content script's new
+    `page-host` reply (`location.hostname`) and validates it.
+  - The popup's new panel, `popup/blocking-panel.js`, shows "On for <host>."
+    or "Off for <host>." with a button, and says to reload after a change.
+  - There's no switch in private windows.
+- **Fixture.** `tests/fixtures/blocking-page.html` requests four harmless
+  files from the fixture server: two at paths a list rule blocks
+  (`/jquery.popunder.js`, EasyList; `/__utm.gif`, EasyPrivacy) and two
+  controls. `tests/blocking-page.test.js` checks them against the committed
+  rules with `tests/helpers/rule-matcher.js`, a model of Chrome's
+  documented matching.
+  - The model's first version treated `|` inside a pattern as regex
+    "or". EasyList's `/addyn|*|adtech;` then matched everything, the
+    controls included. Chrome's reference makes `|` an anchor only "at
+    either end of the pattern", so it's escaped elsewhere.
+- **Tests.** 365 pass. Mutation checks, each confirmed to fail a test and
+  then restored:
+  - in the service worker: no popup check, private windows allowed, the
+    host not validated, a non-boolean `blocking` accepted;
+  - in the switch: `sub_frame` added, a looser rule lookup, priority 1;
+  - in the converter: `$popup` mapped to `main_frame`, regexes kept as
+    `urlFilter`, IP addresses grouped, unknown options ignored,
+    `$badfilter` dropped, exceptions made block rules;
+  - stale committed rules;
+  - the panel's reload note missing.
+- Three changes from the decision's text are in its build notes: regexes
+  skipped, the switch on `main_frame` only, and `$popup` rules skipped.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0005 in `docs/decisions/`: inspect mode, the
