@@ -2039,6 +2039,43 @@ measurements.
 - Three changes from the decision's text are in its build notes: regexes
   skipped, the switch on `main_frame` only, and `$popup` rules skipped.
 
+### Brave smoke test, first pass — 2026-10-13
+
+- **Rules loaded.** No Errors button on WebSentinel's card in
+  `brave://extensions` after the reload. Whether the 100 grouped rules over
+  2KB are in force is checked separately, with `testMatchOutcome()`.
+- **Fixture, with Shields off.** The page showed `jquery.popunder.js` and
+  `__utm.gif` "Blocked or failed" and both controls "Loaded", with the
+  panel reading "On for localhost." After "Turn off for this site" and a
+  reload, all four loaded; after turning it back on, blocked again. The
+  fixture server's log agrees:
+
+  | Time | Requested |
+  | --- | --- |
+  | 18:23:16, first load | the page and the two controls only |
+  | 18:33:54, reload | the same |
+  | 18:35:27, switched off | `jquery.popunder.js` 200 and `__utm.gif` 200 |
+  | 18:36:08, back on | the page only |
+
+  The controls came from the browser cache after the first loads.
+- **thepiratebay.org, Shields off.**
+  - **Blocking on:** a press on the page opened no new tab.
+  - **Blocking off:** a press opened one.
+
+  So EasyList's network rules stop the pop-under that Phase 9 reports. But
+  the scan with blocking off read 0/100, where on 2026-10-12 the same
+  press gave the Phase 9 finding. Not yet explained.
+- **YouTube:** nothing visibly broken.
+- **The Guardian:** the carousel below the top ad works. The top ad slot is
+  left as a large empty box, which with both blockers off holds an ad. The
+  maintainer found it ugly.
+  - The box is `div.top-banner-ad-container` holding
+    `aside.ad-slot-container` (DevTools).
+  - EasyList's element-hiding rules include `##.top-banner-ad-container`
+    and `##.ad-slot-container`, which this phase doesn't apply (decision
+    0005 §6).
+  - Only skimmed, so other breakage isn't ruled out.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0005 in `docs/decisions/`: inspect mode, the
