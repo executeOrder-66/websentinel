@@ -142,12 +142,17 @@ establish.
    done, smoke-tested in Brave 2026-10-12: a `document_start` press
    observer, a `tabs.onCreated` relay and the `new-tab-after-press` rule
    (medium after a press on nothing interactive, low after a same-tab link)
+10. Filter-list blocking (decision 0005; no lesson covers broad blocking) —
+    in progress: EasyList and EasyPrivacy converted to bundled
+    `declarativeNetRequest` rulesets, and a per-site off switch. Phase 11
+    adds the popup summary and badge
 
-Explicitly out of scope for this build pass (see decisions 0002, 0003 and
-0004): inspect mode, destination blocking ruleset, credential hygiene
-advisor, same-tab navigation pairing, and presses inside iframes. Overlay
-detection moved into scope with decision 0003, new-tab observation with
-decision 0004.
+Explicitly out of scope for this build pass (see decisions 0002 to 0005):
+inspect mode, the user-managed destination blocking ruleset, credential
+hygiene advisor, same-tab navigation pairing, presses inside iframes,
+fetched list updates, element hiding and scriptlets. Overlay detection
+moved into scope with decision 0003, new-tab observation with decision
+0004, filter-list blocking with decision 0005.
 
 ## Review workflow
 

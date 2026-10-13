@@ -1974,11 +1974,23 @@ Regression rescans after the change, all as expected: `smoke-page.html`
 `new-tab-page.html?case=page-wide` (text press, Medium, 25/100) and
 `overlay-page.html?case=varied` (High, 40/100).
 
+## Phase 10 — Filter-list blocking
+
+Accepted 2026-10-13 as decision 0005 (`docs/decisions/0005-filter-list-blocking-phase.md`),
+which amends decisions 0001 §1 and 0002 and reverses the 2026-09-30 narrow
+adblocking scope. EasyList and EasyPrivacy, pinned and converted by
+`tools/filter-lists/convert.js` into bundled `declarativeNetRequest`
+rulesets (network rules only, unsupported syntax skipped and counted), the
+`declarativeNetRequest` permission, and a per-site off switch. Phase 11
+adds the popup summary and the badge. No lesson covers broad list-based
+blocking; the design rests on Chrome's documentation and Lesson 10.15.2's
+measurements.
+
 ## Explicitly out of scope for this build pass
 
-See `docs/decisions/0002-constraint-envelope.md`,
-`docs/decisions/0003-overlay-detection-phase.md` and
-`docs/decisions/0004-new-tab-observation-phase.md`: inspect mode,
-destination blocking ruleset, credential hygiene advisor, same-tab
-navigation pairing, and presses inside iframes. Overlay detection moved
-into scope with decision 0003, new-tab observation with decision 0004.
+See decisions 0002 to 0005 in `docs/decisions/`: inspect mode, the
+user-managed destination blocking ruleset, credential hygiene advisor,
+same-tab navigation pairing, presses inside iframes, fetched list updates,
+element hiding and scriptlets. Overlay detection moved into scope with
+decision 0003, new-tab observation with decision 0004, filter-list
+blocking with decision 0005.

@@ -1,7 +1,7 @@
 # WebSentinel — Filter-List Blocking Phase
 
 **Date:** 2026-10-13
-**Status:** Proposed. Not yet accepted.
+**Status:** Accepted 2026-10-13 by the maintainer, as written.
 **Amends:**
 
 - decision 0001 §1, which allows blocking only as a user-managed
