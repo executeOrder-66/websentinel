@@ -120,11 +120,13 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures
 # and http://localhost:8000/base-page.html, a page with a <base href>
 # and http://localhost:8000/overlay-page.html?case=transparent (one overlay case per address)
 # and http://localhost:8000/new-tab-page.html?case=page-wide (one new-tab case per address)
+# and http://localhost:8000/clobber-page.html, a page that shadows document's members
 ```
 
 Each page lists the popup output to expect, and `tests/smoke-page.test.js`,
-`tests/base-page.test.js`, `tests/overlay-page.test.js` and
-`tests/new-tab-page.test.js` assert the same output under Node.
+`tests/base-page.test.js`, `tests/overlay-page.test.js`,
+`tests/new-tab-page.test.js` and `tests/clobber-page.test.js` assert the
+same output under Node.
 
 ## Project structure
 

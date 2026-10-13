@@ -53,18 +53,18 @@
 // dependency order into one shared isolated-world scope.
 
 function scanLinks() {
-  const links = Array.from(document.querySelectorAll("a"));
+  const links = queryDocument("a");
   const currentUrl = toUrl(location.href);
 
   return links.map((link) => {
     const href = link.getAttribute("href");
-    const destinationUrl = toUrl(href, document.baseURI);
+    const destinationUrl = toUrl(href, documentBaseURI());
 
     const downloadValue = link.getAttribute("download");
 
     return {
       text: link.textContent.trim(),
-      url: parseUrl(href, document.baseURI),
+      url: parseUrl(href, documentBaseURI()),
       destination: classifyDestination(currentUrl, destinationUrl),
       signals: analyzeUrl(destinationUrl),
       hasDownloadAttribute: link.hasAttribute("download"),

@@ -30,7 +30,7 @@ function describeIframeSource(iframe) {
 }
 
 function scanIframes() {
-  const iframes = Array.from(document.querySelectorAll("iframe"));
+  const iframes = queryDocument("iframe");
 
   return iframes.map((iframe) => ({
     src: describeIframeSource(iframe),

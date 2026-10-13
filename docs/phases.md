@@ -1915,18 +1915,64 @@ show no false report, not whether those tabs were logged and excluded.
 With this, Phase 9's planned scope (decision 0004 §2) is built and
 smoke-tested.
 
-**Open flag, not fixed in this phase: `document` members can be clobbered
-too.** The HTML spec declares `Document`'s named getter
-`[LegacyOverrideBuiltIns]` (checked 2026-10-12), and an `embed`, `form`,
-`iframe`, `img` or `object` with a matching `name` becomes a property of
-`document` that shadows built-ins. So `<img name="querySelectorAll">` would
-make `document.querySelectorAll` an element, and the existing scanners call
-it directly (`link-scanner.js`, `form-scanner.js`, `scanner.js` and the
-rest), as they read `document.baseURI`. If it holds in the isolated world,
-as Lesson 10.11.1 §6 measured for forms, one tag would make every scan of
-that page fail. The new observer reads `document` through
-`Document.prototype`. Not measured in Brave; worth a fixture case and a
-fix of its own.
+**Flag raised during Phase 9: `document` members can be clobbered too.**
+The HTML spec declares `Document`'s named getter `[LegacyOverrideBuiltIns]`
+(checked 2026-10-12), so a page's named `<img>` or `<form>` could replace
+`document.querySelectorAll` or `document.baseURI`, which every scanner
+used directly. Measured afterwards: in Brave it doesn't reach the
+extension's isolated world, so it wasn't a live bug. See the next section.
+
+## Hardening: `document` reads through the prototypes — 2026-10-12
+
+`scanner/document-reads.js`, loaded first in the main content-script entry,
+reads `document` through the prototypes: `queryDocument(selector)`
+(`Document.prototype.querySelectorAll`), `documentBaseURI()` (the
+`Node.prototype` getter) and `documentElementAt(x, y)`
+(`Document.prototype.elementFromPoint`). The eleven direct reads in the
+link, button, form, iframe and overlay scanners and `scanner.js` now go
+through them. `document` itself and `location` need no guard: both are
+`[LegacyUnforgeable]` on `Window`.
+
+Fixture: `tests/fixtures/clobber-page.html` names an `<img>` or `<form>`
+after each member the scanners use (`querySelectorAll`, `querySelector`,
+`elementFromPoint`, `baseURI`), and has two links with known findings plus
+a submit button with its own `formaction`. Its test makes each name an own
+property of the fake document and checks that the scan is identical to an
+unclobbered one, with the hit tests and the submitter's destination as
+preconditions. The sandbox's fake document now answers only through its
+prototype, so a scanner that calls `document.querySelectorAll()` directly
+fails every scanner test, not just this one.
+
+321 tests pass. Mutation checks, each confirmed to fail a test and then
+restored: a direct `document.baseURI` read in the link scanner, the form
+scanner and the submitter override; a direct `document.querySelectorAll`
+in the link scanner and in the helper itself; and a direct
+`document.elementFromPoint` in the hit test. The submitter and hit-test
+mutations first survived, because the fixture had no `formaction` and the
+test hit-tested nothing; both were added.
+
+### Brave check — 2026-10-12
+
+`clobber-page.html` scanned as expected: Medium, 50/100, "Link text does
+not match its destination" and "Link appears download-related". In the
+tab's DevTools console, in WebSentinel's context, `typeof
+document.querySelectorAll` was `'function'` and `String(document.baseURI)`
+was `'http://localhost:8000/clobber-page.html'`: **the page's named
+elements did not reach the isolated world.** So the flag above was not a
+live bug in Brave, and the old direct reads would have scanned this page
+correctly. The page's own status line, which reports the main world, wasn't
+captured. Why Chromium keeps document's named properties out of the
+isolated world wasn't checked, and I found no documentation of it; a
+form's named controls do reach content scripts (Lesson 10.11.1 §6), so the
+two differ.
+
+The change is kept as hardening, so the scanners don't depend on that
+undocumented separation; comments and the fixture were reworded to say so.
+
+Regression rescans after the change, all as expected: `smoke-page.html`
+(High, 100/100, six findings), `base-page.html` (Medium, 35/100),
+`new-tab-page.html?case=page-wide` (text press, Medium, 25/100) and
+`overlay-page.html?case=varied` (High, 40/100).
 
 ## Explicitly out of scope for this build pass
 

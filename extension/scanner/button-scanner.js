@@ -8,7 +8,7 @@
 // but are deferred as a future enhancement, not part of this pass.
 
 function scanButtons() {
-  const buttons = Array.from(document.querySelectorAll("button"));
+  const buttons = queryDocument("button");
 
   return buttons.map((button) => ({
     text: button.textContent.trim(),

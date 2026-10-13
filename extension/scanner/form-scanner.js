@@ -167,7 +167,7 @@ function describeOverridingSubmitters(form, formAction, formMethod, submitContro
       continue;
     }
 
-    const url = toUrl(overridesAction ? control.formAction : formAction, document.baseURI);
+    const url = toUrl(overridesAction ? control.formAction : formAction, documentBaseURI());
     const method = overridesMethod ? control.formMethod : formMethod;
     const key = `${method} ${url ? url.href : ""}`;
 
@@ -191,16 +191,16 @@ function describeOverridingSubmitters(form, formAction, formMethod, submitContro
 // "js" array. Classic script, not an ES module -- see link-scanner.js.
 
 function scanForms() {
-  const forms = Array.from(document.querySelectorAll("form"));
+  const forms = queryDocument("form");
   const currentUrl = toUrl(location.href);
-  const submitControls = Array.from(document.querySelectorAll(SUBMIT_CONTROL_SELECTOR)).filter(
+  const submitControls = queryDocument(SUBMIT_CONTROL_SELECTOR).filter(
     (control) => control.type === "submit" || control.type === "image"
   );
 
   return forms.map((form) => {
     const formAction = readFormProperty(form, "action");
     const formMethod = readFormProperty(form, "method");
-    const destinationUrl = toUrl(formAction, document.baseURI);
+    const destinationUrl = toUrl(formAction, documentBaseURI());
     const controls = Array.from(readFormProperty(form, "elements"));
     return {
       action: destinationUrl ? sanitizedHref(destinationUrl) : null,

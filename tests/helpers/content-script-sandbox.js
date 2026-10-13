@@ -69,14 +69,6 @@ FakeElement.prototype.matches = function (selector) {
   return FAKE_SELECTORS[selector](this);
 };
 
-// A stand-in for the browser's Document, for new-tab-observer.js, which
-// looks <base target> up through Document.prototype.querySelector. It asks
-// the fake document's own __querySelector, or finds nothing.
-export class FakeDocument {}
-
-FakeDocument.prototype.querySelector = function (selector) {
-  return this.__querySelector ? this.__querySelector(selector) : null;
-};
 
 // A stand-in for the browser's Event, for composedPath(), which the
 // observer calls through Event.prototype. A fake event lists its path in
@@ -110,6 +102,51 @@ Object.defineProperty(FakeNode.prototype, "parentElement", {
     return this.__parent ?? null;
   }
 });
+
+// document.baseURI, which scanner/document-reads.js reads through
+// Node.prototype: the fake document's __baseURI.
+Object.defineProperty(FakeNode.prototype, "baseURI", {
+  get() {
+    return this.__baseURI;
+  }
+});
+
+// A stand-in for the browser's Document. The scanners read document only
+// through Document.prototype and Node.prototype (scanner/document-reads.js,
+// and new-tab-observer.js for <base target>), as the browser's named
+// properties can shadow anything on the document itself. So the fake keeps
+// its answers in __ fields and answers from its prototype: a scanner that
+// calls document.querySelectorAll() directly finds no such method and fails.
+export class FakeDocument extends FakeNode {}
+
+FakeDocument.prototype.querySelectorAll = function (selector) {
+  return this.__querySelectorAll(selector);
+};
+
+FakeDocument.prototype.querySelector = function (selector) {
+  return this.__querySelector ? this.__querySelector(selector) : null;
+};
+
+FakeDocument.prototype.elementFromPoint = function (x, y) {
+  return this.__elementFromPoint ? this.__elementFromPoint(x, y) : null;
+};
+
+// Tests may describe a document as a plain object ({ baseURI,
+// querySelectorAll, ... }); this turns one into a FakeDocument with the same
+// answers, and leaves no methods on the document itself.
+export function asFakeDocument(document) {
+  if (document === undefined || document instanceof FakeDocument) {
+    return document;
+  }
+
+  return Object.assign(Object.create(FakeDocument.prototype), {
+    URL: document.URL,
+    __baseURI: document.baseURI,
+    __querySelectorAll: document.querySelectorAll?.bind(document),
+    __querySelector: document.__querySelector ?? document.querySelector?.bind(document),
+    __elementFromPoint: document.elementFromPoint?.bind(document)
+  });
+}
 
 // Computed style, as far as overlay-scanner.js reads it. Defaults are the
 // browser's initial values: opacity 1, pointer-events auto, visibility
@@ -146,6 +183,7 @@ export function loadScannerScripts({ window: windowGlobals, ...globals } = {}) {
     getComputedStyle: fakeGetComputedStyle,
     chrome: inertChrome(),
     ...globals,
+    document: asFakeDocument(globals.document),
     window: { ...FAKE_VIEWPORT, addEventListener() {}, ...windowGlobals }
   });
   const manifest = JSON.parse(
@@ -424,7 +462,7 @@ export function fakeDocument({
     'a[href], button, input:not([type="hidden" i]), select, textarea': interactive
   };
 
-  return {
+  return asFakeDocument({
     baseURI,
     URL: url,
     elementFromPoint,
@@ -434,5 +472,5 @@ export function fakeDocument({
       }
       return bySelector[selector];
     }
-  };
+  });
 }

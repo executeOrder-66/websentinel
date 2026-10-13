@@ -160,7 +160,7 @@ Each phase lands as its own branch and commit(s), reviewed before merging to `ma
 4. Check any new user-facing copy against the calibrated-language rule.
 5. Load unpacked in Brave (the verification browser, per decision 0002 §1)
    and smoke-test before approving — on real sites and on
-   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html` and `tests/fixtures/new-tab-page.html` (serving instructions are on the pages) — a phase that doesn't
+   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html` and `tests/fixtures/clobber-page.html` (serving instructions are on the pages) — a phase that doesn't
    load is not done, regardless of how the code reads.
 6. Only then: normal code review (naming, duplication, test coverage, etc).
 
@@ -177,5 +177,6 @@ for the browser smoke test. Each page in `tests/fixtures/` is both a manual
 smoke-test page and the input to its own test (`smoke-page.html` →
 `tests/smoke-page.test.js`, `base-page.html` → `tests/base-page.test.js`,
 `overlay-page.html` and its `overlay-cases.js` → `tests/overlay-page.test.js`,
-`new-tab-page.html` and its `new-tab-cases.js` → `tests/new-tab-page.test.js`) —
+`new-tab-page.html` and its `new-tab-cases.js` → `tests/new-tab-page.test.js`,
+`clobber-page.html` → `tests/clobber-page.test.js`) —
 change them together.
