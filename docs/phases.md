@@ -2102,6 +2102,11 @@ measurements.
   The two phases work together as designed: the lists stop the pop-under
   before it opens, and with them off, Phase 9 reports it after.
 
+With this, Phase 10's planned scope (decision 0005 §2, Phase 10 row) is
+built and smoke-tested. Next, by the maintainer's choice on 2026-10-14:
+element hiding, ahead of the Phase 11 summary, because blocked ads leave
+empty boxes (the Guardian, first pass).
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0005 in `docs/decisions/`: inspect mode, the

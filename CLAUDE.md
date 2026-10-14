@@ -143,9 +143,9 @@ establish.
    observer, a `tabs.onCreated` relay and the `new-tab-after-press` rule
    (medium after a press on nothing interactive, low after a same-tab link)
 10. Filter-list blocking (decision 0005; no lesson covers broad blocking) —
-    in progress: EasyList and EasyPrivacy converted to bundled
-    `declarativeNetRequest` rulesets, and a per-site off switch. Phase 11
-    adds the popup summary and badge
+    done, smoke-tested in Brave 2026-10-14: EasyList and EasyPrivacy
+    converted to bundled `declarativeNetRequest` rulesets (network rules
+    only), and a per-site off switch. The popup summary and badge come later
 
 Explicitly out of scope for this build pass (see decisions 0002 to 0005):
 inspect mode, the user-managed destination blocking ruleset, credential
