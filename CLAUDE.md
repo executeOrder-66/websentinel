@@ -170,7 +170,7 @@ Each phase lands as its own branch and commit(s), reviewed before merging to `ma
 4. Check any new user-facing copy against the calibrated-language rule.
 5. Load unpacked in Brave (the verification browser, per decision 0002 §1)
    and smoke-test before approving — on real sites and on
-   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html`, `tests/fixtures/clobber-page.html` and `tests/fixtures/blocking-page.html` (serving instructions are on the pages) — a phase that doesn't
+   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html`, `tests/fixtures/clobber-page.html`, `tests/fixtures/blocking-page.html` and `tests/fixtures/hiding-benchmark.html` (serving instructions are on the pages) — a phase that doesn't
    load is not done, regardless of how the code reads.
 6. Only then: normal code review (naming, duplication, test coverage, etc).
 
@@ -192,5 +192,6 @@ smoke-test page and the input to its own test (`smoke-page.html` →
 `overlay-page.html` and its `overlay-cases.js` → `tests/overlay-page.test.js`,
 `new-tab-page.html` and its `new-tab-cases.js` → `tests/new-tab-page.test.js`,
 `clobber-page.html` → `tests/clobber-page.test.js`,
-`blocking-page.html` → `tests/blocking-page.test.js`) —
+`blocking-page.html` → `tests/blocking-page.test.js`,
+`hiding-benchmark.html` → `tests/hiding-benchmark.test.js`) —
 change them together.

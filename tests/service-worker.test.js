@@ -11,6 +11,8 @@
 
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { EXTENSION_ROOT } from "./helpers/content-script-sandbox.js";
 
 const listeners = [];
 const removedListeners = [];
@@ -25,15 +27,29 @@ const EXTENSION_ORIGIN = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
 
 // The dynamic rules the per-site blocking switch reads and writes.
 const dnr = {};
+// The element-hiding registrations and insertions (decision 0006).
+const scripting = {};
+const installedListeners = [];
+const startupListeners = [];
 
 globalThis.chrome = {
   runtime: {
+    id: "abcdefghijklmnopabcdefghijklmnop",
     onMessage: { addListener: (listener) => listeners.push(listener) },
+    onInstalled: { addListener: (listener) => installedListeners.push(listener) },
+    onStartup: { addListener: (listener) => startupListeners.push(listener) },
     getURL: (path) => `${EXTENSION_ORIGIN}/${path}`
   },
   tabs,
   storage: { session },
-  declarativeNetRequest: dnr
+  declarativeNetRequest: dnr,
+  scripting
+};
+
+// The worker reads its own packaged hiding data with fetch().
+globalThis.fetch = async (url) => {
+  const file = url.slice(`${EXTENSION_ORIGIN}/`.length);
+  return { json: async () => JSON.parse(readFileSync(`${EXTENSION_ROOT}/${file}`, "utf8")) };
 };
 
 // What Chrome's MessageSender looks like for a message from the popup: no
@@ -56,11 +72,15 @@ const originalConsoleError = console.error;
 const originalConsoleWarn = console.warn;
 let stored;
 let dynamicRules;
+let registeredScripts;
+let insertedCss;
+let warnings;
 
 beforeEach(() => {
   // The worker logs failures; the tests assert on what the user is shown.
   console.error = () => {};
-  console.warn = () => {};
+  warnings = [];
+  console.warn = (...args) => warnings.push(args.join(" "));
   stored = {};
   session.set = async (items) => Object.assign(stored, items);
   session.remove = async (key) => delete stored[key];
@@ -69,6 +89,27 @@ beforeEach(() => {
   dnr.getDynamicRules = async () => structuredClone(dynamicRules);
   dnr.updateDynamicRules = async ({ addRules = [], removeRuleIds = [] }) => {
     dynamicRules = dynamicRules.filter((rule) => !removeRuleIds.includes(rule.id)).concat(addRules);
+  };
+  registeredScripts = new Map();
+  insertedCss = [];
+  scripting.getRegisteredContentScripts = async ({ ids }) =>
+    [...registeredScripts.values()].filter((script) => ids.includes(script.id)).map((script) => structuredClone(script));
+  // Chrome: "if the IDs specified already exist, then no scripts are
+  // registered".
+  scripting.registerContentScripts = async (scripts) => {
+    if (scripts.some((script) => registeredScripts.has(script.id))) {
+      throw new Error("Duplicate script ID");
+    }
+    scripts.forEach((script) => registeredScripts.set(script.id, structuredClone(script)));
+  };
+  scripting.updateContentScripts = async (scripts) => {
+    scripts.forEach((script) => {
+      assert.ok(registeredScripts.has(script.id), `update of unregistered ${script.id}`);
+      registeredScripts.set(script.id, { ...registeredScripts.get(script.id), ...structuredClone(script) });
+    });
+  };
+  scripting.insertCSS = async (injection) => {
+    insertedCss.push(structuredClone(injection));
   };
   tabs.sendMessage = async () => ({
     type: "scan-response",
@@ -88,10 +129,12 @@ function scan() {
   });
 }
 
-test("the worker registers exactly one message listener, one tab-removed and one tab-created listener", () => {
+test("the worker registers one each of its message, tab and lifecycle listeners", () => {
   assert.equal(listeners.length, 1);
   assert.equal(removedListeners.length, 1);
   assert.equal(createdListeners.length, 1);
+  assert.equal(installedListeners.length, 1);
+  assert.equal(startupListeners.length, 1);
 });
 
 test("a successful scan returns the popup's summary", async () => {
@@ -497,4 +540,83 @@ test("blocking messages from anything but the popup, or malformed, are ignored",
     assert.equal(onMessage(message, sender, () => assert.fail("should not respond")), undefined, JSON.stringify(message));
   }
   assert.equal(asked, false);
+});
+
+// Element hiding (decision 0006). Generic stylesheets are registered and
+// skip switched-off and exception sites; site-specific rules are inserted
+// when a page's content script asks.
+const EXCEPTION_SITES = JSON.parse(readFileSync(`${EXTENSION_ROOT}/blocking/hiding/exception-sites.json`, "utf8"));
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test("on install, both generic stylesheets are registered, skipping the lists' exception sites", async () => {
+  await installedListeners[0]();
+
+  assert.deepEqual([...registeredScripts.keys()], ["hiding-generic-indexed", "hiding-generic-unindexed"]);
+  const indexed = registeredScripts.get("hiding-generic-indexed");
+  assert.deepEqual(indexed.css, ["blocking/hiding/generic-indexed.css"]);
+  assert.deepEqual([indexed.matches, indexed.runAt, indexed.allFrames], [["<all_urls>"], "document_start", false]);
+  for (const site of EXCEPTION_SITES.slice(0, 5)) {
+    assert.ok(indexed.excludeMatches.includes(`*://${site}/*`), site);
+    assert.ok(indexed.excludeMatches.includes(`*://*.${site}/*`), site);
+  }
+  assert.deepEqual(registeredScripts.get("hiding-generic-unindexed").excludeMatches, indexed.excludeMatches);
+
+  // On startup, an existing registration is updated, not registered twice.
+  dynamicRules = [{ id: 1, priority: 100, action: { type: "allowAllRequests" }, condition: { requestDomains: ["news.example"], resourceTypes: ["main_frame"] } }];
+  await startupListeners[0]();
+  assert.equal(registeredScripts.size, 2);
+  assert.ok(registeredScripts.get("hiding-generic-indexed").excludeMatches.includes("*://news.example/*"));
+  assert.deepEqual(warnings, []);
+});
+
+// youtube.com is itself an exception site in EasyList, so the test uses a
+// site that isn't.
+test("switching a site off makes the generic stylesheets skip it; on removes it again", async () => {
+  await installedListeners[0]();
+  pageAt("www.theguardian.com");
+  assert.ok(!EXCEPTION_SITES.includes("theguardian.com"));
+
+  await askBlocking({ type: "set-blocking", blocking: false });
+  assert.ok(registeredScripts.get("hiding-generic-indexed").excludeMatches.includes("*://*.www.theguardian.com/*"));
+  assert.ok(registeredScripts.get("hiding-generic-unindexed").excludeMatches.includes("*://www.theguardian.com/*"));
+
+  await askBlocking({ type: "set-blocking", blocking: true });
+  assert.ok(!registeredScripts.get("hiding-generic-indexed").excludeMatches.some((pattern) => pattern.includes("guardian")));
+});
+
+const PAGE_SENDER = (origin, overrides = {}) => ({
+  id: "abcdefghijklmnopabcdefghijklmnop",
+  origin,
+  tab: { id: 5 },
+  frameId: 0,
+  ...overrides
+});
+
+function requestHiding(sender) {
+  assert.equal(onMessage({ type: "hiding-request" }, sender, () => assert.fail("no reply expected")), undefined);
+  return settle();
+}
+
+test("a page's request inserts its site's rules, and its parent domain's, as the user origin", async () => {
+  await requestHiding(PAGE_SENDER("https://www.theguardian.com"));
+
+  assert.equal(insertedCss.length, 1);
+  assert.deepEqual(insertedCss[0].target, { tabId: 5, frameIds: [0] });
+  assert.equal(insertedCss[0].origin, "USER");
+  assert.match(insertedCss[0].css, /^\.js-top-banner \{ display: none !important; \}$/m);
+  assert.ok(!insertedCss[0].css.includes("cnn"), "only this site's rules");
+});
+
+test("no rules are inserted for a switched-off site, a frame, a site with none, or an odd sender", async () => {
+  dynamicRules = [{ id: 1, priority: 100, action: { type: "allowAllRequests" }, condition: { requestDomains: ["theguardian.com"], resourceTypes: ["main_frame"] } }];
+  await requestHiding(PAGE_SENDER("https://www.theguardian.com"));
+  dynamicRules = [];
+
+  await requestHiding(PAGE_SENDER("https://www.theguardian.com", { frameId: 2 }));
+  await requestHiding(PAGE_SENDER("http://localhost:8000"));
+  await requestHiding(PAGE_SENDER("null"));
+  await requestHiding(PAGE_SENDER("https://www.theguardian.com", { tab: undefined }));
+  await requestHiding(PAGE_SENDER("https://www.theguardian.com", { id: "someotherextension" }));
+
+  assert.deepEqual(insertedCss, []);
 });

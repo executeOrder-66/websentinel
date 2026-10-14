@@ -75,3 +75,23 @@ test("the page itself isn't blocked", () => {
   const { blocked } = decide({ filePath: "blocking-page.html", kind: "main_frame" });
   assert.equal(blocked, false);
 });
+
+// Element hiding (decision 0006): the boxes the page shows, against the
+// committed generic stylesheets.
+const indexedCss = readFileSync(path.join(ROOT, "extension/blocking/hiding/generic-indexed.css"), "utf8");
+const unindexedCss = readFileSync(path.join(ROOT, "extension/blocking/hiding/generic-unindexed.css"), "utf8");
+const rule = (selector) => `\n${selector} { display: none !important; }\n`;
+
+test("box 1's class rule is in the indexed stylesheet, box 2's attribute rule in the other", () => {
+  assert.match(html, /<div class="ad-slot-container hiding-box"/);
+  assert.match(html, /<div data-ad-name="fixture" class="hiding-box"/);
+  assert.ok(indexedCss.includes(rule(".ad-slot-container")));
+  assert.ok(unindexedCss.includes(rule("[data-ad-name]")));
+});
+
+test("no generic rule names the control box's class, and localhost isn't an exception site", () => {
+  assert.match(html, /<div class="websentinel-fixture-control hiding-box"/);
+  assert.ok(!(indexedCss + unindexedCss).includes("websentinel-fixture"));
+  const exceptions = JSON.parse(readFileSync(path.join(ROOT, "extension/blocking/hiding/exception-sites.json"), "utf8"));
+  assert.ok(!exceptions.includes("localhost"));
+});

@@ -2123,6 +2123,62 @@ Brave refuses without them. The cost is measured before anything is
 optimised, against a threshold set in advance: 50 ms of added style time on
 YouTube's home page.
 
+### Build, 2026-10-14
+
+- **Converter.** `tools/filter-lists/convert.js` now also writes
+  `extension/blocking/hiding/`:
+
+  | File | Holds | Size |
+  | --- | --- | --- |
+  | `generic-indexed.css` | 13,207 selectors | 589 KB |
+  | `generic-unindexed.css` | 429 selectors | 28 KB |
+  | `sites.json` | 17,033 selectors across 7,915 sites | 538 KB |
+  | `exception-sites.json` | 517 sites | 9 KB |
+
+  From EasyList: 13,634 generic, 10,128 site-specific and 337 exception
+  rules. Skipped: 284 extended, 6 procedural, 40 style rules, and
+  223 naming only wildcard sites. 92 wildcard site entries were dropped
+  from rules that keep their other sites.
+- **Registration.** `blocking/hiding.js` holds the helpers. The service
+  worker registers the two generic stylesheets as content scripts:
+  - every page, top frame, `document_start`;
+  - skipping the switched-off and exception sites, both `site` and
+    `*.site`;
+  - on install or update, on browser start, and after each switch.
+- **Site-specific rules.** `content/hiding-request.js`, in the
+  `document_start` entry, asks once per page. The worker takes the site
+  from the sender's origin and inserts that site's and its parent domains'
+  selectors with `insertCSS(origin: "USER")`, unless the site is switched
+  off.
+- **Permission.** `scripting`, with its ledger row. No `host_permissions`
+  yet (decision 0006 §3).
+- **Fixtures.**
+  - `blocking-page.html` gains three boxes: a class rule
+    (`.ad-slot-container`), an attribute rule (`[data-ad-name]`) and a
+    control. The page reports each one's computed `display`.
+  - `hiding-benchmark.html` times inserting 5,000 mixed elements and
+    restyling them, 15 runs after a warm-up, as medians. A probe tells
+    whether the generic stylesheets are on the page.
+- **Found while building:**
+  - `youtube.com` is an exception site, so the real-site threshold moved
+    to the Guardian;
+  - a wildcard site entry had been dropping whole rules.
+
+  Both are in decision 0006 §2's build notes.
+- **Tests.** 388 pass. Mutation checks, each confirmed to fail a test and
+  then restored:
+  - in the worker: hiding requests from frames or another extension
+    accepted, switched-off sites ignored, the `AUTHOR` origin, exception
+    sites not skipped, no sync after a switch, and registering instead of
+    updating. That last one first survived: the test's fake overwrote a
+    duplicate registration, where Chrome refuses one. It was fixed to
+    refuse;
+  - in the helpers: only the `*.site` pattern, top-level-domain selectors,
+    exact-host switching;
+  - in the converter: wildcards dropping whole rules, `~` exclusions
+    dropped, style and procedural rules kept, selector lists not split;
+  - stale hiding files.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0006 in `docs/decisions/`: inspect mode, the

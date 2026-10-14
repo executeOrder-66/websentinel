@@ -50,5 +50,36 @@
   },
   "totalRules": 12985,
   "budget": 30000,
-  "domainsPerRule": 1000
+  "domainsPerRule": 1000,
+  "hiding": {
+    "lists": {
+      "easylist": {
+        "generic": 13634,
+        "specific": 10128,
+        "exceptions": 337,
+        "droppedSiteEntries": 92,
+        "skipped": {
+          "extended syntax": 284,
+          "no plain-hostname site": 223,
+          "procedural pseudo-class": 6,
+          "style rule ({…}), not hiding": 40
+        }
+      },
+      "easyprivacy": {
+        "generic": 2,
+        "specific": 27,
+        "exceptions": 0,
+        "droppedSiteEntries": 2,
+        "skipped": {
+          "procedural pseudo-class": 5,
+          "selector that could break the stylesheet": 2
+        }
+      }
+    },
+    "genericIndexed": 13207,
+    "genericUnindexed": 429,
+    "sites": 7915,
+    "siteSelectors": 17033,
+    "exceptionSites": 517
+  }
 }

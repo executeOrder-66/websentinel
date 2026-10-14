@@ -45,7 +45,8 @@ WebSentinel/                  (repo root)
 │   ├── risk/
 │   ├── models/
 │   ├── storage/
-│   └── blocking/               (filter-list rulesets and the per-site switch, since Phase 10)
+│   └── blocking/               (filter-list rulesets and the per-site switch, since Phase 10;
+│                                element-hiding stylesheets and data in hiding/, since Phase 11)
 ├── tools/                     (developer scripts, not loaded by Chrome: the filter-list converter)
 ├── tests/
 ├── curriculum/                (course lesson docs, local only — gitignored except README)
@@ -156,6 +157,7 @@ alone.
 | Permission | Added in phase | Feature that requires it |
 |---|---|---|
 | `declarativeNetRequest` | Phase 10, filter-list blocking (decision 0005, 2026-10-13) | The bundled EasyList and EasyPrivacy rulesets (`blocking/rules/`, declared under `declarative_net_request`) block matching network requests, and the popup's per-site switch adds or removes one `allowAllRequests` dynamic rule (`blocking/site-switch.js`). Chrome's install warning is "Block content on any page." (Lesson 10.15.2 §5). Block and allow rules need no host permissions with it. No `declarativeNetRequestFeedback`: its warning is "Read your browsing history." Remove it and nothing is blocked. |
+| `scripting` | Phase 11, element hiding (decision 0006, 2026-10-14) | Registers the two generic hiding stylesheets (`blocking/hiding/generic-*.css`) as content scripts that skip switched-off and exception sites, and inserts a page's site-specific hiding rules (`blocking/hiding/sites.json`) when its content script asks. Chrome's permissions list shows no install warning for it. Host permissions are not added unless Brave refuses without them (decision 0006 §3). Remove it and blocked ads leave empty boxes. |
 | `storage` | Summary popup + full report (2026-10-06) | `chrome.storage.session` keeps each tab's latest scan (`storage/scan-store.js`) so the full-report page (`report/report.html`) can show it. Held in memory only; removed when the tab closes, and cleared when the extension reloads or the browser restarts; incognito tabs are never stored. Chrome shows no install warning for `storage` (permissions list, checked 2026-10-06). Remove it and the "Open full report" button has nothing to show. |
 
 Update this table in the same commit that adds a permission to the manifest.

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel hiding benchmark</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem 1rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+  .note { color: #555; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: .35rem .6rem; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  #stage { height: 200px; overflow: hidden; border: 1px solid #ddd; contain: strict; }
+  #stage.alt .card { color: #333; }
+  #stage .card { display: inline-block; width: 40px; height: 12px; font-size: 8px; }
+</style>
+</head>
+<body>
+
+<h1>WebSentinel hiding benchmark</h1>
+<p class="note">Serve it like the other fixtures and open
+<code>http://localhost:8000/hiding-benchmark.html</code>, with Brave Shields off for the page.
+<code>tests/hiding-benchmark.test.js</code> reads this page. Decision 0006 §6.</p>
+
+<p>The page builds <span id="element-count"></span> elements, a mix shaped like a heavy page
+(ordinary classes, ids, links holding images, data attributes), and times two things the
+browser's style work dominates:</p>
+<ol>
+  <li><strong>Insert:</strong> adding them all, then forcing style and layout.</li>
+  <li><strong>Restyle:</strong> changing one class on their container, then forcing style again,
+  so every element is matched against every rule once more.</li>
+</ol>
+<p>Each is run <span id="run-count"></span> times after one warm-up run; the medians are what
+to compare. Run it twice: with WebSentinel's blocking <strong>on</strong> for localhost, and
+<strong>off</strong> (the popup's "Turn off for this site", then reload). Off removes the generic
+hiding stylesheets from this page, so the difference is their cost here.</p>
+
+<p><button id="run" type="button">Run again</button> <span id="state"></span></p>
+
+<table>
+  <thead><tr><th>Measure</th><th>Median (ms)</th><th>Min</th><th>Max</th></tr></thead>
+  <tbody id="results"></tbody>
+</table>
+<p class="note" id="hiding-check"></p>
+
+<div id="stage"></div>
+
+<script>
+  // The page's own script: builds the elements and times the browser.
+  const ELEMENTS = 5000;
+  const RUNS = 15;
+
+  document.getElementById("element-count").textContent = ELEMENTS.toLocaleString();
+  document.getElementById("run-count").textContent = RUNS;
+  const stage = document.getElementById("stage");
+
+  // One element of each shape in turn; links and data attributes give the
+  // attribute- and tag-ending generic rules something to check.
+  function buildElements() {
+    const fragment = document.createDocumentFragment();
+    for (let i = 0; i < ELEMENTS; i += 1) {
+      let element;
+      switch (i % 5) {
+        case 0:
+        case 1:
+          element = document.createElement("div");
+          element.className = `card c${i % 50} title-${i % 7}`;
+          element.textContent = "x";
+          break;
+        case 2:
+          element = document.createElement("div");
+          element.id = `item-${i}`;
+          element.className = "card row";
+          break;
+        case 3: {
+          element = document.createElement("a");
+          element.href = `https://example.com/item/${i}`;
+          element.className = "card";
+          element.appendChild(document.createElement("img"));
+          break;
+        }
+        default:
+          element = document.createElement("span");
+          element.className = "card";
+          element.dataset.id = String(i);
+          element.dataset.kind = "tile";
+      }
+      fragment.appendChild(element);
+    }
+    return fragment;
+  }
+
+  function forceStyleAndLayout() {
+    return stage.getBoundingClientRect().height + stage.offsetHeight;
+  }
+
+  function median(values) {
+    const sorted = [...values].sort((a, b) => a - b);
+    const middle = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+  }
+
+  function oneRun() {
+    stage.replaceChildren();
+    stage.classList.remove("alt");
+    forceStyleAndLayout();
+    const fragment = buildElements();
+
+    const insertStart = performance.now();
+    stage.appendChild(fragment);
+    forceStyleAndLayout();
+    const insert = performance.now() - insertStart;
+
+    const restyleStart = performance.now();
+    stage.classList.add("alt");
+    forceStyleAndLayout();
+    const restyle = performance.now() - restyleStart;
+
+    return { insert, restyle };
+  }
+
+  function run() {
+    document.getElementById("state").textContent = "Running…";
+    setTimeout(() => {
+      oneRun(); // warm-up, not counted
+      const runs = Array.from({ length: RUNS }, oneRun);
+      const results = document.getElementById("results");
+      results.replaceChildren();
+      for (const measure of ["insert", "restyle"]) {
+        const values = runs.map((r) => r[measure]);
+        const row = document.createElement("tr");
+        for (const text of [measure === "insert" ? "Insert" : "Restyle", median(values).toFixed(1), Math.min(...values).toFixed(1), Math.max(...values).toFixed(1)]) {
+          const cell = document.createElement("td");
+          cell.textContent = text;
+          row.appendChild(cell);
+        }
+        results.appendChild(row);
+      }
+
+      // Whether the generic stylesheets are on this page at all: a probe
+      // element named by a generic rule is hidden only if they are.
+      const probe = document.createElement("div");
+      probe.className = "ad-slot-container";
+      document.body.appendChild(probe);
+      const hidden = getComputedStyle(probe).display === "none";
+      probe.remove();
+      document.getElementById("hiding-check").textContent = hidden
+        ? "Generic hiding stylesheets: present on this page (blocking on)."
+        : "Generic hiding stylesheets: absent from this page (blocking off, or not registered).";
+      document.getElementById("state").textContent = `Done at ${new Date().toLocaleTimeString()}.`;
+    }, 50);
+  }
+
+  document.getElementById("run").addEventListener("click", run);
+  window.addEventListener("load", () => setTimeout(run, 500));
+</script>
+</body>
+</html>

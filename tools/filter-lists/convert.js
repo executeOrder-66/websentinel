@@ -3,7 +3,8 @@
 //
 //   node tools/filter-lists/convert.js
 //
-// Writes extension/blocking/rules/<id>.json for each list and
+// Writes extension/blocking/rules/<id>.json for each list, the
+// element-hiding files in extension/blocking/hiding/ (decision 0006), and
 // extension/blocking/conversion-report.json. Run by hand after replacing a
 // source list; commit the sources, the rulesets and the report together.
 // The extension loads the output as plain files: there is no build step
@@ -287,6 +288,212 @@ export function convertList(text, { domainsPerRule = DOMAINS_PER_RULE } = {}) {
   return { rules, report };
 }
 
+// --- Element hiding (decision 0006) ---------------------------------------
+//
+// Only "##" (hide) and "#@#" (exception) rules with plain CSS selectors are
+// used. Extended syntax (#?#, #$#, #%# and the rest) and procedural
+// pseudo-classes need code in the page, which decision 0006 §9 leaves out,
+// so they're skipped and counted. A selector that could break out of its
+// CSS rule ("{", "}", a comment) is skipped too: every selector becomes
+// its own rule, so an invalid one costs only itself, but these would cost
+// the rules after them.
+
+const HIDING_LINE = /^([^#]*)(##|#@#|#\?#|#@\?#|#\$#|#@\$#|#%#|#@%#|#\$\?#|#@\$\?#)(.+)$/;
+const PROCEDURAL = /:-abp-|:has-text\(|:upward\(|:xpath\(|:matches-css|:min-text-length\(|:remove\(|:style\(|:watch-attr\(|:others\(|:matches-path\(|:matches-attr\(|:matches-prop\(|:contains\(/;
+
+// Splits a selector list at its top-level commas, so each selector stands
+// alone and an invalid one can't take the others with it.
+export function splitSelectorList(selectorList) {
+  const selectors = [];
+  let depth = 0;
+  let quote = null;
+  let start = 0;
+
+  for (let i = 0; i < selectorList.length; i += 1) {
+    const char = selectorList[i];
+    if (char === "\\") {
+      i += 1;
+    } else if (quote) {
+      if (char === quote) quote = null;
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === "[" || char === "(") {
+      depth += 1;
+    } else if ((char === "]" || char === ")") && depth > 0) {
+      depth -= 1;
+    } else if (char === "," && depth === 0) {
+      selectors.push(selectorList.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  selectors.push(selectorList.slice(start).trim());
+  return selectors.filter((selector) => selector !== "");
+}
+
+// Whether a selector's last compound part names a class or an id, which is
+// how a style engine can index it (decision 0006 §1). Approximate: it only
+// decides which of the two generic files a selector goes in.
+export function isIndexedSelector(selector) {
+  const walk = (text, onTopLevelChar) => {
+    let depth = 0;
+    let quote = null;
+    for (let i = 0; i < text.length; i += 1) {
+      const char = text[i];
+      if (char === "\\") {
+        i += 1;
+      } else if (quote) {
+        if (char === quote) quote = null;
+      } else if (char === '"' || char === "'") {
+        quote = char;
+      } else if (char === "[" || char === "(") {
+        depth += 1;
+      } else if ((char === "]" || char === ")") && depth > 0) {
+        depth -= 1;
+      } else if (depth === 0 && onTopLevelChar(char, i) === true) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  let lastStart = 0;
+  walk(selector, (char, i) => {
+    if (/[\s>+~]/.test(char)) lastStart = i + 1;
+  });
+  const last = selector.slice(lastStart);
+  return walk(last, (char, i) => (char === "." || char === "#") && i + 1 < last.length);
+}
+
+function isSafeSelector(selector) {
+  return !/[{}]|\/\*|\*\/|[\x00-\x1f]/.test(selector) && !selector.startsWith("@") && !selector.endsWith("\\");
+}
+
+// "a.example,B.example,c.*" -> { sites: ["a.example", "b.example"],
+// dropped: 1 }. An entry that isn't a plain hostname, such as the wildcard
+// "tripadvisor.*" (any top-level domain), is dropped on its own; the rule
+// still applies to its other sites. A "~" exclusion can't be dropped
+// without hiding where the list says not to, so it ends the rule.
+function parseHidingSites(field) {
+  const sites = [];
+  let dropped = 0;
+  for (const entry of field.split(",")) {
+    if (entry.startsWith("~")) {
+      return { reason: "site exclusion (~)" };
+    }
+    const ascii = domainToASCII(entry.toLowerCase());
+    if (!ascii || !/^[a-z0-9.-]+$/.test(ascii) || ascii.split(".").some((label) => label === "")) {
+      dropped += 1;
+    } else {
+      sites.push(ascii);
+    }
+  }
+  return sites.length > 0 ? { sites: unique(sites), dropped } : { reason: "no plain-hostname site" };
+}
+
+// One line -> { kind: "none" } for anything that isn't a hiding rule, or
+// { kind: "skipped", reason }, { kind: "generic", selectors },
+// { kind: "specific", sites, selectors }, { kind: "exception", sites, selectors }.
+export function parseHidingLine(rawLine) {
+  const line = rawLine.trim();
+  if (line === "" || line.startsWith("!") || line.startsWith("[")) {
+    return { kind: "none" };
+  }
+
+  const match = HIDING_LINE.exec(line);
+  if (!match) {
+    return { kind: "none" };
+  }
+
+  const [, siteField, separator, selectorList] = match;
+  if (separator !== "##" && separator !== "#@#") {
+    return { kind: "skipped", reason: "extended syntax" };
+  }
+  if (PROCEDURAL.test(selectorList)) {
+    return { kind: "skipped", reason: "procedural pseudo-class" };
+  }
+
+  if (/\{[^}]*\}\s*$/.test(selectorList)) {
+    return { kind: "skipped", reason: "style rule ({…}), not hiding" };
+  }
+
+  const selectors = splitSelectorList(selectorList);
+  if (selectors.length === 0 || !selectors.every(isSafeSelector)) {
+    return { kind: "skipped", reason: "selector that could break the stylesheet" };
+  }
+
+  if (siteField === "") {
+    return separator === "##" ? { kind: "generic", selectors } : { kind: "skipped", reason: "exception with no site" };
+  }
+
+  const parsed = parseHidingSites(siteField);
+  if (parsed.reason) {
+    return { kind: "skipped", reason: parsed.reason };
+  }
+  return {
+    kind: separator === "##" ? "specific" : "exception",
+    sites: parsed.sites,
+    droppedSites: parsed.dropped,
+    selectors
+  };
+}
+
+// Every list's hiding rules -> the generic selectors (split by indexing),
+// each site's selectors, and the exception sites, plus a report per list.
+// Sorted, so the same input always gives the same output.
+export function convertHiding(texts) {
+  const generic = new Set();
+  const sites = new Map();
+  const exceptionSites = new Set();
+  const reports = {};
+
+  for (const [id, text] of Object.entries(texts)) {
+    const report = { generic: 0, specific: 0, exceptions: 0, droppedSiteEntries: 0, skipped: {} };
+
+    for (const line of text.split(/\r?\n/)) {
+      const parsed = parseHidingLine(line);
+      if (parsed.kind === "none") continue;
+
+      if (parsed.kind === "skipped") {
+        report.skipped[parsed.reason] = (report.skipped[parsed.reason] ?? 0) + 1;
+      } else if (parsed.kind === "generic") {
+        report.generic += 1;
+        parsed.selectors.forEach((selector) => generic.add(selector));
+      } else if (parsed.kind === "specific") {
+        report.specific += 1;
+        report.droppedSiteEntries += parsed.droppedSites;
+        for (const site of parsed.sites) {
+          if (!sites.has(site)) sites.set(site, new Set());
+          parsed.selectors.forEach((selector) => sites.get(site).add(selector));
+        }
+      } else {
+        report.exceptions += 1;
+        report.droppedSiteEntries += parsed.droppedSites;
+        parsed.sites.forEach((site) => exceptionSites.add(site));
+      }
+    }
+
+    report.skipped = Object.fromEntries(Object.entries(report.skipped).sort(([a], [b]) => a.localeCompare(b)));
+    reports[id] = report;
+  }
+
+  const sortedGeneric = [...generic].sort();
+  return {
+    indexed: sortedGeneric.filter(isIndexedSelector),
+    unindexed: sortedGeneric.filter((selector) => !isIndexedSelector(selector)),
+    sites: Object.fromEntries([...sites.keys()].sort().map((site) => [site, [...sites.get(site)].sort()])),
+    exceptionSites: [...exceptionSites].sort(),
+    reports
+  };
+}
+
+const CSS_HEADER =
+  "/* Converted from the EasyList and EasyPrivacy element-hiding rules by\n" +
+  "   tools/filter-lists/convert.js. CC BY-SA 3.0; see ../LICENSE-filter-lists.md. */\n";
+
+export function hidingStylesheet(selectors) {
+  return CSS_HEADER + selectors.map((selector) => `${selector} { display: none !important; }\n`).join("");
+}
+
 // Converts every list and writes the rulesets and the report.
 export function convertAll({ toolsDir, extensionDir }) {
   const report = { lists: {}, totalRules: 0, budget: STATIC_RULE_BUDGET, domainsPerRule: DOMAINS_PER_RULE };
@@ -305,6 +512,24 @@ export function convertAll({ toolsDir, extensionDir }) {
   if (report.totalRules > STATIC_RULE_BUDGET) {
     throw new Error(`${report.totalRules} rules is over Chrome's guaranteed ${STATIC_RULE_BUDGET}`);
   }
+
+  const hiding = convertHiding(
+    Object.fromEntries(LISTS.map((list) => [list.id, readFileSync(path.join(toolsDir, "sources", list.source), "utf8")]))
+  );
+  const hidingDir = path.join(extensionDir, "blocking", "hiding");
+  mkdirSync(hidingDir, { recursive: true });
+  writeFileSync(path.join(hidingDir, "generic-indexed.css"), hidingStylesheet(hiding.indexed));
+  writeFileSync(path.join(hidingDir, "generic-unindexed.css"), hidingStylesheet(hiding.unindexed));
+  writeFileSync(path.join(hidingDir, "sites.json"), `${JSON.stringify(hiding.sites)}\n`);
+  writeFileSync(path.join(hidingDir, "exception-sites.json"), `${JSON.stringify(hiding.exceptionSites)}\n`);
+  report.hiding = {
+    lists: hiding.reports,
+    genericIndexed: hiding.indexed.length,
+    genericUnindexed: hiding.unindexed.length,
+    sites: Object.keys(hiding.sites).length,
+    siteSelectors: Object.values(hiding.sites).reduce((sum, selectors) => sum + selectors.length, 0),
+    exceptionSites: hiding.exceptionSites.length
+  };
 
   writeFileSync(
     path.join(extensionDir, "blocking", "conversion-report.json"),
