@@ -23,13 +23,17 @@ const session = {};
 
 const EXTENSION_ORIGIN = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
 
+// The dynamic rules the per-site blocking switch reads and writes.
+const dnr = {};
+
 globalThis.chrome = {
   runtime: {
     onMessage: { addListener: (listener) => listeners.push(listener) },
     getURL: (path) => `${EXTENSION_ORIGIN}/${path}`
   },
   tabs,
-  storage: { session }
+  storage: { session },
+  declarativeNetRequest: dnr
 };
 
 // What Chrome's MessageSender looks like for a message from the popup: no
@@ -51,6 +55,7 @@ const [onTabCreated] = createdListeners;
 const originalConsoleError = console.error;
 const originalConsoleWarn = console.warn;
 let stored;
+let dynamicRules;
 
 beforeEach(() => {
   // The worker logs failures; the tests assert on what the user is shown.
@@ -60,6 +65,11 @@ beforeEach(() => {
   session.set = async (items) => Object.assign(stored, items);
   session.remove = async (key) => delete stored[key];
   tabs.query = async () => [{ id: 7 }];
+  dynamicRules = [];
+  dnr.getDynamicRules = async () => structuredClone(dynamicRules);
+  dnr.updateDynamicRules = async ({ addRules = [], removeRuleIds = [] }) => {
+    dynamicRules = dynamicRules.filter((rule) => !removeRuleIds.includes(rule.id)).concat(addRules);
+  };
   tabs.sendMessage = async () => ({
     type: "scan-response",
     observations: { page: { host: "site.example", protocol: "https:" }, elementCount: 1, viewport: { width: 1280, height: 720 }, links: [], buttons: [], forms: [], iframes: [], overlays: [], hitTests: [], newTabs: [] }
@@ -379,4 +389,112 @@ test("a failed relay is swallowed", async () => {
   await new Promise((resolve) => setImmediate(resolve));
 
   assert.equal(rejected, true);
+});
+
+// The per-site blocking switch (decision 0005 §2). The popup asks; the
+// worker reads the site from the content script and keeps one dynamic
+// allowAllRequests rule per switched-off site.
+function askBlocking(message, sender = POPUP_SENDER) {
+  return new Promise((resolve) => {
+    const keepsChannelOpen = onMessage(message, sender, resolve);
+    assert.equal(keepsChannelOpen, true);
+  });
+}
+
+function pageAt(host) {
+  tabs.sendMessage = async (tabId, message) => {
+    assert.equal(tabId, 7);
+    assert.deepEqual(message, { type: "page-host" });
+    return { type: "page-host", host };
+  };
+}
+
+test("the blocking state is on for a site with no switch rule", async () => {
+  pageAt("www.youtube.com");
+
+  assert.deepEqual(await askBlocking({ type: "blocking-state" }), {
+    type: "blocking-state",
+    host: "www.youtube.com",
+    blocking: true
+  });
+});
+
+test("switching off adds one allowAllRequests rule for the site; on removes it", async () => {
+  pageAt("www.youtube.com");
+  dynamicRules = [{ id: 3, priority: 100, action: { type: "allowAllRequests" }, condition: { requestDomains: ["other.example"], resourceTypes: ["main_frame"] } }];
+
+  assert.deepEqual(await askBlocking({ type: "set-blocking", blocking: false }), {
+    type: "blocking-state",
+    host: "www.youtube.com",
+    blocking: false
+  });
+  assert.deepEqual(dynamicRules.at(-1), {
+    id: 4,
+    priority: 100,
+    action: { type: "allowAllRequests" },
+    condition: { requestDomains: ["www.youtube.com"], resourceTypes: ["main_frame"] }
+  });
+
+  // Asking again changes nothing.
+  await askBlocking({ type: "set-blocking", blocking: false });
+  assert.equal(dynamicRules.length, 2);
+  assert.equal((await askBlocking({ type: "blocking-state" })).blocking, false);
+
+  assert.equal((await askBlocking({ type: "set-blocking", blocking: true })).blocking, true);
+  assert.deepEqual(dynamicRules.map((rule) => rule.id), [3], "only this site's rule is removed");
+});
+
+test("no switch without a usable site", async () => {
+  tabs.query = async () => [];
+  assert.deepEqual(await askBlocking({ type: "blocking-state" }), { type: "blocking-unavailable", reason: "no-tab" });
+
+  tabs.query = async () => [{ id: 7, incognito: true }];
+  assert.deepEqual(await askBlocking({ type: "set-blocking", blocking: false }), {
+    type: "blocking-unavailable",
+    reason: "private-window"
+  });
+  assert.deepEqual(dynamicRules, [], "nothing is kept for a private window");
+
+  tabs.query = async () => [{ id: 7 }];
+  tabs.sendMessage = async () => {
+    throw new Error("Could not establish connection. Receiving end does not exist.");
+  };
+  assert.deepEqual(await askBlocking({ type: "blocking-state" }), { type: "blocking-unavailable", reason: "unreachable" });
+
+  // A reply that isn't a plain hostname is not acted on.
+  for (const host of ["", "EVIL.EXAMPLE", "a/b", "example.com:80", 7, null]) {
+    tabs.sendMessage = async () => ({ type: "page-host", host });
+    assert.deepEqual(await askBlocking({ type: "set-blocking", blocking: false }), {
+      type: "blocking-unavailable",
+      reason: "unreachable"
+    }, JSON.stringify(host));
+  }
+  assert.deepEqual(dynamicRules, []);
+});
+
+test("a failed rules call is reported as an error, not a state", async () => {
+  pageAt("www.youtube.com");
+  dnr.updateDynamicRules = async () => {
+    throw new Error("Rule with id 4 specifies an incorrect value");
+  };
+
+  assert.deepEqual(await askBlocking({ type: "set-blocking", blocking: false }), { type: "blocking-error" });
+});
+
+test("blocking messages from anything but the popup, or malformed, are ignored", () => {
+  let asked = false;
+  tabs.query = async () => {
+    asked = true;
+    return [{ id: 7 }];
+  };
+
+  for (const [message, sender] of [
+    [{ type: "set-blocking", blocking: false }, CONTENT_SCRIPT_SENDER],
+    [{ type: "blocking-state" }, { id: POPUP_SENDER.id, url: "chrome-extension://someotherextensionid/popup/popup.html" }],
+    [{ type: "set-blocking", blocking: "false" }, POPUP_SENDER],
+    [{ type: "set-blocking" }, POPUP_SENDER]
+  ]) {
+    assert.equal(onMessage(message, sender, () => assert.fail("should not respond")), undefined, JSON.stringify(message));
+  }
+  assert.equal(asked, false);
 });

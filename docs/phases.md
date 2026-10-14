@@ -1974,11 +1974,144 @@ Regression rescans after the change, all as expected: `smoke-page.html`
 `new-tab-page.html?case=page-wide` (text press, Medium, 25/100) and
 `overlay-page.html?case=varied` (High, 40/100).
 
+## Phase 10 — Filter-list blocking
+
+Accepted 2026-10-13 as decision 0005 (`docs/decisions/0005-filter-list-blocking-phase.md`),
+which amends decisions 0001 §1 and 0002 and reverses the 2026-09-30 narrow
+adblocking scope. EasyList and EasyPrivacy, pinned and converted by
+`tools/filter-lists/convert.js` into bundled `declarativeNetRequest`
+rulesets (network rules only, unsupported syntax skipped and counted), the
+`declarativeNetRequest` permission, and a per-site off switch. Phase 11
+adds the popup summary and the badge. No lesson covers broad list-based
+blocking; the design rests on Chrome's documentation and Lesson 10.15.2's
+measurements.
+
+### Build, 2026-10-13
+
+- **Converter.** `tools/filter-lists/convert.js`, no dependencies. The
+  sources, EasyList and EasyPrivacy version `202610131011`, are pinned in
+  `tools/filter-lists/sources/`. Its output and
+  `extension/blocking/conversion-report.json` are committed:
+
+  | | EasyList | EasyPrivacy |
+  | --- | --- | --- |
+  | Network rules | 57,094 | 56,278 |
+  | Converted | 53,333 | 56,228 |
+  | Grouped domains | 49,673 | 47,327 |
+  | Chrome rules | 3,856 | 9,129 |
+  | Skipped, largest reasons | `$popup` 2,958, `$document` 594, `$generichide` 169 | `$redirect` 22, `$important` 10 |
+
+  12,985 rules in all, against Chrome's guaranteed 30,000,
+  with 1,000 domains to a grouped rule. 100 grouped rules are over 2KB as
+  JSON. Whether Chrome's "each rule must be less than 2KB once compiled"
+  applies to them is the Brave check's first question: an unpacked build
+  reports invalid static rules.
+- **Manifest.** `declarativeNetRequest` in `permissions`, with its ledger
+  row. Both rulesets are under `declarative_net_request`, enabled.
+- **Per-site switch.**
+  - `blocking/site-switch.js` holds the rule helpers.
+  - The service worker answers `blocking-state` and `set-blocking`, from
+    the popup only. It reads the site from the content script's new
+    `page-host` reply (`location.hostname`) and validates it.
+  - The popup's new panel, `popup/blocking-panel.js`, shows "On for <host>."
+    or "Off for <host>." with a button, and says to reload after a change.
+  - There's no switch in private windows.
+- **Fixture.** `tests/fixtures/blocking-page.html` requests four harmless
+  files from the fixture server: two at paths a list rule blocks
+  (`/jquery.popunder.js`, EasyList; `/__utm.gif`, EasyPrivacy) and two
+  controls. `tests/blocking-page.test.js` checks them against the committed
+  rules with `tests/helpers/rule-matcher.js`, a model of Chrome's
+  documented matching.
+  - The model's first version treated `|` inside a pattern as regex
+    "or". EasyList's `/addyn|*|adtech;` then matched everything, the
+    controls included. Chrome's reference makes `|` an anchor only "at
+    either end of the pattern", so it's escaped elsewhere.
+- **Tests.** 365 pass. Mutation checks, each confirmed to fail a test and
+  then restored:
+  - in the service worker: no popup check, private windows allowed, the
+    host not validated, a non-boolean `blocking` accepted;
+  - in the switch: `sub_frame` added, a looser rule lookup, priority 1;
+  - in the converter: `$popup` mapped to `main_frame`, regexes kept as
+    `urlFilter`, IP addresses grouped, unknown options ignored,
+    `$badfilter` dropped, exceptions made block rules;
+  - stale committed rules;
+  - the panel's reload note missing.
+- Three changes from the decision's text are in its build notes: regexes
+  skipped, the switch on `main_frame` only, and `$popup` rules skipped.
+
+### Brave smoke test, first pass — 2026-10-13
+
+- **Rules loaded.** No Errors button on WebSentinel's card in
+  `brave://extensions` after the reload. Whether the 100 grouped rules over
+  2KB are in force is checked separately, with `testMatchOutcome()`.
+- **Fixture, with Shields off.** The page showed `jquery.popunder.js` and
+  `__utm.gif` "Blocked or failed" and both controls "Loaded", with the
+  panel reading "On for localhost." After "Turn off for this site" and a
+  reload, all four loaded; after turning it back on, blocked again. The
+  fixture server's log agrees:
+
+  | Time | Requested |
+  | --- | --- |
+  | 18:23:16, first load | the page and the two controls only |
+  | 18:33:54, reload | the same |
+  | 18:35:27, switched off | `jquery.popunder.js` 200 and `__utm.gif` 200 |
+  | 18:36:08, back on | the page only |
+
+  The controls came from the browser cache after the first loads.
+- **thepiratebay.org, Shields off.**
+  - **Blocking on:** a press on the page opened no new tab.
+  - **Blocking off:** a press opened one.
+
+  So EasyList's network rules stop the pop-under that Phase 9 reports. But
+  the scan with blocking off read 0/100, where on 2026-10-12 the same
+  press gave the Phase 9 finding. Not yet explained.
+- **YouTube:** nothing visibly broken.
+- **The Guardian:** the carousel below the top ad works. The top ad slot is
+  left as a large empty box, which with both blockers off holds an ad. The
+  maintainer found it ugly.
+  - The box is `div.top-banner-ad-container` holding
+    `aside.ad-slot-container` (DevTools).
+  - EasyList's element-hiding rules include `##.top-banner-ad-container`
+    and `##.ad-slot-container`, which this phase doesn't apply (decision
+    0005 §6).
+  - Only skimmed, so other breakage isn't ruled out.
+
+### Brave smoke test, second pass — 2026-10-14
+
+- **The large grouped rules are in force.** Run in the service worker's
+  console:
+  - `testMatchOutcome()` for a script from `d1e51ovcxdu97v.cloudfront.net`,
+    the middle domain of EasyList rule 47 (1,000 domains, 28,059 bytes as
+    JSON), returned `{ ruleId: 47, rulesetId: "easylist" }`;
+  - an image from `tr.com.sfr.fr`, the middle of EasyPrivacy rule 26
+    (29,178 bytes), returned `{ ruleId: 26, rulesetId: "easyprivacy" }`.
+
+  So Chrome's "less than 2KB once compiled" doesn't stop a 1,000-domain
+  `requestDomains` rule in Brave, and decision 0005 §5's question about
+  domains per rule is settled for this build.
+- **thepiratebay.org, blocking off, Shields off.**
+  - The 0/100 of the first pass was a scan before any press.
+  - After a press on empty space a new tab opened, and the scan gave
+    Medium, 25/100: "A new tab opened within 12 ms of a press on an element
+    of type "section" on this page."
+  - `newTabsOpenedFromThisPage()` in WebSentinel's console context showed
+    the one entry: `ageMs` 12, `kind` "pointer", `button` 0, `modifiers`
+    false, `tagName` "section", `link`, `control` and `submitTarget` null.
+  - With blocking on (first pass), no tab opened.
+
+  The two phases work together as designed: the lists stop the pop-under
+  before it opens, and with them off, Phase 9 reports it after.
+
+With this, Phase 10's planned scope (decision 0005 §2, Phase 10 row) is
+built and smoke-tested. Next, by the maintainer's choice on 2026-10-14:
+element hiding, ahead of the Phase 11 summary, because blocked ads leave
+empty boxes (the Guardian, first pass).
+
 ## Explicitly out of scope for this build pass
 
-See `docs/decisions/0002-constraint-envelope.md`,
-`docs/decisions/0003-overlay-detection-phase.md` and
-`docs/decisions/0004-new-tab-observation-phase.md`: inspect mode,
-destination blocking ruleset, credential hygiene advisor, same-tab
-navigation pairing, and presses inside iframes. Overlay detection moved
-into scope with decision 0003, new-tab observation with decision 0004.
+See decisions 0002 to 0005 in `docs/decisions/`: inspect mode, the
+user-managed destination blocking ruleset, credential hygiene advisor,
+same-tab navigation pairing, presses inside iframes, fetched list updates,
+element hiding and scriptlets. Overlay detection moved into scope with
+decision 0003, new-tab observation with decision 0004, filter-list
+blocking with decision 0005.

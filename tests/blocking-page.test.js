@@ -1,0 +1,77 @@
+// Regression test over tests/fixtures/blocking-page.html: each file the
+// page requests is blocked, or not, by the committed rulesets as the page
+// says. Matching uses tests/helpers/rule-matcher.js, a model of Chrome's
+// documented matching; the Brave smoke test and the fixture server's log
+// check the browser.
+//
+// Run with: node --test "tests/**/*.test.js"
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { ruleApplies } from "./helpers/rule-matcher.js";
+import { LISTS } from "../tools/filter-lists/convert.js";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const html = readFileSync(path.join(ROOT, "tests/fixtures/blocking-page.html"), "utf8");
+const rules = LISTS.flatMap((list) =>
+  JSON.parse(readFileSync(path.join(ROOT, `extension/blocking/rules/${list.id}.json`), "utf8")).map((rule) => ({
+    list: list.title,
+    ...rule
+  }))
+);
+
+// The page's FILES table, read from its script.
+const FILES = [...html.matchAll(/\{ path: "([^"]+)", kind: "(\w+)", rule: "([^"]+)", expected: "([^"]+)" \}/g)].map(
+  ([, filePath, kind, rule, expected]) => ({ filePath, kind, rule, expected })
+);
+
+// What Chrome would decide for a request from this page: blocked when a
+// block rule applies and no allow rule does (at the same priority, "allow
+// or allowAllRequests > block").
+function decide(file) {
+  const request = {
+    url: `http://localhost:8000/${file.filePath}`,
+    type: file.kind,
+    initiator: "localhost",
+    thirdParty: false
+  };
+  const matching = rules.filter((rule) => ruleApplies(rule, request));
+
+  return {
+    blocked: matching.some((rule) => rule.action.type === "block") && !matching.some((rule) => rule.action.type === "allow"),
+    by: matching.map((rule) => `${rule.list}: ${rule.condition.urlFilter ?? "domains"}`)
+  };
+}
+
+test("the page requests two files a rule blocks and two controls, all on disk", () => {
+  assert.deepEqual(
+    FILES.map((file) => file.expected),
+    ["Blocked or failed", "Blocked or failed", "Loaded", "Loaded"]
+  );
+  for (const file of FILES) {
+    assert.ok(existsSync(path.join(ROOT, "tests/fixtures", file.filePath)), file.filePath);
+  }
+});
+
+test("each file is blocked, or not, by the rule the page names", () => {
+  for (const file of FILES) {
+    const { blocked, by } = decide(file);
+
+    if (file.expected === "Loaded") {
+      assert.equal(blocked, false, `${file.filePath} would be blocked by ${by.join(", ")}`);
+      assert.equal(file.rule, "none");
+    } else {
+      assert.equal(blocked, true, file.filePath);
+      assert.ok(by.includes(file.rule), `${file.filePath}: matched ${by.join(", ")}, page says ${file.rule}`);
+    }
+  }
+});
+
+// Chrome never applies a rule without resourceTypes to the page itself.
+test("the page itself isn't blocked", () => {
+  const { blocked } = decide({ filePath: "blocking-page.html", kind: "main_frame" });
+  assert.equal(blocked, false);
+});

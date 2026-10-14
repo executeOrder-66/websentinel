@@ -94,3 +94,27 @@ section p {
 #report-button {
   margin-top: 10px;
 }
+
+/* Ad and tracker blocking (decision 0005). The switch is a quieter,
+   secondary button: Scan Page stays the main action. */
+.blocking {
+  margin-bottom: 0;
+  padding-top: 12px;
+  border-top: 1px solid #ddd;
+}
+
+#blocking-button {
+  margin-top: 6px;
+  padding: 5px 10px;
+  border: 1px solid #bbb;
+  background: #fff;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.blocking-note,
+.blocking-source {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #666;
+}

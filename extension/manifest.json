@@ -3,9 +3,15 @@
   "name": "WebSentinel",
   "version": "0.1.0",
   "description": "Explainable, privacy-conscious browser interaction security.",
-  "permissions": ["storage"],
+  "permissions": ["storage", "declarativeNetRequest"],
   "action": {
     "default_popup": "popup/popup.html"
+  },
+  "declarative_net_request": {
+    "rule_resources": [
+      { "id": "easylist", "enabled": true, "path": "blocking/rules/easylist.json" },
+      { "id": "easyprivacy", "enabled": true, "path": "blocking/rules/easyprivacy.json" }
+    ]
   },
   "background": {
     "service_worker": "background/service-worker.js",

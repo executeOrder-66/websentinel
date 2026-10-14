@@ -1,7 +1,7 @@
 # WebSentinel — Filter-List Blocking Phase
 
 **Date:** 2026-10-13
-**Status:** Proposed. Not yet accepted.
+**Status:** Accepted 2026-10-13 by the maintainer, as written.
 **Amends:**
 
 - decision 0001 §1, which allows blocking only as a user-managed
@@ -179,6 +179,22 @@ line saying so.
   measured before the badge is relied on (§5). This takes the badge;
   Phase 9's new-tab notice, if built, would share it and is designed with
   it.
+
+**Build notes, 2026-10-13 (Phase 10).** Three changes from the text
+above, none to scope:
+
+- **Regular expressions are skipped, not converted.** The lists write them
+  in JavaScript's dialect and Chrome reads RE2; nothing offline can tell
+  which ones Chrome would accept, and a rule Chrome rejects is only
+  reported for unpacked builds. It's 29 lines of the two lists.
+- **The switch's rule covers `main_frame` only.** With `sub_frame` too,
+  switching a site off would also switch blocking off inside every other
+  site that embeds it in a frame, which "off for this site" doesn't mean.
+- **`$popup` rules are skipped** (2,958 in EasyList), as this record says
+  for any option the format lacks. They name pop-up and pop-under
+  destinations, so they bear on the Pirate Bay case. Approximating them as
+  `main_frame` blocks would also block a person who goes to those
+  addresses on purpose. That is a later decision, not a conversion detail.
 
 ### Phases
 

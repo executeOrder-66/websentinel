@@ -142,12 +142,17 @@ establish.
    done, smoke-tested in Brave 2026-10-12: a `document_start` press
    observer, a `tabs.onCreated` relay and the `new-tab-after-press` rule
    (medium after a press on nothing interactive, low after a same-tab link)
+10. Filter-list blocking (decision 0005; no lesson covers broad blocking) —
+    done, smoke-tested in Brave 2026-10-14: EasyList and EasyPrivacy
+    converted to bundled `declarativeNetRequest` rulesets (network rules
+    only), and a per-site off switch. The popup summary and badge come later
 
-Explicitly out of scope for this build pass (see decisions 0002, 0003 and
-0004): inspect mode, destination blocking ruleset, credential hygiene
-advisor, same-tab navigation pairing, and presses inside iframes. Overlay
-detection moved into scope with decision 0003, new-tab observation with
-decision 0004.
+Explicitly out of scope for this build pass (see decisions 0002 to 0005):
+inspect mode, the user-managed destination blocking ruleset, credential
+hygiene advisor, same-tab navigation pairing, presses inside iframes,
+fetched list updates, element hiding and scriptlets. Overlay detection
+moved into scope with decision 0003, new-tab observation with decision
+0004, filter-list blocking with decision 0005.
 
 ## Review workflow
 
@@ -160,14 +165,17 @@ Each phase lands as its own branch and commit(s), reviewed before merging to `ma
 4. Check any new user-facing copy against the calibrated-language rule.
 5. Load unpacked in Brave (the verification browser, per decision 0002 §1)
    and smoke-test before approving — on real sites and on
-   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html` and `tests/fixtures/clobber-page.html` (serving instructions are on the pages) — a phase that doesn't
+   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html`, `tests/fixtures/clobber-page.html` and `tests/fixtures/blocking-page.html` (serving instructions are on the pages) — a phase that doesn't
    load is not done, regardless of how the code reads.
 6. Only then: normal code review (naming, duplication, test coverage, etc).
 
 ## Style
 
 Plain JavaScript, no build step, no framework (per the curriculum's own scope —
-Node/React/Vue are explicitly out of scope for this milestone). Tests use Node's
+Node/React/Vue are explicitly out of scope for this milestone). One exception,
+decided in decision 0005: the filter-list rulesets are generated data, made
+by `tools/filter-lists/convert.js` and committed; the extension still loads
+plain files. Tests use Node's
 built-in test runner — a testing-only dependency, not a build step for the extension
 itself. `detection/` and `risk/` are tested directly as pure functions. `scanner/` and
 `popup/` are tested by running the real files in a `node:vm` sandbox against a
@@ -178,5 +186,6 @@ smoke-test page and the input to its own test (`smoke-page.html` →
 `tests/smoke-page.test.js`, `base-page.html` → `tests/base-page.test.js`,
 `overlay-page.html` and its `overlay-cases.js` → `tests/overlay-page.test.js`,
 `new-tab-page.html` and its `new-tab-cases.js` → `tests/new-tab-page.test.js`,
-`clobber-page.html` → `tests/clobber-page.test.js`) —
+`clobber-page.html` → `tests/clobber-page.test.js`,
+`blocking-page.html` → `tests/blocking-page.test.js`) —
 change them together.

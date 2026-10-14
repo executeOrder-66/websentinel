@@ -21,6 +21,10 @@ Implemented as a **Destination Blocking Ruleset** — user-managed `declarativeN
 (DNR) rules, visible and editable in the dashboard, each rule traceable to a WebSentinel
 finding.
 
+**Amended 2026-10-13** (decision 0005): blocking is no longer limited to rules traceable to
+a finding. Bundled filter lists (EasyList, EasyPrivacy) block network requests broadly. The
+user-managed ruleset described here is still deferred.
+
 Reasoning:
 
 - Manifest V3 removed blocking `webRequest` for normally-installed extensions.

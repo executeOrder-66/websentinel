@@ -1,0 +1,54 @@
+{
+  "lists": {
+    "easylist": {
+      "title": "EasyList",
+      "covers": "ads",
+      "source": "easylist.txt",
+      "version": "202610131011",
+      "lines": 82023,
+      "comments": 277,
+      "elementHiding": 24652,
+      "networkRules": 57094,
+      "converted": 53333,
+      "groupedDomains": 49673,
+      "duplicates": 8,
+      "skipped": {
+        "option $csp": 3,
+        "option $document": 594,
+        "option $generichide": 169,
+        "option $popup": 2958,
+        "option $rewrite": 7,
+        "regular expression": 22
+      },
+      "rules": 3856
+    },
+    "easyprivacy": {
+      "title": "EasyPrivacy",
+      "covers": "trackers",
+      "source": "easyprivacy.txt",
+      "version": "202610131011",
+      "lines": 57088,
+      "comments": 774,
+      "elementHiding": 36,
+      "networkRules": 56278,
+      "converted": 56228,
+      "groupedDomains": 47327,
+      "duplicates": 2,
+      "skipped": {
+        "$domain= entry that isn't a plain domain": 3,
+        "option $csp": 2,
+        "option $document": 1,
+        "option $important": 10,
+        "option $method": 1,
+        "option $redirect": 22,
+        "option $redirect-rule": 1,
+        "option $rewrite": 1,
+        "regular expression": 7
+      },
+      "rules": 9129
+    }
+  },
+  "totalRules": 12985,
+  "budget": 30000,
+  "domainsPerRule": 1000
+}

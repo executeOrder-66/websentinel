@@ -38,9 +38,18 @@
         Open full report
       </button>
     </section>
+
+    <section class="blocking">
+      <h2>Ad and tracker blocking</h2>
+      <p id="blocking-status">Checking…</p>
+      <button id="blocking-button" type="button" hidden></button>
+      <p id="blocking-note" class="blocking-note" hidden></p>
+      <p class="blocking-source">Uses the EasyList and EasyPrivacy filter lists.</p>
+    </section>
   </main>
 
   <script src="presentation.js"></script>
   <script src="popup.js"></script>
+  <script src="blocking-panel.js"></script>
 </body>
 </html>

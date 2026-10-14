@@ -1,0 +1,56 @@
+// Tests for extension/content/content.js: the content script's two replies
+// to the service worker, the scan and the page's hostname (the site the
+// blocking switch acts on, decision 0005). Run in a node:vm sandbox with
+// scanPage() stubbed: the scanners have their own tests.
+//
+// Run with: node --test "tests/**/*.test.js"
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import path from "node:path";
+import { EXTENSION_ROOT } from "./helpers/content-script-sandbox.js";
+
+const SOURCE = readFileSync(path.join(EXTENSION_ROOT, "content/content.js"), "utf8");
+
+function loadContentScript(pageUrl) {
+  const listeners = [];
+  const context = vm.createContext({
+    console: { ...console, log() {} },
+    location: new URL(pageUrl),
+    scanPage: () => ({ page: { host: "stub" } }),
+    chrome: { runtime: { onMessage: { addListener: (listener) => listeners.push(listener) } } }
+  });
+
+  vm.runInContext(SOURCE, context);
+  assert.equal(listeners.length, 1);
+
+  return (message) => {
+    let reply;
+    listeners[0](message, { id: "abcdefghijklmnopabcdefghijklmnop" }, (response) => {
+      reply = JSON.parse(JSON.stringify(response));
+    });
+    return reply;
+  };
+}
+
+test("page-host answers with the hostname only: no port, path or query", () => {
+  const ask = loadContentScript("https://www.example.com:8443/account/settings?token=secret#x");
+
+  assert.deepEqual(ask({ type: "page-host" }), { type: "page-host", host: "www.example.com" });
+});
+
+test("scan-page answers with the scan", () => {
+  const ask = loadContentScript("https://www.example.com/");
+
+  assert.deepEqual(ask({ type: "scan-page" }), { type: "scan-response", observations: { page: { host: "stub" } } });
+});
+
+test("other messages get no answer", () => {
+  const ask = loadContentScript("https://www.example.com/");
+
+  for (const message of [{ type: "something-else" }, { type: "tab-opened-from-here" }, {}, null]) {
+    assert.equal(ask(message), undefined, JSON.stringify(message));
+  }
+});

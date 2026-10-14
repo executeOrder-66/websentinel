@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel blocking fixture</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem 1rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+  .note { color: #555; }
+  .expect { background: #eef6ee; border: 1px solid #b9d9b9; padding: .75rem 1rem; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: .35rem .5rem; text-align: left; vertical-align: top; }
+  td.result { font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h1>WebSentinel blocking fixture</h1>
+<p class="note">Serve it like the other fixtures: from the repo root, run
+<code>python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures</code>
+and open <code>http://localhost:8000/blocking-page.html</code>.
+<code>tests/blocking-page.test.js</code> reads this page. Every request below goes to this
+server; nothing leaves localhost.</p>
+
+<p><strong>Turn Brave Shields off for this page first</strong> (the lion icon in the address
+bar). Otherwise Brave's own lists may block these requests before WebSentinel's rules see
+them, and the result says nothing about WebSentinel.</p>
+
+<p>The page requests four harmless files from this server. Two sit at paths that a rule in
+the bundled lists blocks; two at paths no rule matches. A blocked request never reaches the
+server, so the server's log is the second check: it should show only the two "Loaded" files.</p>
+
+<table>
+  <thead><tr><th>File</th><th>List and rule</th><th>Expected</th><th>Result</th></tr></thead>
+  <tbody id="results"></tbody>
+</table>
+
+<div class="expect">
+<p>Expected, with blocking on (the popup's panel says "On for localhost."): the two files under
+a rule are "Blocked or failed", the two controls "Loaded".</p>
+<p>Then press "Turn off for this site" in the popup and reload this page: all four are
+"Loaded", which shows the blocking came from WebSentinel. Press "Turn on for this site" and
+reload: back to the first result.</p>
+</div>
+
+<script>
+  // The page's own script: requests each file and says what happened.
+  // Error means blocked, or the file failed for another reason; the
+  // controls, from the same server, show the server is answering.
+  const FILES = [
+    { path: "blocking/jquery.popunder.js", kind: "script", rule: "EasyList: /jquery.popunder.js", expected: "Blocked or failed" },
+    { path: "blocking/__utm.gif", kind: "image", rule: "EasyPrivacy: /__utm.gif", expected: "Blocked or failed" },
+    { path: "blocking/control.js", kind: "script", rule: "none", expected: "Loaded" },
+    { path: "blocking/control.gif", kind: "image", rule: "none", expected: "Loaded" }
+  ];
+
+  const results = document.getElementById("results");
+
+  for (const file of FILES) {
+    const row = document.createElement("tr");
+    const result = document.createElement("td");
+    result.className = "result";
+    result.textContent = "Waiting…";
+    for (const text of [file.path, file.rule, file.expected]) {
+      const cell = document.createElement("td");
+      cell.textContent = text;
+      row.appendChild(cell);
+    }
+    row.appendChild(result);
+    results.appendChild(row);
+
+    const element = document.createElement(file.kind === "script" ? "script" : "img");
+    element.addEventListener("load", () => { result.textContent = "Loaded"; });
+    element.addEventListener("error", () => { result.textContent = "Blocked or failed"; });
+    element.src = file.path;
+    if (file.kind === "script") document.head.appendChild(element);
+  }
+</script>
+</body>
+</html>
