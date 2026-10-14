@@ -2076,6 +2076,32 @@ measurements.
     0005 §6).
   - Only skimmed, so other breakage isn't ruled out.
 
+### Brave smoke test, second pass — 2026-10-14
+
+- **The large grouped rules are in force.** Run in the service worker's
+  console:
+  - `testMatchOutcome()` for a script from `d1e51ovcxdu97v.cloudfront.net`,
+    the middle domain of EasyList rule 47 (1,000 domains, 28,059 bytes as
+    JSON), returned `{ ruleId: 47, rulesetId: "easylist" }`;
+  - an image from `tr.com.sfr.fr`, the middle of EasyPrivacy rule 26
+    (29,178 bytes), returned `{ ruleId: 26, rulesetId: "easyprivacy" }`.
+
+  So Chrome's "less than 2KB once compiled" doesn't stop a 1,000-domain
+  `requestDomains` rule in Brave, and decision 0005 §5's question about
+  domains per rule is settled for this build.
+- **thepiratebay.org, blocking off, Shields off.**
+  - The 0/100 of the first pass was a scan before any press.
+  - After a press on empty space a new tab opened, and the scan gave
+    Medium, 25/100: "A new tab opened within 12 ms of a press on an element
+    of type "section" on this page."
+  - `newTabsOpenedFromThisPage()` in WebSentinel's console context showed
+    the one entry: `ageMs` 12, `kind` "pointer", `button` 0, `modifiers`
+    false, `tagName` "section", `link`, `control` and `submitTarget` null.
+  - With blocking on (first pass), no tab opened.
+
+  The two phases work together as designed: the lists stop the pop-under
+  before it opens, and with them off, Phase 9 reports it after.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0005 in `docs/decisions/`: inspect mode, the
