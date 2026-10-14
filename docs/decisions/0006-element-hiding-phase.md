@@ -36,6 +36,22 @@ newer or older than Brave's engine) costs that one rule, not its
 neighbours. Nothing offline can check every selector the way Chrome
 parses it.
 
+**Where the cost would be.** As I understand Chrome's style engine (not
+checked in its documentation), a rule is indexed by the class, id or tag at
+the end of its selector. An element is then checked only against rules
+carrying one of its own classes or ids, so most of a large stylesheet never
+meets a given element. The generic selectors, by what ends them (a rough
+parse, so a handful may be misfiled):
+
+| Ends in | Selectors | Example |
+| --- | --- | --- |
+| A class | 8,948 | `.ad-slot-container` |
+| An id | 4,256 | `#dfp-ad--top-above-nav` |
+| An attribute or tag only | about 430 | `[data-ad-name]`, `[href^="https://…"] > img` |
+
+So 97% are indexed, and the about 430 left are the ones checked against
+many elements. The benchmark in §6 tests whether this reading holds.
+
 ---
 
 ## 2. Choosing how to apply them
@@ -56,13 +72,19 @@ unfixable from the popup.
 **Proposed: register the generic stylesheet; insert the site-specific
 rules per page.**
 
-- **Generic rules:** one registered content script.
-  - `matches: ["<all_urls>"]`, `runAt: "document_start"`, top frame only,
-    `css: ["blocking/hiding/generic.css"]`.
-  - `excludeMatches` lists the switched-off sites and the 517 exception
+- **Generic rules:** registered content scripts, in **two stylesheets**:
+  - `generic-indexed.css`: the 97% that end in a class or id;
+  - `generic-unindexed.css`: the about 430 that don't.
+
+  The split costs nothing in what's hidden. It lets the two be timed
+  apart, and dropped or handled differently if one turns out slow. Each is
+  registered with:
+  - `matches: ["<all_urls>"]`, `runAt: "document_start"`, top frame only;
+  - `excludeMatches` listing the switched-off sites and the 517 exception
     sites.
-  - The browser applies it as a page starts, with no round trip, so the
-    common case shows no flash of the ad box.
+
+  The browser applies them as a page starts, with no round trip, so the
+  common case shows no flash of the ad box.
 - **Site-specific rules:** the content script that already runs at
   `document_start` (it holds the new-tab observer) sends the hostname once.
   The worker looks the site up in `blocking/hiding/sites.json` and calls
@@ -113,8 +135,10 @@ rules per page.**
 `tools/filter-lists/convert.js` gains the hiding rules of both lists. It
 writes:
 
-- `extension/blocking/hiding/generic.css`: one `selector { display: none
-  !important; }` per generic selector.
+- `extension/blocking/hiding/generic-indexed.css` and
+  `generic-unindexed.css`: one `selector { display: none !important; }` per
+  generic selector, split by what ends the selector (§1). Duplicates are
+  removed.
 - `extension/blocking/hiding/sites.json`: hostname → that site's selectors.
   A rule naming several sites goes under each, and a rule for `example.com`
   covers its subdomains, as in the lists.
@@ -164,11 +188,29 @@ They're converted from the same lists.
   - the Guardian, where the empty top box should be gone;
   - YouTube and a few other sites, checking for hidden real content, and
     the switch fixing it;
-  - **load cost on YouTube:** the same page with WebSentinel's hiding on
-    and off, timed with `performance.now()` marks or the DevTools
-    Performance panel. 685 KB of CSS on every page is the part most
-    likely to cost.
   - **flash:** whether site-specific rules visibly arrive late.
+- **Cost, measured before anything is optimised.**
+  - **A benchmark fixture,** `tests/fixtures/hiding-benchmark.html`.
+    - It builds a few thousand elements with ordinary and ad-like class
+      names and ids, plus elements that only the attribute and tag
+      selectors would check.
+    - It times the style work each causes, with `performance.now()`
+      around a forced style recalculation.
+    - It's run with blocking on and off for `localhost`. The per-site
+      switch also removes the generic stylesheets, so it's the on/off
+      toggle.
+    - Repeated runs, with the medians recorded.
+  - **Real pages:** YouTube and the Guardian in the DevTools Performance
+    panel, comparing time spent recalculating styles with the site
+    switched on and off.
+  - **The threshold, set in advance (a judgment, not a published
+    figure):** if generic hiding adds **more than 50 ms** of style time on
+    YouTube's home page, the slow part moves to a fallback (§8) before
+    this phase is done.
+    - If the cost is in `generic-unindexed.css`, those 430 rules go first:
+      dropped, or made site-specific where the lists allow.
+    - If it's across the board, lazy generic hiding (§8) replaces the
+      registered stylesheets.
 
 ---
 
@@ -178,16 +220,33 @@ They're converted from the same lists.
   content-script match suffice?
 - Does a registered stylesheet apply before first paint, like a manifest
   one? The documentation says so only for the manifest key.
-- Is the generic stylesheet's cost acceptable on heavy pages? If not:
-  - a smaller generic set;
-  - or generic rules only on sites where a lightweight check finds an ad
-    container's class or id. uBlock Origin does something like this, but
-    it's not designed here.
+- Is the generic stylesheets' cost under the 50 ms threshold on YouTube
+  (§6)? And does the indexing reading in §1 hold, so that the unindexed
+  3% is where the cost is?
 - Does `excludeMatches` take 517+ patterns without trouble?
 
 ---
 
-## 8. Still out of scope
+## 8. Fallbacks, recorded but not built
+
+Built only if §6's measurement crosses the threshold:
+
+- **Lazy generic hiding,** which uBlock Origin uses.
+  - A small content script lists the class names and ids present on the
+    page and asks for only the generic rules keyed by them, typically
+    dozens.
+  - It watches for added elements and repeats.
+  - **Kept:** the same hiding wherever those classes appear.
+  - **Costs:** more code, JavaScript running as the page changes, and a
+    possible flash before the box is hidden.
+- **Generic hiding as a setting.** Site-specific hiding stays on
+  everywhere. uBlock Origin Lite's FAQ (read 2026-10-14): "by default
+  there is no generic cosmetic filtering in uBOL", and one has to "raise
+  the blocking mode to Complete to benefit from generic cosmetic
+  filtering". Here it would default to on, since the Guardian's box needs
+  generic rules.
+
+## 9. Still out of scope
 
 - Extended and procedural hiding rules, and scriptlets: they need code in
   the page (decision 0005 §6).
@@ -210,6 +269,8 @@ They're converted from the same lists.
     https://developer.chrome.com/docs/extensions/develop/concepts/content-scripts
   - permissions list (`"scripting"`):
     https://developer.chrome.com/docs/extensions/reference/permissions-list
+- **uBlock Origin Lite FAQ**, read 2026-10-14:
+  https://github.com/uBlockOrigin/uBOL-home/wiki/Frequently-asked-questions-(FAQ)
 - **Course:** Lesson 10.15.1 §5 (one-step undo); Lesson 10.15.2 §4–§5
   (host permissions and declarative rules; capabilities without
   warnings).
