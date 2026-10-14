@@ -145,14 +145,19 @@ establish.
 10. Filter-list blocking (decision 0005; no lesson covers broad blocking) —
     done, smoke-tested in Brave 2026-10-14: EasyList and EasyPrivacy
     converted to bundled `declarativeNetRequest` rulesets (network rules
-    only), and a per-site off switch. The popup summary and badge come later
+    only), and a per-site off switch
+11. Element hiding (decision 0006) — in progress: EasyList's plain-CSS
+    hiding rules, generic ones registered as two stylesheets and
+    site-specific ones inserted per page, under the same per-site switch.
+    Phase 12 adds the popup summary and badge
 
 Explicitly out of scope for this build pass (see decisions 0002 to 0005):
 inspect mode, the user-managed destination blocking ruleset, credential
 hygiene advisor, same-tab navigation pairing, presses inside iframes,
-fetched list updates, element hiding and scriptlets. Overlay detection
+fetched list updates, extended and procedural hiding rules, and scriptlets. Overlay detection
 moved into scope with decision 0003, new-tab observation with decision
-0004, filter-list blocking with decision 0005.
+0004, filter-list blocking with decision 0005, element hiding with
+decision 0006.
 
 ## Review workflow
 

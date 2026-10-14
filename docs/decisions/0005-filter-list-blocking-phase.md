@@ -302,6 +302,9 @@ history." (Lesson 10.15.2 §5), and the summary doesn't need addresses.
   Pwned Passwords check got in decision 0001 §4.
 - **Element hiding** (EasyList's 24,656 cosmetic rules). It needs injected
   styles, and later scripts. Blocked ads leave empty boxes until then.
+  **Amended 2026-10-14:** plain-CSS element hiding is now in scope, per
+  `0006-element-hiding-phase.md`, as Phase 11. The popup summary and badge
+  move to Phase 12. Extended and procedural rules stay out.
 - **Scriptlets.** uBlock's in-page fixes for anti-adblock and pop-under
   scripts need code in the page's own world. Phase 9 showed what can run
   in that world.

@@ -1,7 +1,7 @@
 # WebSentinel — Element Hiding Phase
 
 **Date:** 2026-10-14
-**Status:** Proposed. Not yet accepted.
+**Status:** Accepted 2026-10-14 by the maintainer, with the cost plan in §1, §6 and §8.
 **Amends:** decision 0005 §6, which leaves out "Element hiding (EasyList's
 24,656 cosmetic rules). It needs injected styles, and later scripts.
 Blocked ads leave empty boxes until then."

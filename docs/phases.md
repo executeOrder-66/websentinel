@@ -2107,11 +2107,28 @@ built and smoke-tested. Next, by the maintainer's choice on 2026-10-14:
 element hiding, ahead of the Phase 11 summary, because blocked ads leave
 empty boxes (the Guardian, first pass).
 
+## Phase 11 — Element hiding
+
+Accepted 2026-10-14 as decision 0006 (`docs/decisions/0006-element-hiding-phase.md`),
+which amends decision 0005 §6; the popup summary and badge move to Phase
+12. EasyList's and EasyPrivacy's plain-CSS hiding rules:
+
+- generic ones as two registered stylesheets, the 97% indexed by a class
+  or id and the about 430 that aren't, so their cost can be measured apart;
+- site-specific ones inserted per page by the service worker;
+- the per-site switch also turns hiding off.
+
+The `scripting` permission is new. Host permissions are added only if
+Brave refuses without them. The cost is measured before anything is
+optimised, against a threshold set in advance: 50 ms of added style time on
+YouTube's home page.
+
 ## Explicitly out of scope for this build pass
 
-See decisions 0002 to 0005 in `docs/decisions/`: inspect mode, the
+See decisions 0002 to 0006 in `docs/decisions/`: inspect mode, the
 user-managed destination blocking ruleset, credential hygiene advisor,
 same-tab navigation pairing, presses inside iframes, fetched list updates,
-element hiding and scriptlets. Overlay detection moved into scope with
-decision 0003, new-tab observation with decision 0004, filter-list
-blocking with decision 0005.
+extended and procedural hiding rules, and scriptlets. Overlay detection
+moved into scope with decision 0003, new-tab observation with decision
+0004, filter-list blocking with decision 0005, element hiding with decision
+0006.
