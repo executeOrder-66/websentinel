@@ -2318,6 +2318,39 @@ and the toolbar badge shows a per-tab count. No new decision record.
   - **After a switch:** the test only switched blocking off, where the
     summary is hidden anyway.
 
+### Brave smoke test — 2026-10-17
+
+- **Opening the popup grants `activeTab`.** The summary counted on every
+  page, with no "couldn't count" (decision 0005 §5's open question).
+- **Results, Shields off:**
+
+  | Page | Popup summary | Badge |
+  | --- | --- | --- |
+  | `blocking-page.html` | "Blocked 2 requests on this page: 1 matching EasyList (ads) rule and 1 matching EasyPrivacy (trackers) rule." | 2 |
+  | thepiratebay.org | the same, 2 (1 and 1) | 2 |
+  | theguardian.com, blocking on | "Blocked 14 requests on this page, 14 matching EasyPrivacy (trackers) rules." | 15 |
+  | theguardian.com, blocking off | no summary | no badge |
+
+- **The badge counts the tab's blocked requests.** It matched the summary
+  on the fixture and Pirate Bay, and showed nothing with the site switched
+  off. On the Guardian it read one more than the summary. That's either a
+  request blocked between the two readings, or one the badge counts and the
+  summary leaves out, such as a match before the page's `timeOrigin`. Not
+  separated.
+- **The Guardian's count keeps rising.** About 14 to 16 come quickly, then
+  it climbs slowly, to 27 at the maintainer's last look. It seemed faster
+  with the tab in front.
+  - The page goes on sending tracker requests after it loads, and each one
+    blocked is counted.
+  - A hidden tab's timers are throttled. Chrome's timer-throttling post:
+    "The browser will check timers in this group once per second", and,
+    after 5 minutes hidden, "once per minute".
+  - That fits the observation; it wasn't measured.
+  - The popup's summary is counted when the popup opens; the badge updates
+    as it goes.
+- **Not tested:** whether `getMatchedRules()` returns allow-rule matches
+  (they're excluded either way), and the 20-calls-per-10-minutes quota.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0006 in `docs/decisions/`: inspect mode, the
