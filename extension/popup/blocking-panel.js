@@ -21,7 +21,10 @@ const BLOCKING_UNAVAILABLE_TEXT = {
   default: "Blocking can't be switched for this page. The browser's own pages can't be changed."
 };
 
-// Chrome applies the switch when a page loads (blocking/site-switch.js).
+// Chrome applies the switch when a page loads (blocking/site-switch.js), so
+// the worker reloads the tab after a switch; if it couldn't, the person is
+// asked to.
+const RELOADING_NOTE = "Reloading the page…";
 const RELOAD_NOTE = "Reload the page for this to take effect.";
 
 // The summary's wording. The lists decide what counts as an ad or a
@@ -74,7 +77,7 @@ function renderBlocking(response, { changed = false } = {}) {
   blockingStatus.textContent = `${response.blocking ? "On" : "Off"} for ${response.host}.`;
   blockingButton.textContent = response.blocking ? "Turn off for this site" : "Turn on for this site";
   blockingButton.hidden = false;
-  blockingNote.textContent = changed ? RELOAD_NOTE : "";
+  blockingNote.textContent = changed ? (response.reloaded === true ? RELOADING_NOTE : RELOAD_NOTE) : "";
   blockingNote.hidden = !changed;
 
   // Shown only with what the worker counted for this page load: not after a

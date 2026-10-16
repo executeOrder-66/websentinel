@@ -2351,6 +2351,20 @@ and the toolbar badge shows a per-tab count. No new decision record.
 - **Not tested:** whether `getMatchedRules()` returns allow-rule matches
   (they're excluded either way), and the 20-calls-per-10-minutes quota.
 
+### Added 2026-10-17: the switch reloads the page
+
+By the maintainer's request, as Brave Shields does; recorded in decision
+0005 §2's build note.
+- **Worker:** after a switch, reloads the tab with `chrome.tabs.reload()`,
+  once the rule and the hiding stylesheets have both changed. It replies
+  `reloaded: true`, or `false` if the reload failed.
+- **Popup:** says "Reloading the page…", or "Reload the page for this to
+  take effect." if the reload failed.
+- **No reload** on opening the popup, or for a switch that changes nothing.
+- **Tests:** 406 pass. Mutation checks, each confirmed to fail a test and
+  then restored: reloading before the hiding sync, reloading on a no-op,
+  an unhandled reload failure, and the panel always saying "Reloading".
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0006 in `docs/decisions/`: inspect mode, the

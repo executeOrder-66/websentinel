@@ -74,6 +74,7 @@ let stored;
 let dynamicRules;
 let registeredScripts;
 let insertedCss;
+let events;
 let matchedRules;
 let matchedRulesAsked;
 let badgeOptions;
@@ -88,6 +89,10 @@ beforeEach(() => {
   session.set = async (items) => Object.assign(stored, items);
   session.remove = async (key) => delete stored[key];
   tabs.query = async () => [{ id: 7 }];
+  events = [];
+  tabs.reload = async (tabId) => {
+    events.push(["reload", tabId]);
+  };
   dynamicRules = [];
   dnr.getDynamicRules = async () => structuredClone(dynamicRules);
   matchedRules = [];
@@ -102,6 +107,7 @@ beforeEach(() => {
   };
   dnr.updateDynamicRules = async ({ addRules = [], removeRuleIds = [] }) => {
     dynamicRules = dynamicRules.filter((rule) => !removeRuleIds.includes(rule.id)).concat(addRules);
+    events.push(["rules"]);
   };
   registeredScripts = new Map();
   insertedCss = [];
@@ -116,6 +122,7 @@ beforeEach(() => {
     scripts.forEach((script) => registeredScripts.set(script.id, structuredClone(script)));
   };
   scripting.updateContentScripts = async (scripts) => {
+    events.push(["hiding"]);
     scripts.forEach((script) => {
       assert.ok(registeredScripts.has(script.id), `update of unregistered ${script.id}`);
       registeredScripts.set(script.id, { ...registeredScripts.get(script.id), ...structuredClone(script) });
@@ -485,7 +492,8 @@ test("switching off adds one allowAllRequests rule for the site; on removes it",
   assert.deepEqual(await askBlocking({ type: "set-blocking", blocking: false }), {
     type: "blocking-state",
     host: "www.youtube.com",
-    blocking: false
+    blocking: false,
+    reloaded: true
   });
   assert.deepEqual(dynamicRules.at(-1), {
     id: 4,
@@ -684,4 +692,41 @@ test("no count is asked for while blocking is off here, or when switching", asyn
   assert.equal("blocked" in (await askBlocking({ type: "blocking-state" })), false);
   assert.equal("blocked" in (await askBlocking({ type: "set-blocking", blocking: true })), false);
   assert.deepEqual(matchedRulesAsked, []);
+});
+
+// Decided 2026-10-17: a switch reloads the tab, as Brave Shields does, once
+// the rule and the hiding stylesheets are both in place.
+test("a switch reloads the tab, after the rule and the hiding stylesheets change", async () => {
+  await installedListeners[0]();
+  pageAt("www.theguardian.com");
+  events = [];
+
+  const off = await askBlocking({ type: "set-blocking", blocking: false });
+  assert.equal(off.reloaded, true);
+  assert.deepEqual(events, [["rules"], ["hiding"], ["reload", 7]]);
+
+  events = [];
+  await askBlocking({ type: "set-blocking", blocking: true });
+  assert.deepEqual(events, [["rules"], ["hiding"], ["reload", 7]]);
+});
+
+test("no reload when nothing changes, or on opening the popup", async () => {
+  pageAt("www.theguardian.com");
+
+  const same = await askBlocking({ type: "set-blocking", blocking: true });
+  assert.equal("reloaded" in same, false);
+  const state = await askBlocking({ type: "blocking-state" });
+  assert.equal("reloaded" in state, false);
+  assert.ok(!events.some(([name]) => name === "reload"));
+});
+
+test("a failed reload is reported, and the switch still holds", async () => {
+  pageAt("www.theguardian.com");
+  tabs.reload = async () => {
+    throw new Error("No tab with id: 7.");
+  };
+
+  const reply = await askBlocking({ type: "set-blocking", blocking: false });
+  assert.deepEqual([reply.blocking, reply.reloaded], [false, false]);
+  assert.equal(dynamicRules.length, 1);
 });

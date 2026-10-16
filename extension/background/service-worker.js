@@ -338,8 +338,9 @@ async function answerBlocking(message, sendResponse) {
   try {
     const rules = await chrome.declarativeNetRequest.getDynamicRules();
     let allowRule = findSiteAllowRule(rules, target.host);
+    const switching = message.type === "set-blocking" && message.blocking === (allowRule !== null);
 
-    if (message.type === "set-blocking" && message.blocking === (allowRule !== null)) {
+    if (switching) {
       if (allowRule) {
         await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [allowRule.id] });
         allowRule = null;
@@ -355,6 +356,22 @@ async function answerBlocking(message, sendResponse) {
 
     const blocking = allowRule === null;
     const reply = { type: "blocking-state", host: target.host, blocking };
+
+    // A switch takes effect when a page loads, so the tab is reloaded, as
+    // Brave Shields does (decided 2026-10-17; decision 0005 §2's build
+    // notes). Only after the rule and the hiding stylesheets are both in
+    // place, or the page could load under the old setting. Like any reload,
+    // it loses anything typed and not yet sent, and a page reached by a form
+    // asks to resubmit it. If it fails, the popup asks the person to reload.
+    if (switching) {
+      reply.reloaded = await chrome.tabs.reload(target.tabId).then(
+        () => true,
+        (error) => {
+          console.warn("WebSentinel couldn't reload the page after the switch:", error?.message);
+          return false;
+        }
+      );
+    }
 
     // The summary is only asked for when the popup opens, and only while
     // blocking is on here: after a switch, the page hasn't reloaded yet.

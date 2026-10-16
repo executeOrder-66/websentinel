@@ -84,15 +84,27 @@ test("on opening, the panel asks for this site's state and shows it", async () =
   assert.equal(panel.note(), null);
 });
 
-test("the button switches blocking off, then the page says to reload", async () => {
-  const panel = await openPanel((message) => (message.type === "set-blocking" ? state(message.blocking) : state(true)));
+test("the button switches blocking off, and says the page is reloading", async () => {
+  const panel = await openPanel((message) =>
+    message.type === "set-blocking" ? { ...state(message.blocking), reloaded: true } : state(true)
+  );
 
   await panel.click();
 
   assert.deepEqual(panel.sent.at(-1), { type: "set-blocking", blocking: false });
   assert.equal(panel.status(), "Off for www.youtube.com.");
   assert.equal(panel.button(), "Turn on for this site");
-  assert.equal(panel.note(), "Reload the page for this to take effect.");
+  assert.equal(panel.note(), "Reloading the page…");
+});
+
+test("if the worker couldn't reload the page, the panel asks the person to", async () => {
+  for (const reloaded of [false, undefined]) {
+    const panel = await openPanel((message) =>
+      message.type === "set-blocking" ? { ...state(message.blocking), reloaded } : state(true)
+    );
+    await panel.click();
+    assert.equal(panel.note(), "Reload the page for this to take effect.", String(reloaded));
+  }
 });
 
 test("when it's off, the button switches it back on", async () => {

@@ -196,6 +196,19 @@ above, none to scope:
   `main_frame` blocks would also block a person who goes to those
   addresses on purpose. That is a later decision, not a conversion detail.
 
+**Build note, 2026-10-17 (Phase 12): the switch reloads the page.** "As
+now, the page needs a reload" is replaced, by the maintainer's choice, with
+what Brave Shields does. After a switch the service worker reloads the tab
+with `chrome.tabs.reload()`, which needs no permission. It reloads only
+once the allow rule and the hiding stylesheets are both changed, so the
+page can't load under the old setting.
+- **Costs, as with any reload:** anything typed and not yet sent is lost,
+  and a page reached by submitting a form brings up Chrome's resubmission
+  prompt.
+- **Only the current tab reloads.** Other tabs on the site keep the old
+  setting until reloaded.
+- **If the reload fails,** the popup asks the person to reload.
+
 ### Phases
 
 | Phase | Builds | Smoke-tested by |
