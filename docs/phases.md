@@ -2107,11 +2107,174 @@ built and smoke-tested. Next, by the maintainer's choice on 2026-10-14:
 element hiding, ahead of the Phase 11 summary, because blocked ads leave
 empty boxes (the Guardian, first pass).
 
+## Phase 11 — Element hiding
+
+Accepted 2026-10-14 as decision 0006 (`docs/decisions/0006-element-hiding-phase.md`),
+which amends decision 0005 §6; the popup summary and badge move to Phase
+12. EasyList's and EasyPrivacy's plain-CSS hiding rules:
+
+- generic ones as two registered stylesheets, the 97% indexed by a class
+  or id and the about 430 that aren't, so their cost can be measured apart;
+- site-specific ones inserted per page by the service worker;
+- the per-site switch also turns hiding off.
+
+The `scripting` permission is new. Host permissions are added only if
+Brave refuses without them. The cost is measured before anything is
+optimised, against a threshold set in advance: 50 ms of added style time on
+YouTube's home page.
+
+### Build, 2026-10-14
+
+- **Converter.** `tools/filter-lists/convert.js` now also writes
+  `extension/blocking/hiding/`:
+
+  | File | Holds | Size |
+  | --- | --- | --- |
+  | `generic-indexed.css` | 13,207 selectors | 589 KB |
+  | `generic-unindexed.css` | 429 selectors | 28 KB |
+  | `sites.json` | 17,033 selectors across 7,915 sites | 538 KB |
+  | `exception-sites.json` | 517 sites | 9 KB |
+
+  From EasyList: 13,634 generic, 10,128 site-specific and 337 exception
+  rules. Skipped: 284 extended, 6 procedural, 40 style rules, and
+  223 naming only wildcard sites. 92 wildcard site entries were dropped
+  from rules that keep their other sites.
+- **Registration.** `blocking/hiding.js` holds the helpers. The service
+  worker registers the two generic stylesheets as content scripts:
+  - every page, top frame, `document_start`;
+  - skipping the switched-off and exception sites, both `site` and
+    `*.site`;
+  - on install or update, on browser start, and after each switch.
+- **Site-specific rules.** `content/hiding-request.js`, in the
+  `document_start` entry, asks once per page. The worker takes the site
+  from the sender's origin and inserts that site's and its parent domains'
+  selectors with `insertCSS(origin: "USER")`, unless the site is switched
+  off.
+- **Permission.** `scripting`, with its ledger row. No `host_permissions`
+  yet (decision 0006 §3).
+- **Fixtures.**
+  - `blocking-page.html` gains three boxes: a class rule
+    (`.ad-slot-container`), an attribute rule (`[data-ad-name]`) and a
+    control. The page reports each one's computed `display`.
+  - `hiding-benchmark.html` times inserting 5,000 mixed elements and
+    restyling them, 15 runs after a warm-up, as medians. A probe tells
+    whether the generic stylesheets are on the page.
+- **Found while building:**
+  - `youtube.com` is an exception site, so the real-site threshold moved
+    to the Guardian;
+  - a wildcard site entry had been dropping whole rules.
+
+  Both are in decision 0006 §2's build notes.
+- **Tests.** 388 pass. Mutation checks, each confirmed to fail a test and
+  then restored:
+  - in the worker: hiding requests from frames or another extension
+    accepted, switched-off sites ignored, the `AUTHOR` origin, exception
+    sites not skipped, no sync after a switch, and registering instead of
+    updating. That last one first survived: the test's fake overwrote a
+    duplicate registration, where Chrome refuses one. It was fixed to
+    refuse;
+  - in the helpers: only the `*.site` pattern, top-level-domain selectors,
+    exact-host switching;
+  - in the converter: wildcards dropping whole rules, `~` exclusions
+    dropped, style and procedural rules kept, selector lists not split;
+  - stale hiding files.
+
+### Brave smoke test, first pass — 2026-10-16
+
+- **Registered, but not applied.** In the service worker's console,
+  `getRegisteredContentScripts()` listed both stylesheets as expected:
+  `<all_urls>`, `document_start`, top frame, and 1,036 `excludeMatches`
+  (517 exception sites × 2, plus one switched-off site). But with
+  blocking on:
+  - the fixture's boxes 1 and 2 were "Shown";
+  - the benchmark's probe said "absent".
+
+  The worker logged "WebSentinel couldn't insert this site's
+  element-hiding rules: Cannot access contents of the page. Extension
+  manifest must request permission to access the respective host." four
+  times. So `chrome.scripting` needs host permissions, and the content
+  scripts' `<all_urls>` match doesn't count.
+- **Not a CSS problem.** A static check found no selector in either
+  stylesheet, or in `sites.json`, with an unbalanced bracket, parenthesis
+  or quote, which could otherwise swallow the rules after it. A headless
+  Brave run to parse them didn't finish and was stopped.
+- **Network blocking unchanged.** The fixture's two rule-matched files were
+  blocked with blocking on and loaded with it off.
+- **Real sites, Shields off, blocking on:** the empty ad boxes stayed on
+  the Guardian, CNN and the BBC. Each goes once Brave Shields are on.
+  - On CNN with blocking off, the box holds an ad; with it on, an empty
+    dark box.
+  - CNN is an exception site, so it gets only site-specific rules even
+    once hiding works.
+- **Benchmark:** both runs had the stylesheets absent, so the difference
+  is noise:
+
+  | Run | Insert | Restyle |
+  | --- | --- | --- |
+  | Blocking on (no hiding applied) | 19.1 ms | 9.1 ms |
+  | Blocking off | 18.7 ms | 9.0 ms |
+
+  The Guardian's Performance recordings are likewise without hiding.
+- **Fix:** `host_permissions: ["<all_urls>"]`, decision 0006 §3's
+  fallback, with its ledger row and a test.
+- **Seen, deferred:** the popup says nothing about how much was blocked on
+  a page (Pirate Bay). That is Phase 12's summary.
+
+### Brave smoke test, second pass — 2026-10-16, with host permissions
+
+- **The extension's Details page** now shows the permission "Block content
+  on any page", and "Site access: On all sites" under "Allow this
+  extension to read and change all your data on websites you visit".
+- **Fixture, blocking on:**
+  - boxes 1 (`.ad-slot-container`) and 2 (`[data-ad-name]`) "Hidden", box 3
+    "Shown";
+  - the two rule-matched files blocked, the controls loaded.
+- **Benchmark, 5,000 elements, medians of 15 runs:**
+
+  | Blocking | Insert | Restyle | Stylesheets |
+  | --- | --- | --- | --- |
+  | Off | 18.6 ms (17.2–22.2) | 9.0 ms (8.8–19.1) | absent |
+  | On | 23.0 ms (21.8–28.4) | 13.8 ms (13.6–32.1) | present |
+
+  The generic stylesheets add about 4.4 ms on insert and 4.8 ms on
+  restyle here. The first pass's two runs without them differed by 0.4 ms
+  or less, so this is the stylesheets.
+- **The Guardian's front page, one Performance recording each,
+  Bottom-Up "Recalculate style":** 133.5 ms with blocking on and 101.2 ms
+  off. That's +32.3 ms, under decision 0006's 50 ms threshold, so no
+  fallback is needed.
+  - **Caveat:** with blocking off the page also loads its ads, which adds
+    style work of their own. So the gap understates the stylesheets' cost
+    by an unknown amount, and one recording each gives no spread.
+- **Real sites:** the empty boxes are gone on the Guardian, CNN and the
+  BBC, by the maintainer's report. CNN is an exception site, so its rules
+  are site-specific only. The first CNN screenshot showed Brave Shields on
+  (24 blocked). Rechecked with Shields off and WebSentinel's blocking on:
+  no empty boxes, so CNN's site-specific rules cover them.
+- **Flash.**
+  - **Blocking on:** no empty box visible at any point. Consistent with
+    the registered stylesheets applying before first paint, decision 0006
+    §7's open question. An observation, not a measurement.
+  - **Blocking off:** the empty box sometimes shows for under a second,
+    then goes. With the site switched off WebSentinel neither blocks nor
+    hides there, so this is the page's own ad slot waiting for its ad
+    scripts. Not yet confirmed with WebSentinel disabled outright.
+- **Not done:**
+  - the two generic stylesheets weren't timed apart, so §1's reading that
+    the unindexed 3% is the costly part is untested;
+  - the site-specific rules' timing wasn't measured.
+
+With this, Phase 11's planned scope (decision 0006 §2) is built and
+smoke-tested. Next, Phase 12: the popup summary of what was blocked on the
+page, and the toolbar badge (decision 0005 §2, Phase 11 row there, renumbered by
+decision 0006).
+
 ## Explicitly out of scope for this build pass
 
-See decisions 0002 to 0005 in `docs/decisions/`: inspect mode, the
+See decisions 0002 to 0006 in `docs/decisions/`: inspect mode, the
 user-managed destination blocking ruleset, credential hygiene advisor,
 same-tab navigation pairing, presses inside iframes, fetched list updates,
-element hiding and scriptlets. Overlay detection moved into scope with
-decision 0003, new-tab observation with decision 0004, filter-list
-blocking with decision 0005.
+extended and procedural hiding rules, and scriptlets. Overlay detection
+moved into scope with decision 0003, new-tab observation with decision
+0004, filter-list blocking with decision 0005, element hiding with decision
+0006.

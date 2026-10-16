@@ -22,13 +22,24 @@
 // No "tabs" permission needed here: only tab.id, tab.incognito and
 // tab.openerTabId are read, and they are available without it (the
 // permission gates url, pendingUrl, title and favIconUrl -- we don't use
-// them). declarativeNetRequest (the per-site blocking switch) needs its own
-// permission, in manifest.json and the ledger.
+// them). declarativeNetRequest (the per-site blocking switch) and scripting
+// (element hiding) need their own permissions, in manifest.json and the
+// ledger.
 
 import { collectFindings } from "../detection/collect-findings.js";
 import { calculateRisk } from "../risk/risk-engine.js";
 import { buildScanRecord, saveScan, removeScan } from "../storage/scan-store.js";
 import { isSiteHost, siteAllowRule, findSiteAllowRule, nextRuleId } from "../blocking/site-switch.js";
+import {
+  GENERIC_HIDING_STYLESHEETS,
+  SITE_SELECTORS_FILE,
+  EXCEPTION_SITES_FILE,
+  switchedOffHosts,
+  isHostSwitchedOff,
+  genericHidingScripts,
+  siteSelectors,
+  hidingCss
+} from "../blocking/hiding.js";
 
 // Three different failures get three different messages, because they call
 // for different things from the user.
@@ -304,6 +315,10 @@ async function answerBlocking(message, sendResponse) {
       }
     }
 
+    if (message.type === "set-blocking") {
+      await syncGenericHiding();
+    }
+
     sendResponse({ type: "blocking-state", host: target.host, blocking: allowRule === null });
   } catch (error) {
     console.warn("WebSentinel couldn't read or change the blocking rules:", error?.message);
@@ -311,10 +326,107 @@ async function answerBlocking(message, sendResponse) {
   }
 }
 
-// Every message this worker answers comes from the popup (isFromPopup);
-// content scripts only reply to the worker's own messages.
+// Element hiding (decision 0006; blocking/hiding.js). The two generic
+// stylesheets are registered content scripts that skip the switched-off
+// sites and the lists' exception sites. Registrations persist ("The default
+// is true"), so they are brought in line when the extension is installed
+// or updated, when the browser starts, and after each switch.
+const hidingData = {};
+
+function loadHidingData(file) {
+  hidingData[file] ??= fetch(chrome.runtime.getURL(file))
+    .then((response) => response.json())
+    .catch((error) => {
+      delete hidingData[file];
+      throw error;
+    });
+  return hidingData[file];
+}
+
+async function syncGenericHiding() {
+  try {
+    const [dynamicRules, exceptionSites] = await Promise.all([
+      chrome.declarativeNetRequest.getDynamicRules(),
+      loadHidingData(EXCEPTION_SITES_FILE)
+    ]);
+    const wanted = genericHidingScripts([...switchedOffHosts(dynamicRules), ...exceptionSites]);
+    const registered = new Set(
+      (await chrome.scripting.getRegisteredContentScripts({ ids: GENERIC_HIDING_STYLESHEETS.map(({ id }) => id) })).map(
+        ({ id }) => id
+      )
+    );
+    const toUpdate = wanted.filter(({ id }) => registered.has(id));
+    const toRegister = wanted.filter(({ id }) => !registered.has(id));
+
+    if (toUpdate.length > 0) await chrome.scripting.updateContentScripts(toUpdate);
+    if (toRegister.length > 0) await chrome.scripting.registerContentScripts(toRegister);
+  } catch (error) {
+    console.warn("WebSentinel couldn't register its element-hiding stylesheets:", error?.message);
+  }
+}
+
+chrome.runtime.onInstalled.addListener(() => syncGenericHiding());
+chrome.runtime.onStartup.addListener(() => syncGenericHiding());
+
+// A page's site-specific hiding rules, inserted when its content script
+// asks at document_start (content/hiding-request.js). The site is the
+// sender's origin, which the browser fills in, not anything the page says.
+// Top frame only, and nothing for a switched-off site. Inserted with the
+// USER origin, so the page's own !important styles can't undo a hidden
+// element. Nothing is kept, so private windows are treated like any other.
+async function answerHiding(sender) {
+  if (sender?.id !== chrome.runtime.id || !Number.isInteger(sender.tab?.id) || sender.frameId !== 0) {
+    return;
+  }
+
+  let host;
+  try {
+    host = new URL(sender.origin).hostname;
+  } catch {
+    return;
+  }
+  if (!isSiteHost(host)) {
+    return;
+  }
+
+  try {
+    const [dynamicRules, sites] = await Promise.all([
+      chrome.declarativeNetRequest.getDynamicRules(),
+      loadHidingData(SITE_SELECTORS_FILE)
+    ]);
+    if (isHostSwitchedOff(dynamicRules, host)) {
+      return;
+    }
+
+    const selectors = siteSelectors(sites, host);
+    if (selectors.length === 0) {
+      return;
+    }
+
+    await chrome.scripting.insertCSS({
+      target: { tabId: sender.tab.id, frameIds: [0] },
+      css: hidingCss(selectors),
+      origin: "USER"
+    });
+  } catch (error) {
+    console.warn("WebSentinel couldn't insert this site's element-hiding rules:", error?.message);
+  }
+}
+
+// Every message this worker answers comes from the popup (isFromPopup),
+// except a page's request for its hiding rules, which comes from the
+// content script and is checked in answerHiding().
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (!message || typeof message.type !== "string" || !isFromPopup(sender)) {
+  if (!message || typeof message.type !== "string") {
+    return;
+  }
+
+  if (message.type === "hiding-request") {
+    answerHiding(sender);
+    return;
+  }
+
+  if (!isFromPopup(sender)) {
     return;
   }
 

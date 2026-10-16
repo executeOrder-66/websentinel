@@ -1,7 +1,8 @@
 # Filter-list rules: sources and licence
 
-The rulesets in `rules/` are converted from two filter lists, by
-`tools/filter-lists/convert.js` (decision 0005):
+The rulesets in `rules/` and the element-hiding files in `hiding/` are
+converted from two filter lists, by `tools/filter-lists/convert.js`
+(decisions 0005 and 0006):
 
 | Ruleset | Converted from | Version |
 | --- | --- | --- |
@@ -17,11 +18,14 @@ Attribution-ShareAlike 3.0 Unported or any later version
 distributed under **Creative Commons Attribution-ShareAlike 3.0 Unported**,
 https://creativecommons.org/licenses/by-sa/3.0/.
 
-**Changes made.** The lists were converted from filter-list syntax to
-Chrome's `declarativeNetRequest` rule format. Element-hiding rules, regular
-expressions, and rules with options the format can't express were left
-out; `conversion-report.json` counts each by reason. Domain-only rules were
-grouped, many to a rule.
+**Changes made.** The network rules were converted from filter-list syntax
+to Chrome's `declarativeNetRequest` rule format. Regular expressions and
+rules with options the format can't express were left out, and domain-only
+rules were grouped, many to a rule. The element-hiding rules with plain CSS
+selectors were written as stylesheets (`hiding/generic-indexed.css`,
+`hiding/generic-unindexed.css`) and per-site lists (`hiding/sites.json`,
+`hiding/exception-sites.json`). Extended, procedural and style rules were
+left out. `conversion-report.json` counts each by reason.
 
-This notice covers only the files in `rules/` and the report. It doesn't
-license the rest of WebSentinel.
+This notice covers only the files in `rules/` and `hiding/` and the report.
+It doesn't license the rest of WebSentinel.

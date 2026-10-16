@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { LISTS, convertList, STATIC_RULE_BUDGET, DOMAINS_PER_RULE } from "../tools/filter-lists/convert.js";
+import { LISTS, convertList, convertHiding, hidingStylesheet, STATIC_RULE_BUDGET, DOMAINS_PER_RULE } from "../tools/filter-lists/convert.js";
 import { urlFilterRegex } from "./helpers/rule-matcher.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -91,4 +91,44 @@ test("the licence notice names the sources, their versions, the authors and the 
     assert.ok(notice.includes(`rules/${list.id}.json`), list.id);
     assert.ok(notice.includes(committedReport.lists[list.id].version), `${list.id} version`);
   }
+});
+
+// Element hiding (decision 0006): the committed files are exactly the
+// converter's output, and the report agrees.
+test("the committed hiding files are exactly the converter's output", () => {
+  const hiding = convertHiding(
+    Object.fromEntries(LISTS.map((list) => [list.id, read(`tools/filter-lists/sources/${list.source}`)]))
+  );
+
+  assert.equal(read("extension/blocking/hiding/generic-indexed.css"), hidingStylesheet(hiding.indexed));
+  assert.equal(read("extension/blocking/hiding/generic-unindexed.css"), hidingStylesheet(hiding.unindexed));
+  assert.deepEqual(JSON.parse(read("extension/blocking/hiding/sites.json")), hiding.sites);
+  assert.deepEqual(JSON.parse(read("extension/blocking/hiding/exception-sites.json")), hiding.exceptionSites);
+  assert.deepEqual(committedReport.hiding, {
+    lists: hiding.reports,
+    genericIndexed: hiding.indexed.length,
+    genericUnindexed: hiding.unindexed.length,
+    sites: Object.keys(hiding.sites).length,
+    siteSelectors: Object.values(hiding.sites).reduce((sum, selectors) => sum + selectors.length, 0),
+    exceptionSites: hiding.exceptionSites.length
+  });
+});
+
+test("the Guardian's empty ad box is covered by the generic stylesheet", () => {
+  const css = read("extension/blocking/hiding/generic-indexed.css");
+  for (const selector of [".top-banner-ad-container", ".ad-slot-container"]) {
+    assert.ok(css.includes(`\n${selector} { display: none !important; }\n`), selector);
+  }
+});
+
+test("the manifest has the scripting permission, and the ledger a row for it", () => {
+  assert.ok(manifest.permissions.includes("scripting"));
+  assert.match(read("docs/architecture.md"), /\| `scripting` \|/);
+});
+
+// Decision 0006 §3: added only because Brave refused scripting without it
+// (2026-10-16), with a ledger row saying what it adds.
+test("host_permissions is <all_urls> and nothing more, with a ledger row", () => {
+  assert.deepEqual(manifest.host_permissions, ["<all_urls>"]);
+  assert.match(read("docs/architecture.md"), /\| `host_permissions: \["<all_urls>"\]` \|/);
 });

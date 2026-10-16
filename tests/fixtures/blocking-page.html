@@ -14,6 +14,7 @@
   table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
   th, td { border: 1px solid #ccc; padding: .35rem .5rem; text-align: left; vertical-align: top; }
   td.result { font-weight: bold; }
+  .hiding-box { display: block; border: 2px dashed #c00; padding: .5rem; margin: .5rem 0; }
 </style>
 </head>
 <body>
@@ -38,11 +39,23 @@ server, so the server's log is the second check: it should show only the two "Lo
   <tbody id="results"></tbody>
 </table>
 
+<h2>Element hiding</h2>
+<p>Three boxes. Two are named by generic hiding rules in the bundled lists; one isn't.</p>
+<div class="ad-slot-container hiding-box" data-hiding-case="EasyList ##.ad-slot-container (ends in a class)">Box 1: a rule ends in its class</div>
+<div data-ad-name="fixture" class="hiding-box" data-hiding-case="EasyList ##[data-ad-name] (an attribute only)">Box 2: a rule names its attribute</div>
+<div class="websentinel-fixture-control hiding-box" data-hiding-case="none">Box 3: no rule names it</div>
+
+<table>
+  <thead><tr><th>Box</th><th>Rule</th><th>Expected</th><th>Result</th></tr></thead>
+  <tbody id="hiding-results"></tbody>
+</table>
+
 <div class="expect">
 <p>Expected, with blocking on (the popup's panel says "On for localhost."): the two files under
-a rule are "Blocked or failed", the two controls "Loaded".</p>
+a rule are "Blocked or failed", the two controls "Loaded"; boxes 1 and 2 are "Hidden" (you won't
+see them above) and box 3 is "Shown".</p>
 <p>Then press "Turn off for this site" in the popup and reload this page: all four are
-"Loaded", which shows the blocking came from WebSentinel. Press "Turn on for this site" and
+"Loaded" and all three boxes "Shown", which shows the blocking and hiding came from WebSentinel. Press "Turn on for this site" and
 reload: back to the first result.</p>
 </div>
 
@@ -78,6 +91,23 @@ reload: back to the first result.</p>
     element.src = file.path;
     if (file.kind === "script") document.head.appendChild(element);
   }
+
+  // Each box's computed display, as the browser applies the stylesheets.
+  // The page's own style for .hiding-box is "block", so "none" can only
+  // come from a hiding rule.
+  const EXPECTED_HIDING = ["Hidden", "Hidden", "Shown"];
+  const hidingResults = document.getElementById("hiding-results");
+  document.querySelectorAll(".hiding-box").forEach((box, index) => {
+    const row = document.createElement("tr");
+    const shown = getComputedStyle(box).display !== "none";
+    for (const text of [`Box ${index + 1}`, box.dataset.hidingCase, EXPECTED_HIDING[index], shown ? "Shown" : "Hidden"]) {
+      const cell = document.createElement("td");
+      cell.textContent = text;
+      row.appendChild(cell);
+    }
+    row.lastChild.className = "result";
+    hidingResults.appendChild(row);
+  });
 </script>
 </body>
 </html>

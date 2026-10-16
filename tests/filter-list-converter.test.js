@@ -167,3 +167,97 @@ test("the version comes from the list's header", () => {
   assert.equal(listVersion("! Title: X\n! Version: 202610131011\n"), "202610131011");
   assert.equal(listVersion("! Title: X\n"), null);
 });
+
+// --- Element hiding (decision 0006) ---------------------------------------
+
+import {
+  parseHidingLine,
+  splitSelectorList,
+  isIndexedSelector,
+  convertHiding,
+  hidingStylesheet
+} from "../tools/filter-lists/convert.js";
+
+test("hiding lines: generic, site-specific and exceptions", () => {
+  assert.deepEqual(parseHidingLine("##.ad-slot-container"), { kind: "generic", selectors: [".ad-slot-container"] });
+  assert.deepEqual(parseHidingLine("TheGuardian.com,www.Example.org##.js-top-banner"), {
+    kind: "specific",
+    sites: ["theguardian.com", "www.example.org"],
+    droppedSites: 0,
+    selectors: [".js-top-banner"]
+  });
+  assert.deepEqual(parseHidingLine("example.com#@#.ad-slot"), {
+    kind: "exception",
+    sites: ["example.com"],
+    droppedSites: 0,
+    selectors: [".ad-slot"]
+  });
+  for (const line of ["", "! comment", "||ads.example^", "/banner.js"]) {
+    assert.deepEqual(parseHidingLine(line), { kind: "none" }, line);
+  }
+});
+
+test("a selector list becomes one selector per rule", () => {
+  assert.deepEqual(parseHidingLine("##.a, #b,div[data-x=\"1,2\"]").selectors, [".a", "#b", 'div[data-x="1,2"]']);
+  assert.deepEqual(splitSelectorList("a:is(.b, .c), .d"), ["a:is(.b, .c)", ".d"]);
+});
+
+test("a wildcard site entry is dropped on its own; a rule with no plain site, or a ~ exclusion, is skipped", () => {
+  assert.deepEqual(parseHidingLine("cnn.com,tripadvisor.*,nytimes.com##.ad"), {
+    kind: "specific",
+    sites: ["cnn.com", "nytimes.com"],
+    droppedSites: 1,
+    selectors: [".ad"]
+  });
+  assert.deepEqual(parseHidingLine("crazygames.*##.x"), { kind: "skipped", reason: "no plain-hostname site" });
+  assert.deepEqual(parseHidingLine("a.example,~b.a.example##.x"), { kind: "skipped", reason: "site exclusion (~)" });
+});
+
+test("extended, procedural, style and unsafe rules are skipped with their reasons", () => {
+  const reasons = {
+    "example.com#?#div:-abp-has(.ad)": "extended syntax",
+    "example.com#$#abort-on-property-read x": "extended syntax",
+    "example.com#%#//scriptlet('x')": "extended syntax",
+    "example.com#@?#.x": "extended syntax",
+    "example.com##div:has-text(Sponsored)": "procedural pseudo-class",
+    "example.com##.x:upward(2)": "procedural pseudo-class",
+    "justjared.com##.banner-spacer-top {max-height: 50px !important;}": "style rule ({…}), not hiding",
+    "##.a{": "selector that could break the stylesheet",
+    "##.a /* x */": "selector that could break the stylesheet",
+    "#@#.ad": "exception with no site"
+  };
+  for (const [line, reason] of Object.entries(reasons)) {
+    assert.deepEqual(parseHidingLine(line), { kind: "skipped", reason }, line);
+  }
+});
+
+test("a selector is indexed when its last part names a class or an id", () => {
+  for (const selector of [".ad", "#ad", "div .ad", "aside.ad-slot-container", "a > #x", ".\\[\\&_x\\]"]) {
+    assert.equal(isIndexedSelector(selector), true, selector);
+  }
+  for (const selector of ["[data-ad-name]", '#kt_player > a[target="_blank"]', ".ad div", "AD-SLOT", "div:has(.ad)", '[href^="https://x.example/"] > img']) {
+    assert.equal(isIndexedSelector(selector), false, selector);
+  }
+});
+
+test("lists convert to sorted generic files, merged site selectors and exception sites", () => {
+  const { indexed, unindexed, sites, exceptionSites, reports } = convertHiding({
+    one: "##.b\n##[data-ad]\n##.a\na.example##.x\nb.example#@#.a\nc.example#?#.y",
+    two: "##.a\na.example##.w\nwww.a.example##.v"
+  });
+
+  assert.deepEqual(indexed, [".a", ".b"]);
+  assert.deepEqual(unindexed, ["[data-ad]"]);
+  assert.deepEqual(sites, { "a.example": [".w", ".x"], "www.a.example": [".v"] });
+  assert.deepEqual(exceptionSites, ["b.example"]);
+  assert.deepEqual(reports.one, { generic: 3, specific: 1, exceptions: 1, droppedSiteEntries: 0, skipped: { "extended syntax": 1 } });
+  assert.deepEqual(reports.two, { generic: 1, specific: 2, exceptions: 0, droppedSiteEntries: 0, skipped: {} });
+});
+
+test("each hiding selector becomes its own display:none rule, under a licence note", () => {
+  assert.equal(
+    hidingStylesheet([".a", "#b"]).split("\n").slice(2).join("\n"),
+    ".a { display: none !important; }\n#b { display: none !important; }\n"
+  );
+  assert.match(hidingStylesheet([]), /CC BY-SA 3\.0/);
+});

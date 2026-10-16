@@ -1,7 +1,7 @@
 # WebSentinel — Element Hiding Phase
 
 **Date:** 2026-10-14
-**Status:** Proposed. Not yet accepted.
+**Status:** Accepted 2026-10-14 by the maintainer, with the cost plan in §1, §6 and §8.
 **Amends:** decision 0005 §6, which leaves out "Element hiding (EasyList's
 24,656 cosmetic rules). It needs injected styles, and later scripts.
 Blocked ads leave empty boxes until then."
@@ -108,6 +108,35 @@ rules per page.**
 
 ---
 
+**Build notes, 2026-10-14.** Changes from the text above, found while
+building:
+
+- **The real-site threshold moves from YouTube to the Guardian.**
+  `youtube.com` is one of EasyList's 517 exception sites, so under this
+  section's own design the generic stylesheets never apply there, and
+  measuring them on YouTube would measure nothing. The Guardian's front
+  page is heavy, and both kinds of hiding apply there.
+  - The threshold is unchanged: 50 ms of added style time.
+  - The benchmark fixture stays the main measurement.
+  - CNN, Amazon, MSN and Forbes are exception sites too, and get only their
+    site-specific rules.
+- **A wildcard site entry is dropped on its own**, such as `tripadvisor.*`
+  (any top-level domain), and the rule still applies to its other sites.
+  At first the whole rule was skipped. That would have lost EasyList's
+  `##.ad` for 250-odd news sites, `cnn.com` and `nytimes.com` among them,
+  because one entry in the list was a wildcard. 92 entries
+  are dropped this way, and 223 rules naming only wildcards are skipped.
+- **Style rules are skipped as such.** The 40 `site##selector {css}`
+  rules restyle elements rather than hide them.
+- **Host permissions were needed** (§3's fallback, taken 2026-10-16).
+  Without them Brave registered both generic stylesheets, but applied
+  them to no page. It also refused `insertCSS` with "Cannot access
+  contents of the page. Extension manifest must request permission to
+  access the respective host."
+- **Site-specific CSS is inserted with the `USER` origin.** The page's own
+  `!important` styles then can't undo a hidden element. The registered
+  generic stylesheets have no origin option.
+
 ## 3. Permissions
 
 - **`"scripting"`**, new. Chrome's permissions list gives it the
@@ -206,7 +235,8 @@ They're converted from the same lists.
   - **The threshold, set in advance (a judgment, not a published
     figure):** if generic hiding adds **more than 50 ms** of style time on
     YouTube's home page, the slow part moves to a fallback (§8) before
-    this phase is done.
+    this phase is done. (Moved to the Guardian's front page at build: see
+    §2's build notes.)
     - If the cost is in `generic-unindexed.css`, those 430 rules go first:
       dropped, or made site-specific where the lists allow.
     - If it's across the board, lazy generic hiding (§8) replaces the

@@ -45,9 +45,10 @@ turn link, form, overlay and new-tab observations into explainable
   pressed, never the new tab's address
 
 It also blocks network requests that match the EasyList (ads) and
-EasyPrivacy (trackers) filter lists, bundled as converted Chrome rules
-(`extension/blocking/`, licence in `LICENSE-filter-lists.md`), with a
-per-site off switch in the popup.
+EasyPrivacy (trackers) filter lists, bundled as converted Chrome rules, and
+hides the page elements those lists name, so blocked ads don't leave empty
+boxes (`extension/blocking/`, licence in `LICENSE-filter-lists.md`). The
+popup has a per-site off switch for both.
 
 Findings are aggregated to one per type. A tested risk engine
 (`extension/risk/`) combines them into a bounded 0–100 score with its full
@@ -127,6 +128,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures
 # and http://localhost:8000/new-tab-page.html?case=page-wide (one new-tab case per address)
 # and http://localhost:8000/clobber-page.html, a page that shadows document's members
 # and http://localhost:8000/blocking-page.html (turn Brave Shields off for it first)
+# and http://localhost:8000/hiding-benchmark.html (run with blocking on, then off)
 ```
 
 Each page lists the popup output to expect, and `tests/smoke-page.test.js`,
