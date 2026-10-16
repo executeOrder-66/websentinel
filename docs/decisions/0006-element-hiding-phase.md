@@ -128,6 +128,11 @@ building:
   are dropped this way, and 223 rules naming only wildcards are skipped.
 - **Style rules are skipped as such.** The 40 `site##selector {css}`
   rules restyle elements rather than hide them.
+- **Host permissions were needed** (§3's fallback, taken 2026-10-16).
+  Without them Brave registered both generic stylesheets, but applied
+  them to no page. It also refused `insertCSS` with "Cannot access
+  contents of the page. Extension manifest must request permission to
+  access the respective host."
 - **Site-specific CSS is inserted with the `USER` origin.** The page's own
   `!important` styles then can't undo a hidden element. The registered
   generic stylesheets have no origin option.

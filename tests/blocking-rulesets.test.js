@@ -125,3 +125,10 @@ test("the manifest has the scripting permission, and the ledger a row for it", (
   assert.ok(manifest.permissions.includes("scripting"));
   assert.match(read("docs/architecture.md"), /\| `scripting` \|/);
 });
+
+// Decision 0006 §3: added only because Brave refused scripting without it
+// (2026-10-16), with a ledger row saying what it adds.
+test("host_permissions is <all_urls> and nothing more, with a ledger row", () => {
+  assert.deepEqual(manifest.host_permissions, ["<all_urls>"]);
+  assert.match(read("docs/architecture.md"), /\| `host_permissions: \["<all_urls>"\]` \|/);
+});

@@ -2179,6 +2179,47 @@ YouTube's home page.
     dropped, style and procedural rules kept, selector lists not split;
   - stale hiding files.
 
+### Brave smoke test, first pass — 2026-10-16
+
+- **Registered, but not applied.** In the service worker's console,
+  `getRegisteredContentScripts()` listed both stylesheets as expected:
+  `<all_urls>`, `document_start`, top frame, and 1,036 `excludeMatches`
+  (517 exception sites × 2, plus one switched-off site). But with
+  blocking on:
+  - the fixture's boxes 1 and 2 were "Shown";
+  - the benchmark's probe said "absent".
+
+  The worker logged "WebSentinel couldn't insert this site's
+  element-hiding rules: Cannot access contents of the page. Extension
+  manifest must request permission to access the respective host." four
+  times. So `chrome.scripting` needs host permissions, and the content
+  scripts' `<all_urls>` match doesn't count.
+- **Not a CSS problem.** A static check found no selector in either
+  stylesheet, or in `sites.json`, with an unbalanced bracket, parenthesis
+  or quote, which could otherwise swallow the rules after it. A headless
+  Brave run to parse them didn't finish and was stopped.
+- **Network blocking unchanged.** The fixture's two rule-matched files were
+  blocked with blocking on and loaded with it off.
+- **Real sites, Shields off, blocking on:** the empty ad boxes stayed on
+  the Guardian, CNN and the BBC. Each goes once Brave Shields are on.
+  - On CNN with blocking off, the box holds an ad; with it on, an empty
+    dark box.
+  - CNN is an exception site, so it gets only site-specific rules even
+    once hiding works.
+- **Benchmark:** both runs had the stylesheets absent, so the difference
+  is noise:
+
+  | Run | Insert | Restyle |
+  | --- | --- | --- |
+  | Blocking on (no hiding applied) | 19.1 ms | 9.1 ms |
+  | Blocking off | 18.7 ms | 9.0 ms |
+
+  The Guardian's Performance recordings are likewise without hiding.
+- **Fix:** `host_permissions: ["<all_urls>"]`, decision 0006 §3's
+  fallback, with its ledger row and a test.
+- **Seen, deferred:** the popup says nothing about how much was blocked on
+  a page (Pirate Bay). That is Phase 12's summary.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0006 in `docs/decisions/`: inspect mode, the
