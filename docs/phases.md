@@ -2248,8 +2248,9 @@ YouTube's home page.
     by an unknown amount, and one recording each gives no spread.
 - **Real sites:** the empty boxes are gone on the Guardian, CNN and the
   BBC, by the maintainer's report. CNN is an exception site, so its rules
-  are site-specific only. The CNN screenshot sent shows Brave Shields on
-  (24 blocked), so it doesn't by itself show WebSentinel's hiding there.
+  are site-specific only. The first CNN screenshot showed Brave Shields on
+  (24 blocked). Rechecked with Shields off and WebSentinel's blocking on:
+  no empty boxes, so CNN's site-specific rules cover them.
 - **Flash.**
   - **Blocking on:** no empty box visible at any point. Consistent with
     the registered stylesheets applying before first paint, decision 0006
@@ -2262,6 +2263,11 @@ YouTube's home page.
   - the two generic stylesheets weren't timed apart, so §1's reading that
     the unindexed 3% is the costly part is untested;
   - the site-specific rules' timing wasn't measured.
+
+With this, Phase 11's planned scope (decision 0006 §2) is built and
+smoke-tested. Next, Phase 12: the popup summary of what was blocked on the
+page, and the toolbar badge (decision 0005 §2, Phase 11 row there, renumbered by
+decision 0006).
 
 ## Explicitly out of scope for this build pass
 

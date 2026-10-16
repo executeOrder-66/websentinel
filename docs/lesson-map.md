@@ -86,5 +86,6 @@ proposed to the user, not yet done.
 | 10.8–10.9 Element profiles, inspection panel | Not built |
 | 10.10 Activity events and storage | Not built |
 | 10.12 Notification scams | Not built |
+| Filter-list blocking and element hiding | Built 2026-10-13 to 2026-10-16 (decisions 0005, 0006). No lesson covers broad list-based blocking; the course decided narrow. Rests on Chrome's documentation and Lesson 10.15.1–10.15.2's measurements |
 | 10.14 Navigation observation | Built 2026-10-12 (decision 0004), smoke-tested in Brave: new tabs opened after a press only, with its own rule, which the lessons don't build. Same-tab departure/arrival pairing and `webNavigation` not adopted (decision 0004 §1, §6). |
 | 10.15 Protection modes, blocking, warning page | Blocking is out of scope under decision 0002 |

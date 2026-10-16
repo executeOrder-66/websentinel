@@ -146,9 +146,10 @@ establish.
     done, smoke-tested in Brave 2026-10-14: EasyList and EasyPrivacy
     converted to bundled `declarativeNetRequest` rulesets (network rules
     only), and a per-site off switch
-11. Element hiding (decision 0006) — in progress: EasyList's plain-CSS
-    hiding rules, generic ones registered as two stylesheets and
-    site-specific ones inserted per page, under the same per-site switch.
+11. Element hiding (decision 0006) — done, smoke-tested in Brave
+    2026-10-16: EasyList's plain-CSS hiding rules, generic ones registered
+    as two stylesheets and site-specific ones inserted per page, under the
+    same per-site switch. Needed `host_permissions: ["<all_urls>"]`.
     Phase 12 adds the popup summary and badge
 
 Explicitly out of scope for this build pass (see decisions 0002 to 0005):
