@@ -2269,6 +2269,55 @@ smoke-tested. Next, Phase 12: the popup summary of what was blocked on the
 page, and the toolbar badge (decision 0005 §2, Phase 11 row there, renumbered by
 decision 0006).
 
+## Phase 12 — Blocking summary
+
+Planned in decision 0005 §2, as its Phase 11 before decision 0006
+renumbered it. The popup says what the lists blocked on the current page,
+and the toolbar badge shows a per-tab count. No new decision record.
+
+### Build, 2026-10-16
+
+- **Counting.** When the popup opens, the service worker calls
+  `getMatchedRules({ tabId, minTimeStamp })`. `minTimeStamp` is the page's
+  `performance.timeOrigin`, sent by the content script with its hostname,
+  so an earlier page in the same tab isn't counted.
+  `blocking/summary.js` counts the matches by list, leaving out the switch's
+  `_dynamic` rules and the lists' allow rules. The converter now lists
+  those in `blocking/allow-rules.json`: 515 for EasyList, 838 for
+  EasyPrivacy. Chrome's reference doesn't say whether allow rules are
+  returned. A refused call, or a missing start time, is reported as "couldn't
+  count", never as zero.
+- **Wording**, in `popup/blocking-panel.js`:
+  - "Blocked 12 requests on this page: 9 matching EasyList (ads) rules and
+    3 matching EasyPrivacy (trackers) rules. WebSentinel didn't judge these
+    requests itself: the lists decide what counts as an ad or a tracker."
+  - "No requests on this page matched the filter lists."
+  - "WebSentinel couldn't count what was blocked on this page."
+
+  No summary is shown while blocking is off, or after a switch until the
+  page reloads. Hidden elements aren't counted.
+- **Badge.** `setExtensionActionOptions({ displayActionCountAsBadgeText:
+  true })` on install and start. What Chrome counts is to be seen in Brave.
+- **Permission.** `activeTab`, with its ledger row. `getMatchedRules()`
+  needs it or `declarativeNetRequestFeedback`; host permissions don't count.
+  Whether opening the popup grants it is the Brave check's first question.
+- **Tests.** 402 pass. Mutation checks, each confirmed to fail a test and
+  then restored:
+  - allow rules or `_dynamic` matches counted;
+  - no `minTimeStamp`;
+  - a failure reported as zero;
+  - the start time unchecked;
+  - a summary while off or after a switch;
+  - no badge;
+  - the note dropped;
+  - "couldn't count" worded as "nothing blocked".
+
+  Two of these first survived on test mistakes, and the tests were fixed:
+  - **The start-time cases:** a throwing fake stayed in place for the
+    whole loop, so every case failed for the wrong reason.
+  - **After a switch:** the test only switched blocking off, where the
+    summary is hidden anyway.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0006 in `docs/decisions/`: inspect mode, the

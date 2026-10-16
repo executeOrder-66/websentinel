@@ -118,3 +118,8 @@ section p {
   font-size: 11px;
   color: #666;
 }
+
+.blocking-summary {
+  margin-top: 4px;
+  font-size: 12px;
+}

@@ -40,6 +40,7 @@ import {
   siteSelectors,
   hidingCss
 } from "../blocking/hiding.js";
+import { ALLOW_RULES_FILE, summarizeMatches } from "../blocking/summary.js";
 
 // Three different failures get three different messages, because they call
 // for different things from the user.
@@ -290,7 +291,40 @@ async function blockingTarget() {
   }
 
   const host = reply?.type === "page-host" ? reply.host : null;
-  return isSiteHost(host) ? { host } : { unavailable: "unreachable" };
+  if (!isSiteHost(host)) {
+    return { unavailable: "unreachable" };
+  }
+
+  // When this page started (performance.timeOrigin, milliseconds since the
+  // epoch), so the summary counts only this page's matches, not an earlier
+  // page's in the same tab. A missing or odd value leaves it out, and the
+  // summary says it couldn't count.
+  const startedAt = Number.isFinite(reply.startedAt) && reply.startedAt > 0 ? reply.startedAt : null;
+  return { host, tabId: tab.id, startedAt };
+}
+
+// What the lists blocked on this page (blocking/summary.js), or why it
+// can't be said: { counted: true, total, byList } or { counted: false }.
+// getMatchedRules() needs "declarativeNetRequestFeedback", which isn't
+// requested, or activeTab granted for the tab, which opening the popup is
+// expected to give (decision 0005 §5). It's also limited to 20 calls in 10
+// minutes, except calls "associated with a user gesture". Any refusal is
+// reported as "couldn't count", never as zero.
+async function blockedOnPage(target) {
+  if (target.startedAt === null) {
+    return { counted: false };
+  }
+
+  try {
+    const [{ rulesMatchedInfo }, allowRules] = await Promise.all([
+      chrome.declarativeNetRequest.getMatchedRules({ tabId: target.tabId, minTimeStamp: target.startedAt }),
+      loadHidingData(ALLOW_RULES_FILE)
+    ]);
+    return { counted: true, ...summarizeMatches(rulesMatchedInfo, allowRules) };
+  } catch (error) {
+    console.warn("WebSentinel couldn't count what was blocked on this page:", error?.message);
+    return { counted: false };
+  }
 }
 
 async function answerBlocking(message, sendResponse) {
@@ -319,7 +353,16 @@ async function answerBlocking(message, sendResponse) {
       await syncGenericHiding();
     }
 
-    sendResponse({ type: "blocking-state", host: target.host, blocking: allowRule === null });
+    const blocking = allowRule === null;
+    const reply = { type: "blocking-state", host: target.host, blocking };
+
+    // The summary is only asked for when the popup opens, and only while
+    // blocking is on here: after a switch, the page hasn't reloaded yet.
+    if (message.type === "blocking-state" && blocking) {
+      reply.blocked = await blockedOnPage(target);
+    }
+
+    sendResponse(reply);
   } catch (error) {
     console.warn("WebSentinel couldn't read or change the blocking rules:", error?.message);
     sendResponse({ type: "blocking-error" });
@@ -365,8 +408,24 @@ async function syncGenericHiding() {
   }
 }
 
-chrome.runtime.onInstalled.addListener(() => syncGenericHiding());
-chrome.runtime.onStartup.addListener(() => syncGenericHiding());
+// The toolbar badge shows Chrome's per-tab "action count" for the rules
+// (decision 0005 §2). Chrome's reference doesn't say which rule actions
+// increment it, so that is measured in Brave before the badge is relied on.
+// The setting persists, but it's set again on each start in case it didn't
+// take.
+function showBlockedCountOnBadge() {
+  chrome.declarativeNetRequest
+    .setExtensionActionOptions({ displayActionCountAsBadgeText: true })
+    .catch((error) => console.warn("WebSentinel couldn't turn on the blocked-count badge:", error?.message));
+}
+
+function onInstallOrStart() {
+  showBlockedCountOnBadge();
+  return syncGenericHiding();
+}
+
+chrome.runtime.onInstalled.addListener(onInstallOrStart);
+chrome.runtime.onStartup.addListener(onInstallOrStart);
 
 // A page's site-specific hiding rules, inserted when its content script
 // asks at document_start (content/hiding-request.js). The site is the

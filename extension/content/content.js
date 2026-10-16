@@ -28,8 +28,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   // The site the per-site blocking switch acts on (decision 0005): the
-  // hostname only, no port or path.
+  // hostname only, no port or path. And when this page started, so the
+  // popup's summary counts only this page's blocked requests (Phase 12).
   if (message.type === "page-host") {
-    sendResponse({ type: "page-host", host: location.hostname });
+    sendResponse({ type: "page-host", host: location.hostname, startedAt: performance.timeOrigin });
   }
 });

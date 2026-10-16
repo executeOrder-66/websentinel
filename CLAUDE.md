@@ -149,8 +149,11 @@ establish.
 11. Element hiding (decision 0006) — done, smoke-tested in Brave
     2026-10-16: EasyList's plain-CSS hiding rules, generic ones registered
     as two stylesheets and site-specific ones inserted per page, under the
-    same per-site switch. Needed `host_permissions: ["<all_urls>"]`.
-    Phase 12 adds the popup summary and badge
+    same per-site switch. Needed `host_permissions: ["<all_urls>"]`
+12. Blocking summary (decision 0005 §2) — in progress: the popup counts
+    what the lists blocked on the page, by list, with `getMatchedRules()`
+    and `activeTab`, and the toolbar badge shows Chrome's per-tab action
+    count
 
 Explicitly out of scope for this build pass (see decisions 0002 to 0005):
 inspect mode, the user-managed destination blocking ruleset, credential

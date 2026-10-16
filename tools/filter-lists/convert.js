@@ -3,8 +3,10 @@
 //
 //   node tools/filter-lists/convert.js
 //
-// Writes extension/blocking/rules/<id>.json for each list, the
-// element-hiding files in extension/blocking/hiding/ (decision 0006), and
+// Writes extension/blocking/rules/<id>.json for each list, the ids of each
+// ruleset's allow (exception) rules in extension/blocking/allow-rules.json
+// (Phase 12's summary counts only blocks), the element-hiding files in
+// extension/blocking/hiding/ (decision 0006), and
 // extension/blocking/conversion-report.json. Run by hand after replacing a
 // source list; commit the sources, the rulesets and the report together.
 // The extension loads the output as plain files: there is no build step
@@ -494,17 +496,27 @@ export function hidingStylesheet(selectors) {
   return CSS_HEADER + selectors.map((selector) => `${selector} { display: none !important; }\n`).join("");
 }
 
+// The ids of a ruleset's allow rules, ascending. The popup's summary
+// (Phase 12) counts a match only if its rule blocked something, and
+// Chrome's reference doesn't say whether getMatchedRules() returns allow
+// rules too.
+export function allowRuleIds(rules) {
+  return rules.filter((rule) => rule.action.type === "allow").map((rule) => rule.id);
+}
+
 // Converts every list and writes the rulesets and the report.
 export function convertAll({ toolsDir, extensionDir }) {
   const report = { lists: {}, totalRules: 0, budget: STATIC_RULE_BUDGET, domainsPerRule: DOMAINS_PER_RULE };
   const rulesDir = path.join(extensionDir, "blocking", "rules");
   mkdirSync(rulesDir, { recursive: true });
+  const allowRules = {};
 
   for (const list of LISTS) {
     const text = readFileSync(path.join(toolsDir, "sources", list.source), "utf8");
     const { rules, report: listReport } = convertList(text);
 
     writeFileSync(path.join(rulesDir, `${list.id}.json`), `${JSON.stringify(rules)}\n`);
+    allowRules[list.id] = allowRuleIds(rules);
     report.lists[list.id] = { title: list.title, covers: list.covers, source: list.source, ...listReport };
     report.totalRules += rules.length;
   }
@@ -512,6 +524,8 @@ export function convertAll({ toolsDir, extensionDir }) {
   if (report.totalRules > STATIC_RULE_BUDGET) {
     throw new Error(`${report.totalRules} rules is over Chrome's guaranteed ${STATIC_RULE_BUDGET}`);
   }
+
+  writeFileSync(path.join(extensionDir, "blocking", "allow-rules.json"), `${JSON.stringify(allowRules)}\n`);
 
   const hiding = convertHiding(
     Object.fromEntries(LISTS.map((list) => [list.id, readFileSync(path.join(toolsDir, "sources", list.source), "utf8")]))

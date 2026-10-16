@@ -19,6 +19,7 @@ function loadContentScript(pageUrl) {
   const context = vm.createContext({
     console: { ...console, log() {} },
     location: new URL(pageUrl),
+    performance: { timeOrigin: 1760600000123.4 },
     scanPage: () => ({ page: { host: "stub" } }),
     chrome: { runtime: { onMessage: { addListener: (listener) => listeners.push(listener) } } }
   });
@@ -35,10 +36,10 @@ function loadContentScript(pageUrl) {
   };
 }
 
-test("page-host answers with the hostname only: no port, path or query", () => {
+test("page-host answers with the hostname only, no port, path or query, and when the page started", () => {
   const ask = loadContentScript("https://www.example.com:8443/account/settings?token=secret#x");
 
-  assert.deepEqual(ask({ type: "page-host" }), { type: "page-host", host: "www.example.com" });
+  assert.deepEqual(ask({ type: "page-host" }), { type: "page-host", host: "www.example.com", startedAt: 1760600000123.4 });
 });
 
 test("scan-page answers with the scan", () => {
