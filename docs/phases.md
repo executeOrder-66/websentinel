@@ -2220,6 +2220,49 @@ YouTube's home page.
 - **Seen, deferred:** the popup says nothing about how much was blocked on
   a page (Pirate Bay). That is Phase 12's summary.
 
+### Brave smoke test, second pass — 2026-10-16, with host permissions
+
+- **The extension's Details page** now shows the permission "Block content
+  on any page", and "Site access: On all sites" under "Allow this
+  extension to read and change all your data on websites you visit".
+- **Fixture, blocking on:**
+  - boxes 1 (`.ad-slot-container`) and 2 (`[data-ad-name]`) "Hidden", box 3
+    "Shown";
+  - the two rule-matched files blocked, the controls loaded.
+- **Benchmark, 5,000 elements, medians of 15 runs:**
+
+  | Blocking | Insert | Restyle | Stylesheets |
+  | --- | --- | --- | --- |
+  | Off | 18.6 ms (17.2–22.2) | 9.0 ms (8.8–19.1) | absent |
+  | On | 23.0 ms (21.8–28.4) | 13.8 ms (13.6–32.1) | present |
+
+  The generic stylesheets add about 4.4 ms on insert and 4.8 ms on
+  restyle here. The first pass's two runs without them differed by 0.4 ms
+  or less, so this is the stylesheets.
+- **The Guardian's front page, one Performance recording each,
+  Bottom-Up "Recalculate style":** 133.5 ms with blocking on and 101.2 ms
+  off. That's +32.3 ms, under decision 0006's 50 ms threshold, so no
+  fallback is needed.
+  - **Caveat:** with blocking off the page also loads its ads, which adds
+    style work of their own. So the gap understates the stylesheets' cost
+    by an unknown amount, and one recording each gives no spread.
+- **Real sites:** the empty boxes are gone on the Guardian, CNN and the
+  BBC, by the maintainer's report. CNN is an exception site, so its rules
+  are site-specific only. The CNN screenshot sent shows Brave Shields on
+  (24 blocked), so it doesn't by itself show WebSentinel's hiding there.
+- **Flash.**
+  - **Blocking on:** no empty box visible at any point. Consistent with
+    the registered stylesheets applying before first paint, decision 0006
+    §7's open question. An observation, not a measurement.
+  - **Blocking off:** the empty box sometimes shows for under a second,
+    then goes. With the site switched off WebSentinel neither blocks nor
+    hides there, so this is the page's own ad slot waiting for its ad
+    scripts. Not yet confirmed with WebSentinel disabled outright.
+- **Not done:**
+  - the two generic stylesheets weren't timed apart, so §1's reading that
+    the unindexed 3% is the costly part is untested;
+  - the site-specific rules' timing wasn't measured.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0006 in `docs/decisions/`: inspect mode, the
