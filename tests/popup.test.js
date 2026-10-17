@@ -136,7 +136,7 @@ test("with findings, the headline names the highest severity, then the score", a
     })
   );
 
-  assert.equal(headlineSeverity(nodes), "High highest severity on this page");
+  assert.equal(headlineSeverity(nodes), "Highest severity: High");
   assert.equal(nodes["status-severity"].children[0].className, "severity-badge severity-high");
   assert.equal(nodes.status.textContent, "Risk score: 50/100.");
 });
@@ -164,9 +164,9 @@ test("each finding type gets one line, highest severity first, without reasons",
   );
   // Severity and count share one line, so six finding types fit without
   // the popup scrolling as far (2026-10-09 smoke test).
-  assert.equal(meta(lines[0]), "High · 9 elements");
-  assert.equal(meta(lines[1]), "Medium · 3 elements");
-  assert.equal(meta(lines[2]), "Low · 1 element");
+  assert.equal(meta(lines[0]), "Severity: High · 9 elements");
+  assert.equal(meta(lines[1]), "Severity: Medium · 3 elements");
+  assert.equal(meta(lines[2]), "Severity: Low · 1 element");
   // Red, orange and yellow fills, with the level written in each.
   assert.deepEqual(
     lines.map((line) => [badge(line).className, badge(line).style.declarations.background]),
@@ -188,7 +188,7 @@ test("a new-tab finding counts tabs, not elements", async () => {
   const [line] = nodes["findings-list"].children;
 
   assert.equal(part(line, "finding-type"), "New tab opened after a press on this page");
-  assert.equal(meta(line), "Medium · 2 new tabs");
+  assert.equal(meta(line), "Severity: Medium · 2 new tabs");
 });
 
 test("an unknown finding type falls back to its raw type rather than vanishing", async () => {

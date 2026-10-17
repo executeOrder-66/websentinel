@@ -119,7 +119,7 @@ test("a transparent overlay is reported with the popup's label, its severity and
   const text = page.text();
 
   assert.match(text, /Nearly invisible layer may catch clicks/);
-  assert.match(text, /\nHigh\n/);
+  assert.match(text, /\nSeverity: High\n/);
   const badge = page.host().__shadow.__children[1].__children[1].__children[1].__children[1].__children[0].__children[0];
   assert.equal(badge.className, "severity-badge severity-high");
   assert.match(text, /the browser would send a click to this element instead/);

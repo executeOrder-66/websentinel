@@ -152,14 +152,13 @@ test("a stored scan renders the page, headline, counts, and every reason", async
 
   assert.equal(document.title, "WebSentinel report: localhost:8000");
   assert.ok(all.includes("localhost:8000"));
-  assert.ok(all.includes("highest severity on this page"));
   assert.ok(all.includes("Risk score: 75/100."));
   assert.deepEqual(
     findAll(root, "severity-badge severity-high").map((node) => node.textContent),
-    ["High", "High"],
+    ["Highest severity: High", "Severity: High"],
     "the headline's badge and the high finding's"
   );
-  assert.ok(all.includes("Medium"));
+  assert.ok(all.includes("Severity: Medium"));
   assert.ok(all.includes("Observed 300 elements, 42 links, 7 buttons, 13 forms, 1 iframe."));
   assert.ok(all.includes("The destination uses port 8080."));
   assert.ok(all.includes("Matched 6 elements on this page."));
@@ -294,7 +293,7 @@ test("each severity has its own badge colour, none of them green, and unknown is
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
     assert.ok(!(g > r && g > b), `${hex} is green`);
   }
-  assert.equal(badge("high").textContent, "High");
+  assert.equal(badge("high").textContent, "Severity: High");
   assert.equal(badge("critical").className, "severity-badge severity-unknown");
-  assert.equal(badge("critical").textContent, "critical");
+  assert.equal(badge("critical").textContent, "Severity: critical");
 });

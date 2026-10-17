@@ -93,7 +93,7 @@ function renderHeadline(findings, score) {
 
   statusSeverity.replaceChildren();
   if (severity !== null) {
-    statusSeverity.append(createSeverityBadge(severity), ` ${HIGHEST_SEVERITY_LABEL}`);
+    statusSeverity.append(createSeverityBadge(severity, undefined, HIGHEST_SEVERITY_LABEL));
   }
   statusSeverity.hidden = severity === null;
   status.textContent = text;

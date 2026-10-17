@@ -16,7 +16,8 @@ import {
   fakeDocument,
   FakeElement,
   FakeEvent,
-  FAKE_EXTENSION_ID
+  FAKE_EXTENSION_ID,
+  FAKE_SCROLL
 } from "./helpers/content-script-sandbox.js";
 import vm from "node:vm";
 
@@ -285,7 +286,9 @@ test("the highlight's styles are inline and !important, and it's WebSentinel's o
 });
 
 // Found in Brave, 2026-10-18: the boxes stayed put while the page scrolled.
-test("the highlights follow their elements when the page scrolls or resizes", () => {
+// Here the page's own scroll position doesn't change: the elements move
+// inside a scroll area, which only a redraw can follow.
+test("the highlights follow their elements when a scroll area scrolls, or the window resizes", () => {
   const p = page();
   const link = element("a", { href: "/x" }, null, { left: 10, top: 300, width: 80, height: 20 });
   const button = element("button", {}, null, { left: 10, top: 500, width: 60, height: 20 });
@@ -324,4 +327,75 @@ test("a highlighted element that leaves the page takes its box with it", () => {
   link.__connected = false;
   p.dispatch("scroll", []);
   assert.equal(highlightBoxes(p).length, 0);
+});
+
+// Found in Brave, 2026-10-18: redrawing after the scroll event left the
+// boxes a frame behind. On the page they need no redraw at all: their
+// document coordinates stay the same, and the browser scrolls them with
+// the content.
+const declared = (box) => ["position", "left", "top"].map((name) => box.style.declarations[name].value);
+
+test("a box sits on the page in document coordinates, so a page scroll moves it with the content", () => {
+  const p = page();
+  const link = element("a", { href: "/x" }, null, { left: 10, top: 300, width: 80, height: 20 });
+  try {
+    FAKE_SCROLL.y = 1000;
+    p.run("inspectController.start()");
+    p.dispatch("pointerdown", [link]);
+    const [box] = highlightBoxes(p);
+    assert.deepEqual(declared(box), ["absolute", "10px", "1300px"]);
+
+    // The page scrolls 200px further: the element is 200px higher in the
+    // viewport, and the box's document position is still right.
+    FAKE_SCROLL.y = 1200;
+    link.__rect = { ...link.__rect, top: 100 };
+    p.dispatch("scroll", []);
+    assert.deepEqual(declared(box), ["absolute", "10px", "1300px"]);
+    assert.deepEqual([box.__rect.left, box.__rect.top], [10, 100], "drawn exactly over the element");
+  } finally {
+    FAKE_SCROLL.y = 0;
+  }
+});
+
+test("an element in a fixed-position ancestor gets a fixed box, which stays with it as the page scrolls", () => {
+  const p = page();
+  const header = element("div", {}, null, { left: 0, top: 0, width: 1280, height: 60 });
+  header.__style = { position: "fixed" };
+  const link = element("a", { href: "/x" }, header, { left: 20, top: 10, width: 80, height: 20 });
+  try {
+    FAKE_SCROLL.y = 500;
+    p.run("inspectController.start()");
+    p.dispatch("pointerdown", [link]);
+    assert.deepEqual(declared(highlightBoxes(p)[0]), ["fixed", "20px", "10px"]);
+  } finally {
+    FAKE_SCROLL.y = 0;
+  }
+});
+
+// A page can position or transform its <html>, which moves where an
+// absolute box ends up. The box is measured after placing and corrected.
+test("a box is corrected when the page shifts where absolute boxes land", () => {
+  const p = page();
+  const link = element("a", { href: "/x" }, null, { left: 50, top: 80, width: 80, height: 20 });
+  p.run("inspectController.start()");
+  const root = p.document.documentElement;
+  const original = root.appendChild.bind(root);
+  root.appendChild = (child) => {
+    // Every child of this <html> lands 7px right and 30px down.
+    const declarations = child.style.declarations;
+    Object.defineProperty(child, "__rect", {
+      get: () => ({
+        left: Number.parseFloat(declarations.left.value) + 7,
+        top: Number.parseFloat(declarations.top.value) + 30,
+        width: 0,
+        height: 0
+      })
+    });
+    return original(child);
+  };
+
+  p.dispatch("pointerdown", [link]);
+  const [box] = highlightBoxes(p);
+  assert.deepEqual(declared(box), ["absolute", "43px", "50px"]);
+  assert.deepEqual([box.__rect.left, box.__rect.top], [50, 80]);
 });

@@ -2569,6 +2569,31 @@ in the popup as well as the panel. Recorded for a separate wording pass.
 restored: no scroll redraw, scroll not captured, no resize redraw, a gone
 element's box kept, a green Low, the popup's headline without its badge.
 
+### Brave check of Inspect Mode, second pass — 2026-10-18
+
+- **The badges showed as designed,** for example a red "High" above the
+  `javascript:` link's finding. The maintainer asked for the word in the
+  badge. It now reads "Severity: High", and the popup's and the report's
+  headline badge reads "Highest severity: High". "Risk: High" was the other
+  option offered; "Severity" was kept because it's the findings' own term,
+  and "Risk" next to one element reads more like a verdict on it.
+- **The boxes followed the page now, but jittered** a couple of pixels
+  during a scroll before settling. They were fixed to the viewport and
+  redrawn after each scroll event. The browser scrolls the page before the
+  event reaches script, so the box was a frame behind.
+  - **Fix:** a box is placed on the page, `position: absolute` in document
+    coordinates, so the browser scrolls it with the content and no script
+    runs.
+  - **An element under a fixed-position ancestor** keeps a fixed box.
+  - **The redraw remains** for scroll areas inside the page and for
+    resizes. Only those can still lag a frame.
+  - **After placing,** the box's own rect is measured and corrected, so a
+    positioned or transformed `<html>` doesn't shift it.
+- **Tests.** 474 pass. Mutation checks, each confirmed to fail a test and
+  then restored: a viewport-fixed box, no fixed-context detection, no
+  correction, a badge without its word. Dropping the scroll offset survived
+  and is equivalent: the correction adds it back on a second write.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0007 in `docs/decisions/`: the

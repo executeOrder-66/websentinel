@@ -79,10 +79,7 @@ function isScanRecord(record) {
 // A severity badge in its own line (decided 2026-10-18).
 function severityLine(severity, label) {
   const line = element("p", "finding-severity");
-  line.appendChild(createSeverityBadge(severity));
-  if (label) {
-    line.append(` ${label}`);
-  }
+  line.appendChild(createSeverityBadge(severity, undefined, label));
   return line;
 }
 

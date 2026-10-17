@@ -155,6 +155,22 @@ export function createdElement(tagName) {
       if (siblings) siblings.splice(siblings.indexOf(element), 1);
     }
   });
+  // Where the browser would draw it: its declared left/top, in viewport
+  // coordinates, so an absolute box is offset by the page's scroll. A real
+  // getter (Object.assign would copy only its value).
+  Object.defineProperty(element, "__rect", {
+    configurable: true,
+    get() {
+      const px = (name) => Number.parseFloat(declarations[name]?.value ?? "0");
+      const absolute = declarations.position?.value === "absolute";
+      return {
+        left: px("left") - (absolute ? FAKE_SCROLL.x : 0),
+        top: px("top") - (absolute ? FAKE_SCROLL.y : 0),
+        width: px("width"),
+        height: px("height")
+      };
+    }
+  });
   return element;
 }
 
@@ -273,11 +289,16 @@ export function fakeGetComputedStyle(element) {
   return {
     opacity: element.__style?.opacity ?? "1",
     pointerEvents: element.__style?.pointerEvents ?? "auto",
-    visibility: element.__style?.visibility ?? "visible"
+    visibility: element.__style?.visibility ?? "visible",
+    position: element.__style?.position ?? "static"
   };
 }
 
 export const FAKE_VIEWPORT = { innerWidth: 1280, innerHeight: 720 };
+
+// The fake page's scroll position (window.scrollX/scrollY). Tests that
+// scroll set it and put it back.
+export const FAKE_SCROLL = { x: 0, y: 0 };
 
 // What new-tab-observer.js needs to load: a chrome.runtime to register its
 // message listener with, and a window to register its press listeners on.
@@ -304,7 +325,17 @@ export function loadScannerScripts({ window: windowGlobals, prefixes = ["scanner
     chrome: inertChrome(),
     ...globals,
     document: asFakeDocument(globals.document),
-    window: { ...FAKE_VIEWPORT, addEventListener() {}, ...windowGlobals }
+    window: {
+      ...FAKE_VIEWPORT,
+      get scrollX() {
+        return FAKE_SCROLL.x;
+      },
+      get scrollY() {
+        return FAKE_SCROLL.y;
+      },
+      addEventListener() {},
+      ...windowGlobals
+    }
   });
   const manifest = JSON.parse(
     readFileSync(path.join(EXTENSION_ROOT, "manifest.json"), "utf8")

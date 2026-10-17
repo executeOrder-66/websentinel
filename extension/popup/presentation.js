@@ -88,11 +88,14 @@ const SEVERITY_BADGE_COLORS = {
 };
 const UNKNOWN_SEVERITY_COLORS = { background: "#d0d7de", color: "#1f2328" };
 
-// A badge element: "High" in a red pill. `createElement` is the page's
-// document.createElement, or Inspect Mode's prototype-read equivalent.
+// A badge element: "Severity: High" in a red pill; the popup's and the
+// report's headline pass "Highest severity". The word stays in the badge
+// (the maintainer, 2026-10-18): a bare "High" doesn't say high what.
+// `createElement` is the page's document.createElement, or Inspect Mode's
+// prototype-read equivalent.
 // Styles are inline, so the popup, the report and the panel's closed
 // shadow root all draw it the same way without sharing a stylesheet.
-function createSeverityBadge(severity, createElement = (tag) => document.createElement(tag)) {
+function createSeverityBadge(severity, createElement = (tag) => document.createElement(tag), label = "Severity") {
   const badge = createElement("span");
   const { background, color } = SEVERITY_BADGE_COLORS[severity] ?? UNKNOWN_SEVERITY_COLORS;
   const styles = {
@@ -110,7 +113,7 @@ function createSeverityBadge(severity, createElement = (tag) => document.createE
   for (const [property, value] of Object.entries(styles)) {
     badge.style.setProperty(property, value);
   }
-  badge.textContent = describeSeverity(severity);
+  badge.textContent = `${label}: ${describeSeverity(severity)}`;
   return badge;
 }
 
@@ -147,7 +150,7 @@ function headlineParts(findings, score) {
   };
 }
 
-const HIGHEST_SEVERITY_LABEL = "highest severity on this page";
+const HIGHEST_SEVERITY_LABEL = "Highest severity";
 
 function describeCounts(counts) {
   return (
