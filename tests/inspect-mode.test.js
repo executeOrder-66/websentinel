@@ -44,7 +44,7 @@ function page() {
   const document = fakeDocument({ url: "https://site.example/" });
   const sandbox = loadScannerScripts({
     location: new URL("https://site.example/"),
-    prefixes: ["scanner/", "inspect/"],
+    prefixes: ["scanner/", "inspect/", "popup/"],
     window: {
       addEventListener(type, listener, options) {
         listeners.push({ type, listener, capture: options?.capture === true });
@@ -95,6 +95,7 @@ function page() {
 }
 
 const highlightBoxes = (p) => p.document.documentElement.__children.filter((child) => child.className === "websentinel-inspect-highlight");
+const panelHosts = (p) => p.document.documentElement.__children.filter((child) => child.className === "websentinel-ui");
 
 test("the guard listens on window, in the capture phase, before anything else", () => {
   const p = page();

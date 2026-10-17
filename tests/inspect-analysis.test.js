@@ -42,7 +42,7 @@ function inspector({ anchors = [], forms = [], controls = [], interactive = [], 
   const listeners = [];
   const sandbox = loadScannerScripts({
     location: new URL(PAGE_URL),
-    prefixes: ["scanner/", "inspect/"],
+    prefixes: ["scanner/", "inspect/", "popup/"],
     HTMLFormElement: FakeHTMLFormElement,
     chrome: {
       runtime: {
@@ -152,6 +152,22 @@ test("a submit button in a form gives the form's observation, as the page scan h
   const observation = page.observe(submit);
   assert.deepEqual(observation.forms, page.value("scanForms()"));
   assert.equal(observation.forms[0].hasPasswordField, true);
+  // The button's destination is where it sends the form.
+  assert.deepEqual(
+    [observation.destination.kind, observation.destination.relation, observation.destination.url.href],
+    ["form", "submits", "http://collector.example/login"]
+  );
+
+  // With its own formaction, that instead (the attribute, not the
+  // property's page-address fallback).
+  const override = element("button", { formaction: "https://other.example/send" }, {
+    type: "submit",
+    form: forms[0],
+    formAction: "https://other.example/send"
+  });
+  assert.equal(page.observe(override).destination.url.href, "https://other.example/send");
+  const plain = element("button", {}, { type: "submit", form: forms[0], formAction: PAGE_URL });
+  assert.equal(page.observe(plain).destination.url.href, "http://collector.example/login");
 });
 
 // Lesson 10.8.1 §4: a form's named controls replace its members.

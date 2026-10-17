@@ -57,11 +57,17 @@ const observeSelection = (() => {
   }
 
   // The element that carries the destination: the selected element itself
-  // (a link, a form, an iframe), or the link around it (Lesson 10.8.2 §2).
+  // (a link, a form, an iframe), the form a submit control sends (Lesson
+  // 10.8.2's stretch exercise), or the link around it (Lesson 10.8.2 §2).
   // Only links are looked for among ancestors: an input doesn't go anywhere
   // by itself. null when there is none.
   function carrierOf(element) {
     const tag = tagOf(element);
+    const form = formOf(element);
+
+    if (form !== null && form !== element) {
+      return { element: form, submitter: element, relation: "submits", kind: "form" };
+    }
 
     if ((tag === "a" || tag === "area") && getAttribute.call(element, "href") !== null) {
       return { element, relation: "self", kind: "link" };
@@ -90,12 +96,18 @@ const observeSelection = (() => {
       return null;
     }
 
-    const { element, relation, kind } = carrier;
+    const { element, relation, kind, submitter } = carrier;
+    // A submitter's own formaction overrides its form's action. Its
+    // formAction property is read only when the attribute is there: without
+    // it the property returns the page's own address (HTML), which would
+    // misreport every plain submit button.
     const value =
       kind === "link"
         ? getAttribute.call(element, "href")
         : kind === "form"
-          ? readFormProperty(element, "action")
+          ? submitter && hasAttribute.call(submitter, "formaction")
+            ? submitter.formAction
+            : readFormProperty(element, "action")
           : element.src || null;
     const url = toUrl(value, documentBaseURI());
     const destination = classifyDestination(currentUrl, url);

@@ -5,7 +5,9 @@
 // presents; it does not scan, score, or detect).
 //
 // A classic script, loaded with a <script> tag before each page's own
-// script; its functions are globals on that page.
+// script; its functions are globals on that page. It's also a content
+// script (manifest.json), so Inspect Mode's panel (inspect/panel.js) words
+// findings the same way; none of its names clash with the scanners'.
 
 // Human-readable labels for finding types. Falls back to the raw type
 // string for any type not in this map, so a future finding type doesn't

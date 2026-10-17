@@ -2467,6 +2467,51 @@ Built on one branch, one commit per phase, for one Brave check.
   - in the analysis: stale replies accepted, no catch around observing;
   - in the worker: frames accepted, no list cap.
 
+### Phase 15 build — the panel, 2026-10-17
+
+- **Panel** (`inspect/panel.js`): a closed shadow root on a host
+  WebSentinel marks as its own. The host's position and size are inline
+  `!important` styles, and its text is built with `createElement` and
+  `textContent` only.
+  - **Opens** with instructions when Inspect Mode starts.
+  - **Shows four sections:** Element (tag, input type, text), What
+    WebSentinel's checks found (the popup's labels, severity, reasons),
+    Destination, and Observations. There's no risk score.
+  - **Says "Checking this element…"** while the worker answers.
+  - **Says what an empty result doesn't mean,** and says so when an
+    analysis fails or the element has left the page.
+  - **Destination address:** host, port and path for http(s), with notes
+    when a query, fragment or credentials were left out. Any other scheme
+    shows only the scheme.
+  - **Stop inspecting** ends Inspect Mode. The panel is re-attached if the
+    page removed it.
+- **The page scan leaves WebSentinel's own elements out**
+  (`scanPage()` filters with `isExtensionElement()`).
+- **A submit button now carries its form's destination**, its own
+  `formaction` first. That gap was found while writing the fixture.
+- **Fixture.** `tests/fixtures/inspect-page.html`, with `inspect-cases.js`
+  and `inspect-landing.html`: ten cases on one page, plus a full-viewport
+  transparent layer with `?overlay`. The page counts what its own handlers
+  saw. While inspecting, every count should stay at zero.
+  `tests/inspect-page.test.js` builds each case as fakes and checks the
+  findings, the destination and the panel's text, including what must
+  never appear (`hunter2-fixture`, `token=abc`, and the `javascript:`
+  script).
+- **Tests.** 468 pass. Mutation checks, each confirmed to fail a test and
+  then restored:
+  - an open shadow root;
+  - the address for any scheme, no query note;
+  - an unmarked host, styles without `!important`, no re-attaching;
+  - keyboard clicks ignored (this one first survived; the test had pointed
+    both paths at the button);
+  - any panel click stopping, no caveat on an empty result, the panel left
+    after stopping;
+  - the scan including WebSentinel's UI;
+  - no submit-button destination, `formAction` read without the attribute.
+
+  One mutant was judged equivalent: showing an http link's `href` rather
+  than host and path, since `href` is already sanitized.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0007 in `docs/decisions/`: the

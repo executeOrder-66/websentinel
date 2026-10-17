@@ -43,6 +43,8 @@
         "inspect/inspect-controller.js",
         "inspect/element-observation.js",
         "inspect/inspect-analysis.js",
+        "popup/presentation.js",
+        "inspect/panel.js",
         "content/content.js"
       ]
     }

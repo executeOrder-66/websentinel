@@ -18,8 +18,10 @@
 // permissions is hard boundary #3. `location` rather than
 // document.baseURI: a <base> element changes how links resolve, not which
 // page this is.
+// WebSentinel's own on-page UI, Inspect Mode's highlights and panel, is left
+// out: it isn't the page (Lesson 10.9.3 §3; scanner/extension-ui.js).
 function scanPage() {
-  const elements = queryDocument("*");
+  const elements = queryDocument("*").filter((element) => !isExtensionElement(element));
   const { overlays, hitTests } = scanOverlays(elements);
 
   return {

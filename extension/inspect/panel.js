@@ -1,0 +1,311 @@
+// Inspect Mode's panel (decision 0007 §5–§6; Lessons 10.9.1–10.9.2): a side
+// panel on the page that shows what WebSentinel observed about the selected
+// element and which of its checks matched.
+//
+// The shadow root is closed. Lesson 10.9.1 §2 chooses "open", reasoning
+// that the page is never a party whose access to the panel needs hiding.
+// But the page being inspected is the party the panel reports on, and with
+// an open root its scripts could rewrite what WebSentinel says. With
+// "closed", the host's shadowRoot is null (MDN), and the root is reachable
+// only through the reference attachShadow() returned, which is called here
+// in the isolated world, beyond the page's scripts' reach. The page can
+// still remove the host, which is re-attached at the next render, or cover
+// it with its own drawing. Only the extension's popup is out of the page's
+// reach.
+//
+// Kept from Lesson 10.9.1: position and size as inline styles on the host
+// (here !important, so page rules can't move it), an explicit typography
+// baseline (inheritance still crosses the shadow boundary), nodes built
+// with createElement and textContent, never innerHTML.
+//
+// The panel's one button is "Stop inspecting". A press on it is cancelled
+// by the press guard before it reaches the page or the button, as every
+// press is while inspecting. The controller hands the click here
+// (onOwnUiClick), and the button is found under the pointer with the shadow
+// root's own elementFromPoint, or as the focused element for a keyboard
+// click.
+//
+// Wording: finding labels and severities come from popup/presentation.js,
+// so the panel and the popup name a finding identically. There is no risk
+// score (decision 0007 §6). A destination's address is shown only for
+// http(s), host and path; any other scheme shows only the scheme, so a
+// javascript: or data: payload never appears (Lesson 10.9.2 §5).
+//
+// Classic script; uses popup/presentation.js, scanner/extension-ui.js,
+// inspect/inspect-controller.js and inspect/inspect-analysis.js.
+
+const inspectPanel = (() => {
+  const readRoot = Object.getOwnPropertyDescriptor(Document.prototype, "documentElement").get;
+  const createElement = (tag) => Document.prototype.createElement.call(document, tag);
+
+  const HOST_STYLE = {
+    position: "fixed",
+    top: "0",
+    right: "0",
+    width: "340px",
+    height: "100vh",
+    "z-index": "2147483647",
+    display: "block",
+    margin: "0",
+    padding: "0",
+    border: "0",
+    opacity: "1",
+    visibility: "visible",
+    "pointer-events": "auto"
+  };
+
+  const PANEL_CSS = `
+    :host { all: initial; }
+    .panel {
+      box-sizing: border-box; height: 100%; display: flex; flex-direction: column;
+      font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: 13px;
+      line-height: 1.4; color: #1f2328; background: #ffffff;
+      border-left: 1px solid #d0d7de; box-shadow: -2px 0 8px rgba(0, 0, 0, 0.15);
+    }
+    .header {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 12px; border-bottom: 1px solid #d0d7de; flex-shrink: 0;
+    }
+    .title { font-weight: 600; }
+    .stop {
+      font: inherit; font-size: 12px; color: #1f2328; background: #f6f8fa;
+      border: 1px solid #d0d7de; border-radius: 4px; padding: 3px 8px; cursor: pointer;
+    }
+    .body { flex: 1; overflow-y: auto; padding: 12px; }
+    .section { margin-bottom: 14px; }
+    .section-title { font-size: 11px; font-weight: 600; text-transform: uppercase; color: #57606a; margin-bottom: 4px; }
+    .note, .empty { color: #57606a; }
+    .tag { font-family: ui-monospace, Menlo, monospace; }
+    .finding { margin: 6px 0 10px; }
+    .finding-title { font-weight: 600; }
+    .severity { font-size: 12px; color: #57606a; }
+    ul { margin: 4px 0 0; padding-left: 18px; }
+    dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; }
+    dt { color: #57606a; }
+    dd { margin: 0; overflow-wrap: anywhere; }
+    .address { font-family: ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
+  `;
+
+  const TEXT = {
+    instructions: "Click an element to inspect it. Press Esc to stop.",
+    analysing: "Checking this element…",
+    failed: "WebSentinel couldn't analyse this element. That's a bug in WebSentinel, not a sign of anything about the element.",
+    gone: "This element left the page before it could be inspected.",
+    noFindings: "None of WebSentinel's checks matched this element. That is not the same as the element being safe.",
+    noDestination: "This element has no destination WebSentinel can classify.",
+    ancestor: "This destination belongs to a link the selected element is inside, not the element itself.",
+    submits: "This is where the button sends its form.",
+    queryHidden: "Query string and fragment not shown.",
+    credentials: "The address contained a username or password, which WebSentinel doesn't show.",
+    nestedControls: "This link contains other controls; the page alone doesn't show which one a click activates."
+  };
+
+  const CATEGORY_TEXT = {
+    "same-origin": "Same origin as this page",
+    "cross-origin": "Different origin (cross-origin)",
+    "special-scheme": "Not a web address",
+    invalid: "Couldn't be read as an address"
+  };
+
+  let host = null;
+  let shadow = null;
+  let body = null;
+
+  function setStyle(element, styles) {
+    for (const [property, value] of Object.entries(styles)) {
+      element.style.setProperty(property, value, "important");
+    }
+  }
+
+  function node(tag, className, text) {
+    const element = createElement(tag);
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return element;
+  }
+
+  function build() {
+    host = markExtensionElement(createElement("div"));
+    host.className = "websentinel-ui";
+    setStyle(host, HOST_STYLE);
+    shadow = host.attachShadow({ mode: "closed" });
+
+    shadow.appendChild(node("style", null, PANEL_CSS));
+    const panel = node("div", "panel");
+    const header = node("div", "header");
+    header.appendChild(node("span", "title", "WebSentinel Inspection"));
+    const stop = node("button", "stop", "Stop inspecting");
+    stop.type = "button";
+    stop.dataset.action = "stop";
+    header.appendChild(stop);
+    body = node("div", "body");
+    panel.append(header, body);
+    shadow.appendChild(panel);
+  }
+
+  // Shown, or shown again if the page removed the host.
+  function ensureShown() {
+    if (host === null) {
+      build();
+    }
+    if (!host.isConnected) {
+      readRoot.call(document).appendChild(host);
+    }
+  }
+
+  function section(title) {
+    const element = node("div", "section");
+    element.appendChild(node("div", "section-title", title));
+    return element;
+  }
+
+  function elementSection(profile) {
+    const element = section("Element");
+    element.appendChild(node("div", "tag", `<${profile.tagName}>${profile.inputType ? ` type="${profile.inputType}"` : ""}`));
+    if (profile.text) {
+      element.appendChild(node("div", null, profile.isTruncated ? `${profile.text}…` : profile.text));
+    }
+    return element;
+  }
+
+  function findingsSection(findings) {
+    const element = section("What WebSentinel's checks found");
+    if (findings.length === 0) {
+      element.appendChild(node("div", "empty", TEXT.noFindings));
+      return element;
+    }
+
+    for (const finding of bySeverity(findings)) {
+      const item = node("div", "finding");
+      item.appendChild(node("div", "finding-title", describeFindingType(finding.type)));
+      item.appendChild(node("div", "severity", `Severity: ${describeSeverity(finding.severity)}`));
+      const reasons = node("ul");
+      for (const reason of finding.reasons ?? []) {
+        reasons.appendChild(node("li", null, reason));
+      }
+      item.appendChild(reasons);
+      element.appendChild(item);
+    }
+    return element;
+  }
+
+  function destinationSection(destination) {
+    const element = section("Destination");
+    if (destination === null) {
+      element.appendChild(node("div", "empty", TEXT.noDestination));
+      return element;
+    }
+
+    const { destination: classification, url } = destination;
+    element.appendChild(node("div", null, CATEGORY_TEXT[classification.category] ?? classification.category));
+    if (destination.relation === "ancestor") {
+      element.appendChild(node("div", "note", TEXT.ancestor));
+    } else if (destination.relation === "submits") {
+      element.appendChild(node("div", "note", TEXT.submits));
+    }
+
+    if (classification.isHttp && url) {
+      element.appendChild(node("div", "address", `${url.hostname}${url.port ? `:${url.port}` : ""}${url.pathname}`));
+      if (url.hasQuery || url.hasHash) element.appendChild(node("div", "note", TEXT.queryHidden));
+      if (url.hasUrlCredentials) element.appendChild(node("div", "note", TEXT.credentials));
+    } else if (url) {
+      element.appendChild(node("div", "address", url.protocol));
+    }
+
+    const indicators = [];
+    if (destination.hasDownloadAttribute) indicators.push("it has a download attribute");
+    if (destination.pathExtension) indicators.push(`its path ends in .${destination.pathExtension}`);
+    if (indicators.length > 0) {
+      element.appendChild(node("div", "note", `Download indicators: ${indicators.join(", ")}.`));
+    }
+    if (destination.linkContainsInteractiveContent) {
+      element.appendChild(node("div", "note", TEXT.nestedControls));
+    }
+    return element;
+  }
+
+  function observationsSection(profile) {
+    const element = section("Observations");
+    const rows = [
+      ["Size", `${Math.round(profile.rect.width)} × ${Math.round(profile.rect.height)} px`],
+      ["Position on screen", `(${Math.round(profile.rect.left)}, ${Math.round(profile.rect.top)})`],
+      ["Opacity", profile.opacity],
+      ["Visibility", profile.visibility],
+      ["CSS position", profile.position],
+      ["z-index", profile.zIndex],
+      ["Pointer events", profile.pointerEvents]
+    ];
+    const list = node("dl");
+    for (const [label, value] of rows) {
+      list.append(node("dt", null, label), node("dd", null, String(value)));
+    }
+    element.appendChild(list);
+    return element;
+  }
+
+  function render(result) {
+    ensureShown();
+    body.replaceChildren();
+
+    if (result === null) {
+      body.appendChild(node("div", "empty", TEXT.instructions));
+      return;
+    }
+
+    const { status, observation, findings } = result;
+    if (status === "gone") {
+      body.appendChild(node("div", "empty", TEXT.gone));
+      return;
+    }
+    if (observation) {
+      body.appendChild(elementSection(observation.profile));
+    }
+    if (status === "analysing") {
+      body.appendChild(node("div", "empty", TEXT.analysing));
+      return;
+    }
+    if (status !== "done") {
+      body.appendChild(node("div", "empty", TEXT.failed));
+      return;
+    }
+
+    body.append(
+      findingsSection(findings),
+      destinationSection(observation.destination),
+      observationsSection(observation.profile)
+    );
+  }
+
+  function hide() {
+    if (host !== null) {
+      host.remove();
+      host = null;
+      shadow = null;
+      body = null;
+    }
+  }
+
+  // A click on the panel, handed over by the controller after the guard
+  // cancelled it. A keyboard click (detail 0) acts on the focused element.
+  function onOwnUiClick(event) {
+    if (shadow === null) {
+      return;
+    }
+    const target = event.detail === 0 ? shadow.activeElement : shadow.elementFromPoint(event.clientX, event.clientY);
+    const action = target?.closest?.("[data-action]")?.dataset.action;
+    if (action === "stop") {
+      inspectController.stop();
+    }
+  }
+
+  inspectController.on("onStarted", () => render(null));
+  inspectController.on("onStopped", hide);
+  inspectController.on("onOwnUiClick", onOwnUiClick);
+  inspectAnalysis.onResult(render);
+
+  return {
+    get shown() {
+      return host !== null && host.isConnected;
+    }
+  };
+})();

@@ -63,6 +63,8 @@ const FAKE_SELECTORS = {
   "button, input, select, textarea, label, summary, option": (element) =>
     CONTROL_TAGS.includes(readFakeTag(element)),
   "a[href]": (element) => readFakeTag(element) === "A" && readFakeAttribute(element, "href") !== null,
+  // Inspect Mode's panel finds its buttons by data-action.
+  "[data-action]": (element) => element.dataset?.action !== undefined,
   // The overlay scanner's INTERACTIVE_SELECTOR, which Inspect Mode's
   // selection reuses.
   'a[href], button, input:not([type="hidden" i]), select, textarea': (element) => {
@@ -106,14 +108,18 @@ FakeElement.prototype.closest = function (selector) {
 };
 
 // An element the extension creates (document.createElement): a style
-// object that records setProperty() calls with their priority, and
-// appendChild/remove that track isConnected.
+// object that records setProperty() calls with their priority,
+// appendChild/append/replaceChildren/remove that track isConnected, a
+// dataset, and attachShadow(), whose root is kept on __shadow so tests can
+// read a closed root's content (the page couldn't).
 export function createdElement(tagName) {
   const declarations = {};
   const element = Object.assign(new FakeElement(), {
     __tagName: tagName.toUpperCase(),
     __children: [],
     className: "",
+    textContent: "",
+    dataset: {},
     isConnected: false,
     style: {
       declarations,
@@ -126,6 +132,22 @@ export function createdElement(tagName) {
       child.isConnected = element.isConnected;
       element.__children.push(child);
       return child;
+    },
+    append(...children) {
+      children.forEach((child) => element.appendChild(child));
+    },
+    replaceChildren(...children) {
+      element.__children = [];
+      children.forEach((child) => element.appendChild(child));
+    },
+    attachShadow({ mode }) {
+      if (element.__shadow) throw new Error("Shadow root cannot be created on a host which already hosts a shadow tree");
+      const root = createdElement("#shadow-root");
+      root.mode = mode;
+      root.activeElement = null;
+      root.elementFromPoint = () => null;
+      element.__shadow = root;
+      return root;
     },
     remove() {
       element.isConnected = false;
@@ -571,4 +593,17 @@ export function fakeDocument({
       return bySelector[selector];
     }
   });
+}
+
+// All the text inside a created element, its shadow root included, as the
+// person would read it: each node's textContent in order.
+export function renderedText(element) {
+  const parts = [];
+  const walk = (node) => {
+    if (node.textContent) parts.push(node.textContent);
+    if (node.__shadow) walk(node.__shadow);
+    for (const child of node.__children ?? []) walk(child);
+  };
+  walk(element);
+  return parts.join("\n");
 }
