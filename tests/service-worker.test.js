@@ -74,6 +74,10 @@ let stored;
 let dynamicRules;
 let registeredScripts;
 let insertedCss;
+let events;
+let matchedRules;
+let matchedRulesAsked;
+let badgeOptions;
 let warnings;
 
 beforeEach(() => {
@@ -85,10 +89,25 @@ beforeEach(() => {
   session.set = async (items) => Object.assign(stored, items);
   session.remove = async (key) => delete stored[key];
   tabs.query = async () => [{ id: 7 }];
+  events = [];
+  tabs.reload = async (tabId) => {
+    events.push(["reload", tabId]);
+  };
   dynamicRules = [];
   dnr.getDynamicRules = async () => structuredClone(dynamicRules);
+  matchedRules = [];
+  matchedRulesAsked = [];
+  dnr.getMatchedRules = async (filter) => {
+    matchedRulesAsked.push(filter);
+    return { rulesMatchedInfo: structuredClone(matchedRules) };
+  };
+  badgeOptions = [];
+  dnr.setExtensionActionOptions = async (options) => {
+    badgeOptions.push(options);
+  };
   dnr.updateDynamicRules = async ({ addRules = [], removeRuleIds = [] }) => {
     dynamicRules = dynamicRules.filter((rule) => !removeRuleIds.includes(rule.id)).concat(addRules);
+    events.push(["rules"]);
   };
   registeredScripts = new Map();
   insertedCss = [];
@@ -103,6 +122,7 @@ beforeEach(() => {
     scripts.forEach((script) => registeredScripts.set(script.id, structuredClone(script)));
   };
   scripting.updateContentScripts = async (scripts) => {
+    events.push(["hiding"]);
     scripts.forEach((script) => {
       assert.ok(registeredScripts.has(script.id), `update of unregistered ${script.id}`);
       registeredScripts.set(script.id, { ...registeredScripts.get(script.id), ...structuredClone(script) });
@@ -444,11 +464,13 @@ function askBlocking(message, sender = POPUP_SENDER) {
   });
 }
 
-function pageAt(host) {
+const PAGE_STARTED_AT = 1760600000000;
+
+function pageAt(host, ...startedAt) {
   tabs.sendMessage = async (tabId, message) => {
     assert.equal(tabId, 7);
     assert.deepEqual(message, { type: "page-host" });
-    return { type: "page-host", host };
+    return { type: "page-host", host, startedAt: startedAt.length > 0 ? startedAt[0] : PAGE_STARTED_AT };
   };
 }
 
@@ -458,7 +480,8 @@ test("the blocking state is on for a site with no switch rule", async () => {
   assert.deepEqual(await askBlocking({ type: "blocking-state" }), {
     type: "blocking-state",
     host: "www.youtube.com",
-    blocking: true
+    blocking: true,
+    blocked: { counted: true, total: 0, byList: { easylist: 0, easyprivacy: 0 } }
   });
 });
 
@@ -469,7 +492,8 @@ test("switching off adds one allowAllRequests rule for the site; on removes it",
   assert.deepEqual(await askBlocking({ type: "set-blocking", blocking: false }), {
     type: "blocking-state",
     host: "www.youtube.com",
-    blocking: false
+    blocking: false,
+    reloaded: true
   });
   assert.deepEqual(dynamicRules.at(-1), {
     id: 4,
@@ -561,6 +585,8 @@ test("on install, both generic stylesheets are registered, skipping the lists' e
   }
   assert.deepEqual(registeredScripts.get("hiding-generic-unindexed").excludeMatches, indexed.excludeMatches);
 
+  assert.deepEqual(badgeOptions, [{ displayActionCountAsBadgeText: true }]);
+
   // On startup, an existing registration is updated, not registered twice.
   dynamicRules = [{ id: 1, priority: 100, action: { type: "allowAllRequests" }, condition: { requestDomains: ["news.example"], resourceTypes: ["main_frame"] } }];
   await startupListeners[0]();
@@ -619,4 +645,88 @@ test("no rules are inserted for a switched-off site, a frame, a site with none, 
   await requestHiding(PAGE_SENDER("https://www.theguardian.com", { id: "someotherextension" }));
 
   assert.deepEqual(insertedCss, []);
+});
+
+// Phase 12: what the lists blocked on the page, counted from
+// getMatchedRules() for this tab since this page started.
+const ALLOW_RULES = JSON.parse(readFileSync(`${EXTENSION_ROOT}/blocking/allow-rules.json`, "utf8"));
+const match = (rulesetId, ruleId) => ({ rule: { rulesetId, ruleId }, tabId: 7, timeStamp: PAGE_STARTED_AT + 50 });
+
+test("the summary counts this page's block-rule matches by list, and nothing else", async () => {
+  pageAt("www.theguardian.com");
+  const allowedId = ALLOW_RULES.easylist[0];
+  matchedRules = [
+    match("easylist", 1),
+    match("easylist", 2),
+    match("easyprivacy", 3),
+    match("easylist", allowedId),
+    match("_dynamic", 1),
+    match("_session", 1)
+  ];
+
+  const reply = await askBlocking({ type: "blocking-state" });
+
+  assert.deepEqual(matchedRulesAsked, [{ tabId: 7, minTimeStamp: PAGE_STARTED_AT }]);
+  assert.deepEqual(reply.blocked, { counted: true, total: 3, byList: { easylist: 2, easyprivacy: 1 } });
+});
+
+test("a refused or impossible count says so; it never reads as zero", async () => {
+  pageAt("www.theguardian.com");
+  dnr.getMatchedRules = async () => {
+    throw new Error("The extension must have the activeTab permission for the tab.");
+  };
+  assert.deepEqual((await askBlocking({ type: "blocking-state" })).blocked, { counted: false });
+
+  // With a working count, an unusable start time still can't be counted.
+  dnr.getMatchedRules = async () => ({ rulesMatchedInfo: [] });
+  for (const startedAt of [undefined, null, "1760600000000", -1, Number.NaN]) {
+    pageAt("www.theguardian.com", startedAt);
+    assert.deepEqual((await askBlocking({ type: "blocking-state" })).blocked, { counted: false }, String(startedAt));
+  }
+});
+
+test("no count is asked for while blocking is off here, or when switching", async () => {
+  pageAt("www.theguardian.com");
+  dynamicRules = [{ id: 1, priority: 100, action: { type: "allowAllRequests" }, condition: { requestDomains: ["www.theguardian.com"], resourceTypes: ["main_frame"] } }];
+
+  assert.equal("blocked" in (await askBlocking({ type: "blocking-state" })), false);
+  assert.equal("blocked" in (await askBlocking({ type: "set-blocking", blocking: true })), false);
+  assert.deepEqual(matchedRulesAsked, []);
+});
+
+// Decided 2026-10-17: a switch reloads the tab, as Brave Shields does, once
+// the rule and the hiding stylesheets are both in place.
+test("a switch reloads the tab, after the rule and the hiding stylesheets change", async () => {
+  await installedListeners[0]();
+  pageAt("www.theguardian.com");
+  events = [];
+
+  const off = await askBlocking({ type: "set-blocking", blocking: false });
+  assert.equal(off.reloaded, true);
+  assert.deepEqual(events, [["rules"], ["hiding"], ["reload", 7]]);
+
+  events = [];
+  await askBlocking({ type: "set-blocking", blocking: true });
+  assert.deepEqual(events, [["rules"], ["hiding"], ["reload", 7]]);
+});
+
+test("no reload when nothing changes, or on opening the popup", async () => {
+  pageAt("www.theguardian.com");
+
+  const same = await askBlocking({ type: "set-blocking", blocking: true });
+  assert.equal("reloaded" in same, false);
+  const state = await askBlocking({ type: "blocking-state" });
+  assert.equal("reloaded" in state, false);
+  assert.ok(!events.some(([name]) => name === "reload"));
+});
+
+test("a failed reload is reported, and the switch still holds", async () => {
+  pageAt("www.theguardian.com");
+  tabs.reload = async () => {
+    throw new Error("No tab with id: 7.");
+  };
+
+  const reply = await askBlocking({ type: "set-blocking", blocking: false });
+  assert.deepEqual([reply.blocking, reply.reloaded], [false, false]);
+  assert.equal(dynamicRules.length, 1);
 });

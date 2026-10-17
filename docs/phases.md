@@ -2269,6 +2269,110 @@ smoke-tested. Next, Phase 12: the popup summary of what was blocked on the
 page, and the toolbar badge (decision 0005 §2, Phase 11 row there, renumbered by
 decision 0006).
 
+## Phase 12 — Blocking summary
+
+Planned in decision 0005 §2, as its Phase 11 before decision 0006
+renumbered it. The popup says what the lists blocked on the current page,
+and the toolbar badge shows a per-tab count. No new decision record.
+
+### Build, 2026-10-16
+
+- **Counting.** When the popup opens, the service worker calls
+  `getMatchedRules({ tabId, minTimeStamp })`. `minTimeStamp` is the page's
+  `performance.timeOrigin`, sent by the content script with its hostname,
+  so an earlier page in the same tab isn't counted.
+  `blocking/summary.js` counts the matches by list, leaving out the switch's
+  `_dynamic` rules and the lists' allow rules. The converter now lists
+  those in `blocking/allow-rules.json`: 515 for EasyList, 838 for
+  EasyPrivacy. Chrome's reference doesn't say whether allow rules are
+  returned. A refused call, or a missing start time, is reported as "couldn't
+  count", never as zero.
+- **Wording**, in `popup/blocking-panel.js`:
+  - "Blocked 12 requests on this page: 9 matching EasyList (ads) rules and
+    3 matching EasyPrivacy (trackers) rules. WebSentinel didn't judge these
+    requests itself: the lists decide what counts as an ad or a tracker."
+  - "No requests on this page matched the filter lists."
+  - "WebSentinel couldn't count what was blocked on this page."
+
+  No summary is shown while blocking is off, or after a switch until the
+  page reloads. Hidden elements aren't counted.
+- **Badge.** `setExtensionActionOptions({ displayActionCountAsBadgeText:
+  true })` on install and start. What Chrome counts is to be seen in Brave.
+- **Permission.** `activeTab`, with its ledger row. `getMatchedRules()`
+  needs it or `declarativeNetRequestFeedback`; host permissions don't count.
+  Whether opening the popup grants it is the Brave check's first question.
+- **Tests.** 402 pass. Mutation checks, each confirmed to fail a test and
+  then restored:
+  - allow rules or `_dynamic` matches counted;
+  - no `minTimeStamp`;
+  - a failure reported as zero;
+  - the start time unchecked;
+  - a summary while off or after a switch;
+  - no badge;
+  - the note dropped;
+  - "couldn't count" worded as "nothing blocked".
+
+  Two of these first survived on test mistakes, and the tests were fixed:
+  - **The start-time cases:** a throwing fake stayed in place for the
+    whole loop, so every case failed for the wrong reason.
+  - **After a switch:** the test only switched blocking off, where the
+    summary is hidden anyway.
+
+### Brave smoke test — 2026-10-17
+
+- **Opening the popup grants `activeTab`.** The summary counted on every
+  page, with no "couldn't count" (decision 0005 §5's open question).
+- **Results, Shields off:**
+
+  | Page | Popup summary | Badge |
+  | --- | --- | --- |
+  | `blocking-page.html` | "Blocked 2 requests on this page: 1 matching EasyList (ads) rule and 1 matching EasyPrivacy (trackers) rule." | 2 |
+  | thepiratebay.org | the same, 2 (1 and 1) | 2 |
+  | theguardian.com, blocking on | "Blocked 14 requests on this page, 14 matching EasyPrivacy (trackers) rules." | 15 |
+  | theguardian.com, blocking off | no summary | no badge |
+
+- **The badge counts the tab's blocked requests.** It matched the summary
+  on the fixture and Pirate Bay, and showed nothing with the site switched
+  off. On the Guardian it read one more than the summary. That's either a
+  request blocked between the two readings, or one the badge counts and the
+  summary leaves out, such as a match before the page's `timeOrigin`. Not
+  separated.
+- **The Guardian's count keeps rising.** About 14 to 16 come quickly, then
+  it climbs slowly, to 27 at the maintainer's last look. It seemed faster
+  with the tab in front.
+  - The page goes on sending tracker requests after it loads, and each one
+    blocked is counted.
+  - A hidden tab's timers are throttled. Chrome's timer-throttling post:
+    "The browser will check timers in this group once per second", and,
+    after 5 minutes hidden, "once per minute".
+  - That fits the observation; it wasn't measured.
+  - The popup's summary is counted when the popup opens; the badge updates
+    as it goes.
+- **Not tested:** whether `getMatchedRules()` returns allow-rule matches
+  (they're excluded either way), and the 20-calls-per-10-minutes quota.
+
+### Added 2026-10-17: the switch reloads the page
+
+By the maintainer's request, as Brave Shields does; recorded in decision
+0005 §2's build note.
+- **Worker:** after a switch, reloads the tab with `chrome.tabs.reload()`,
+  once the rule and the hiding stylesheets have both changed. It replies
+  `reloaded: true`, or `false` if the reload failed.
+- **Popup:** says "Reloading the page…", or "Reload the page for this to
+  take effect." if the reload failed.
+- **No reload** on opening the popup, or for a switch that changes nothing.
+- **Tests:** 406 pass. Mutation checks, each confirmed to fail a test and
+  then restored: reloading before the hiding sync, reloading on a no-op,
+  an unhandled reload failure, and the panel always saying "Reloading".
+
+Brave check, 2026-10-17, Shields off, on `blocking-page.html` and
+theguardian.com: the page reloaded by itself after each switch, off and on.
+The popup closed when blocking was turned off and stayed open when it was
+turned on, on both pages. The cause wasn't looked into; the maintainer
+judged it not an issue.
+
+With this, Phase 12's planned scope is built and smoke-tested.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0006 in `docs/decisions/`: inspect mode, the

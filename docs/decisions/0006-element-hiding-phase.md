@@ -104,7 +104,8 @@ rules per page.**
   - Switching back on reverses all three.
   - The DNR rules stay the one record: `excludeMatches` is rebuilt from
     them, never stored on its own.
-  - As now, the page needs a reload.
+  - As now, the page needs a reload. (Since 2026-10-17 the worker
+    reloads it: decision 0005 §2's build note.)
 
 ---
 

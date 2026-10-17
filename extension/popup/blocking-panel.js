@@ -1,8 +1,8 @@
 // The popup's ad and tracker blocking panel (decision 0005 §2): whether the
-// filter lists are blocking on this site, and a button to switch them off
-// or back on here. It asks the service worker, which owns the rules, and
-// shows the answer. It decides nothing itself. Phase 11 adds what was
-// blocked.
+// filter lists are blocking on this site, a button to switch them off or
+// back on here, and what they blocked on this page (Phase 12). It asks the
+// service worker, which owns the rules and does the counting, and shows the
+// answer. It decides nothing itself.
 //
 // Wording: the lists, not WebSentinel, decide what counts as an ad or a
 // tracker, so the panel names them and claims nothing about the page
@@ -11,6 +11,7 @@
 // Classic script, loaded after presentation.js by popup.html.
 
 const blockingStatus = document.getElementById("blocking-status");
+const blockingSummary = document.getElementById("blocking-summary");
 const blockingButton = document.getElementById("blocking-button");
 const blockingNote = document.getElementById("blocking-note");
 
@@ -20,8 +21,42 @@ const BLOCKING_UNAVAILABLE_TEXT = {
   default: "Blocking can't be switched for this page. The browser's own pages can't be changed."
 };
 
-// Chrome applies the switch when a page loads (blocking/site-switch.js).
+// Chrome applies the switch when a page loads (blocking/site-switch.js), so
+// the worker reloads the tab after a switch; if it couldn't, the person is
+// asked to.
+const RELOADING_NOTE = "Reloading the page…";
 const RELOAD_NOTE = "Reload the page for this to take effect.";
+
+// The summary's wording. The lists decide what counts as an ad or a
+// tracker, and the summary says so (CLAUDE.md hard boundary #4); hidden
+// page elements aren't counted (blocking/summary.js).
+const SUMMARY_LISTS = [
+  { id: "easylist", title: "EasyList", covers: "ads" },
+  { id: "easyprivacy", title: "EasyPrivacy", covers: "trackers" }
+];
+const SUMMARY_NOTE =
+  "WebSentinel didn't judge these requests itself: the lists decide what counts as an ad or a tracker.";
+const NOTHING_BLOCKED_TEXT = "No requests on this page matched the filter lists.";
+const NOT_COUNTED_TEXT = "WebSentinel couldn't count what was blocked on this page.";
+
+// { counted, total, byList } -> the summary's sentences.
+function describeBlocked(blocked) {
+  if (!blocked?.counted) {
+    return [NOT_COUNTED_TEXT];
+  }
+  if (blocked.total === 0) {
+    return [NOTHING_BLOCKED_TEXT];
+  }
+
+  const parts = SUMMARY_LISTS.filter(({ id }) => blocked.byList?.[id] > 0).map(({ id, title, covers }) => {
+    const n = blocked.byList[id];
+    return `${n} matching ${title} (${covers}) ${n === 1 ? "rule" : "rules"}`;
+  });
+  const requests = `${blocked.total} ${blocked.total === 1 ? "request" : "requests"}`;
+  const which = parts.length === 1 ? `, ${parts[0]}` : `: ${parts.join(" and ")}`;
+
+  return [`Blocked ${requests} on this page${which}.`, SUMMARY_NOTE];
+}
 
 let shownState = null;
 
@@ -34,6 +69,7 @@ function renderBlocking(response, { changed = false } = {}) {
         : BLOCKING_UNAVAILABLE_TEXT[response?.reason] ?? BLOCKING_UNAVAILABLE_TEXT.default;
     blockingButton.hidden = true;
     blockingNote.hidden = true;
+    blockingSummary.hidden = true;
     return;
   }
 
@@ -41,8 +77,17 @@ function renderBlocking(response, { changed = false } = {}) {
   blockingStatus.textContent = `${response.blocking ? "On" : "Off"} for ${response.host}.`;
   blockingButton.textContent = response.blocking ? "Turn off for this site" : "Turn on for this site";
   blockingButton.hidden = false;
-  blockingNote.textContent = changed ? RELOAD_NOTE : "";
+  blockingNote.textContent = changed ? (response.reloaded === true ? RELOADING_NOTE : RELOAD_NOTE) : "";
   blockingNote.hidden = !changed;
+
+  // Shown only with what the worker counted for this page load: not after a
+  // switch (the page hasn't reloaded) and not while blocking is off.
+  if (response.blocking && response.blocked !== undefined && !changed) {
+    blockingSummary.textContent = describeBlocked(response.blocked).join(" ");
+    blockingSummary.hidden = false;
+  } else {
+    blockingSummary.hidden = true;
+  }
 }
 
 async function askWorker(message, options) {

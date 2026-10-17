@@ -95,3 +95,34 @@ test("no generic rule names the control box's class, and localhost isn't an exce
   const exceptions = JSON.parse(readFileSync(path.join(ROOT, "extension/blocking/hiding/exception-sites.json"), "utf8"));
   assert.ok(!exceptions.includes("localhost"));
 });
+
+// Phase 12: the popup's summary for this page, in the panel's own wording.
+test("the page's expected summary is what the panel would say for its two blocked files", async () => {
+  const vm = await import("node:vm");
+  const panelSource = readFileSync(path.join(ROOT, "extension/popup/blocking-panel.js"), "utf8");
+  const element = () => ({ textContent: "", hidden: true, addEventListener() {} });
+  const nodes = { "blocking-status": element(), "blocking-summary": element(), "blocking-button": element(), "blocking-note": element() };
+  const blockedFiles = FILES.filter((file) => decide(file).blocked);
+  const byList = { easylist: 0, easyprivacy: 0 };
+  for (const file of blockedFiles) byList[file.rule.startsWith("EasyList:") ? "easylist" : "easyprivacy"] += 1;
+
+  const context = vm.createContext({
+    console,
+    document: { getElementById: (id) => nodes[id] },
+    chrome: {
+      runtime: {
+        sendMessage: async () => ({
+          type: "blocking-state",
+          host: "localhost",
+          blocking: true,
+          blocked: { counted: true, total: blockedFiles.length, byList }
+        })
+      }
+    }
+  });
+  vm.runInContext(panelSource, context);
+  await vm.runInContext("blockingPanelShown", context);
+
+  const expected = /<span id="expected-summary">"([\s\S]*?)"<\/span>/.exec(html)[1].replace(/\s+/g, " ");
+  assert.equal(nodes["blocking-summary"].textContent, expected);
+});

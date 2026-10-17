@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { LISTS, convertList, convertHiding, hidingStylesheet, STATIC_RULE_BUDGET, DOMAINS_PER_RULE } from "../tools/filter-lists/convert.js";
+import { LISTS, convertList, convertHiding, hidingStylesheet, allowRuleIds, STATIC_RULE_BUDGET, DOMAINS_PER_RULE } from "../tools/filter-lists/convert.js";
 import { urlFilterRegex } from "./helpers/rule-matcher.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -131,4 +131,20 @@ test("the manifest has the scripting permission, and the ledger a row for it", (
 test("host_permissions is <all_urls> and nothing more, with a ledger row", () => {
   assert.deepEqual(manifest.host_permissions, ["<all_urls>"]);
   assert.match(read("docs/architecture.md"), /\| `host_permissions: \["<all_urls>"\]` \|/);
+});
+
+// Phase 12's summary leaves the lists' allow rules out of its count.
+test("allow-rules.json lists exactly each ruleset's allow rules", () => {
+  const allowRules = JSON.parse(read("extension/blocking/allow-rules.json"));
+
+  assert.deepEqual(Object.keys(allowRules), LISTS.map((list) => list.id));
+  for (const list of LISTS) {
+    assert.deepEqual(allowRules[list.id], allowRuleIds(rulesets[list.id]), list.id);
+    assert.ok(allowRules[list.id].length > 0, list.id);
+  }
+});
+
+test("the manifest has activeTab, and the ledger a row for it", () => {
+  assert.ok(manifest.permissions.includes("activeTab"));
+  assert.match(read("docs/architecture.md"), /\| `activeTab` \|/);
 });

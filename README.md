@@ -48,7 +48,8 @@ It also blocks network requests that match the EasyList (ads) and
 EasyPrivacy (trackers) filter lists, bundled as converted Chrome rules, and
 hides the page elements those lists name, so blocked ads don't leave empty
 boxes (`extension/blocking/`, licence in `LICENSE-filter-lists.md`). The
-popup has a per-site off switch for both.
+popup says how many requests each list blocked on the page, and has a
+per-site off switch for both.
 
 Findings are aggregated to one per type. A tested risk engine
 (`extension/risk/`) combines them into a bounded 0–100 score with its full

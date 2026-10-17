@@ -27,11 +27,13 @@ function fakeElement() {
 async function openPanel(answer) {
   const nodes = {
     "blocking-status": fakeElement(),
+    "blocking-summary": fakeElement(),
     "blocking-button": fakeElement(),
     "blocking-note": fakeElement()
   };
   nodes["blocking-button"].hidden = true;
   nodes["blocking-note"].hidden = true;
+  nodes["blocking-summary"].hidden = true;
 
   const sent = [];
   const context = vm.createContext({
@@ -58,14 +60,15 @@ async function openPanel(answer) {
     click: () => nodes["blocking-button"].handlers.click(),
     status: () => nodes["blocking-status"].textContent,
     button: () => (nodes["blocking-button"].hidden ? null : nodes["blocking-button"].textContent),
-    note: () => (nodes["blocking-note"].hidden ? null : nodes["blocking-note"].textContent)
+    note: () => (nodes["blocking-note"].hidden ? null : nodes["blocking-note"].textContent),
+    summary: () => (nodes["blocking-summary"].hidden ? null : nodes["blocking-summary"].textContent)
   };
 }
 
 const state = (blocking, host = "www.youtube.com") => ({ type: "blocking-state", host, blocking });
 
 test("popup.html has the panel's elements and loads its script", () => {
-  for (const id of ["blocking-status", "blocking-button", "blocking-note"]) {
+  for (const id of ["blocking-status", "blocking-summary", "blocking-button", "blocking-note"]) {
     assert.ok(POPUP_HTML.includes(`id="${id}"`), id);
   }
   assert.ok(POPUP_HTML.includes('src="blocking-panel.js"'));
@@ -81,15 +84,27 @@ test("on opening, the panel asks for this site's state and shows it", async () =
   assert.equal(panel.note(), null);
 });
 
-test("the button switches blocking off, then the page says to reload", async () => {
-  const panel = await openPanel((message) => (message.type === "set-blocking" ? state(message.blocking) : state(true)));
+test("the button switches blocking off, and says the page is reloading", async () => {
+  const panel = await openPanel((message) =>
+    message.type === "set-blocking" ? { ...state(message.blocking), reloaded: true } : state(true)
+  );
 
   await panel.click();
 
   assert.deepEqual(panel.sent.at(-1), { type: "set-blocking", blocking: false });
   assert.equal(panel.status(), "Off for www.youtube.com.");
   assert.equal(panel.button(), "Turn on for this site");
-  assert.equal(panel.note(), "Reload the page for this to take effect.");
+  assert.equal(panel.note(), "Reloading the page…");
+});
+
+test("if the worker couldn't reload the page, the panel asks the person to", async () => {
+  for (const reloaded of [false, undefined]) {
+    const panel = await openPanel((message) =>
+      message.type === "set-blocking" ? { ...state(message.blocking), reloaded } : state(true)
+    );
+    await panel.click();
+    assert.equal(panel.note(), "Reload the page for this to take effect.", String(reloaded));
+  }
 });
 
 test("when it's off, the button switches it back on", async () => {
@@ -131,4 +146,59 @@ test("the panel shows the host the worker answered for", async () => {
 
   await panel.click();
   assert.equal(panel.status(), "Off for news.example.");
+});
+
+// Phase 12: what the lists blocked on this page, as the worker counted it.
+const counted = (easylist, easyprivacy) => ({
+  counted: true,
+  total: easylist + easyprivacy,
+  byList: { easylist, easyprivacy }
+});
+const NOTE = "WebSentinel didn't judge these requests itself: the lists decide what counts as an ad or a tracker.";
+
+test("the summary says how many requests each list's rules blocked, and that the lists decide", async () => {
+  const cases = [
+    [counted(9, 3), `Blocked 12 requests on this page: 9 matching EasyList (ads) rules and 3 matching EasyPrivacy (trackers) rules. ${NOTE}`],
+    [counted(1, 1), `Blocked 2 requests on this page: 1 matching EasyList (ads) rule and 1 matching EasyPrivacy (trackers) rule. ${NOTE}`],
+    [counted(0, 5), `Blocked 5 requests on this page, 5 matching EasyPrivacy (trackers) rules. ${NOTE}`],
+    [counted(1, 0), `Blocked 1 request on this page, 1 matching EasyList (ads) rule. ${NOTE}`],
+    [counted(0, 0), "No requests on this page matched the filter lists."],
+    [{ counted: false }, "WebSentinel couldn't count what was blocked on this page."]
+  ];
+
+  for (const [blocked, expected] of cases) {
+    const panel = await openPanel(() => ({ ...state(true), blocked }));
+    assert.equal(panel.summary(), expected, JSON.stringify(blocked));
+  }
+});
+
+// CLAUDE.md hard boundary #4: never a verdict about the page.
+test("no summary sentence claims anything about the page itself", async () => {
+  for (const blocked of [counted(9, 3), counted(0, 0), { counted: false }]) {
+    const panel = await openPanel(() => ({ ...state(true), blocked }));
+    assert.doesNotMatch(panel.summary(), /\b(safe|malicious|dangerous|clean|no ads|ad-free)\b/i);
+  }
+});
+
+test("no summary while blocking is off, without a count, or after a switch", async () => {
+  const off = await openPanel(() => ({ ...state(false), blocked: counted(2, 0) }));
+  assert.equal(off.summary(), null);
+
+  const none = await openPanel(() => state(true));
+  assert.equal(none.summary(), null);
+
+  const switched = await openPanel((message) =>
+    message.type === "set-blocking" ? { ...state(message.blocking), blocked: counted(2, 0) } : { ...state(true), blocked: counted(2, 0) }
+  );
+  assert.ok(switched.summary());
+  await switched.click();
+  assert.equal(switched.summary(), null);
+
+  // Switching back on: the page hasn't reloaded, so no count is shown yet.
+  const switchedOn = await openPanel((message) =>
+    message.type === "set-blocking" ? { ...state(message.blocking), blocked: counted(2, 0) } : state(false)
+  );
+  await switchedOn.click();
+  assert.equal(switchedOn.status(), "On for www.youtube.com.");
+  assert.equal(switchedOn.summary(), null);
 });
