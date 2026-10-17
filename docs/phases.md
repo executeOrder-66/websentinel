@@ -2365,6 +2365,14 @@ By the maintainer's request, as Brave Shields does; recorded in decision
   then restored: reloading before the hiding sync, reloading on a no-op,
   an unhandled reload failure, and the panel always saying "Reloading".
 
+Brave check, 2026-10-17, Shields off, on `blocking-page.html` and
+theguardian.com: the page reloaded by itself after each switch, off and on.
+The popup closed when blocking was turned off and stayed open when it was
+turned on, on both pages. The cause wasn't looked into; the maintainer
+judged it not an issue.
+
+With this, Phase 12's planned scope is built and smoke-tested.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0006 in `docs/decisions/`: inspect mode, the
