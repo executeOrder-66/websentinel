@@ -730,3 +730,35 @@ test("a failed reload is reported, and the switch still holds", async () => {
   assert.deepEqual([reply.blocking, reply.reloaded], [false, false]);
   assert.equal(dynamicRules.length, 1);
 });
+
+// Decision 0007: the popup switches Inspect Mode in the active tab's top frame.
+test("inspect-toggle goes to the active tab's top frame and relays its state", async () => {
+  const sent = [];
+  tabs.sendMessage = async (...args) => {
+    sent.push(args);
+    return { type: "inspect-state", active: true };
+  };
+
+  assert.deepEqual(await askBlocking({ type: "inspect-toggle" }), { type: "inspect-state", active: true });
+  assert.deepEqual(sent, [[7, { type: "inspect-toggle" }, { frameId: 0 }]]);
+});
+
+test("inspect-toggle without a reachable page, or with an odd reply, is unavailable", async () => {
+  tabs.query = async () => [];
+  assert.deepEqual(await askBlocking({ type: "inspect-toggle" }), { type: "inspect-unavailable" });
+
+  tabs.query = async () => [{ id: 7 }];
+  tabs.sendMessage = async () => {
+    throw new Error("Could not establish connection. Receiving end does not exist.");
+  };
+  assert.deepEqual(await askBlocking({ type: "inspect-toggle" }), { type: "inspect-unavailable" });
+
+  for (const reply of [undefined, { type: "inspect-state", active: "yes" }, { type: "other", active: true }]) {
+    tabs.sendMessage = async () => reply;
+    assert.deepEqual(await askBlocking({ type: "inspect-toggle" }), { type: "inspect-unavailable" }, JSON.stringify(reply));
+  }
+});
+
+test("inspect-toggle from anything but the popup is ignored", () => {
+  assert.equal(onMessage({ type: "inspect-toggle" }, CONTENT_SCRIPT_SENDER, () => assert.fail("should not respond")), undefined);
+});

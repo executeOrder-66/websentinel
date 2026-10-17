@@ -88,7 +88,7 @@ problems this phase doesn't have yet.
 
 `extension/` is the Chrome-loadable root (`manifest.json` lives there). Subdirectories
 are responsibility-oriented (`scanner/`, `analyzer/`, `detection/`, `risk/`, `models/`, `popup/`,
-`report/`, `content/`, `background/`, `storage/`) and are created when a phase first puts a real
+`report/`, `content/`, `background/`, `storage/`, `blocking/`, `inspect/`) and are created when a phase first puts a real
 file in them — not speculatively. Full reasoning: `docs/architecture.md`.
 
 Pipeline: `scanner (observe)` → `detection (apply heuristics → Findings)` →

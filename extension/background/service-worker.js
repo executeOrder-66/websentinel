@@ -489,6 +489,29 @@ async function answerHiding(sender) {
   }
 }
 
+// Inspect Mode on or off in the active tab's top frame (decision 0007). The
+// popup closes when it's on, so the person can press on the page.
+//   { type: "inspect-state", active }
+//   { type: "inspect-unavailable" }   (no tab, or no content script there)
+async function answerInspectToggle(sendResponse) {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    if (!tab?.id) {
+      sendResponse({ type: "inspect-unavailable" });
+      return;
+    }
+
+    const reply = await chrome.tabs.sendMessage(tab.id, { type: "inspect-toggle" }, { frameId: 0 });
+    sendResponse(
+      reply?.type === "inspect-state" && typeof reply.active === "boolean"
+        ? { type: "inspect-state", active: reply.active }
+        : { type: "inspect-unavailable" }
+    );
+  } catch {
+    sendResponse({ type: "inspect-unavailable" });
+  }
+}
+
 // Every message this worker answers comes from the popup (isFromPopup),
 // except a page's request for its hiding rules, which comes from the
 // content script and is checked in answerHiding().
@@ -509,6 +532,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "scan-page") {
     answerScan(sendResponse);
     return true; // keep the message channel open for the async response
+  }
+
+  if (message.type === "inspect-toggle") {
+    answerInspectToggle(sendResponse);
+    return true;
   }
 
   if (

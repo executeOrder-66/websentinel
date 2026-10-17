@@ -2385,6 +2385,49 @@ which amends decision 0002. Lessons 10.7.1–10.9.3, with four departures:
 
 Built on one branch, one commit per phase, for one Brave check.
 
+### Phase 13 build — selecting without activating, 2026-10-17
+
+- **Press guard.** `inspect/press-guard.js` is first in the
+  `document_start` entry, ahead of the new-tab observer. It registers
+  capture listeners on `window` for the eight press events, `mouseover` and
+  `keydown`. While Inspect Mode is on, every trusted press is cancelled
+  with `preventDefault()` and `stopImmediatePropagation()`. Presses on
+  WebSentinel's own UI are cancelled too and handed to the controller.
+  Untrusted events are left alone. Esc stops Inspect Mode: `event.key` is
+  compared with "Escape" only while it's on, and never kept.
+- **Selection** happens on `pointerdown` with the main button, not on
+  `click` as decision 0007 §3 had it. `pointerdown` is the first event of
+  a press, so selection doesn't depend on later events still firing once
+  it's cancelled.
+- **WebSentinel's UI is recognised by identity.** `scanner/extension-ui.js`
+  keeps the elements WebSentinel creates in a WeakSet in the isolated world.
+  Lesson 10.9.3 §2 tests a class with `closest()`, but a page could put
+  that class on its own overlay to hide it from the scans. A test shows the
+  class alone isn't enough.
+- **Highlights** (`inspect/highlight.js`): a dashed box over the hovered
+  element and a solid one over the selection, so the selection stays
+  visible while choosing another. Inline `!important` styles,
+  `pointer-events: none`, appended to the document element read through
+  `Document.prototype`.
+- **Selection** (`inspect/selection.js`): the nearest ancestor matching the
+  overlay scanner's `INTERACTIVE_SELECTOR`, or the raw target. Both are
+  kept.
+- **Controller** (`inspect/inspect-controller.js`): off, selecting,
+  selected, with hooks for the later phases.
+- **Popup:** an "Inspect an element" button
+  (`popup/inspect-button.js`). It goes popup → worker (`inspect-toggle`,
+  popup-only) → the active tab's top frame, and the popup closes once
+  Inspect Mode is on.
+- **Tests.** 427 pass. Mutation checks, each confirmed to fail a test and
+  then restored:
+  - the bubble phase, no `stopImmediatePropagation()`, only `click`
+    blocked, untrusted events blocked;
+  - any button selecting, any key stopping;
+  - class-based UI detection, a direct `closest()` call (this one first
+    survived; a press on the clobbered form itself was added), no
+    normalising;
+  - highlights left after stopping, styles without `!important`.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0007 in `docs/decisions/`: the

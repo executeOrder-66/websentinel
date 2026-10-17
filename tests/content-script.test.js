@@ -21,6 +21,13 @@ function loadContentScript(pageUrl) {
     location: new URL(pageUrl),
     performance: { timeOrigin: 1760600000123.4 },
     scanPage: () => ({ page: { host: "stub" } }),
+    inspectController: {
+      active: false,
+      toggle() {
+        this.active = !this.active;
+        return this.active;
+      }
+    },
     chrome: { runtime: { onMessage: { addListener: (listener) => listeners.push(listener) } } }
   });
 
@@ -54,4 +61,11 @@ test("other messages get no answer", () => {
   for (const message of [{ type: "something-else" }, { type: "tab-opened-from-here" }, {}, null]) {
     assert.equal(ask(message), undefined, JSON.stringify(message));
   }
+});
+
+test("inspect-toggle switches Inspect Mode and says which it is now", () => {
+  const ask = loadContentScript("https://www.example.com/");
+
+  assert.deepEqual(ask({ type: "inspect-toggle" }), { type: "inspect-state", active: true });
+  assert.deepEqual(ask({ type: "inspect-toggle" }), { type: "inspect-state", active: false });
 });

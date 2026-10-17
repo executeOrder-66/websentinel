@@ -55,11 +55,21 @@ FakeElement.prototype.getAttribute = function (name) {
 
 const LINK_TAGS = ["A", "AREA"];
 const CONTROL_TAGS = ["BUTTON", "INPUT", "SELECT", "TEXTAREA", "LABEL", "SUMMARY", "OPTION"];
+const readFakeTag = (element) => Object.getOwnPropertyDescriptor(FakeElement.prototype, "tagName").get.call(element);
+const readFakeAttribute = (element, name) => FakeElement.prototype.getAttribute.call(element, name);
 const FAKE_SELECTORS = {
   "a[href], area[href]": (element) =>
-    LINK_TAGS.includes(element.tagName) && element.getAttribute("href") !== null,
+    LINK_TAGS.includes(readFakeTag(element)) && readFakeAttribute(element, "href") !== null,
   "button, input, select, textarea, label, summary, option": (element) =>
-    CONTROL_TAGS.includes(element.tagName)
+    CONTROL_TAGS.includes(readFakeTag(element)),
+  // The overlay scanner's INTERACTIVE_SELECTOR, which Inspect Mode's
+  // selection reuses.
+  'a[href], button, input:not([type="hidden" i]), select, textarea': (element) => {
+    const tag = readFakeTag(element);
+    if (tag === "A") return readFakeAttribute(element, "href") !== null;
+    if (tag === "INPUT") return (readFakeAttribute(element, "type") ?? "").toLowerCase() !== "hidden";
+    return ["BUTTON", "SELECT", "TEXTAREA"].includes(tag);
+  }
 };
 
 FakeElement.prototype.matches = function (selector) {
@@ -68,6 +78,48 @@ FakeElement.prototype.matches = function (selector) {
   }
   return FAKE_SELECTORS[selector](this);
 };
+
+// closest(): this element or the nearest ancestor (by __parent) that
+// matches, using the prototype's own matches().
+FakeElement.prototype.closest = function (selector) {
+  for (let node = this; node; node = node.__parent ?? null) {
+    if (node instanceof FakeElement && FakeElement.prototype.matches.call(node, selector)) {
+      return node;
+    }
+  }
+  return null;
+};
+
+// An element the extension creates (document.createElement): a style
+// object that records setProperty() calls with their priority, and
+// appendChild/remove that track isConnected.
+export function createdElement(tagName) {
+  const declarations = {};
+  const element = Object.assign(new FakeElement(), {
+    __tagName: tagName.toUpperCase(),
+    __children: [],
+    className: "",
+    isConnected: false,
+    style: {
+      declarations,
+      setProperty(name, value, priority) {
+        declarations[name] = { value, priority };
+      }
+    },
+    appendChild(child) {
+      child.__parent = element;
+      child.isConnected = element.isConnected;
+      element.__children.push(child);
+      return child;
+    },
+    remove() {
+      element.isConnected = false;
+      const siblings = element.__parent?.__children;
+      if (siblings) siblings.splice(siblings.indexOf(element), 1);
+    }
+  });
+  return element;
+}
 
 
 // A stand-in for the browser's Event, for composedPath(), which the
@@ -131,6 +183,20 @@ FakeDocument.prototype.elementFromPoint = function (x, y) {
   return this.__elementFromPoint ? this.__elementFromPoint(x, y) : null;
 };
 
+FakeDocument.prototype.createElement = function (tagName) {
+  return createdElement(tagName);
+};
+
+// The document element WebSentinel's on-page UI is appended to.
+Object.defineProperty(FakeDocument.prototype, "documentElement", {
+  get() {
+    if (!this.__root) {
+      this.__root = Object.assign(createdElement("html"), { isConnected: true });
+    }
+    return this.__root;
+  }
+});
+
 // Tests may describe a document as a plain object ({ baseURI,
 // querySelectorAll, ... }); this turns one into a FakeDocument with the same
 // answers, and leaves no methods on the document itself.
@@ -171,7 +237,9 @@ function inertChrome() {
   return { runtime: { id: FAKE_EXTENSION_ID, onMessage: { addListener() {} } } };
 }
 
-export function loadScannerScripts({ window: windowGlobals, ...globals } = {}) {
+// `prefixes` chooses which of the manifest's content-script files load:
+// the scanners by default, and Inspect Mode's files when a test asks.
+export function loadScannerScripts({ window: windowGlobals, prefixes = ["scanner/"], ...globals } = {}) {
   const context = vm.createContext({
     console,
     URL,
@@ -191,7 +259,7 @@ export function loadScannerScripts({ window: windowGlobals, ...globals } = {}) {
   );
 
   for (const file of manifest.content_scripts.flatMap((entry) => entry.js)) {
-    if (!file.startsWith("scanner/")) {
+    if (!prefixes.some((prefix) => file.startsWith(prefix))) {
       continue;
     }
 

@@ -45,6 +45,7 @@ WebSentinel/                  (repo root)
 │   ├── risk/
 │   ├── models/
 │   ├── storage/
+│   ├── inspect/                (Inspect Mode: press guard, highlight, selection, controller; since Phase 13)
 │   └── blocking/               (filter-list rulesets and the per-site switch, since Phase 10;
 │                                element-hiding stylesheets and data in hiding/, since Phase 11)
 ├── tools/                     (developer scripts, not loaded by Chrome: the filter-list converter)
