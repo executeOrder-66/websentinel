@@ -489,6 +489,53 @@ async function answerHiding(sender) {
   }
 }
 
+// Inspect Mode's analysis of one selected element (decision 0007 §4). The
+// content script sends its observations, in the page scan's shapes; this
+// runs the page scan's own rule lists on them (collectFindings), so the two
+// can't disagree about an element, and replies with the findings. Nothing
+// is stored.
+//
+// Accepted only from this extension's content script in a tab's top frame.
+// A compromised page could send made-up observations; it would only get
+// findings about them, in its own tab's panel. The reply is checked as scan
+// replies are, and each list holds at most what one element can give.
+function isInspectionReport(observation) {
+  const isObjectList = (value, max) => Array.isArray(value) && value.length <= max && value.every(isObject);
+
+  return (
+    isObject(observation) &&
+    isObject(observation.page) &&
+    isObject(observation.viewport) &&
+    isObject(observation.profile) &&
+    (observation.destination === null || isObject(observation.destination)) &&
+    isObjectList(observation.links, 1) &&
+    isObjectList(observation.forms, 1) &&
+    isObjectList(observation.overlays, 1) &&
+    isObjectList(observation.hitTests, Infinity)
+  );
+}
+
+function answerInspection(message, sender, sendResponse) {
+  if (sender?.id !== chrome.runtime.id || !Number.isInteger(sender.tab?.id) || sender.frameId !== 0) {
+    return false;
+  }
+
+  if (!isInspectionReport(message.observation)) {
+    sendResponse({ type: "inspect-error" });
+    return false;
+  }
+
+  try {
+    const { page, viewport, links, forms, overlays, hitTests } = message.observation;
+    const findings = collectFindings({ page, viewport, links, forms, overlays, hitTests });
+    sendResponse({ type: "inspect-result", findings });
+  } catch (error) {
+    console.error("Inspect Mode's analysis failed:", error);
+    sendResponse({ type: "inspect-error" });
+  }
+  return false;
+}
+
 // Inspect Mode on or off in the active tab's top frame (decision 0007). The
 // popup closes when it's on, so the person can press on the page.
 //   { type: "inspect-state", active }
@@ -513,8 +560,9 @@ async function answerInspectToggle(sendResponse) {
 }
 
 // Every message this worker answers comes from the popup (isFromPopup),
-// except a page's request for its hiding rules, which comes from the
-// content script and is checked in answerHiding().
+// except two from the content script, each checked where it's answered: a
+// page's request for its hiding rules (answerHiding) and Inspect Mode's
+// observations of a selected element (answerInspection).
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message.type !== "string") {
     return;
@@ -522,6 +570,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.type === "hiding-request") {
     answerHiding(sender);
+    return;
+  }
+
+  if (message.type === "inspect-element") {
+    answerInspection(message, sender, sendResponse);
     return;
   }
 

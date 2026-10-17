@@ -52,28 +52,30 @@
 // has no module option -- so manifest.json's "js" array loads them in
 // dependency order into one shared isolated-world scope.
 
+// One link's observation. scanLinks() runs it on every link, and Inspect
+// Mode on a selected one (decision 0007 §4), so the two can't disagree.
+function observeLink(link, currentUrl) {
+  const href = link.getAttribute("href");
+  const destinationUrl = toUrl(href, documentBaseURI());
+
+  const downloadValue = link.getAttribute("download");
+
+  return {
+    text: link.textContent.trim(),
+    url: parseUrl(href, documentBaseURI()),
+    destination: classifyDestination(currentUrl, destinationUrl),
+    signals: analyzeUrl(destinationUrl),
+    hasDownloadAttribute: link.hasAttribute("download"),
+    downloadFilename: downloadValue ? downloadValue : null,
+    target: link.getAttribute("target"),
+    rel: (link.getAttribute("rel") ?? "")
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean)
+  };
+}
+
 function scanLinks() {
-  const links = queryDocument("a");
   const currentUrl = toUrl(location.href);
-
-  return links.map((link) => {
-    const href = link.getAttribute("href");
-    const destinationUrl = toUrl(href, documentBaseURI());
-
-    const downloadValue = link.getAttribute("download");
-
-    return {
-      text: link.textContent.trim(),
-      url: parseUrl(href, documentBaseURI()),
-      destination: classifyDestination(currentUrl, destinationUrl),
-      signals: analyzeUrl(destinationUrl),
-      hasDownloadAttribute: link.hasAttribute("download"),
-      downloadFilename: downloadValue ? downloadValue : null,
-      target: link.getAttribute("target"),
-      rel: (link.getAttribute("rel") ?? "")
-        .toLowerCase()
-        .split(/\s+/)
-        .filter(Boolean)
-    };
-  });
+  return queryDocument("a").map((link) => observeLink(link, currentUrl));
 }

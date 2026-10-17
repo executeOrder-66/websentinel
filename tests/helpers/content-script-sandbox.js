@@ -62,6 +62,7 @@ const FAKE_SELECTORS = {
     LINK_TAGS.includes(readFakeTag(element)) && readFakeAttribute(element, "href") !== null,
   "button, input, select, textarea, label, summary, option": (element) =>
     CONTROL_TAGS.includes(readFakeTag(element)),
+  "a[href]": (element) => readFakeTag(element) === "A" && readFakeAttribute(element, "href") !== null,
   // The overlay scanner's INTERACTIVE_SELECTOR, which Inspect Mode's
   // selection reuses.
   'a[href], button, input:not([type="hidden" i]), select, textarea': (element) => {
@@ -77,6 +78,20 @@ FakeElement.prototype.matches = function (selector) {
     throw new Error(`fake element doesn't support selector ${JSON.stringify(selector)}`);
   }
   return FAKE_SELECTORS[selector](this);
+};
+
+FakeElement.prototype.hasAttribute = function (name) {
+  return FakeElement.prototype.getAttribute.call(this, name) !== null;
+};
+
+// querySelector(): the first descendant (by __children) that matches.
+FakeElement.prototype.querySelector = function (selector) {
+  for (const child of this.__children ?? []) {
+    if (child instanceof FakeElement && FakeElement.prototype.matches.call(child, selector)) return child;
+    const inner = child instanceof FakeElement ? FakeElement.prototype.querySelector.call(child, selector) : null;
+    if (inner) return inner;
+  }
+  return null;
 };
 
 // closest(): this element or the nearest ancestor (by __parent) that
@@ -152,6 +167,21 @@ FakeNode.prototype.contains = function (other) {
 Object.defineProperty(FakeNode.prototype, "parentElement", {
   get() {
     return this.__parent ?? null;
+  }
+});
+
+// textContent and isConnected, which Inspect Mode reads through
+// Node.prototype: a fake's __text (default "") and __connected (default
+// true).
+Object.defineProperty(FakeNode.prototype, "textContent", {
+  get() {
+    return this.__text ?? "";
+  }
+});
+
+Object.defineProperty(FakeNode.prototype, "isConnected", {
+  get() {
+    return this.__connected ?? true;
   }
 });
 

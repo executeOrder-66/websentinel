@@ -41,6 +41,8 @@
         "inspect/highlight.js",
         "inspect/selection.js",
         "inspect/inspect-controller.js",
+        "inspect/element-observation.js",
+        "inspect/inspect-analysis.js",
         "content/content.js"
       ]
     }

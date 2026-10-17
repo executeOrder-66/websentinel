@@ -23,7 +23,19 @@ import vm from "node:vm";
 const PRESS_EVENTS = ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "auxclick", "dblclick", "contextmenu"];
 
 function element(tagName, attributes = {}, parent = null, rect = { left: 10, top: 20, width: 100, height: 30 }) {
-  return Object.assign(new FakeElement(), { __tagName: tagName.toUpperCase(), __attributes: attributes, __parent: parent, __rect: rect });
+  return Object.assign(new FakeElement(), {
+    __tagName: tagName.toUpperCase(),
+    __attributes: attributes,
+    __parent: parent,
+    __rect: rect,
+    textContent: "",
+    getAttribute(name) {
+      return Object.hasOwn(attributes, name) ? attributes[name] : null;
+    },
+    hasAttribute(name) {
+      return Object.hasOwn(attributes, name);
+    }
+  });
 }
 
 function page() {

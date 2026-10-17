@@ -108,6 +108,27 @@ function scanHitTests(indexOf) {
   return hitTests;
 }
 
+// One element's overlay observation, or null for a zero-area element,
+// which can't cover anything. scanOverlays() runs it on every element, and
+// Inspect Mode on a selected one (decision 0007 §4).
+function observeOverlay(element) {
+  const box = readBoundingBox.call(element);
+
+  if (!(box.width > 0 && box.height > 0)) {
+    return null;
+  }
+
+  const styles = getComputedStyle(element);
+
+  return {
+    tagName: readTagName.call(element).toLowerCase(),
+    opacity: styles.opacity,
+    pointerEvents: styles.pointerEvents,
+    visibility: styles.visibility,
+    rect: { left: box.left, top: box.top, width: box.width, height: box.height }
+  };
+}
+
 // Returns both lists: `overlays`, one observation per element with a box,
 // and `hitTests`, which refer to overlays by position.
 function scanOverlays(elements) {
@@ -115,23 +136,21 @@ function scanOverlays(elements) {
   const indexOf = new Map();
 
   for (const element of elements) {
-    const box = readBoundingBox.call(element);
+    const observation = observeOverlay(element);
 
-    if (!(box.width > 0 && box.height > 0)) {
+    if (observation === null) {
       continue;
     }
 
-    const styles = getComputedStyle(element);
-
     indexOf.set(element, overlays.length);
-    overlays.push({
-      tagName: readTagName.call(element).toLowerCase(),
-      opacity: styles.opacity,
-      pointerEvents: styles.pointerEvents,
-      visibility: styles.visibility,
-      rect: { left: box.left, top: box.top, width: box.width, height: box.height }
-    });
+    overlays.push(observation);
   }
 
   return { overlays, hitTests: scanHitTests(indexOf) };
+}
+
+// The page's hit tests with one element as overlay 0: which controls'
+// clicks it would take (Inspect Mode, decision 0007 §4).
+function hitTestsAgainst(element) {
+  return scanHitTests(new Map([[element, 0]]));
 }

@@ -190,28 +190,36 @@ function describeOverridingSubmitters(form, formAction, formMethod, submitContro
 // (classifyDestination), loaded earlier by manifest.json's content_scripts
 // "js" array. Classic script, not an ES module -- see link-scanner.js.
 
-function scanForms() {
-  const forms = queryDocument("form");
-  const currentUrl = toUrl(location.href);
-  const submitControls = queryDocument(SUBMIT_CONTROL_SELECTOR).filter(
+// The page's submit controls. A submitter can sit outside its form and
+// name it with form="...", so they're gathered page-wide.
+function submitControlsOnPage() {
+  return queryDocument(SUBMIT_CONTROL_SELECTOR).filter(
     (control) => control.type === "submit" || control.type === "image"
   );
+}
 
-  return forms.map((form) => {
-    const formAction = readFormProperty(form, "action");
-    const formMethod = readFormProperty(form, "method");
-    const destinationUrl = toUrl(formAction, documentBaseURI());
-    const controls = Array.from(readFormProperty(form, "elements"));
-    return {
-      action: destinationUrl ? sanitizedHref(destinationUrl) : null,
-      method: formMethod,
-      target: readFormProperty(form, "target"),
-      controlCount: controls.length,
-      hasPasswordField: controls.some(isPasswordField),
-      hasPaymentCardField: controls.some(isPaymentCardField),
-      hasOneTimeCodeField: controls.some(isOneTimeCodeField),
-      destination: classifyDestination(currentUrl, destinationUrl),
-      submitters: describeOverridingSubmitters(form, formAction, formMethod, submitControls, currentUrl)
-    };
-  });
+// One form's observation. scanForms() runs it on every form, and Inspect
+// Mode on a selected one (decision 0007 §4), so the two can't disagree.
+function observeForm(form, currentUrl, submitControls) {
+  const formAction = readFormProperty(form, "action");
+  const formMethod = readFormProperty(form, "method");
+  const destinationUrl = toUrl(formAction, documentBaseURI());
+  const controls = Array.from(readFormProperty(form, "elements"));
+  return {
+    action: destinationUrl ? sanitizedHref(destinationUrl) : null,
+    method: formMethod,
+    target: readFormProperty(form, "target"),
+    controlCount: controls.length,
+    hasPasswordField: controls.some(isPasswordField),
+    hasPaymentCardField: controls.some(isPaymentCardField),
+    hasOneTimeCodeField: controls.some(isOneTimeCodeField),
+    destination: classifyDestination(currentUrl, destinationUrl),
+    submitters: describeOverridingSubmitters(form, formAction, formMethod, submitControls, currentUrl)
+  };
+}
+
+function scanForms() {
+  const currentUrl = toUrl(location.href);
+  const submitControls = submitControlsOnPage();
+  return queryDocument("form").map((form) => observeForm(form, currentUrl, submitControls));
 }

@@ -2428,6 +2428,45 @@ Built on one branch, one commit per phase, for one Brave check.
     normalising;
   - highlights left after stopping, styles without `!important`.
 
+### Phase 14 build — observing one element, analysing in the worker, 2026-10-17
+
+- **Scanners factored per element:** `observeLink()`, `observeForm()`
+  with `submitControlsOnPage()`, `observeOverlay()` and
+  `hitTestsAgainst()`. `scanLinks()`, `scanForms()` and `scanOverlays()`
+  call them, and every existing test, the fixture tests among them, passed
+  unchanged.
+- **Observing** (`inspect/element-observation.js`): `observeSelection()`
+  returns:
+  - **The profile:** tag, input type for an `<input>` (never its value),
+    the first 200 characters of text with `isTruncated`, the box, opacity,
+    display, visibility, position, z-index, pointer-events.
+  - **The destination:** the carrier is the element itself, or the link
+    around it. It holds the sanitized `parseUrl()` form, the
+    classification, whether the link contains controls, the `download`
+    attribute as a boolean, and the path extension for http(s) only.
+  - **The rule inputs,** in the page scan's shapes: the carrier link's
+    observation, the form for a form or a submit control in one, the
+    element's overlay observation, and the page's hit tests against it.
+
+  Every read of the element goes through its prototype.
+- **Analysing** (`inspect/inspect-analysis.js`): on selection it
+  observes, sends `inspect-element` to the worker, and publishes
+  `analysing`, then `done` with findings, `failed`, or `gone`. A late reply
+  for an earlier selection, or after stopping, is dropped. An observation
+  that throws is reported as `failed`. That was found when the Phase 13
+  tests began triggering analysis and the rejection went unhandled.
+- **Worker:** `inspect-element` is accepted only from this extension's
+  content script in a tab's top frame. It's checked by shape, with at most
+  one link, form and overlay. It runs `collectFindings()`, the page scan's
+  own rule lists, and replies with full findings. Nothing is stored.
+- **Tests.** 442 pass. Mutation checks, each confirmed to fail a test and
+  then restored:
+  - in the observation: a raw `href`, no text cap, reading `.value`, no
+    ancestor link, `tagName` read directly, a path extension for any scheme
+    (this one first survived; a `mailto:` case was added), no hit tests;
+  - in the analysis: stale replies accepted, no catch around observing;
+  - in the worker: frames accepted, no list cap.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0007 in `docs/decisions/`: the
