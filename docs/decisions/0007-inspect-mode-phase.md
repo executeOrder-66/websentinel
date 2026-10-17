@@ -1,7 +1,7 @@
 # WebSentinel — Inspect Mode Phase
 
 **Date:** 2026-10-17
-**Status:** Proposed. Not yet accepted.
+**Status:** Accepted 2026-10-17 by the maintainer, as written; changes to follow from testing.
 **Amends:** decision 0002, "Scope for this build pass", which defers "inspect
 mode (Lessons 10.6–10.8)" and the element panel (Lessons 10.7–10.9).
 

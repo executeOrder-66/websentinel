@@ -2373,9 +2373,21 @@ judged it not an issue.
 
 With this, Phase 12's planned scope is built and smoke-tested.
 
+## Phases 13–15 — Inspect Mode
+
+Accepted 2026-10-17 as decision 0007 (`docs/decisions/0007-inspect-mode-phase.md`),
+which amends decision 0002. Lessons 10.7.1–10.9.3, with four departures:
+- presses are stopped at a `window` capture listener registered at
+  `document_start`, so selecting activates nothing;
+- the rules run in the service worker;
+- the panel's shadow root is closed;
+- the panel shows no risk score.
+
+Built on one branch, one commit per phase, for one Brave check.
+
 ## Explicitly out of scope for this build pass
 
-See decisions 0002 to 0006 in `docs/decisions/`: inspect mode, the
+See decisions 0002 to 0007 in `docs/decisions/`: the
 user-managed destination blocking ruleset, credential hygiene advisor,
 same-tab navigation pairing, presses inside iframes, fetched list updates,
 extended and procedural hiding rules, and scriptlets. Overlay detection

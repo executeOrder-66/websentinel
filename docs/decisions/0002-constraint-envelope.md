@@ -146,6 +146,8 @@ curriculum's own Version 2+ roadmap in `WebSentinel_Project_Context.md`):
   **Amended 2026-10-10:** hidden-overlay detection (Lessons 10.6.1–10.6.4) is
   now in scope, per `0003-overlay-detection-phase.md`. Inspect mode and the
   element panel (Lessons 10.7–10.9) stay deferred.
+  **Amended 2026-10-17:** Inspect Mode and its panel (Lessons 10.7.1–10.9.3)
+  are now in scope, per `0007-inspect-mode-phase.md`.
 - Destination Blocking Ruleset / DNR rules (from the prior decisions log, §1).
   **Amended 2026-10-13:** broad filter-list blocking of network requests
   (EasyList and EasyPrivacy) is now in scope, per
