@@ -135,3 +135,15 @@ section p {
   font-size: 12px;
   color: #666;
 }
+
+/* The highest severity, as a badge, above the score (2026-10-18). The
+   badge's own colours are inline (popup/presentation.js). */
+.status-severity {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: #444;
+}
+
+.finding-meta .severity-badge {
+  margin-right: 2px;
+}

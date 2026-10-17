@@ -25,8 +25,9 @@
 // root's own elementFromPoint, or as the focused element for a keyboard
 // click.
 //
-// Wording: finding labels and severities come from popup/presentation.js,
-// so the panel and the popup name a finding identically. There is no risk
+// Wording: finding labels and the severity badge come from
+// popup/presentation.js, so the panel and the popup show a finding
+// identically. There is no risk
 // score (decision 0007 §6). A destination's address is shown only for
 // http(s), host and path; any other scheme shows only the scheme, so a
 // javascript: or data: payload never appears (Lesson 10.9.2 §5).
@@ -78,7 +79,7 @@ const inspectPanel = (() => {
     .tag { font-family: ui-monospace, Menlo, monospace; }
     .finding { margin: 6px 0 10px; }
     .finding-title { font-weight: 600; }
-    .severity { font-size: 12px; color: #57606a; }
+    .severity { margin-bottom: 2px; }
     ul { margin: 4px 0 0; padding-left: 18px; }
     dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; }
     dt { color: #57606a; }
@@ -177,8 +178,10 @@ const inspectPanel = (() => {
 
     for (const finding of bySeverity(findings)) {
       const item = node("div", "finding");
+      const badgeLine = node("div", "severity");
+      badgeLine.appendChild(createSeverityBadge(finding.severity, createElement));
+      item.appendChild(badgeLine);
       item.appendChild(node("div", "finding-title", describeFindingType(finding.type)));
-      item.appendChild(node("div", "severity", `Severity: ${describeSeverity(finding.severity)}`));
       const reasons = node("ul");
       for (const reason of finding.reasons ?? []) {
         reasons.appendChild(node("li", null, reason));

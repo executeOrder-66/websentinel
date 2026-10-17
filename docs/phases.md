@@ -2512,6 +2512,63 @@ Built on one branch, one commit per phase, for one Brave check.
   One mutant was judged equivalent: showing an http link's `href` rather
   than host and path, since `href` is already sanitized.
 
+### Brave check of Inspect Mode, first pass — 2026-10-18
+
+**Fixture**, `inspect-page.html` with Shields off. Every case gave what its
+green box expected, and the page's own counters stayed at 0 throughout:
+
+| Case | Panel |
+| --- | --- |
+| plain button | no findings, no destination |
+| IP link | Potentially suspicious URL structure, Medium (IPv4 and port 8443); `192.0.2.10:8443/setup.zip`; query not shown |
+| button in a link | none; cross-origin, "belongs to a link the selected element is inside" |
+| `javascript:` link | Potentially suspicious URL structure, High; only `javascript:` shown |
+| `paypal.com` link | Link text does not match its destination, Medium |
+| `rel="opener"` link | New tab can reach back to this page, Low; no tab opened |
+| password form, Sign in | Form's destination isn't encrypted, High; Sensitive form's destination is another host, Medium; "where the button sends its form"; the password field selected on its own showed only `type="password"` |
+| clobbered form | `<form>`, same origin, `localhost:8000/save` |
+| page-wide `mousedown` | no tab opened |
+| `stopPropagation` link | not followed |
+| `?overlay` | Nearly invisible layer may catch clicks, High: 99% of the page, opacity 0.02, "At the centre of 2 links and 2 buttons" |
+
+**thepiratebay.org**, with WebSentinel's blocking off there: the "Browse
+Torrents" link, the search field and the "Pirate Search" button were each
+inspected and showed their destinations. No new tab opened.
+
+**Found, and fixed on this branch:**
+- **The highlight boxes stayed where they were drawn while the page
+  scrolled.** They're fixed to the viewport, so each box now keeps its
+  element and is redrawn from it after any scroll, captured on `window` so
+  scroll areas inside the page count too, and after a resize, once per
+  frame. A box whose element leaves the page goes with it.
+- **Severity was small grey text,** "Severity: High", and easy to miss. It's
+  now a filled badge with the level written in it, on every surface:
+  - the popup's finding lines;
+  - a new line above the popup's score, "[High] highest severity on this
+    page";
+  - the report, its headline included;
+  - the Inspect Mode panel.
+
+  The badges are yellow for Low, orange for Medium and red for High, with
+  text colours chosen for contrast. The colours are inline styles from
+  `popup/presentation.js`, so the panel's closed shadow root draws them
+  identically. The maintainer asked for green for Low when there's no "No
+  risk" level, and there isn't one: a page with no findings has no
+  severity. Green wasn't used. A finding of any severity is still
+  something WebSentinel flagged, and green reads as "fine" (hard boundary
+  #4). The no-findings state stays neutral.
+
+**Raised, not yet done:** the findings' wording should be easier to read,
+in the popup as well as the panel. Recorded for a separate wording pass.
+- One instance: "Download indicators: its path ends in .php" (and
+  `.html`) on ordinary pages. A page extension is no sign of a download.
+- Another: the Observations section's terms, "z-index" and "Pointer
+  events".
+
+471 tests pass. Mutation checks, each confirmed to fail a test and then
+restored: no scroll redraw, scroll not captured, no resize redraw, a gone
+element's box kept, a green Low, the popup's headline without its badge.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0007 in `docs/decisions/`: the

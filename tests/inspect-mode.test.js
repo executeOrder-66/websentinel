@@ -283,3 +283,45 @@ test("the highlight's styles are inline and !important, and it's WebSentinel's o
   assert.equal(box.style.declarations["pointer-events"].value, "none");
   assert.equal(p.run("(element) => isExtensionElement(element)")(box), true);
 });
+
+// Found in Brave, 2026-10-18: the boxes stayed put while the page scrolled.
+test("the highlights follow their elements when the page scrolls or resizes", () => {
+  const p = page();
+  const link = element("a", { href: "/x" }, null, { left: 10, top: 300, width: 80, height: 20 });
+  const button = element("button", {}, null, { left: 10, top: 500, width: 60, height: 20 });
+  p.run("inspectController.start()");
+  p.dispatch("pointerdown", [link]);
+  p.dispatch("mouseover", [button]);
+
+  const scrollListeners = p.listeners.filter(({ type }) => type === "scroll");
+  assert.equal(scrollListeners.length, 1);
+  assert.equal(scrollListeners[0].capture, true, "captures scrolls inside the page's own scroll areas too");
+
+  // The page scrolls 200px: each element's box moves up by as much.
+  link.__rect = { ...link.__rect, top: 100 };
+  button.__rect = { ...button.__rect, top: 300 };
+  p.dispatch("scroll", []);
+
+  const tops = highlightBoxes(p).map((box) => [box.style.declarations.border.value, box.style.declarations.top.value]);
+  assert.deepEqual(tops.sort(), [
+    ["2px dashed #2f6feb", "300px"],
+    ["3px solid #2f6feb", "100px"]
+  ]);
+
+  button.__rect = { ...button.__rect, width: 90 };
+  p.dispatch("resize", []);
+  const hoverBox = highlightBoxes(p).find((box) => box.style.declarations.border.value.includes("dashed"));
+  assert.equal(hoverBox.style.declarations.width.value, "90px");
+});
+
+test("a highlighted element that leaves the page takes its box with it", () => {
+  const p = page();
+  const link = element("a", { href: "/x" });
+  p.run("inspectController.start()");
+  p.dispatch("pointerdown", [link]);
+  assert.equal(highlightBoxes(p).length, 1);
+
+  link.__connected = false;
+  p.dispatch("scroll", []);
+  assert.equal(highlightBoxes(p).length, 0);
+});
