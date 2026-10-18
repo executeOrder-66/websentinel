@@ -82,6 +82,13 @@ FakeElement.prototype.matches = function (selector) {
   return FAKE_SELECTORS[selector](this);
 };
 
+// childElementCount, from __children.
+Object.defineProperty(FakeElement.prototype, "childElementCount", {
+  get() {
+    return (this.__children ?? []).filter((child) => child instanceof FakeElement).length;
+  }
+});
+
 FakeElement.prototype.hasAttribute = function (name) {
   return FakeElement.prototype.getAttribute.call(this, name) !== null;
 };
@@ -208,6 +215,18 @@ Object.defineProperty(FakeNode.prototype, "parentElement", {
   }
 });
 
+// childNodes, which the overlay scanner's paint facts read through
+// Node.prototype: a fake's __childNodes, or its __ownText as one text node
+// followed by its __children. TEXT_NODE is the browser's constant.
+FakeNode.TEXT_NODE = 3;
+Object.defineProperty(FakeNode.prototype, "childNodes", {
+  get() {
+    if (this.__childNodes) return this.__childNodes;
+    const text = this.__ownText ? [{ nodeType: 3, nodeValue: this.__ownText }] : [];
+    return [...text, ...(this.__children ?? [])];
+  }
+});
+
 // textContent and isConnected, which Inspect Mode reads through
 // Node.prototype: a fake's __text (default "") and __connected (default
 // true).
@@ -251,6 +270,15 @@ FakeDocument.prototype.elementFromPoint = function (x, y) {
   return this.__elementFromPoint ? this.__elementFromPoint(x, y) : null;
 };
 
+// The stack under a point, top first: the fake's __elementsFromPoint, or
+// the element elementFromPoint gives and its ancestors.
+FakeDocument.prototype.elementsFromPoint = function (x, y) {
+  if (this.__elementsFromPoint) return this.__elementsFromPoint(x, y);
+  const stack = [];
+  for (let node = FakeDocument.prototype.elementFromPoint.call(this, x, y); node; node = node.__parent ?? null) stack.push(node);
+  return stack;
+};
+
 FakeDocument.prototype.createElement = function (tagName) {
   return createdElement(tagName);
 };
@@ -285,12 +313,31 @@ export function asFakeDocument(document) {
 // Computed style, as far as overlay-scanner.js reads it. Defaults are the
 // browser's initial values: opacity 1, pointer-events auto, visibility
 // visible.
-export function fakeGetComputedStyle(element) {
+// The paint properties default to drawing nothing: a transparent
+// background and no image, border, outline, shadow or backdrop filter. A
+// pseudo-element's content is the fake's __pseudo[which], or "none".
+export function fakeGetComputedStyle(element, pseudo) {
+  if (pseudo) {
+    return { content: element.__pseudo?.[pseudo] ?? "none" };
+  }
+  const style = element.__style ?? {};
+  const border = {};
+  for (const side of ["Top", "Right", "Bottom", "Left"]) {
+    border[`border${side}Style`] = style.borderStyle ?? "none";
+    border[`border${side}Width`] = style.borderWidth ?? "0px";
+  }
   return {
-    opacity: element.__style?.opacity ?? "1",
-    pointerEvents: element.__style?.pointerEvents ?? "auto",
-    visibility: element.__style?.visibility ?? "visible",
-    position: element.__style?.position ?? "static"
+    opacity: style.opacity ?? "1",
+    pointerEvents: style.pointerEvents ?? "auto",
+    visibility: style.visibility ?? "visible",
+    position: style.position ?? "static",
+    backgroundColor: style.backgroundColor ?? "rgba(0, 0, 0, 0)",
+    backgroundImage: style.backgroundImage ?? "none",
+    outlineStyle: style.outlineStyle ?? "none",
+    outlineWidth: style.outlineWidth ?? "0px",
+    boxShadow: style.boxShadow ?? "none",
+    backdropFilter: style.backdropFilter ?? "none",
+    ...border
   };
 }
 

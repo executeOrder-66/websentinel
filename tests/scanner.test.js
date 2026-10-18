@@ -677,3 +677,55 @@ test("a covering form with controls named contains or parentElement doesn't brea
 
   assert.deepEqual(scan.hitTests, [{ tagName: "button", coveredBy: [1] }]);
 });
+
+// Decision 0003 §5a: what an element draws, recorded only for the elements
+// the hit tests show taking a control's clicks.
+test("paint facts are recorded for an element that takes a control's click, and for no other", () => {
+  const body = { __tagName: "BODY", __rect: box(1280, 720) };
+  const layer = { __tagName: "DIV", __parent: body, __rect: box(1280, 720), __children: [] };
+  const button = { __tagName: "BUTTON", __parent: body, __rect: { left: 600, top: 300, width: 80, height: 40 } };
+  const scan = scanHitTestsIn({ elements: [body, layer, button], interactive: [button], hitAt: () => layer });
+
+  assert.deepEqual(scan.overlays[1].paint, {
+    backgroundColor: "rgba(0, 0, 0, 0)",
+    hasBackgroundImage: false,
+    hasBorder: false,
+    hasOutline: false,
+    hasBoxShadow: false,
+    hasBackdropFilter: false,
+    hasPseudoContent: false,
+    childElementCount: 0,
+    hasText: false
+  });
+  assert.equal("paint" in scan.overlays[0], false, "the body takes no control's click");
+  assert.equal("paint" in scan.overlays[2], false);
+});
+
+test("paint facts see a fill, a border, a shadow, pseudo content, children and text", () => {
+  const facts = (layer) => {
+    const button = { __tagName: "BUTTON", __rect: { left: 600, top: 300, width: 80, height: 40 } };
+    return scanHitTestsIn({ elements: [layer, button], interactive: [button], hitAt: () => layer }).overlays[0].paint;
+  };
+  const base = { __tagName: "DIV", __rect: box(1280, 720) };
+
+  assert.equal(facts({ ...base, __style: { backgroundColor: "rgba(0, 0, 0, 0.4)" } }).backgroundColor, "rgba(0, 0, 0, 0.4)");
+  assert.equal(facts({ ...base, __style: { backgroundImage: "url(x.png)" } }).hasBackgroundImage, true);
+  assert.equal(facts({ ...base, __style: { borderStyle: "solid", borderWidth: "1px" } }).hasBorder, true);
+  assert.equal(facts({ ...base, __style: { borderStyle: "solid", borderWidth: "0px" } }).hasBorder, false);
+  assert.equal(facts({ ...base, __style: { boxShadow: "0 0 4px #000" } }).hasBoxShadow, true);
+  assert.equal(facts({ ...base, __pseudo: { "::after": '"Ad"' } }).hasPseudoContent, true);
+  assert.equal(facts({ ...base, __children: [{ __tagName: "IMG" }] }).childElementCount, 0, "a plain object isn't an element");
+  assert.equal(facts({ ...base, __ownText: "  Close  " }).hasText, true);
+  assert.equal(facts({ ...base, __ownText: "   " }).hasText, false);
+});
+
+// Lesson 10.11.1 §6: a form's controls can replace childNodes and
+// childElementCount on the form itself.
+test("paint facts on a clobbered form are read through the prototypes", () => {
+  const form = { __tagName: "FORM", __rect: box(1280, 720), childNodes: "clobbered", childElementCount: "clobbered" };
+  const button = { __tagName: "BUTTON", __rect: { left: 600, top: 300, width: 80, height: 40 } };
+  const scan = scanHitTestsIn({ elements: [form, button], interactive: [button], hitAt: () => form });
+
+  assert.equal(scan.overlays[0].paint.childElementCount, 0);
+  assert.equal(scan.overlays[0].paint.hasText, false);
+});

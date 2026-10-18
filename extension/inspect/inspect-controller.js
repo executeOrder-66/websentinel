@@ -38,12 +38,17 @@ const inspectController = (() => {
     inspectHighlights.hover.show(element);
   }
 
-  function onSelect(element) {
+  // A press selects what it landed on, and records the layers under that
+  // spot, so the panel can offer what's underneath a covering layer.
+  function onSelect(element, point) {
     const next = selectForInspection(element);
     if (next === null) {
       return;
     }
+    show({ ...next, layers: layersAt(point), layerIndex: 0 });
+  }
 
+  function show(next) {
     selection = next;
     inspectHighlights.hover.hide();
     hoverTarget = null;
@@ -81,9 +86,23 @@ const inspectController = (() => {
     run(hooks.onStopped);
   }
 
+  // Inspect the layer at `index` in the current selection's list, keeping
+  // the list, so the person can move between layers.
+  function selectLayer(index) {
+    const layer = selection?.layers?.[index];
+    if (!active || !layer) {
+      return;
+    }
+    const next = selectForInspection(layer.element);
+    if (next !== null) {
+      show({ ...next, layers: selection.layers, layerIndex: index });
+    }
+  }
+
   return {
     start,
     stop,
+    selectLayer,
     toggle() {
       if (active) {
         stop();

@@ -35,6 +35,8 @@ const readTagName = Object.getOwnPropertyDescriptor(Element.prototype, "tagName"
 const readBoundingBox = Element.prototype.getBoundingClientRect;
 const nodeContains = Node.prototype.contains;
 const readParentElement = Object.getOwnPropertyDescriptor(Node.prototype, "parentElement").get;
+const readChildElementCount = Object.getOwnPropertyDescriptor(Element.prototype, "childElementCount").get;
+const readChildNodes = Object.getOwnPropertyDescriptor(Node.prototype, "childNodes").get;
 
 // The interactive elements whose centres are hit-tested (Lesson 10.6.2 §3:
 // "a button, link, or form control"; 10.6.3 §8 names <a>, <button>,
@@ -129,10 +131,52 @@ function observeOverlay(element) {
   };
 }
 
+// What an element draws (decision 0003 §5a), for the overlay rule's
+// "draws nothing" signal. Facts only: its background colour as computed,
+// and whether it has a background image, border, outline, box shadow,
+// backdrop filter, ::before or ::after content, child elements, or text of
+// its own. Read for the few elements the hit tests show taking a control's
+// clicks (withPaint below), not for every element: that keeps the scan
+// small, and the two pseudo-element reads cheap.
+function observePaint(element) {
+  const styles = getComputedStyle(element);
+  const drawnSide = (side) =>
+    !["none", "hidden"].includes(styles[`border${side}Style`]) && Number.parseFloat(styles[`border${side}Width`]) > 0;
+  const pseudoContent = (which) => !["none", "normal", ""].includes(getComputedStyle(element, which).content);
+  const ownText = Array.from(readChildNodes.call(element)).some(
+    (node) => node.nodeType === Node.TEXT_NODE && node.nodeValue.trim() !== ""
+  );
+
+  return {
+    backgroundColor: styles.backgroundColor,
+    hasBackgroundImage: styles.backgroundImage !== "none",
+    hasBorder: ["Top", "Right", "Bottom", "Left"].some(drawnSide),
+    hasOutline: styles.outlineStyle !== "none" && Number.parseFloat(styles.outlineWidth) > 0,
+    hasBoxShadow: styles.boxShadow !== "none",
+    hasBackdropFilter: (styles.backdropFilter ?? "none") !== "none",
+    hasPseudoContent: pseudoContent("::before") || pseudoContent("::after"),
+    childElementCount: readChildElementCount.call(element),
+    hasText: ownText
+  };
+}
+
+// Adds `paint` to each overlay observation a hit test names: the elements
+// the browser would send a link's, button's or field's click to.
+// `elements[i]` is overlay i's element.
+function withPaint(overlays, elements, hitTests) {
+  const intercepting = new Set(hitTests.flatMap((hitTest) => hitTest.coveredBy ?? []));
+
+  for (const index of intercepting) {
+    overlays[index].paint = observePaint(elements[index]);
+  }
+  return overlays;
+}
+
 // Returns both lists: `overlays`, one observation per element with a box,
 // and `hitTests`, which refer to overlays by position.
 function scanOverlays(elements) {
   const overlays = [];
+  const observed = [];
   const indexOf = new Map();
 
   for (const element of elements) {
@@ -144,9 +188,11 @@ function scanOverlays(elements) {
 
     indexOf.set(element, overlays.length);
     overlays.push(observation);
+    observed.push(element);
   }
 
-  return { overlays, hitTests: scanHitTests(indexOf) };
+  const hitTests = scanHitTests(indexOf);
+  return { overlays: withPaint(overlays, observed, hitTests), hitTests };
 }
 
 // The page's hit tests with one element as overlay 0: which controls'

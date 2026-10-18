@@ -86,6 +86,14 @@ const inspectPanel = (() => {
     dt { color: #57606a; }
     dd { margin: 0; overflow-wrap: anywhere; }
     .address { font-family: ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
+    ol.layers { margin: 6px 0 0; padding-left: 20px; }
+    ol.layers li { margin: 3px 0; color: #57606a; }
+    .layer {
+      font: inherit; font-family: ui-monospace, Menlo, monospace; font-size: 12px; text-align: left;
+      color: #0b57d0; background: #f6f8fa; border: 1px solid #d0d7de; border-radius: 4px;
+      padding: 2px 6px; cursor: pointer; max-width: 100%; overflow-wrap: anywhere;
+    }
+    .layer.current { color: #1f2328; border-color: #2f6feb; }
   `;
 
   const TEXT = {
@@ -100,7 +108,8 @@ const inspectPanel = (() => {
     queryHidden: 'The part after "?" or "#" isn\'t shown: it can hold personal details.',
     credentials: "The address included a username or password, which WebSentinel doesn't show.",
     nestedControls: "This link has other buttons or links inside it, so it isn't clear which one a click would use.",
-    markedDownload: "The link is marked as a download."
+    markedDownload: "The link is marked as a download.",
+    layers: "More than one thing lies under this spot. A click here lands on the first. Pick one to inspect it:"
   };
 
   // "Same site" is shorthand for the same origin: scheme, name and port
@@ -178,6 +187,35 @@ const inspectPanel = (() => {
     if (profile.text) {
       element.appendChild(node("div", null, profile.isTruncated ? `${profile.text}…` : profile.text));
     }
+    return element;
+  }
+
+  // The layers under the press point, when there's more than one (decision
+  // 0007's 2026-10-18 amendment). Each is a button; the one shown is marked.
+  function layersSection(selection) {
+    const layers = selection?.layers ?? [];
+    if (layers.length < 2) {
+      return null;
+    }
+
+    const element = section("Under this spot");
+    element.appendChild(node("div", "note", TEXT.layers));
+    const list = node("ol", "layers");
+    layers.forEach((layer, index) => {
+      const item = node("li");
+      const button = node("button", "layer", `<${layer.tagName}>${layer.text ? ` ${layer.text}` : ""}`);
+      button.type = "button";
+      button.dataset.action = "layer";
+      button.dataset.index = String(index);
+      if (index === selection.layerIndex) {
+        button.className = "layer current";
+        item.append(button, node("span", "note", " (inspecting)"));
+      } else {
+        item.appendChild(button);
+      }
+      list.appendChild(item);
+    });
+    element.appendChild(list);
     return element;
   }
 
@@ -282,6 +320,10 @@ const inspectPanel = (() => {
     }
     if (observation) {
       body.appendChild(elementSection(observation.profile));
+      const layers = layersSection(inspectController.selection);
+      if (layers) {
+        body.appendChild(layers);
+      }
     }
     if (status === "analysing") {
       body.appendChild(node("div", "empty", TEXT.analysing));
@@ -315,9 +357,12 @@ const inspectPanel = (() => {
       return;
     }
     const target = event.detail === 0 ? shadow.activeElement : shadow.elementFromPoint(event.clientX, event.clientY);
-    const action = target?.closest?.("[data-action]")?.dataset.action;
+    const button = target?.closest?.("[data-action]");
+    const action = button?.dataset.action;
     if (action === "stop") {
       inspectController.stop();
+    } else if (action === "layer") {
+      inspectController.selectLayer(Number(button.dataset.index));
     }
   }
 

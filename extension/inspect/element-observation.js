@@ -159,8 +159,10 @@ const observeSelection = (() => {
       destination: describeDestination(carrier, currentUrl),
       links: carrier?.kind === "link" ? [observeLink(carrier.element, currentUrl)] : [],
       forms: form ? [observeForm(form, currentUrl, submitControlsOnPage())] : [],
-      overlays: overlay ? [overlay] : [],
-      hitTests: overlay ? hitTestsAgainst(element) : []
+      ...(() => {
+        const hitTests = overlay ? hitTestsAgainst(element) : [];
+        return { overlays: overlay ? withPaint([overlay], [element], hitTests) : [], hitTests };
+      })()
     };
   };
 })();
