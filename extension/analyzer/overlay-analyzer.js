@@ -61,6 +61,55 @@ function interceptedControlsOf(index, hitTests) {
     .map((hitTest) => hitTest.tagName);
 }
 
+// Plain containers, which draw nothing of their own. An <img>, <video>,
+// <canvas>, <iframe>, <svg> or form control draws its own content, so it
+// never counts as drawing nothing.
+const PLAIN_CONTAINERS = new Set([
+  "div", "span", "a", "section", "article", "aside", "main", "header", "footer",
+  "nav", "ins", "p", "ul", "ol", "li", "form", "figure", "label"
+]);
+
+// The alpha of a computed colour: "transparent" is 0, "rgba(r, g, b, a)" and
+// "rgb(r g b / a)" give a, and any other form is 1. A form not recognised
+// counts as drawn, so the gap falls toward not reporting.
+function alphaOf(color) {
+  if (color === "transparent") {
+    return 0;
+  }
+  const match = /^rgba?\(([^)]*)\)$/.exec(String(color ?? "").trim());
+  if (!match) {
+    return 1;
+  }
+  const slash = match[1].split("/");
+  const parts = slash.length === 2 ? [slash[1]] : match[1].split(",").slice(3);
+  if (parts.length === 0) {
+    return 1;
+  }
+  const value = parts[0].trim();
+  const alpha = value.endsWith("%") ? Number.parseFloat(value) / 100 : Number.parseFloat(value);
+  return Number.isFinite(alpha) ? alpha : 1;
+}
+
+// Decision 0003 §5a: a plain container whose paint facts show nothing
+// drawn. Without paint facts (the element took no control's clicks) it's
+// false.
+function drawsNothingFrom(observation) {
+  const paint = observation.paint;
+  return (
+    paint != null &&
+    PLAIN_CONTAINERS.has(observation.tagName) &&
+    alphaOf(paint.backgroundColor) === 0 &&
+    paint.hasBackgroundImage === false &&
+    paint.hasBorder === false &&
+    paint.hasOutline === false &&
+    paint.hasBoxShadow === false &&
+    paint.hasBackdropFilter === false &&
+    paint.hasPseudoContent === false &&
+    paint.childElementCount === 0 &&
+    paint.hasText === false
+  );
+}
+
 // `index` is this observation's position in the scan's overlay list, and
 // `hitTests` the scan's hit tests. Both are optional: without them,
 // hitTestMismatch is false.
@@ -75,6 +124,8 @@ export function analyzeOverlaySignals(observation, viewport, { index, hitTests }
     // An unreadable opacity is NaN, and NaN < 0.1 is false: an observation
     // that can't be read doesn't count as transparent.
     nearlyTransparent: opacity < OVERLAY_THRESHOLDS.nearlyTransparentOpacity,
+    // Invisible another way: it draws nothing at all (decision 0003 §5a).
+    drawsNothing: drawsNothingFrom(observation),
     acceptsPointerEvents: observation.pointerEvents !== "none",
     // Not one of the lesson's signals; added 2026-10-10 from a measurement
     // (decision 0003 §5). In Brave, a visibility: hidden layer over a

@@ -36,7 +36,7 @@
 const inspectPressGuard = (() => {
   const PRESS_EVENTS = ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "auxclick", "dblclick", "contextmenu"];
 
-  // { isOwnUi(element), onSelect(element), onHover(element), onOwnUiClick(event), onEscape() }
+  // { isOwnUi(element), onSelect(element, point), onHover(element), onOwnUiClick(event), onEscape() }
   let handlers = null;
 
   // The element the event started at. composedPath() rather than target,
@@ -69,7 +69,7 @@ const inspectPressGuard = (() => {
     // Selection on pointerdown, the first event of a press, so it doesn't
     // depend on later events still firing once this one is cancelled.
     if (event.type === "pointerdown" && event.button === 0) {
-      handlers.onSelect(element);
+      handlers.onSelect(element, { x: event.clientX, y: event.clientY });
     }
   }
 

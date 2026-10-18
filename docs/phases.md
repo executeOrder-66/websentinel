@@ -2687,6 +2687,61 @@ The maintainer approved two changes: Inspect Mode lets you pick what's
 underneath a covering layer, and the overlay rule counts a layer that draws
 nothing as invisible.
 
+### Build — layers that draw nothing, and looking underneath, 2026-10-18
+
+- **Overlay rule** (decision 0003 §5a):
+  - **Scanner:** records paint facts (`paint`) for each element a hit test
+    names, and no other. They cover the background colour and whether
+    there's a background image, border, outline, shadow, backdrop filter,
+    `::before`/`::after` content, child elements or text of its own, all
+    read through the prototypes.
+  - **Analyzer:** `drawsNothing` is true for a plain container whose fill
+    has zero alpha and that has none of those. An unrecognised colour form
+    counts as drawn.
+  - **Rule:** a layer is invisible if it's nearly transparent, or draws
+    nothing while the hit test confirms it takes a control's click; then
+    it's high. The reason for the second: "It draws nothing you can see:
+    its background is transparent, and it has no image, border, text or
+    other content."
+  - **Fixture cases** (`overlay-cases.js`): `empty-layer` (high),
+    `empty-underlay`, `tinted-backdrop` and `empty-with-pseudo` (none).
+    The Node test's fakes now mirror the page's own styling of each case:
+    the white, bordered modal and panel, and the red fill.
+- **Inspect Mode** (decision 0007's 2026-10-18 amendment):
+  - The guard passes the press point. `layersAt()` reads
+    `elementsFromPoint` there and keeps one entry per separate layer,
+    dropping ancestors and WebSentinel's own UI. Each entry is described by
+    the element a selection would inspect: its tag and 40 characters of
+    text.
+  - The panel's "Under this spot" lists them when there's more than one.
+    Picking one inspects it and keeps the list.
+- **Tests.** 499 pass. Mutation checks, each confirmed to fail a test and
+  then restored:
+  - in the list: ancestors kept, WebSentinel's UI listed, no normalising,
+    the list dropped on a pick, the panel ignoring a layer click, no press
+    point;
+  - in the rule: `drawsNothing` without a hit;
+  - in the analyzer: alpha, pseudo content or the tag ignored;
+  - in the scanner: paint facts for every element.
+
+### Brave check — layers that draw nothing, and looking underneath, 2026-10-18
+
+| Page | Result |
+| --- | --- |
+| `overlay-page.html?case=empty-layer` | High, 40/100, "Invisible layer may catch your clicks" |
+| `?case=empty-underlay` | 0/100; the button takes its own click |
+| `?case=tinted-backdrop` | 0/100, with the backdrop visible over the page |
+| `?case=empty-with-pseudo` | 0/100, with "Advertisement" drawn by its `::before` |
+| `inspect-page.html?overlay`, a press on a link under the layer | "Under this spot": `<div>` (inspecting), `<a> Download the setup` |
+| ww3.mangafreak.me, Shields and blocking off, after the layer appeared | **Inspect Mode:** the layer at High, "It draws nothing you can see…", "Clicking the middle of 35 links and 1 form field on this page would hit this layer instead.", with "Under this spot" listing it and `<div> TODAY'S MANGA` beneath. **Page scan:** High, 40/100, the same finding, "43 links and 2 form fields" |
+
+The link and field counts differ between the two mangafreak readings
+because they were taken at different times and scroll positions: only
+controls whose centre is in the window are hit-tested. A press on empty
+space under the fixture's layer lists only the layer, because its one
+other element there, `<body>`, contains it and is dropped as an ancestor.
+That works as designed.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0007 in `docs/decisions/`: the

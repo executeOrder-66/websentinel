@@ -105,11 +105,16 @@ Nothing here leaves the page: every click on the test overlay is cancelled.</p>
       zIndex: spec.zIndex ?? "",
       margin: "0",
       boxSizing: "border-box",
-      background: spec.text ? "#fff" : "#c00",
+      background: spec.background ?? (spec.text ? "#fff" : "#c00"),
       border: spec.text ? "2px solid #333" : "0",
       display: "block"
     });
     document.body.appendChild(overlay);
+    if (spec.pseudo) {
+      const style = document.createElement("style");
+      style.textContent = `#test-overlay::before { content: ${JSON.stringify(spec.pseudo)}; }`;
+      document.head.appendChild(style);
+    }
   }
 
   // What the browser would deliver a click at the button's centre to. For

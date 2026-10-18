@@ -174,6 +174,35 @@ The questions as originally posed:
 
 ---
 
+## 5a. Amendment, 2026-10-18: layers that draw nothing
+
+Accepted by the maintainer, 2026-10-18, after mangafreak's `div#dontfoid`
+(`docs/phases.md`). That layer was fixed to the window, at the highest
+stacking order, and took every click. It drew nothing: opacity 1, but a
+transparent background, no image, border, shadow, children or text. The
+three-signal rule missed it because "nearly transparent" only reads
+opacity.
+
+- **New signal, `drawsNothing`:**
+  - the element is a plain container (`div`, `span`, `a`, `section` and the
+    like; not an image, video, canvas, frame or form control, which draw
+    their own content);
+  - its background colour has zero alpha, with no background image;
+  - it has no border, outline, box shadow or backdrop filter;
+  - it has no `::before` or `::after` content;
+  - it has no child elements and no text.
+- **Reported only when the browser's hit test confirms it** takes clicks
+  meant for the page's links, buttons or fields, then at high. An empty
+  full-window container is otherwise an ordinary thing. A medium finding
+  on that shape alone would mostly be noise.
+- **The scanner records the paint facts only for elements the hit tests
+  name.** That's a few elements per page, not every one, which keeps the
+  observation small and the `::before`/`::after` reads cheap. It's a rule
+  tied to what the browser reported, not a count cap.
+- **Reason, in decision 0008's style:** "It draws nothing you can see: its
+  background is transparent, and it has no image, border, text or other
+  content."
+
 ## 6. Still out of scope
 
 - **Inspect mode and the element panel** (Lessons 10.7–10.9): still deferred.

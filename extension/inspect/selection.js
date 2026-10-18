@@ -23,3 +23,44 @@ function selectForInspection(rawTarget) {
   const interactive = Element.prototype.closest.call(rawTarget, INTERACTIVE_SELECTOR);
   return { rawTarget, selectedTarget: interactive ?? rawTarget };
 }
+
+// The separate layers under a point (decision 0007's 2026-10-18 amendment):
+// the elements the browser would hit there, top first
+// (Document.prototype.elementsFromPoint), keeping one per layer. An element
+// that contains one already kept is that layer's ancestor, not a layer of
+// its own, so it's dropped: under a covering <div> and a cover image, the
+// image's link, card and the page's <body> all go. WebSentinel's own UI is
+// left out. Each layer is described by the element a selection would
+// inspect (its nearest link, button or field): its tag and the first 40
+// characters of its text.
+const MAX_LAYER_TEXT_LENGTH = 40;
+
+const layersAt = (() => {
+  const elementsAt = Document.prototype.elementsFromPoint;
+  const contains = Node.prototype.contains;
+  const readTag = Object.getOwnPropertyDescriptor(Element.prototype, "tagName").get;
+  const readText = Object.getOwnPropertyDescriptor(Node.prototype, "textContent").get;
+
+  return function layersAt(point) {
+    if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+      return [];
+    }
+
+    const kept = [];
+    for (const element of elementsAt.call(document, point.x, point.y)) {
+      if (isExtensionElement(element) || kept.some((layer) => contains.call(element, layer))) {
+        continue;
+      }
+      kept.push(element);
+    }
+
+    return kept.map((element) => {
+      const target = selectForInspection(element).selectedTarget;
+      return {
+        element,
+        tagName: readTag.call(target).toLowerCase(),
+        text: (readText.call(target) ?? "").trim().replace(/\s+/g, " ").slice(0, MAX_LAYER_TEXT_LENGTH)
+      };
+    });
+  };
+})();

@@ -143,3 +143,40 @@ test("hit tests naming tags other than links, buttons and form fields don't coun
 
   assert.equal(detectClickInterception(overlay(), context, 0).severity, "medium");
 });
+
+// Decision 0003 §5a: mangafreak's div#dontfoid.
+const EMPTY_PAINT = {
+  backgroundColor: "rgba(0, 0, 0, 0)",
+  hasBackgroundImage: false,
+  hasBorder: false,
+  hasOutline: false,
+  hasBoxShadow: false,
+  hasBackdropFilter: false,
+  hasPseudoContent: false,
+  childElementCount: 0,
+  hasText: false
+};
+
+test("a layer that draws nothing and takes a control's click is high, and says why it's invisible", () => {
+  const layer = { ...overlay({ opacity: "1" }), paint: EMPTY_PAINT };
+  const finding = detectClickInterception(layer, { ...CONTEXT, hitTests: [{ tagName: "a", coveredBy: [0] }] }, 0);
+
+  assert.equal(finding.severity, "high");
+  assert.deepEqual(finding.reasons, [
+    "An element (a part of the page) is as large as 100% of the visible page.",
+    "It draws nothing you can see: its background is transparent, and it has no image, border, text or other content.",
+    "It's set to receive clicks.",
+    "Clicking the middle of 1 link on this page would hit this layer instead."
+  ]);
+});
+
+test("a layer that draws nothing but takes no control's click isn't reported", () => {
+  const layer = { ...overlay({ opacity: "1" }), paint: EMPTY_PAINT };
+  assert.equal(detectClickInterception(layer, { ...CONTEXT, hitTests: [{ tagName: "a", coveredBy: [] }] }, 0), null);
+  assert.equal(detectClickInterception(layer, { ...CONTEXT, hitTests: [] }, 0), null);
+});
+
+test("a visible full-window layer that takes clicks still isn't reported", () => {
+  const backdrop = { ...overlay({ opacity: "1" }), paint: { ...EMPTY_PAINT, backgroundColor: "rgba(0, 0, 0, 0.4)" } };
+  assert.equal(detectClickInterception(backdrop, { ...CONTEXT, hitTests: [{ tagName: "button", coveredBy: [0] }] }, 0), null);
+});

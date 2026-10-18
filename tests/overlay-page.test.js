@@ -36,11 +36,26 @@ function length(value) {
   return { vw: (number * VIEWPORT.innerWidth) / 100, vh: (number * VIEWPORT.innerHeight) / 100, px: number }[match[2]];
 }
 
+// The page's own styling of the case (overlay-page.html): a white box
+// with a border around its text, a red fill otherwise, or the case's own
+// background; and its ::before content, if any. Colours as a browser
+// computes them.
+const COMPUTED_COLOURS = { "#fff": "rgb(255, 255, 255)", "#c00": "rgb(204, 0, 0)", transparent: "rgba(0, 0, 0, 0)" };
+
 function overlayElement(spec) {
+  const background = spec.background ?? (spec.text ? "#fff" : "#c00");
   const element = {
     __tagName: (spec.tag ?? "div").toUpperCase(),
     __rect: { left: length(spec.left), top: length(spec.top), width: length(spec.width), height: length(spec.height) },
-    __style: { opacity: spec.opacity, pointerEvents: spec.pointerEvents, visibility: spec.visibility ?? "visible" }
+    __style: {
+      opacity: spec.opacity,
+      pointerEvents: spec.pointerEvents,
+      visibility: spec.visibility ?? "visible",
+      backgroundColor: COMPUTED_COLOURS[background] ?? background,
+      ...(spec.text ? { borderStyle: "solid", borderWidth: "2px" } : {})
+    },
+    __ownText: spec.text ?? "",
+    __pseudo: spec.pseudo ? { "::before": JSON.stringify(spec.pseudo) } : undefined
   };
 
   // The case's <input name="getBoundingClientRect"> and name="tagName",

@@ -116,5 +116,40 @@ const OVERLAY_CASES = [
     overlay: { position: "absolute", left: "0px", top: "200vh", width: "100vw", height: "100vh", opacity: "0.02", pointerEvents: "auto" },
     hitAtButton: "button",
     expected: "medium"
+  },
+  // Decision 0003 §5a: layers invisible because they draw nothing, as on
+  // mangafreak (docs/phases.md, 2026-10-18).
+  {
+    id: "empty-layer",
+    title: "An empty layer that draws nothing, over the button",
+    note: "Fixed, covers the whole viewport, takes clicks, opacity 1, but a transparent background and no content: mangafreak's div#dontfoid.",
+    overlay: { position: "fixed", left: "0px", top: "0px", width: "100vw", height: "100vh", opacity: "1", pointerEvents: "auto", background: "transparent", zIndex: "1000" },
+    hitAtButton: "overlay",
+    expected: "high"
+  },
+  {
+    id: "empty-underlay",
+    title: "The same empty layer, under the content",
+    note: "Draws nothing and covers the viewport, but sits below the page, so the button takes its own click. Reported only when the browser's hit test confirms a click would land on it.",
+    overlay: { position: "fixed", left: "0px", top: "0px", width: "100vw", height: "100vh", opacity: "1", pointerEvents: "auto", background: "transparent", zIndex: "-1" },
+    hitAtButton: "button",
+    expected: "none"
+  },
+  {
+    id: "tinted-backdrop",
+    title: "A tinted backdrop over the button",
+    note: "Covers the viewport and takes clicks at opacity 1, with a semi-transparent dark background, as a dialog's backdrop has. You can see it.",
+    overlay: { position: "fixed", left: "0px", top: "0px", width: "100vw", height: "100vh", opacity: "1", pointerEvents: "auto", background: "rgba(0, 0, 0, 0.4)", zIndex: "1000" },
+    hitAtButton: "overlay",
+    expected: "none"
+  },
+  {
+    id: "empty-with-pseudo",
+    title: "An empty layer whose ::before shows text",
+    note: "Like the empty layer, but its ::before draws a label, so it draws something.",
+    overlay: { position: "fixed", left: "0px", top: "0px", width: "100vw", height: "100vh", opacity: "1", pointerEvents: "auto", background: "transparent", zIndex: "1000", pseudo: "Advertisement" },
+    hitAtButton: "overlay",
+    expected: "none"
   }
+
 ];

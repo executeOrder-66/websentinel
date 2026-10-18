@@ -137,7 +137,10 @@ establish.
 8. Hidden-overlay detection (decision 0003, Lessons 10.6.1–10.6.4) — done,
    smoke-tested in Brave 2026-10-12: the three-signal
    `possible-click-interception` rule (medium), raised to high when the
-   browser's hit test sends a control's click to the layer
+   browser's hit test sends a control's click to the layer. Amended by
+   §5a, smoke-tested in Brave 2026-10-18: a layer that draws nothing
+   (transparent background, no image, border, text or children) counts
+   too, but only when the hit test confirms it catches clicks
 9. New-tab observation (decision 0004, after Lessons 10.14.1–10.14.2) —
    done, smoke-tested in Brave 2026-10-12: a `document_start` press
    observer, a `tabs.onCreated` relay and the `new-tab-after-press` rule
@@ -158,7 +161,12 @@ establish.
     smoke-tested in Brave 2026-10-18: select an element without activating
     it (13), run the page scan's rules on it in the service worker (14),
     and show the result in a closed-shadow panel (15). Severity is shown as
-    a coloured badge everywhere
+    a coloured badge everywhere. Amended 2026-10-18: the panel's "Under
+    this spot" lists the layers at the pressed point, so an element under
+    a covering layer can still be inspected
+
+Plain-language wording (decision 0008) applies to every finding, the
+popup, the report and the panel: plain words first, evidence kept.
 
 Explicitly out of scope for this build pass (see decisions 0002 to 0007):
 the user-managed destination blocking ruleset, credential

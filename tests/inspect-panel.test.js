@@ -261,3 +261,84 @@ test("a finding shows its context line, and a .php page address no download note
   assert.match(text, /Link text names a different site\nLinks that show one site and go to another can be used to trick people into trusting the wrong page\./);
   assert.doesNotMatch(text, /\.php"|The file ends in/);
 });
+
+// Decision 0007's 2026-10-18 amendment: under mangafreak's covering layer,
+// the panel lists what's beneath, and a layer can be picked.
+function coveredCard() {
+  const body = element("body");
+  const card = element("div", {}, { parent: body });
+  const link = element("a", { href: "https://site.example/manga/revenge" }, { parent: card, text: "Revenge Of The Iron Blooded Sword Hound, chapter 185" });
+  const cover = element("img", {}, { parent: link });
+  const layer = element("div", {}, { parent: body, rect: { left: 0, top: 0, width: 1280, height: 720 } });
+  return { body, card, link, cover, layer, stack: [layer, cover, link, card, body] };
+}
+
+const layerButtons = (page) => {
+  const found = [];
+  const walk = (node) => {
+    if (node.dataset?.action === "layer") found.push(node);
+    (node.__children ?? []).forEach(walk);
+  };
+  walk(page.host().__shadow);
+  return found;
+};
+
+test("a press on a covering layer lists the layers under that spot, top first, one per layer", async () => {
+  const { layer, stack } = coveredCard();
+  const page = inspectingPage();
+  page.document.__elementsFromPoint = () => stack;
+
+  page.dispatch("pointerdown", layer, { clientX: 300, clientY: 200 });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  assert.match(page.text(), /Under this spot\nMore than one thing lies under this spot\. A click here lands on the first\. Pick one to inspect it:/);
+  assert.deepEqual(
+    layerButtons(page).map((button) => button.textContent),
+    ["<div>", "<a> Revenge Of The Iron Blooded Sword Hound,"],
+    "the cover image is described by its link, and the card and body, as ancestors, aren't layers"
+  );
+  assert.equal(layerButtons(page)[0].className, "layer current");
+});
+
+test("picking a layer inspects it, and keeps the list to move back", async () => {
+  const { layer, link, stack } = coveredCard();
+  const page = inspectingPage({ anchors: [link] });
+  page.document.__elementsFromPoint = () => stack;
+  page.dispatch("pointerdown", layer, { clientX: 300, clientY: 200 });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  const host = page.host();
+  host.__shadow.elementFromPoint = () => layerButtons(page)[1];
+  page.dispatch("click", host, { clientX: 1100, clientY: 300 });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  assert.equal(page.run("inspectController.selection.selectedTarget") === link, true);
+  assert.equal(page.run("inspectController.selection.layerIndex"), 1);
+  assert.match(page.text(), /This same site\nsite\.example\/manga\/revenge/);
+  assert.deepEqual(layerButtons(page).map((button) => button.className), ["layer", "layer current"]);
+});
+
+test("an ordinary press, with nothing on top, lists no layers", async () => {
+  const body = element("body");
+  const link = element("a", { href: "/x" }, { parent: body, text: "Next" });
+  const label = element("span", {}, { parent: link, text: "Next" });
+  const page = inspectingPage({ anchors: [link] });
+  page.document.__elementsFromPoint = () => [label, link, body];
+
+  page.dispatch("pointerdown", label, { clientX: 20, clientY: 20 });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  assert.doesNotMatch(page.text(), /Under this spot/);
+  assert.deepEqual(layerButtons(page), []);
+});
+
+test("WebSentinel's own elements are never listed as layers", async () => {
+  const { layer, stack } = coveredCard();
+  const page = inspectingPage();
+  const own = page.run("markExtensionElement(document.createElement('div'))");
+  page.document.__elementsFromPoint = () => [own, ...stack];
+
+  page.dispatch("pointerdown", layer, { clientX: 300, clientY: 200 });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(layerButtons(page).length, 2);
+});

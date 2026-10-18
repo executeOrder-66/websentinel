@@ -70,25 +70,29 @@ export function detectClickInterception(overlay, context, index) {
 
   const signals = analyzeOverlaySignals(overlay, viewport, { index, hitTests: context.hitTests });
 
-  if (
-    !(signals.nearlyTransparent && signals.acceptsPointerEvents && signals.coversMostViewport) ||
-    !signals.notHiddenByVisibility
-  ) {
+  // Only tags the hit tests name as links, buttons or form fields are
+  // counted; the scanner's selector allows nothing else.
+  const intercepted = signals.interceptedControls.filter((tag) =>
+    CONTROL_KINDS.some(([, , matches]) => matches(tag))
+  );
+
+  // Invisible by opacity, or (decision 0003 §5a) by drawing nothing at all,
+  // and the latter only when the hit test confirms it takes a control's
+  // clicks: an empty full-window container is otherwise ordinary.
+  const invisible = signals.nearlyTransparent || (signals.drawsNothing && intercepted.length > 0);
+
+  if (!(invisible && signals.acceptsPointerEvents && signals.coversMostViewport) || !signals.notHiddenByVisibility) {
     return null;
   }
 
   const reasons = [
     // "As large as", not "covers": the area may lie partly off screen.
     `An element (${describeElement(overlay.tagName)}) is as large as ${Math.round(signals.coverageRatio * 100)}% of the visible page.`,
-    describeOpacity(signals.opacity),
+    signals.nearlyTransparent
+      ? describeOpacity(signals.opacity)
+      : "It draws nothing you can see: its background is transparent, and it has no image, border, text or other content.",
     "It's set to receive clicks."
   ];
-
-  // Only tags the hit tests name as links, buttons or form fields are
-  // counted; the scanner's selector allows nothing else.
-  const intercepted = signals.interceptedControls.filter((tag) =>
-    CONTROL_KINDS.some(([, , matches]) => matches(tag))
-  );
 
   if (intercepted.length > 0) {
     reasons.push(

@@ -25,6 +25,7 @@ test("a full-viewport transparent clickable element sets all three signals", () 
     opacity: 0.02,
     coverageRatio: 1,
     nearlyTransparent: true,
+    drawsNothing: false,
     acceptsPointerEvents: true,
     notHiddenByVisibility: true,
     coversMostViewport: true,
@@ -114,4 +115,53 @@ test("without a position or hit tests, nothing counts as intercepted", () => {
   for (const extra of [{}, { hitTests }, { index: 0 }, { index: "0", hitTests }, { index: 0, hitTests: "x" }]) {
     assert.equal(analyzeOverlaySignals(observation(), VIEWPORT, extra).hitTestMismatch, false, JSON.stringify(extra));
   }
+});
+
+// Decision 0003 §5a.
+const EMPTY = {
+  backgroundColor: "rgba(0, 0, 0, 0)",
+  hasBackgroundImage: false,
+  hasBorder: false,
+  hasOutline: false,
+  hasBoxShadow: false,
+  hasBackdropFilter: false,
+  hasPseudoContent: false,
+  childElementCount: 0,
+  hasText: false
+};
+const drawsNothing = (overrides = {}, tagName = "div") =>
+  analyzeOverlaySignals({ ...observation({ opacity: "1" }), tagName, paint: { ...EMPTY, ...overrides } }, VIEWPORT).drawsNothing;
+
+test("a plain container with nothing drawn draws nothing", () => {
+  assert.equal(drawsNothing(), true);
+  for (const background of ["transparent", "rgba(255, 0, 0, 0)", "rgb(0 0 0 / 0)", "rgb(0 0 0 / 0%)"]) {
+    assert.equal(drawsNothing({ backgroundColor: background }), true, background);
+  }
+  for (const tag of ["a", "span", "section", "ins"]) {
+    assert.equal(drawsNothing({}, tag), true, tag);
+  }
+});
+
+test("anything drawn, any content, or a replaced element means it draws something", () => {
+  const drawn = {
+    "a fill": { backgroundColor: "rgba(0, 0, 0, 0.4)" },
+    "a solid fill": { backgroundColor: "rgb(255, 255, 255)" },
+    "a slash-form fill": { backgroundColor: "rgb(0 0 0 / 0.5)" },
+    "an unknown colour form": { backgroundColor: "color(srgb 0 0 0 / 0)" },
+    "an image": { hasBackgroundImage: true },
+    "a border": { hasBorder: true },
+    "an outline": { hasOutline: true },
+    "a shadow": { hasBoxShadow: true },
+    "a backdrop filter": { hasBackdropFilter: true },
+    "pseudo content": { hasPseudoContent: true },
+    "a child": { childElementCount: 1 },
+    "text": { hasText: true }
+  };
+  for (const [name, overrides] of Object.entries(drawn)) {
+    assert.equal(drawsNothing(overrides), false, name);
+  }
+  for (const tag of ["img", "video", "canvas", "iframe", "svg", "input", "button"]) {
+    assert.equal(drawsNothing({}, tag), false, tag);
+  }
+  assert.equal(analyzeOverlaySignals({ ...observation({ opacity: "1" }), tagName: "div" }, VIEWPORT).drawsNothing, false, "no paint facts");
 });

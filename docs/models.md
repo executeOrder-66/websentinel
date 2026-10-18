@@ -115,7 +115,15 @@ decision 0003). One per element with a non-zero box, uncapped:
   opacity: "0.02",             // getComputedStyle(), as the browser reports it
   pointerEvents: "auto",       // getComputedStyle()
   visibility: "visible",       // getComputedStyle(); added 2026-10-10 (decision 0003 §5)
-  rect: { left: 0, top: 0, width: 1440, height: 900 }  // getBoundingClientRect(), viewport-relative
+  rect: { left: 0, top: 0, width: 1440, height: 900 },  // getBoundingClientRect(), viewport-relative
+  paint: {                     // only for elements a hit test names (decision 0003 §5a)
+    backgroundColor: "rgba(0, 0, 0, 0)",
+    hasBackgroundImage: false, hasBorder: false, hasOutline: false,
+    hasBoxShadow: false, hasBackdropFilter: false,
+    hasPseudoContent: false,   // ::before or ::after content
+    childElementCount: 0,
+    hasText: false             // non-blank text of its own
+  }
 }
 ```
 
