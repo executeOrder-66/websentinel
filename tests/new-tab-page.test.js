@@ -185,13 +185,13 @@ test("the findings' reasons describe the press", () => {
   const [onText, onLink] = byId["page-wide"].presses;
 
   assert.deepEqual(runPress(byId["page-wide"], onText)[0].reasons, [
-    'A new tab opened within 0 ms of a press on an element of type "p" on this page.',
-    "The press wasn't on a link or a form control.",
-    "This records the timing, not the cause, and WebSentinel doesn't read the new tab's address."
+    'A new tab opened within 0 ms of a click on some text on this page.',
+    "That click wasn't on a link, button or form field.",
+    "This shows only the timing, not what opened the tab. WebSentinel doesn't see the new tab's address."
   ]);
-  assert.equal(runPress(byId["page-wide"], onLink)[0].reasons[1], "The press was on a link that opens in the same tab.");
+  assert.equal(runPress(byId["page-wide"], onLink)[0].reasons[1], "That click was on a link that opens in this same tab.");
   assert.equal(
     runPress(byId["key-anywhere"], byId["key-anywhere"].presses[0])[0].reasons[0],
-    'A new tab opened within 0 ms of a key press while an element of type "body" had focus on this page.'
+    'A new tab opened within 0 ms of a key press on this page.'
   );
 });

@@ -116,3 +116,11 @@ section h2 {
   font-weight: bold;
   font-size: 14px;
 }
+
+/* Why this kind of finding is worth a look (decision 0008 §7). */
+.finding-context {
+  margin: 4px 0;
+  font-size: 14px;
+  font-style: italic;
+  color: #444;
+}

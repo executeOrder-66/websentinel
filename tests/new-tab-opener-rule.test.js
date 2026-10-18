@@ -42,7 +42,7 @@ test("target=_blank with rel=opener to another origin is a low finding", () => {
   assert.equal(result.severity, "low");
   assert.equal(result.score, 10);
   assert.equal(result.reasons.length, 1);
-  assert.match(result.reasons[0], /opens partner\.example in a new tab with rel="opener"/);
+  assert.match(result.reasons[0], /opens partner\.example in a new tab and lets that site change what this tab shows\..*\(rel="opener"\)\.$/);
 });
 
 // The whole reason this rule is narrow: a plain new-tab link is protected

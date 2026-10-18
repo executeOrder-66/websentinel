@@ -30,7 +30,7 @@ test("an http form without a password field is medium", () => {
   assert.equal(result.severity, "medium");
   assert.equal(result.score, 25);
   assert.deepEqual(result.reasons, [
-    "The form's action resolves to newsletter.example over http:, which is not encrypted."
+    "The form sends what's typed into it to newsletter.example over an unencrypted connection (http:)."
   ]);
 });
 
@@ -41,8 +41,8 @@ test("an http form with a password field is high and says why", () => {
 
   assert.equal(result.severity, "high");
   assert.deepEqual(result.reasons, [
-    "The form's action resolves to login.example:8080 over http:, which is not encrypted.",
-    "The form declares a password field."
+    "The form sends what's typed into it to login.example:8080 over an unencrypted connection (http:).",
+    "The form has a field marked for a password."
   ]);
 });
 
@@ -98,8 +98,8 @@ test("an http formaction behind a harmless https action is reported, and says it
 
   assert.equal(result.severity, "high");
   assert.deepEqual(result.reasons, [
-    "A submit button sends the form to collector.example over http:, which is not encrypted.",
-    "The form declares a password field."
+    "One of the form's buttons sends it to collector.example over an unencrypted connection (http:).",
+    "The form has a field marked for a password."
   ]);
 });
 
@@ -131,8 +131,8 @@ test("the form's own http action and a button's are both listed, once each", () 
   });
 
   assert.deepEqual(result.reasons, [
-    "The form's action resolves to a.example over http:, which is not encrypted.",
-    "A submit button sends the form to b.example over http:, which is not encrypted."
+    "The form sends what's typed into it to a.example over an unencrypted connection (http:).",
+    "One of the form's buttons sends it to b.example over an unencrypted connection (http:)."
   ]);
 });
 
@@ -181,8 +181,8 @@ test("a payment-card or one-time-code form over http is high on either kind of p
     assert.equal(detectUnencryptedFormSubmission(codeForm, context).severity, "high");
   }
   assert.deepEqual(detectUnencryptedFormSubmission(cardForm, httpPage).reasons, [
-    "The form's action resolves to pay.example over http:, which is not encrypted.",
-    "The form declares a payment-card field."
+    "The form sends what's typed into it to pay.example over an unencrypted connection (http:).",
+    "The form has a field marked for a card number."
   ]);
-  assert.equal(detectUnencryptedFormSubmission(codeForm, httpPage).reasons[1], "The form declares a one-time-code field.");
+  assert.equal(detectUnencryptedFormSubmission(codeForm, httpPage).reasons[1], "The form has a field marked for a one-time code.");
 });

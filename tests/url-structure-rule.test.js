@@ -36,7 +36,7 @@ test("a single weak signal produces no finding", () => {
       signals: [
         {
           type: "ip-address-hostname",
-          reason: "The destination uses an IPv4 address as its hostname."
+          reason: "The link goes to a numeric address (192.0.2.10) instead of a named site."
         }
       ]
     })
@@ -56,11 +56,11 @@ test("two combined signals raise severity to medium", () => {
       signals: [
         {
           type: "ip-address-hostname",
-          reason: "The destination uses an IPv4 address as its hostname."
+          reason: "The link goes to a numeric address (192.0.2.10) instead of a named site."
         },
         {
           type: "explicit-port",
-          reason: "The destination uses port 8443."
+          reason: "The address names a port (8443), which ordinary site addresses usually don't."
         }
       ]
     })
@@ -84,7 +84,7 @@ test("a javascript: destination that runs code is high severity even alone", () 
       signals: [
         {
           type: "special-url-scheme",
-          reason: "The destination uses the javascript: scheme."
+          reason: "The link isn't an ordinary web address: it starts with \"javascript:\"."
         }
       ]
     })
@@ -93,8 +93,8 @@ test("a javascript: destination that runs code is high severity even alone", () 
   assert.equal(result.severity, "high");
   assert.equal(result.score, 40);
   assert.deepEqual(result.reasons, [
-    "The destination uses the javascript: scheme.",
-    "The link runs script code when followed, rather than being an empty placeholder such as javascript:void(0)."
+    "The link isn't an ordinary web address: it starts with \"javascript:\".",
+    "Clicking it would run code on this page instead of opening a page."
   ]);
 });
 
@@ -107,7 +107,7 @@ test("a non-javascript special scheme (mailto:) alone produces no finding", () =
       signals: [
         {
           type: "special-url-scheme",
-          reason: "The destination uses the mailto: scheme."
+          reason: "The link isn't an ordinary web address: it starts with \"mailto:\"."
         }
       ]
     })
@@ -121,14 +121,14 @@ test("reasons come directly from each signal's own reason text", () => {
     link({
       signals: [
         { type: "long-hostname", reason: "The destination hostname is unusually long." },
-        { type: "deep-hostname", reason: "The hostname contains 6 labels." }
+        { type: "deep-hostname", reason: "The site name has 6 dot-separated parts." }
       ]
     })
   );
 
   assert.deepEqual(result.reasons, [
     "The destination hostname is unusually long.",
-    "The hostname contains 6 labels."
+    "The site name has 6 dot-separated parts."
   ]);
 });
 
@@ -154,7 +154,7 @@ test("a chrome-extension: destination produces no finding", () => {
       signals: [
         {
           type: "special-scheme",
-          reason: "The destination uses the chrome-extension: scheme."
+          reason: "The link isn't an ordinary web address: it starts with \"chrome-extension:\"."
         }
       ]
     })
@@ -172,8 +172,8 @@ test("a chrome-extension: destination is suppressed even with several signals", 
         hostname: "abcdefghijklmnopabcdefghijklmnop"
       },
       signals: [
-        { type: "special-scheme", reason: "The destination uses the chrome-extension: scheme." },
-        { type: "explicit-port", reason: "The destination uses port 8080." }
+        { type: "special-scheme", reason: "The link isn't an ordinary web address: it starts with \"chrome-extension:\"." },
+        { type: "explicit-port", reason: "The address names a port (8080), which ordinary site addresses usually don't." }
       ]
     })
   );
@@ -190,7 +190,7 @@ test("other special schemes are unaffected by the chrome-extension exclusion", (
       signals: [
         {
           type: "special-scheme",
-          reason: "The destination uses the javascript: scheme."
+          reason: "The link isn't an ordinary web address: it starts with \"javascript:\"."
         }
       ]
     })
@@ -205,7 +205,7 @@ test("other special schemes are unaffected by the chrome-extension exclusion", (
 function scriptLink(pathname, extra = {}) {
   return link({
     url: { href: `javascript:${pathname}`, protocol: "javascript:", hostname: "", pathname, pathTruncated: false, ...extra },
-    signals: [{ type: "special-url-scheme", reason: "The destination uses the javascript: scheme." }]
+    signals: [{ type: "special-url-scheme", reason: "The link isn't an ordinary web address: it starts with \"javascript:\"." }]
   });
 }
 
@@ -246,9 +246,9 @@ test("severity doesn't climb with signal count beyond two", () => {
   const result = detectSuspiciousUrlStructure(
     link({
       signals: [
-        { type: "ip-address-hostname", reason: "The destination uses an IPv4 address as its hostname." },
-        { type: "explicit-port", reason: "The destination uses port 8080." },
-        { type: "special-url-scheme", reason: "The destination uses the http: scheme." }
+        { type: "ip-address-hostname", reason: "The link goes to a numeric address (192.0.2.10) instead of a named site." },
+        { type: "explicit-port", reason: "The address names a port (8080), which ordinary site addresses usually don't." },
+        { type: "special-url-scheme", reason: "The link isn't an ordinary web address: it starts with \"http:\"." }
       ]
     })
   );

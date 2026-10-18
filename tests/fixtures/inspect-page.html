@@ -70,8 +70,13 @@ Press Esc (or the panel's Stop inspecting) to finish.</p>
     expect.className = "expect";
     const findings = c.expect.findings.length
       ? c.expect.findings.map((type) => `"${INSPECT_FINDING_LABELS[type]}"`).join(" and ")
-      : "none (the panel says none of WebSentinel's checks matched)";
-    const destination = c.expect.destination ?? "none";
+      : "none (the panel says WebSentinel didn't find anything it checks for)";
+    // The panel's own wording for each destination (decision 0008 §5).
+    const destination = {
+      "same-origin": '"This same site"',
+      "cross-origin": '"A different site"',
+      "special-scheme": '"Not an ordinary web address"'
+    }[c.expect.destination] ?? "none (\"Clicking this doesn't lead anywhere WebSentinel can tell\")";
     const extra = c.activates ? ` Outside Inspect Mode, a click ${c.activates}; while inspecting, it mustn't.` : "";
     const hidden = [...(c.mustNotShow ?? []), ...(c.mustNotShowInPanel ?? [])];
     expect.textContent =

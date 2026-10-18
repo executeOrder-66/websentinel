@@ -110,7 +110,7 @@ function record(overrides = {}) {
         severity: "high",
         score: 40,
         count: 3,
-        reasons: ["The destination uses the javascript: scheme.", "The destination uses port 8080."]
+        reasons: ["The link isn't an ordinary web address: it starts with \"javascript:\".", "The address names a port (8080), which ordinary site addresses usually don't."]
       },
       {
         type: "sensitive-form-other-host",
@@ -159,9 +159,9 @@ test("a stored scan renders the page, headline, counts, and every reason", async
     "the headline's badge and the high finding's"
   );
   assert.ok(all.includes("Severity: Medium"));
-  assert.ok(all.includes("Observed 300 elements, 42 links, 7 buttons, 13 forms, 1 iframe."));
-  assert.ok(all.includes("The destination uses port 8080."));
-  assert.ok(all.includes("Matched 6 elements on this page."));
+  assert.ok(all.includes("Checked 300 parts of the page, including 42 links, 7 buttons, 13 forms and 1 embedded frame."));
+  assert.ok(all.includes("The address names a port (8080), which ordinary site addresses usually don't."));
+  assert.ok(all.includes("Found on 6 parts of this page."));
   assert.ok(all.some((text) => text.startsWith("Scanned ")));
 });
 
@@ -174,13 +174,13 @@ test("a new-tab finding's count says tabs", async () => {
           severity: "low",
           score: 10,
           count: 1,
-          reasons: ["The press was on a link that opens in the same tab."]
+          reasons: ["That click was on a link that opens in this same tab."]
         }
       ]
     })
   });
 
-  assert.ok(texts(root).includes("Matched 1 new tab on this page."));
+  assert.ok(texts(root).includes("Seen for 1 new tab."));
 });
 
 test("findings are listed highest severity first", async () => {
@@ -189,9 +189,9 @@ test("findings are listed highest severity first", async () => {
   assert.deepEqual(
     findAll(root, "finding-type").map((node) => node.textContent),
     [
-      "Potentially suspicious URL structure",
-      "Sensitive form's destination is another host",
-      "New tab can reach back to this page"
+      "Unusual link address",
+      "Password or payment form sends to another site",
+      "Link lets the new tab redirect this page"
     ]
   );
 });
@@ -210,7 +210,7 @@ test("the score breakdown shows each type's points and the cap", async () => {
   const { root } = await openReport("?tab=7", { "scan:7": capped });
   const plain = await openReport("?tab=7", { "scan:7": record() });
 
-  assert.ok(texts(root).includes("Potentially suspicious URL structure (High): 40 points"));
+  assert.ok(texts(root).includes("Unusual link address (High): 40 points"));
   assert.equal(findAll(root, "score-total")[0].textContent, "Total: 105 points, capped at 100.");
   assert.equal(findAll(plain.root, "score-total")[0].textContent, "Total: 75 points.");
 });
@@ -222,7 +222,7 @@ test("a scan with no findings says so without calling the page safe", async () =
   const all = texts(root);
 
   assert.ok(all.includes("Risk score: 0/100."));
-  assert.ok(all.some((text) => /not the same as the page being safe/.test(text)));
+  assert.ok(all.some((text) => /doesn't mean the page is safe/.test(text)));
   assert.equal(findAll(root, "score-total")[0].textContent, "Total: 0 points.");
 });
 
@@ -296,4 +296,12 @@ test("each severity has its own badge colour, none of them green, and unknown is
   assert.equal(badge("high").textContent, "Severity: High");
   assert.equal(badge("critical").className, "severity-badge severity-unknown");
   assert.equal(badge("critical").textContent, "Severity: critical");
+});
+
+test("each finding in the report carries its kind's context line", async () => {
+  const { root } = await openReport("?tab=7", { "scan:7": record() });
+  const contexts = findAll(root, "finding-context").map((node) => node.textContent);
+
+  assert.equal(contexts.length, 3);
+  assert.ok(contexts.includes("Addresses like this can be used to disguise where a link goes, though some ordinary services use them too."));
 });

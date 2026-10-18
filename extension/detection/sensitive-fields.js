@@ -12,9 +12,9 @@
 // The markup shows what a field says it is for, not what anyone types.
 
 const SENSITIVE_FIELDS = [
-  ["hasPasswordField", "a password field"],
-  ["hasPaymentCardField", "a payment-card field"],
-  ["hasOneTimeCodeField", "a one-time-code field"]
+  ["hasPasswordField", "a field marked for a password"],
+  ["hasPaymentCardField", "a field marked for a card number"],
+  ["hasOneTimeCodeField", "a field marked for a one-time code"]
 ];
 
 // "a password field", "a password field and a payment-card field",

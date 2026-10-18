@@ -34,6 +34,7 @@
 
 import { createFinding } from "./create-finding.js";
 import { getSeverityWeight } from "../risk/risk-engine.js";
+import { describeElement } from "./element-words.js";
 
 const FINDING_TYPE = "new-tab-after-press";
 
@@ -54,9 +55,7 @@ function opensElsewhere(target) {
 }
 
 function describePress(press) {
-  return press.kind === "key"
-    ? `a key press while an element of type "${press.tagName}" had focus`
-    : `a press on an element of type "${press.tagName}"`;
+  return press.kind === "key" ? "a key press" : `a click on ${describeElement(press.tagName)}`;
 }
 
 export function detectNewTabAfterPress(entry) {
@@ -89,8 +88,8 @@ export function detectNewTabAfterPress(entry) {
   const onLink = press.link !== null;
   const reasons = [
     `A new tab opened within ${ageMs} ms of ${describePress(press)} on this page.`,
-    onLink ? "The press was on a link that opens in the same tab." : "The press wasn't on a link or a form control.",
-    "This records the timing, not the cause, and WebSentinel doesn't read the new tab's address."
+    onLink ? "That click was on a link that opens in this same tab." : "That click wasn't on a link, button or form field.",
+    "This shows only the timing, not what opened the tab. WebSentinel doesn't see the new tab's address."
   ];
   const severity = onLink ? "low" : "medium";
 

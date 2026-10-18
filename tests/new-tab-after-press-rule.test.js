@@ -36,9 +36,9 @@ test("a plain press on nothing interactive is a medium finding with its reasons"
     severity: "medium",
     score: 25,
     reasons: [
-      'A new tab opened within 35 ms of a press on an element of type "img" on this page.',
-      "The press wasn't on a link or a form control.",
-      "This records the timing, not the cause, and WebSentinel doesn't read the new tab's address."
+      'A new tab opened within 35 ms of a click on an image on this page.',
+      "That click wasn't on a link, button or form field.",
+      "This shows only the timing, not what opened the tab. WebSentinel doesn't see the new tab's address."
     ],
     count: 1
   });
@@ -50,7 +50,7 @@ test("a key press is described as one, with the focused element", () => {
   assert.equal(finding.severity, "medium");
   assert.equal(
     finding.reasons[0],
-    'A new tab opened within 35 ms of a key press while an element of type "body" had focus on this page.'
+    'A new tab opened within 35 ms of a key press on this page.'
   );
 });
 
@@ -59,7 +59,7 @@ test("a plain press on a link that opens in the same tab is a low finding", () =
     const finding = detectNewTabAfterPress(entry({ tagName: "a", link: { target } }));
 
     assert.equal(finding?.severity, "low", JSON.stringify(target));
-    assert.equal(finding.reasons[1], "The press was on a link that opens in the same tab.");
+    assert.equal(finding.reasons[1], "That click was on a link that opens in this same tab.");
   }
 });
 

@@ -27,6 +27,7 @@
 // ledger.
 
 import { collectFindings } from "../detection/collect-findings.js";
+import { describeFileKind } from "../detection/download-indicator-rule.js";
 import { calculateRisk } from "../risk/risk-engine.js";
 import { buildScanRecord, saveScan, removeScan } from "../storage/scan-store.js";
 import { isSiteHost, siteAllowRule, findSiteAllowRule, nextRuleId } from "../blocking/site-switch.js";
@@ -528,7 +529,11 @@ function answerInspection(message, sender, sendResponse) {
   try {
     const { page, viewport, links, forms, overlays, hitTests } = message.observation;
     const findings = collectFindings({ page, viewport, links, forms, overlays, hitTests });
-    sendResponse({ type: "inspect-result", findings });
+    // What kind of file the destination's path names, in words, from the
+    // download rule's table, so the panel mentions only real file types and
+    // not page addresses ending in .php or .html (decision 0008 §5).
+    const fileKind = describeFileKind(message.observation.destination?.pathExtension);
+    sendResponse({ type: "inspect-result", findings, fileKind });
   } catch (error) {
     console.error("Inspect Mode's analysis failed:", error);
     sendResponse({ type: "inspect-error" });

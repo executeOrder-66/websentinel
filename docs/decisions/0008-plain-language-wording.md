@@ -1,7 +1,7 @@
 # WebSentinel — Plain-Language Wording
 
 **Date:** 2026-10-18
-**Status:** Proposed. Not yet accepted.
+**Status:** Accepted 2026-10-18 by the maintainer, as written, with §7's context lines included.
 
 The maintainer found the findings hard to read, in the popup as well as in
 the Inspect Mode panel (`docs/phases.md`, 2026-10-18). This record proposes
@@ -218,7 +218,8 @@ left as they are.
 
 ## 7. Optional: a line on why each kind of finding is worth a look
 
-Not proposed by default, because it goes beyond describing what was seen.
+**Accepted** (the maintainer, 2026-10-18). Proposed as optional because it
+goes beyond describing what was seen.
 Each finding type could carry one fixed sentence of context, shown in the
 report and the panel only. Every sentence says what such a pattern *can*
 be used for, never what this one is:
@@ -235,6 +236,17 @@ be used for, never what this one is:
 | New tab opened right after a click | Some pages open ad or pop-up tabs on any click. |
 
 Accept with §7, or without it.
+
+**Build notes, 2026-10-18.**
+- **The panel's file-type note comes from the service worker.** Its
+  `inspect-result` reply carries `fileKind`, from the download rule's
+  table (`describeFileKind()`), because the table lives in the worker's
+  modules, not in the content scripts.
+- **Popup counts read "· 3 parts of the page",** the popup form of §6's
+  "Found on 3 parts of this page."
+- **The new-tab finding's report line reads "Seen for 2 new tabs."**
+- **The fixtures' expected-popup notes describe the headline as two
+  parts:** the badge "Highest severity: High" and "Risk score: 40/100."
 
 ---
 

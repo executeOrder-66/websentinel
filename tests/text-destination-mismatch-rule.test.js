@@ -32,7 +32,7 @@ test("link text naming a different host produces a medium finding", () => {
   assert.equal(result.severity, "medium");
   assert.equal(result.score, 25);
   assert.deepEqual(result.reasons, [
-    'The link text reads "paypal.com", but the destination host is "account-verify.example".'
+    'The link text says "paypal.com", but the link goes to account-verify.example.'
   ]);
 });
 
@@ -51,7 +51,7 @@ test("the classic lookalike suffix construction is still flagged", () => {
 
   assert.notEqual(result, null);
   assert.deepEqual(result.reasons, [
-    'The link text reads "paypal.com", but the destination host is "paypal.com.evil.example".'
+    'The link text says "paypal.com", but the link goes to paypal.com.evil.example.'
   ]);
 });
 
@@ -144,7 +144,7 @@ test("real top-level domains, old and new, are still recognised", () => {
     ["mybank.bank", "mybank.bank"]
   ]) {
     assert.deepEqual(detectTextDestinationMismatch(link(text, "account-verify.example")).reasons, [
-      `The link text reads "${claimed}", but the destination host is "account-verify.example".`
+      `The link text says "${claimed}", but the link goes to account-verify.example.`
     ]);
   }
 });

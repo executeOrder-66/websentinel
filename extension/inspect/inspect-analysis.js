@@ -5,7 +5,7 @@
 //
 // Results, in order, for each selection:
 //   { status: "analysing", observation }
-//   { status: "done", observation, findings }
+//   { status: "done", observation, findings, fileKind }
 //   { status: "failed", observation }   (the worker didn't answer usably,
 //                                        or observing threw: observation null)
 //   { status: "gone" }                  (the element left the page first)
@@ -59,7 +59,12 @@ const inspectAnalysis = (() => {
 
     publish(
       reply?.type === "inspect-result" && Array.isArray(reply.findings)
-        ? { status: "done", observation, findings: reply.findings }
+        ? {
+            status: "done",
+            observation,
+            findings: reply.findings,
+            fileKind: typeof reply.fileKind === "string" ? reply.fileKind : null
+          }
         : { status: "failed", observation }
     );
   }

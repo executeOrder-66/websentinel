@@ -65,7 +65,7 @@ test("a document extension in front of an executable one is a medium finding", (
   assert.equal(result.score, 25);
   assert.equal(result.count, 1);
   assert.deepEqual(result.reasons, [
-    'The destination file name "invoice.pdf.exe" has two extensions: ".pdf" looks like a document, and ".exe" is for a program or installer.'
+    'The file name "invoice.pdf.exe" ends in ".exe", which is a program or installer, though the ".pdf" before it makes it look like a document.'
   ]);
 });
 
@@ -80,8 +80,8 @@ test("each promise category in front of each risky category is reported", () => 
   for (const [name, innerPhrase, outerPhrase] of cases) {
     const [reason] = detectDownloadIndicator(link({ href: `https://other.example/${name}` })).reasons;
 
-    assert.ok(reason.includes(`looks like ${innerPhrase}`), reason);
-    assert.ok(reason.includes(`is for ${outerPhrase}`), reason);
+    assert.ok(reason.includes(`makes it look like ${innerPhrase}`), reason);
+    assert.ok(reason.includes(`which is ${outerPhrase}`), reason);
   }
 });
 
@@ -113,7 +113,7 @@ test("a same-origin suggested name is used, and said to be suggested", () => {
   );
 
   assert.deepEqual(result.reasons, [
-    'The suggested file name "invoice.pdf.exe" has two extensions: ".pdf" looks like a document, and ".exe" is for a program or installer.'
+    'The suggested file name "invoice.pdf.exe" ends in ".exe", which is a program or installer, though the ".pdf" before it makes it look like a document.'
   ]);
 });
 

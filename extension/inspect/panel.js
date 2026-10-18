@@ -25,9 +25,9 @@
 // root's own elementFromPoint, or as the focused element for a keyboard
 // click.
 //
-// Wording: finding labels and the severity badge come from
-// popup/presentation.js, so the panel and the popup show a finding
-// identically. There is no risk
+// Wording (decision 0008): finding labels, the severity badge and each kind
+// of finding's context line come from popup/presentation.js, so the panel
+// and the popup show a finding identically. There is no risk
 // score (decision 0007 §6). A destination's address is shown only for
 // http(s), host and path; any other scheme shows only the scheme, so a
 // javascript: or data: payload never appears (Lesson 10.9.2 §5).
@@ -80,6 +80,7 @@ const inspectPanel = (() => {
     .finding { margin: 6px 0 10px; }
     .finding-title { font-weight: 600; }
     .severity { margin-bottom: 2px; }
+    .context { font-style: italic; color: #57606a; margin: 2px 0; }
     ul { margin: 4px 0 0; padding-left: 18px; }
     dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; }
     dt { color: #57606a; }
@@ -92,20 +93,31 @@ const inspectPanel = (() => {
     analysing: "Checking this element…",
     failed: "WebSentinel couldn't analyse this element. That's a bug in WebSentinel, not a sign of anything about the element.",
     gone: "This element left the page before it could be inspected.",
-    noFindings: "None of WebSentinel's checks matched this element. That is not the same as the element being safe.",
-    noDestination: "This element has no destination WebSentinel can classify.",
-    ancestor: "This destination belongs to a link the selected element is inside, not the element itself.",
+    noFindings: "WebSentinel didn't find anything it checks for on this element. That doesn't mean it's safe.",
+    noDestination: "Clicking this doesn't lead anywhere WebSentinel can tell.",
+    ancestor: "This is where the link around it goes.",
     submits: "This is where the button sends its form.",
-    queryHidden: "Query string and fragment not shown.",
-    credentials: "The address contained a username or password, which WebSentinel doesn't show.",
-    nestedControls: "This link contains other controls; the page alone doesn't show which one a click activates."
+    queryHidden: 'The part after "?" or "#" isn\'t shown: it can hold personal details.',
+    credentials: "The address included a username or password, which WebSentinel doesn't show.",
+    nestedControls: "This link has other buttons or links inside it, so it isn't clear which one a click would use.",
+    markedDownload: "The link is marked as a download."
   };
 
+  // "Same site" is shorthand for the same origin: scheme, name and port
+  // (decision 0008 §5).
   const CATEGORY_TEXT = {
-    "same-origin": "Same origin as this page",
-    "cross-origin": "Different origin (cross-origin)",
-    "special-scheme": "Not a web address",
-    invalid: "Couldn't be read as an address"
+    "same-origin": "This same site",
+    "cross-origin": "A different site",
+    "special-scheme": "Not an ordinary web address",
+    invalid: "The address couldn't be read"
+  };
+
+  const PLACEMENT_TEXT = {
+    static: "normal",
+    relative: "normal",
+    fixed: "fixed to the window",
+    sticky: "sticks while scrolling",
+    absolute: "placed over the page"
   };
 
   let host = null;
@@ -170,7 +182,7 @@ const inspectPanel = (() => {
   }
 
   function findingsSection(findings) {
-    const element = section("What WebSentinel's checks found");
+    const element = section("What WebSentinel found");
     if (findings.length === 0) {
       element.appendChild(node("div", "empty", TEXT.noFindings));
       return element;
@@ -182,6 +194,10 @@ const inspectPanel = (() => {
       badgeLine.appendChild(createSeverityBadge(finding.severity, createElement));
       item.appendChild(badgeLine);
       item.appendChild(node("div", "finding-title", describeFindingType(finding.type)));
+      const context = describeFindingContext(finding.type);
+      if (context) {
+        item.appendChild(node("div", "context", context));
+      }
       const reasons = node("ul");
       for (const reason of finding.reasons ?? []) {
         reasons.appendChild(node("li", null, reason));
@@ -192,7 +208,7 @@ const inspectPanel = (() => {
     return element;
   }
 
-  function destinationSection(destination) {
+  function destinationSection(destination, fileKind) {
     const element = section("Destination");
     if (destination === null) {
       element.appendChild(node("div", "empty", TEXT.noDestination));
@@ -215,11 +231,14 @@ const inspectPanel = (() => {
       element.appendChild(node("div", "address", url.protocol));
     }
 
-    const indicators = [];
-    if (destination.hasDownloadAttribute) indicators.push("it has a download attribute");
-    if (destination.pathExtension) indicators.push(`its path ends in .${destination.pathExtension}`);
-    if (indicators.length > 0) {
-      element.appendChild(node("div", "note", `Download indicators: ${indicators.join(", ")}.`));
+    // Download notes: the attribute, and the path's extension only when it
+    // names a real kind of file (the worker's fileKind), so ".php" and
+    // ".html" page addresses get none (decision 0008 §5).
+    if (destination.hasDownloadAttribute) {
+      element.appendChild(node("div", "note", TEXT.markedDownload));
+    }
+    if (destination.pathExtension && fileKind) {
+      element.appendChild(node("div", "note", `The file ends in ".${destination.pathExtension}" (${fileKind}).`));
     }
     if (destination.linkContainsInteractiveContent) {
       element.appendChild(node("div", "note", TEXT.nestedControls));
@@ -229,14 +248,15 @@ const inspectPanel = (() => {
 
   function observationsSection(profile) {
     const element = section("Observations");
+    // Plain labels, with the CSS term in brackets (decision 0008 §5).
     const rows = [
       ["Size", `${Math.round(profile.rect.width)} × ${Math.round(profile.rect.height)} px`],
       ["Position on screen", `(${Math.round(profile.rect.left)}, ${Math.round(profile.rect.top)})`],
-      ["Opacity", profile.opacity],
-      ["Visibility", profile.visibility],
-      ["CSS position", profile.position],
-      ["z-index", profile.zIndex],
-      ["Pointer events", profile.pointerEvents]
+      ["See-through (opacity)", `${profile.opacity} (1 = solid, 0 = invisible)`],
+      ["Visible", profile.visibility === "visible" ? "yes" : "no"],
+      ["Placement", PLACEMENT_TEXT[profile.position] ?? profile.position],
+      ["Stacking order (z-index)", profile.zIndex],
+      ["Receives clicks", profile.pointerEvents === "none" ? "no" : "yes"]
     ];
     const list = node("dl");
     for (const [label, value] of rows) {
@@ -274,7 +294,7 @@ const inspectPanel = (() => {
 
     body.append(
       findingsSection(findings),
-      destinationSection(observation.destination),
+      destinationSection(observation.destination, result.fileKind ?? null),
       observationsSection(observation.profile)
     );
   }

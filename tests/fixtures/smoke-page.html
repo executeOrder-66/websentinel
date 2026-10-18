@@ -35,22 +35,22 @@ the explicit-port heuristic's count changes.</p>
 
 <div class="expect">
   <strong>Expected popup:</strong> Current Page reads <strong>localhost:8000</strong> (it said "Not scanned yet" before the scan).
-  Status reads "<strong>Highest severity: High. Risk score: 100/100.</strong>" (raw total 165, capped).
-  Exactly <strong>6 finding lines</strong>, highest severity first. Each is its label over one line such as "Severity: High · 3 elements", with no reasons:
-  Potentially suspicious URL structure (High, 3), Form's destination isn't encrypted (High, 3),
-  Link text does not match its destination (Medium, 3), Link appears download-related (Medium, 2),
-  Sensitive form's destination is another host (Medium, 8), New tab can reach back to this page (Low, 1).
+  Status shows the red badge "<strong>Highest severity: High</strong>" and "<strong>Risk score: 100/100.</strong>" (raw total 165, capped).
+  Exactly <strong>6 finding lines</strong>, highest severity first. Each is its label over one line such as "Severity: High · 3 parts of the page", with no reasons:
+  Unusual link address (High, 3), Form sends information unencrypted (High, 3),
+  Link text names a different site (Medium, 3), Download with a misleading file name (Medium, 2),
+  Password or payment form sends to another site (Medium, 8), Link lets the new tab redirect this page (Low, 1).
   Under them: "These are patterns in the page's code, not proof of harm…" and an <strong>Open full report</strong> button.
   <p><strong>Expected full report</strong> (press that button; it opens in a new tab):
   the heading reads <strong>localhost:8000</strong>, with "Scanned" and the time under it, the same headline, and
-  "Observed … elements, <strong>42 links, 7 buttons, 16 forms, 1 iframe.</strong>" Then the six findings in the same order:</p>
+  "Checked … parts of the page, including <strong>42 links, 7 buttons, 16 forms and 1 embedded frame.</strong>" Then the six findings in the same order:</p>
   <ol>
-    <li><strong>Potentially suspicious URL structure</strong> — High — "Matched 3 elements on this page." — 4 reason bullets: the <code>javascript:</code> scheme, "The link runs script code when followed…", the IPv4 host, and port 8080</li>
-    <li><strong>Form's destination isn't encrypted</strong> — High — "Matched 3 elements on this page." — 5 bullets: <code>login.example</code>, "The form declares a password field.", "A submit button sends the form to collector.example…", <code>verify.example</code>, and "The form declares a one-time-code field."</li>
-    <li><strong>Link text does not match its destination</strong> — Medium — "Matched 3 elements on this page." — 3 reason bullets</li>
-    <li><strong>Link appears download-related</strong> — Medium — "Matched 2 elements on this page." — 2 reason bullets: "The destination file name "invoice.pdf.exe" has two extensions…" and "The suggested file name "statement.pdf.exe" has two extensions…"</li>
-    <li><strong>Sensitive form's destination is another host</strong> — Medium — "Matched 8 elements on this page." — 8 bullets: <code>login.example</code>, <code>accounts.example</code>, three "one of its submit buttons" bullets naming <code>collector.example</code>, <code>images.example</code> and <code>detached.example</code>, then <code>signin.example</code>, then "declares a payment-card field" naming <code>pay.example</code> and "declares a one-time-code field" naming <code>verify.example</code></li>
-    <li><strong>New tab can reach back to this page</strong> — Low — "Matched 1 element on this page." — 1 bullet naming <code>partner.example</code></li>
+    <li><strong>Unusual link address</strong> — High — "Found on 3 parts of this page." — 4 reason bullets: "…it starts with "javascript:"", "Clicking it would run code on this page instead of opening a page.", the numeric address 192.168.1.5, and port 8080</li>
+    <li><strong>Form sends information unencrypted</strong> — High — "Found on 3 parts of this page." — 5 bullets: <code>login.example</code>, "The form has a field marked for a password.", "One of the form's buttons sends it to collector.example…", <code>verify.example</code>, and "The form has a field marked for a one-time code."</li>
+    <li><strong>Link text names a different site</strong> — Medium — "Found on 3 parts of this page." — 3 reason bullets</li>
+    <li><strong>Download with a misleading file name</strong> — Medium — "Found on 2 parts of this page." — 2 reason bullets: "The file name "invoice.pdf.exe" ends in ".exe"…" and "The suggested file name "statement.pdf.exe" ends in ".exe"…"</li>
+    <li><strong>Password or payment form sends to another site</strong> — Medium — "Found on 8 parts of this page." — 8 bullets: <code>login.example</code>, <code>accounts.example</code>, three "one of its buttons" bullets naming <code>collector.example</code>, <code>images.example</code> and <code>detached.example</code>, then <code>signin.example</code>, then "a field marked for a card number" naming <code>pay.example</code> and "a field marked for a one-time code" naming <code>verify.example</code></li>
+    <li><strong>Link lets the new tab redirect this page</strong> — Low — "Found on 1 part of this page." — 1 bullet naming <code>partner.example</code></li>
   </ol>
   <p>"How the score adds up" lists the six types with their points (40, 40, 25, 25, 25, 10)
   and ends "<strong>Total: 165 points, capped at 100.</strong>" Each <em>type</em> counts once however many elements match it.</p>
@@ -130,7 +130,7 @@ disk image (Lesson 10.13.2 §4–§5).</p>
 <p class="note">The three relative links pick up port 8000 from the dev
 server. A port alone is a single signal, so they add nothing to Group 1.</p>
 
-<h2>Group 4 — new tab that can reach back (one LOW finding)</h2>
+<h2>Group 4 — link that lets the new tab redirect this page (one LOW finding)</h2>
 <table>
   <thead><tr><th>Link</th><th>Why</th></tr></thead>
   <tbody>

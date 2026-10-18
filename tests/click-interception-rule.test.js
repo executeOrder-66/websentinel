@@ -25,9 +25,9 @@ test("a full-viewport, nearly transparent, clickable element is a medium finding
   assert.equal(result.score, 25);
   assert.equal(result.count, 1);
   assert.deepEqual(result.reasons, [
-    'An element of type "div" has 100% of the visible page\'s area.',
-    "Its opacity is 0.02, so it is nearly invisible.",
-    'It is set to receive clicks: its pointer-events value is "auto".'
+    "An element (a part of the page) is as large as 100% of the visible page.",
+    "It's almost fully see-through (opacity 0.02).",
+    'It\'s set to receive clicks.'
   ]);
 });
 
@@ -53,14 +53,14 @@ test("the same pattern with other values is still found", () => {
   );
 
   assert.deepEqual(varied.reasons, [
-    'An element of type "a" has 90% of the visible page\'s area.',
-    "Its opacity is 0.04, so it is nearly invisible.",
-    'It is set to receive clicks: its pointer-events value is "all".'
+    "An element (a link) is as large as 90% of the visible page.",
+    "It's almost fully see-through (opacity 0.04).",
+    'It\'s set to receive clicks.'
   ]);
 });
 
 test("opacity 0 says it can't be seen, rather than nearly", () => {
-  assert.equal(detectClickInterception(overlay({ opacity: "0" }), CONTEXT).reasons[1], "Its opacity is 0, so it can't be seen.");
+  assert.equal(detectClickInterception(overlay({ opacity: "0" }), CONTEXT).reasons[1], "It's fully see-through (opacity 0).");
 });
 
 // Decision 0003 §5, pinned until settled: the ratio uses the whole box, so a
@@ -68,7 +68,7 @@ test("opacity 0 says it can't be seen, rather than nearly", () => {
 test("a box larger than the window is reported with its full area", () => {
   assert.equal(
     detectClickInterception(overlay({ height: 2160 }), CONTEXT).reasons[0],
-    'An element of type "div" has 300% of the visible page\'s area.'
+    "An element (a part of the page) is as large as 300% of the visible page."
   );
 });
 
@@ -105,7 +105,7 @@ test("a layer the browser would send a link's or button's click to is high, and 
   assert.equal(result.score, 40);
   assert.equal(
     result.reasons.at(-1),
-    "At the centre of 2 links, 1 button and 1 form field on this page, the browser would send a click to this element instead."
+    "Clicking the middle of 2 links, 1 button and 1 form field on this page would hit this layer instead."
   );
 });
 
@@ -117,8 +117,8 @@ test("the count reads naturally for one kind of control", () => {
     0
   );
 
-  assert.match(one.reasons.at(-1), /^At the centre of 1 button on this page,/);
-  assert.match(two.reasons.at(-1), /^At the centre of 1 link and 1 form field on this page,/);
+  assert.match(one.reasons.at(-1), /^Clicking the middle of 1 button on this page /);
+  assert.match(two.reasons.at(-1), /^Clicking the middle of 1 link and 1 form field on this page /);
 });
 
 // The underlay and off-screen cases from the 2026-10-10 smoke test: the

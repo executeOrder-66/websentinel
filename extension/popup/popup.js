@@ -40,8 +40,8 @@ const REPORT_NOTES = {
 };
 
 const FINDINGS_NOTE =
-  "These are patterns in the page's code, not proof of harm. The full " +
-  "report explains why each one was flagged.";
+  "These are things worth a closer look, not proof of harm. The full " +
+  "report explains each one.";
 
 let reportTabId = null;
 

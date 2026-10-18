@@ -2613,6 +2613,80 @@ With this, Inspect Mode's planned scope (decision 0007 §9) is built and
 smoke-tested. Next: a wording pass over the findings, in the popup, the
 report and the panel.
 
+## Plain-language wording — decision 0008, 2026-10-18
+
+Accepted with §7's context lines. Words only: no change to what's
+detected, severities or scores.
+
+- **Changed:**
+  - the eight finding names and the context lines (`popup/presentation.js`);
+  - the address heuristics' sentences, which now name their evidence: the
+    numeric address, the port, the length, the part count;
+  - every rule's reasons;
+  - the field names ("a field marked for a password").
+- **Tag names are now words** via `detection/element-words.js`: "an image",
+  "a part of the page".
+- **Panel:**
+  - plain destination and observation labels;
+  - a context line under each finding;
+  - download notes only for real file types (`describeFileKind()`, sent in
+    the worker's reply), so `.php` and `.html` page addresses get none.
+- **Popup and report:** the notes, the counts ("Checked 300 parts of the
+  page, including …"; "Found on 3 parts of this page."), and the score
+  explanation with the points ("Low 10, Medium 25, High 40"). A test
+  checks those points against `risk/risk-engine.js`.
+- **Tests and fixtures:**
+  - The tests' expected sentences were rewritten by a script, which mapped
+    each old template to the new one with its values, escaped for the
+    string it sat in, and checked every changed file parsed.
+  - The rest were edited by hand: partial-regex checks, sentences with
+    escaped apostrophes, and the fixtures' prose paraphrases.
+- **Tests.** 483 pass. Mutation checks, each confirmed to fail a test and
+  then restored:
+  - raw tag names;
+  - a file kind for `.php`;
+  - the panel ignoring the file kind;
+  - no context line in the panel or the report;
+  - the worker leaving out the file kind (this one first survived; a worker
+    test was added);
+  - wrong points in the score explanation.
+
+**Brave read-through, 2026-10-18:** the panel, popup and report showed the
+new wording across the fixtures, the badges and the context lines. The
+maintainer judged it fine for now, with changes to come if needed.
+
+### mangafreak's click-catching layer — 2026-10-18, Brave
+
+With Shields and WebSentinel's blocking both off on ww3.mangafreak.me:
+- **A layer appears** a while after the page loads. While it's there,
+  every click lands on it, and the next click outside Inspect Mode opens a
+  new tab, after which the layer is gone. Inspect Mode kept selecting it.
+  The panel showed a `<div>` fixed to the window, 1432 × 671 at (0, 0),
+  stacking order 2147483647, opacity 1, receiving clicks.
+- **The console showed an error from `adcash.js`,** whose name matches an
+  ad network known for pop-unders. That isn't evidence of where the layer
+  came from.
+- **Measured,** by polling for any fixed, click-taking element over 70% of
+  the window, with no click made:
+
+  ```
+  <div id="dontfoid" znid="8366274" style="top: 0px; left: 0px; width: 1432px;
+       height: 241px; position: fixed; z-index: 2147483647;
+       background-color: transparent;"></div>
+  ```
+
+  Computed: opacity 1, background `rgba(0, 0, 0, 0)`, no background image,
+  border or box shadow, 0 children, no text. It draws nothing. Its size is
+  in its inline style, here shortened by DevTools.
+- **The overlay rule misses it,** because it only counts near-zero opacity
+  as invisible: the "invisible without low opacity" case recorded as
+  unconfirmed on 2026-10-09, now confirmed.
+- **With blocking on, it never appears.**
+
+The maintainer approved two changes: Inspect Mode lets you pick what's
+underneath a covering layer, and the overlay rule counts a layer that draws
+nothing as invisible.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0007 in `docs/decisions/`: the

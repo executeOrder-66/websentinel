@@ -27,12 +27,13 @@ const UNAVAILABLE_TEXT =
 
 const REPORT_NOTE =
   "WebSentinel reports patterns it can see in this page's code. A finding " +
-  "is a reason to look more closely, not proof of harm, and no findings is " +
-  "not the same as the page being safe.";
+  "is a reason to look more closely, not proof of harm. No findings " +
+  "doesn't mean the page is safe.";
 
+// The points match risk/risk-engine.js's weights; a test checks they do.
 const SCORE_EXPLANATION =
-  "Each finding type adds points once, according to its severity. The " +
-  "score is the total, capped at 100.";
+  "Each kind of finding adds points once, by severity: Low 10, Medium 25, " +
+  "High 40. The score is the total, capped at 100.";
 
 const root = document.getElementById("report");
 
@@ -89,8 +90,13 @@ function renderFinding(finding) {
   item.append(
     element("h3", "finding-type", describeFindingType(finding.type)),
     severityLine(finding.severity),
-    element("p", "finding-count", `Matched ${describeFindingCount(finding)} on this page.`)
+    element("p", "finding-count", describeFindingCountLine(finding))
   );
+
+  const context = describeFindingContext(finding.type);
+  if (context) {
+    item.appendChild(element("p", "finding-context", context));
+  }
 
   const reasons = element("ul", "finding-reasons");
   for (const reason of finding.reasons ?? []) {

@@ -131,10 +131,10 @@ const OVERLAY_CASE = {
 // The popup's labels for the expected findings (popup/presentation.js),
 // repeated here so the page can show them; the test checks they match.
 const INSPECT_FINDING_LABELS = {
-  "suspicious-url-structure": "Potentially suspicious URL structure",
-  "text-destination-mismatch": "Link text does not match its destination",
-  "new-tab-opener-access": "New tab can reach back to this page",
-  "unencrypted-form-submission": "Form's destination isn't encrypted",
-  "sensitive-form-other-host": "Sensitive form's destination is another host",
-  "possible-click-interception": "Nearly invisible layer may catch clicks"
+  "suspicious-url-structure": "Unusual link address",
+  "text-destination-mismatch": "Link text names a different site",
+  "new-tab-opener-access": "Link lets the new tab redirect this page",
+  "unencrypted-form-submission": "Form sends information unencrypted",
+  "sensitive-form-other-host": "Password or payment form sends to another site",
+  "possible-click-interception": "Invisible layer may catch your clicks"
 };

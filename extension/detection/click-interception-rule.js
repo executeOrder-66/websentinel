@@ -33,6 +33,7 @@
 import { createFinding } from "./create-finding.js";
 import { getSeverityWeight } from "../risk/risk-engine.js";
 import { analyzeOverlaySignals } from "../analyzer/overlay-analyzer.js";
+import { describeElement } from "./element-words.js";
 
 const FINDING_TYPE = "possible-click-interception";
 
@@ -57,9 +58,7 @@ function describeControls(tags) {
 }
 
 function describeOpacity(opacity) {
-  return opacity === 0
-    ? "Its opacity is 0, so it can't be seen."
-    : `Its opacity is ${opacity}, so it is nearly invisible.`;
+  return opacity === 0 ? "It's fully see-through (opacity 0)." : `It's almost fully see-through (opacity ${opacity}).`;
 }
 
 export function detectClickInterception(overlay, context, index) {
@@ -79,10 +78,10 @@ export function detectClickInterception(overlay, context, index) {
   }
 
   const reasons = [
-    // No article before the tag: "a" and "img" would need "an", "div" "a".
-    `An element of type "${overlay.tagName}" has ${Math.round(signals.coverageRatio * 100)}% of the visible page's area.`,
+    // "As large as", not "covers": the area may lie partly off screen.
+    `An element (${describeElement(overlay.tagName)}) is as large as ${Math.round(signals.coverageRatio * 100)}% of the visible page.`,
     describeOpacity(signals.opacity),
-    `It is set to receive clicks: its pointer-events value is "${overlay.pointerEvents}".`
+    "It's set to receive clicks."
   ];
 
   // Only tags the hit tests name as links, buttons or form fields are
@@ -93,7 +92,7 @@ export function detectClickInterception(overlay, context, index) {
 
   if (intercepted.length > 0) {
     reasons.push(
-      `At the centre of ${describeControls(intercepted)} on this page, the browser would send a click to this element instead.`
+      `Clicking the middle of ${describeControls(intercepted)} on this page would hit this layer instead.`
     );
   }
 

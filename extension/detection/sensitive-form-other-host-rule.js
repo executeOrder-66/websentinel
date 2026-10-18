@@ -77,8 +77,8 @@ export function detectSensitiveFormOtherHost(form, context) {
     }
 
     const reason = submission.viaSubmitButton
-      ? `The form declares ${sensitiveFields}, and one of its submit buttons sends it to "${actionHost}", not to this page's host "${pageHost}".`
-      : `The form declares ${sensitiveFields}, and its action resolves to "${actionHost}", not to this page's host "${pageHost}".`;
+      ? `The form has ${sensitiveFields}, and one of its buttons sends it to ${actionHost}, not to this site (${pageHost}).`
+      : `The form has ${sensitiveFields}, and it sends to ${actionHost}, not to this site (${pageHost}).`;
 
     if (!reasons.includes(reason)) {
       reasons.push(reason);
