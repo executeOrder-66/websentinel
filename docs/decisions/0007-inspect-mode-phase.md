@@ -127,6 +127,20 @@ building:
 - **`popup/presentation.js` is also a content script,** so the panel names
   findings as the popup does. None of its names clash with the scanners'.
 
+**Amendment, 2026-10-18: looking underneath.** Accepted by the
+maintainer. On mangafreak a click-catching layer covered the page, so every
+click in Inspect Mode selected it and nothing beneath could be reached.
+- **What's listed:** at the press point the controller reads the stack of
+  elements the browser would hit (`Document.prototype.elementsFromPoint`).
+  It keeps one entry per separate layer, dropping each entry's ancestors.
+- **What the panel shows,** when there's more than one layer: "Under this
+  spot", listing them top first, and you can click one to inspect it. It's
+  normalised to its nearest link, button or field, as any selection is.
+- **What it doesn't change:** the top layer stays the default selection,
+  since it's what a real click would hit.
+- **What each entry shows:** only the tag and the first 40 characters of
+  the element's text.
+
 ## 4. Observing one element; analysing in the worker (departs from Lesson 10.8.3 §6)
 
 The lessons run `analyzeElement()` and the detection rule in the content
