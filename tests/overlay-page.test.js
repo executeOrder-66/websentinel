@@ -112,12 +112,12 @@ test("the findings' reasons describe each case's own element", () => {
   const byId = Object.fromEntries(CASES.map((c) => [c.id, c]));
 
   assert.deepEqual(scanCase(byId.transparent)[0].reasons, [
-    'An element of type "div" has 100% of the visible page\'s area.',
-    "Its opacity is 0.02, so it is nearly invisible.",
-    'It is set to receive clicks: its pointer-events value is "auto".',
-    "At the centre of 1 button on this page, the browser would send a click to this element instead."
+    'An element (a part of the page) is as large as 100% of the visible page.',
+    "It's almost fully see-through (opacity 0.02).",
+    'It\'s set to receive clicks.',
+    "Clicking the middle of 1 button on this page would hit this layer instead."
   ]);
-  assert.equal(scanCase(byId.varied)[0].reasons[0], 'An element of type "a" has 90% of the visible page\'s area.');
-  assert.equal(scanCase(byId["opacity-zero"])[0].reasons[1], "Its opacity is 0, so it can't be seen.");
-  assert.equal(scanCase(byId.clobber)[0].reasons[0], 'An element of type "form" has 100% of the visible page\'s area.');
+  assert.equal(scanCase(byId.varied)[0].reasons[0], 'An element (a link) is as large as 90% of the visible page.');
+  assert.equal(scanCase(byId["opacity-zero"])[0].reasons[1], "It's fully see-through (opacity 0).");
+  assert.equal(scanCase(byId.clobber)[0].reasons[0], 'An element (a part of the page) is as large as 100% of the visible page.');
 });

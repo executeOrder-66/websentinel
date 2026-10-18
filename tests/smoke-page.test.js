@@ -79,12 +79,12 @@ test("the lookalike and double-extension cases produce their specific reasons", 
 
   assert.ok(
     byType["text-destination-mismatch"].reasons.includes(
-      'The link text reads "paypal.com", but the destination host is "paypal.com.evil.example".'
+      'The link text says "paypal.com", but the link goes to paypal.com.evil.example.'
     )
   );
   assert.deepEqual(byType["download-indicator-link"].reasons, [
-    'The destination file name "invoice.pdf.exe" has two extensions: ".pdf" looks like a document, and ".exe" is for a program or installer.',
-    'The suggested file name "statement.pdf.exe" has two extensions: ".pdf" looks like a document, and ".exe" is for a program or installer.'
+    'The file name "invoice.pdf.exe" ends in ".exe", which is a program or installer, though the ".pdf" before it makes it look like a document.',
+    'The suggested file name "statement.pdf.exe" ends in ".exe", which is a program or installer, though the ".pdf" before it makes it look like a document.'
   ]);
 });
 
@@ -115,7 +115,7 @@ test("the WordPress-style form is read by its real action, not its hidden field"
   assert.ok(forms.some((form) => form.action === "https://accounts.example/login"));
   assert.ok(
     byType["sensitive-form-other-host"].reasons.includes(
-      'The form declares a password field, and its action resolves to "accounts.example", not to this page\'s host "localhost".'
+      'The form has a field marked for a password, and it sends to accounts.example, not to this site (localhost).'
     )
   );
 });
@@ -141,7 +141,7 @@ test("a password field declared only by autocomplete is caught", () => {
 
   assert.ok(
     byType["sensitive-form-other-host"].reasons.includes(
-      'The form declares a password field, and its action resolves to "signin.example", not to this page\'s host "localhost".'
+      'The form has a field marked for a password, and it sends to signin.example, not to this site (localhost).'
     )
   );
 });
@@ -152,12 +152,12 @@ test("payment-card and one-time-code forms are caught by the form rules", () => 
   const byType = Object.fromEntries(findings.map((finding) => [finding.type, finding]));
 
   assert.deepEqual(byType["sensitive-form-other-host"].reasons.slice(-2), [
-    'The form declares a payment-card field, and its action resolves to "pay.example", not to this page\'s host "localhost".',
-    'The form declares a one-time-code field, and its action resolves to "verify.example", not to this page\'s host "localhost".'
+    'The form has a field marked for a card number, and it sends to pay.example, not to this site (localhost).',
+    'The form has a field marked for a one-time code, and it sends to verify.example, not to this site (localhost).'
   ]);
   assert.deepEqual(byType["unencrypted-form-submission"].reasons.slice(-2), [
-    "The form's action resolves to verify.example over http:, which is not encrypted.",
-    "The form declares a one-time-code field."
+    "The form sends what's typed into it to verify.example over an unencrypted connection (http:).",
+    "The form has a field marked for a one-time code."
   ]);
   assert.equal(JSON.stringify(findings).includes("hidden-card.example"), false);
 });
@@ -171,13 +171,13 @@ test("submit buttons that redirect a form are caught by both form rules", () => 
 
   assert.ok(
     byType["unencrypted-form-submission"].reasons.includes(
-      "A submit button sends the form to collector.example over http:, which is not encrypted."
+      "One of the form's buttons sends it to collector.example over an unencrypted connection (http:)."
     )
   );
   for (const host of ["collector.example", "images.example", "detached.example"]) {
     assert.ok(
       otherHost.includes(
-        `The form declares a password field, and one of its submit buttons sends it to "${host}", not to this page's host "localhost".`
+        `The form has a field marked for a password, and one of its buttons sends it to ${host}, not to this site (localhost).`
       ),
       `missing the submit-button reason for ${host}`
     );
@@ -208,10 +208,10 @@ test("the URL-structure finding is exactly the two script links and the IP-with-
   assert.deepEqual(
     findings.find((finding) => finding.type === "suspicious-url-structure").reasons,
     [
-      "The destination uses the javascript: scheme.",
-      "The link runs script code when followed, rather than being an empty placeholder such as javascript:void(0).",
-      "The destination uses an IPv4 address as its hostname.",
-      "The destination uses port 8080."
+      "The link isn't an ordinary web address: it starts with \"javascript:\".",
+      "Clicking it would run code on this page instead of opening a page.",
+      "The link goes to a numeric address (192.168.1.5) instead of a named site.",
+      "The address names a port (8080), which ordinary site addresses usually don't."
     ]
   );
 });

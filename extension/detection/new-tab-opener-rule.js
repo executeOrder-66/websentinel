@@ -58,6 +58,6 @@ export function detectNewTabOpenerAccess(link) {
   const severity = "low";
 
   return createFinding(FINDING_TYPE, severity, getSeverityWeight(severity), [
-    `The link opens ${link.url.hostname} in a new tab with rel="opener", giving that page a window.opener reference back to this one. Browsers withhold that reference from target="_blank" links unless the page opts in like this.`
+    `The link opens ${link.url.hostname} in a new tab and lets that site change what this tab shows. Browsers block this by default; this page turned it back on (rel="opener").`
   ]);
 }

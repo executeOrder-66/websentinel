@@ -83,7 +83,7 @@ export function detectSuspiciousUrlStructure(link) {
 
     return createFinding(FINDING_TYPE, "high", getSeverityWeight("high"), [
       ...reasons,
-      "The link runs script code when followed, rather than being an empty placeholder such as javascript:void(0)."
+      "Clicking it would run code on this page instead of opening a page."
     ]);
   }
 

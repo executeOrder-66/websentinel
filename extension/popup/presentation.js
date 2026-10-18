@@ -12,16 +12,39 @@
 // Human-readable labels for finding types. Falls back to the raw type
 // string for any type not in this map, so a future finding type doesn't
 // silently disappear or crash a page.
+// Plain-language names (decision 0008 §2).
 const FINDING_TYPE_LABELS = {
-  "suspicious-url-structure": "Potentially suspicious URL structure",
-  "text-destination-mismatch": "Link text does not match its destination",
-  "download-indicator-link": "Link appears download-related",
-  "new-tab-opener-access": "New tab can reach back to this page",
-  "unencrypted-form-submission": "Form's destination isn't encrypted",
-  "sensitive-form-other-host": "Sensitive form's destination is another host",
-  "possible-click-interception": "Nearly invisible layer may catch clicks",
-  "new-tab-after-press": "New tab opened after a press on this page"
+  "suspicious-url-structure": "Unusual link address",
+  "text-destination-mismatch": "Link text names a different site",
+  "download-indicator-link": "Download with a misleading file name",
+  "new-tab-opener-access": "Link lets the new tab redirect this page",
+  "unencrypted-form-submission": "Form sends information unencrypted",
+  "sensitive-form-other-host": "Password or payment form sends to another site",
+  "possible-click-interception": "Invisible layer may catch your clicks",
+  "new-tab-after-press": "New tab opened right after a click"
 };
+
+// One fixed line per kind of finding on why it's worth a look (decision
+// 0008 §7), shown in the report and Inspect Mode's panel. Each says what
+// such a pattern *can* be used for, never what this one is (CLAUDE.md hard
+// boundary #4).
+const FINDING_CONTEXT = {
+  "suspicious-url-structure":
+    "Addresses like this can be used to disguise where a link goes, though some ordinary services use them too.",
+  "text-destination-mismatch":
+    "Links that show one site and go to another can be used to trick people into trusting the wrong page.",
+  "download-indicator-link": "A program named to look like a document is a common way to get one opened by mistake.",
+  "new-tab-opener-access":
+    "A new tab with this access can quietly replace this page with another one while you're looking at the new tab.",
+  "unencrypted-form-submission": "Anything sent unencrypted can be read by others on the same network.",
+  "sensitive-form-other-host": "A form can send details anywhere; this one sends them away from the site you're on.",
+  "possible-click-interception": "A layer like this can make a click do something other than what you see.",
+  "new-tab-after-press": "Some pages open ad or pop-up tabs on any click."
+};
+
+function describeFindingContext(type) {
+  return FINDING_CONTEXT[type] ?? null;
+}
 
 // What a finding's count counts. Most rules run per element; the new-tab
 // rule runs per tab opened, so "3 elements" would misdescribe it.
@@ -29,10 +52,19 @@ const FINDING_COUNT_NOUNS = {
   "new-tab-after-press": ["new tab", "new tabs"]
 };
 
-// "3 elements", "1 new tab".
+// "3 parts of the page", "1 new tab" (decision 0008 §6).
 function describeFindingCount(finding) {
-  const [singular, plural] = FINDING_COUNT_NOUNS[finding.type] ?? ["element", "elements"];
+  const [singular, plural] = FINDING_COUNT_NOUNS[finding.type] ?? ["part of the page", "parts of the page"];
   return countOf(finding.count, singular, plural);
+}
+
+// The report's count line: "Found on 3 parts of this page." or "Seen for
+// 2 new tabs."
+function describeFindingCountLine(finding) {
+  const count = finding.count;
+  return Object.hasOwn(FINDING_COUNT_NOUNS, finding.type)
+    ? `Seen for ${describeFindingCount(finding)}.`
+    : `Found on ${countOf(count, "part", "parts")} of this page.`;
 }
 
 // Highest first. Severity values come from the risk engine's weights
@@ -44,8 +76,8 @@ const SEVERITY_ORDER = ["high", "medium", "low"];
 // boundary #4 and Lesson 7.2.1 §6 both rule out letting an empty list read
 // as a clean bill of health.
 const NO_FINDINGS_TEXT =
-  "None of the patterns WebSentinel checks for were detected in this " +
-  "scan. That is not the same as the page being safe.";
+  "WebSentinel didn't find any of the patterns it checks for. That doesn't " +
+  "mean the page is safe.";
 
 function describeFindingType(type) {
   return FINDING_TYPE_LABELS[type] ?? type;
@@ -154,10 +186,10 @@ const HIGHEST_SEVERITY_LABEL = "Highest severity";
 
 function describeCounts(counts) {
   return (
-    `Observed ${countOf(counts.elements, "element")}, ` +
+    `Checked ${countOf(counts.elements, "part", "parts")} of the page, including ` +
     `${countOf(counts.links, "link")}, ` +
     `${countOf(counts.buttons, "button")}, ` +
-    `${countOf(counts.forms, "form")}, ` +
-    `${countOf(counts.iframes, "iframe")}.`
+    `${countOf(counts.forms, "form")} and ` +
+    `${countOf(counts.iframes, "embedded frame")}.`
   );
 }

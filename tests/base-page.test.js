@@ -60,7 +60,7 @@ test("findings match the expected popup", () => {
         severity: "low",
         count: 1,
         reasons: [
-          'The link opens collector.example in a new tab with rel="opener", giving that page a window.opener reference back to this one. Browsers withhold that reference from target="_blank" links unless the page opts in like this.'
+          'The link opens collector.example in a new tab and lets that site change what this tab shows. Browsers block this by default; this page turned it back on (rel="opener").'
         ]
       },
       {
@@ -68,7 +68,7 @@ test("findings match the expected popup", () => {
         severity: "medium",
         count: 1,
         reasons: [
-          'The form declares a password field, and its action resolves to "collector.example", not to this page\'s host "localhost".'
+          'The form has a field marked for a password, and it sends to collector.example, not to this site (localhost).'
         ]
       }
     ]

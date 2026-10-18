@@ -19,6 +19,7 @@ import {
   FAKE_EXTENSION_ID
 } from "./helpers/content-script-sandbox.js";
 import { collectFindings } from "../extension/detection/collect-findings.js";
+import { describeFileKind } from "../extension/detection/download-indicator-rule.js";
 
 const PAGE_URL = "https://site.example/account";
 
@@ -55,7 +56,13 @@ function inspectingPage({ anchors = [], interactive = [], elementFromPoint, elem
         onMessage: { addListener() {} },
         // The worker's own analysis, run on what was sent.
         sendMessage: async (message) =>
-          worker ? worker(message) : { type: "inspect-result", findings: collectFindings(JSON.parse(JSON.stringify(message.observation))) }
+          worker
+            ? worker(message)
+            : {
+                type: "inspect-result",
+                findings: collectFindings(JSON.parse(JSON.stringify(message.observation))),
+                fileKind: describeFileKind(message.observation.destination?.pathExtension)
+              }
       }
     },
     document
@@ -118,13 +125,14 @@ test("a transparent overlay is reported with the popup's label, its severity and
   await page.select(overlay);
   const text = page.text();
 
-  assert.match(text, /Nearly invisible layer may catch clicks/);
+  assert.match(text, /Invisible layer may catch your clicks/);
   assert.match(text, /\nSeverity: High\n/);
   const badge = page.host().__shadow.__children[1].__children[1].__children[1].__children[1].__children[0].__children[0];
   assert.equal(badge.className, "severity-badge severity-high");
-  assert.match(text, /the browser would send a click to this element instead/);
-  assert.match(text, /This element has no destination WebSentinel can classify\./);
-  assert.match(text, /Opacity\n0\.02/);
+  assert.match(text, /would hit this layer instead/);
+  assert.match(text, /Clicking this doesn't lead anywhere WebSentinel can tell\./);
+  assert.match(text, /See-through \(opacity\)\n0\.02 \(1 = solid, 0 = invisible\)/);
+  assert.match(text, /Receives clicks\nyes/);
   assert.doesNotMatch(text, /\/100|score/i, "no risk score");
 });
 
@@ -135,7 +143,7 @@ test("a javascript: link shows only its scheme, never the script", async () => {
 
   await page.select(link);
   const text = page.text();
-  assert.match(text, /Not a web address/);
+  assert.match(text, /Not an ordinary web address/);
   assert.match(text, /\njavascript:\n/);
   assert.doesNotMatch(text, /alert|cookie/);
 });
@@ -147,9 +155,9 @@ test("an http link shows host and path, says the query was left out, and never s
   await page.select(link);
   const text = page.text();
   assert.match(text, /files\.example\.net:8443\/a\.zip/);
-  assert.match(text, /Query string and fragment not shown\./);
+  assert.match(text, /The part after "\?" or "#" isn't shown: it can hold personal details\./);
   assert.match(text, /username or password, which WebSentinel doesn't show/);
-  assert.match(text, /Download indicators: it has a download attribute, its path ends in \.zip\./);
+  assert.match(text, /The link is marked as a download\.\nThe file ends in "\.zip" \(an archive\)\./);
   // The query's, fragment's and credentials' values, not the words naming them.
   assert.doesNotMatch(text, /token=|abc|#frag|\bfrag\b|user:pw|\bpw\b/);
 });
@@ -159,7 +167,7 @@ test("with no findings, the panel says what that doesn't mean", async () => {
   const page = inspectingPage();
 
   await page.select(button);
-  assert.match(page.text(), /None of WebSentinel's checks matched this element\. That is not the same as the element being safe\./);
+  assert.match(page.text(), /WebSentinel didn't find anything it checks for on this element\. That doesn't mean it's safe\./);
   assert.match(page.text(), /<button>/);
 });
 
@@ -169,7 +177,7 @@ test("no verdict words anywhere in the panel", async () => {
   const page = inspectingPage({ anchors: [link] });
 
   await page.select(link);
-  assert.match(page.text(), /Link text does not match its destination/);
+  assert.match(page.text(), /Link text names a different site/);
   assert.doesNotMatch(page.text(), /\b(malicious|dangerous|unsafe|scam|attack)\b/i);
 });
 
@@ -240,4 +248,16 @@ test("a page scan leaves WebSentinel's own elements out", () => {
   const before = page.value("scanPage().elementCount");
   page.run("(element) => markExtensionElement(element)")(own);
   assert.equal(page.value("scanPage().elementCount"), before - 1);
+});
+
+// Decision 0008: each finding carries its context line, and a page address
+// ending in .php or .html gets no download note.
+test("a finding shows its context line, and a .php page address no download note", async () => {
+  const link = element("a", { href: "https://evil.example/login.php" }, { text: "paypal.com" });
+  const page = inspectingPage({ anchors: [link] });
+
+  await page.select(link);
+  const text = page.text();
+  assert.match(text, /Link text names a different site\nLinks that show one site and go to another can be used to trick people into trusting the wrong page\./);
+  assert.doesNotMatch(text, /\.php"|The file ends in/);
 });

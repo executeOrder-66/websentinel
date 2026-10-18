@@ -55,14 +55,14 @@ Nothing here leaves the page: every click on the test overlay is cancelled.</p>
   document.getElementById("case-note").textContent = chosen.note;
   const EXPECTED_TEXT = {
     high:
-      'Expected popup: "Highest severity: High. Risk score: 40/100." and one line, ' +
-      '"Nearly invisible layer may catch clicks" (Severity: High · 1 element). ' +
-      'The full report adds a fourth reason: "At the centre of … on this page, the browser would ' +
-      'send a click to this element instead." It counts the button and every case link the layer ' +
+      'Expected popup: the badge "Highest severity: High" and "Risk score: 40/100." and one line, ' +
+      '"Invisible layer may catch your clicks" (Severity: High · 1 part of the page). ' +
+      'The full report adds a fourth reason: "Clicking the middle of … on this page would ' +
+      'hit this layer instead." It counts the button and every case link the layer ' +
       "covers, so the number depends on your window size.",
     medium:
-      'Expected popup: "Highest severity: Medium. Risk score: 25/100." and one line, ' +
-      '"Nearly invisible layer may catch clicks" (Severity: Medium · 1 element). ' +
+      'Expected popup: the badge "Highest severity: Medium" and "Risk score: 25/100." and one line, ' +
+      '"Invisible layer may catch your clicks" (Severity: Medium · 1 part of the page). ' +
       "The full report has three reasons and no hit-test reason.",
     none: 'Expected popup: "Risk score: 0/100." and no findings.'
   };

@@ -31,7 +31,7 @@ function detectIpAddress(url) {
 
   return {
     type: "ip-address-hostname",
-    reason: "The destination uses an IPv4 address as its hostname."
+    reason: `The link goes to a numeric address (${url.hostname}) instead of a named site.`
   };
 }
 
@@ -42,7 +42,7 @@ function detectExplicitPort(url) {
 
   return {
     type: "explicit-port",
-    reason: `The destination uses port ${url.port}.`
+    reason: `The address names a port (${url.port}), which ordinary site addresses usually don't.`
   };
 }
 
@@ -53,7 +53,7 @@ function detectLongHostname(url) {
 
   return {
     type: "long-hostname",
-    reason: "The destination hostname is unusually long."
+    reason: `The site name is unusually long (${url.hostname.length} characters).`
   };
 }
 
@@ -66,7 +66,7 @@ function detectDeepHostname(url) {
 
   return {
     type: "deep-hostname",
-    reason: `The hostname contains ${labelCount} labels.`
+    reason: `The site name has ${labelCount} dot-separated parts.`
   };
 }
 
@@ -82,7 +82,7 @@ function detectPunycodeHostname(url) {
 
   return {
     type: "punycode-hostname",
-    reason: "The hostname contains a punycode label."
+    reason: 'The site name is spelled with a special encoding (it contains "xn--"), which can make it look like a different site.'
   };
 }
 
@@ -93,7 +93,7 @@ function detectSpecialScheme(url) {
 
   return {
     type: "special-url-scheme",
-    reason: `The destination uses the ${url.protocol} scheme.`
+    reason: `The link isn't an ordinary web address: it starts with "${url.protocol}".`
   };
 }
 

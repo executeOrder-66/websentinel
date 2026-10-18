@@ -26,7 +26,7 @@ test("a password form posting to an unrelated host is medium and names both host
   assert.equal(result.severity, "medium");
   assert.equal(result.score, 25);
   assert.deepEqual(result.reasons, [
-    `The form declares a password field, and its action resolves to "collector.example", not to this page's host "www.site.example".`
+    `The form has a field marked for a password, and it sends to collector.example, not to this site (www.site.example).`
   ]);
 });
 
@@ -86,7 +86,7 @@ test("a formaction to another host is reported even when the form's action is sa
 
   assert.equal(result.severity, "medium");
   assert.deepEqual(result.reasons, [
-    `The form declares a password field, and one of its submit buttons sends it to "collector.example", not to this page's host "www.site.example".`
+    `The form has a field marked for a password, and one of its buttons sends it to collector.example, not to this site (www.site.example).`
   ]);
 });
 
@@ -120,12 +120,12 @@ test("payment-card and one-time-code forms are reported, and the reason names wh
   );
 
   assert.deepEqual(card.reasons, [
-    `The form declares a payment-card field, and its action resolves to "pay.example", not to this page's host "www.site.example".`
+    `The form has a field marked for a card number, and it sends to pay.example, not to this site (www.site.example).`
   ]);
-  assert.match(code.reasons[0], /^The form declares a one-time-code field, and its action resolves to "verify\.example"/);
+  assert.match(code.reasons[0], /^The form has a field marked for a one-time code, and it sends to verify\.example,/);
   assert.match(
     all.reasons[0],
-    /^The form declares a password field, a payment-card field and a one-time-code field, and its action/
+    /^The form has a field marked for a password, a field marked for a card number and a field marked for a one-time code, and it sends/
   );
   assert.deepEqual([card.severity, code.severity, all.severity], ["medium", "medium", "medium"]);
 });

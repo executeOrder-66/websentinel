@@ -82,8 +82,8 @@ export function detectUnencryptedFormSubmission(form, context) {
     }
 
     const reason = submission.viaSubmitButton
-      ? `A submit button sends the form to ${action.host} over http:, which is not encrypted.`
-      : `The form's action resolves to ${action.host} over http:, which is not encrypted.`;
+      ? `One of the form's buttons sends it to ${action.host} over an unencrypted connection (http:).`
+      : `The form sends what's typed into it to ${action.host} over an unencrypted connection (http:).`;
 
     if (!reasons.includes(reason)) {
       reasons.push(reason);
@@ -100,7 +100,7 @@ export function detectUnencryptedFormSubmission(form, context) {
   let severity = "medium";
 
   if (sensitiveFields) {
-    reasons.push(`The form declares ${sensitiveFields}.`);
+    reasons.push(`The form has ${sensitiveFields}.`);
     severity = "high";
   }
 

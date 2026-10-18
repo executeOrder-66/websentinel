@@ -59,7 +59,7 @@ test("a page mixing a clean link, a single-signal link, and a code-running javas
         signals: [
           {
             type: "ip-address-hostname",
-            reason: "The destination uses an IPv4 address as its hostname."
+            reason: "The link goes to a numeric address (192.0.2.10) instead of a named site."
           }
         ]
       },
@@ -70,7 +70,7 @@ test("a page mixing a clean link, a single-signal link, and a code-running javas
         signals: [
           {
             type: "special-url-scheme",
-            reason: "The destination uses the javascript: scheme."
+            reason: "The link isn't an ordinary web address: it starts with \"javascript:\"."
           }
         ]
       }
@@ -90,8 +90,8 @@ test("a page mixing a clean link, a single-signal link, and a code-running javas
   assert.equal(findings[0].severity, "high");
   assert.equal(findings[0].count, 1);
   assert.deepEqual(findings[0].reasons, [
-    "The destination uses the javascript: scheme.",
-    "The link runs script code when followed, rather than being an empty placeholder such as javascript:void(0)."
+    "The link isn't an ordinary web address: it starts with \"javascript:\".",
+    "Clicking it would run code on this page instead of opening a page."
   ]);
 
   assert.equal(risk.score, 40);
@@ -104,7 +104,7 @@ test("repeated instances of one pattern no longer saturate the score", () => {
     url: { href: "javascript:alert(1)", protocol: "javascript:", hostname: "" },
     destination: { category: "special-scheme", isHttp: false, sameOrigin: false },
     signals: [
-      { type: "special-url-scheme", reason: "The destination uses the javascript: scheme." }
+      { type: "special-url-scheme", reason: "The link isn't an ordinary web address: it starts with \"javascript:\"." }
     ]
   };
 
@@ -161,7 +161,7 @@ test("findings of different types accumulate while each type counts once", () =>
         url: { href: "javascript:alert(1)", protocol: "javascript:", hostname: "" },
         destination: { category: "special-scheme", isHttp: false, sameOrigin: false },
         signals: [
-          { type: "special-url-scheme", reason: "The destination uses the javascript: scheme." }
+          { type: "special-url-scheme", reason: "The link isn't an ordinary web address: it starts with \"javascript:\"." }
         ]
       }
     ],
@@ -196,8 +196,8 @@ test("a link can trip both rules at once and be counted under each type", () => 
         url: { href: "https://192.0.2.10:8080/", protocol: "https:", hostname: "192.0.2.10" },
         destination: { category: "cross-origin", isHttp: true, sameOrigin: false },
         signals: [
-          { type: "ip-address-hostname", reason: "The destination uses an IPv4 address as its hostname." },
-          { type: "explicit-port", reason: "The destination uses port 8080." }
+          { type: "ip-address-hostname", reason: "The link goes to a numeric address (192.0.2.10) instead of a named site." },
+          { type: "explicit-port", reason: "The address names a port (8080), which ordinary site addresses usually don't." }
         ]
       }
     ],
@@ -245,7 +245,7 @@ test("all three rule types can contribute on one page, each counted once", () =>
         text: "Continue",
         url: { href: "javascript:alert(1)", protocol: "javascript:", hostname: "", pathname: "alert(1)" },
         destination: { category: "special-scheme", isHttp: false, sameOrigin: false },
-        signals: [{ type: "special-url-scheme", reason: "The destination uses the javascript: scheme." }]
+        signals: [{ type: "special-url-scheme", reason: "The link isn't an ordinary web address: it starts with \"javascript:\"." }]
       }
     ],
     buttons: [],

@@ -86,6 +86,15 @@ const CATEGORY_PHRASES = {
 
 // A Map, not a plain object: "x.constructor" must find nothing rather than
 // Object.prototype.constructor (Lesson 10.13.2 §4).
+// What kind of file an extension names, in words ("an archive"), or null
+// for one the table doesn't list. Inspect Mode's panel uses it so a page
+// address ending in ".php" or ".html" isn't shown as a download (decision
+// 0008 §5).
+export function describeFileKind(extension) {
+  const category = typeof extension === "string" ? categoryOf(extension.toLowerCase()) : null;
+  return category ? CATEGORY_PHRASES[category] : null;
+}
+
 function categoryOf(extension) {
   return EXTENSION_CATEGORY.get(extension) ?? null;
 }
@@ -159,12 +168,10 @@ export function detectDownloadIndicator(link) {
     return null;
   }
 
-  const describedAs = fromAttribute
-    ? `The suggested file name "${fileName}"`
-    : `The destination file name "${fileName}"`;
+  const describedAs = fromAttribute ? `The suggested file name "${fileName}"` : `The file name "${fileName}"`;
   const severity = "medium";
 
   return createFinding(FINDING_TYPE, severity, getSeverityWeight(severity), [
-    `${describedAs} has two extensions: ".${inner}" looks like ${CATEGORY_PHRASES[innerCategory]}, and ".${outer}" is for ${CATEGORY_PHRASES[outerCategory]}.`
+    `${describedAs} ends in ".${outer}", which is ${CATEGORY_PHRASES[outerCategory]}, though the ".${inner}" before it makes it look like ${CATEGORY_PHRASES[innerCategory]}.`
   ]);
 }

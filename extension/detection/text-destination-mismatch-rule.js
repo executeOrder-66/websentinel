@@ -142,7 +142,7 @@ export function detectTextDestinationMismatch(link) {
     severity,
     getSeverityWeight(severity),
     [
-      `The link text reads "${claimedHost}", but the destination host is "${actualHost}".`
+      `The link text says "${claimedHost}", but the link goes to ${actualHost}.`
     ]
   );
 }

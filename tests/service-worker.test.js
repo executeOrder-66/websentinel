@@ -217,7 +217,7 @@ test("the full scan is kept under the tab's key for the report page", async () =
   assert.deepEqual(Object.keys(record).sort(), ["counts", "findings", "page", "risk", "scannedAt"]);
   assert.equal(typeof record.scannedAt, "number");
   assert.deepEqual(record.findings[0].reasons, [
-    'The link text reads "paypal.com", but the destination host is "evil.example".'
+    'The link text says "paypal.com", but the link goes to evil.example.'
   ]);
   assert.deepEqual(record.risk, {
     score: 25,
@@ -818,4 +818,14 @@ test("a malformed or oversized inspection report is refused", () => {
   for (const observation of malformed) {
     assert.deepEqual(inspect(observation).reply, { type: "inspect-error" }, JSON.stringify(observation)?.slice(0, 80));
   }
+});
+
+// Decision 0008 §5: the reply says what kind of file the destination's path
+// names, so the panel can leave page addresses (.php, .html) unremarked.
+test("inspect-element replies with the destination's file kind, or null for a page address", () => {
+  const withPath = (pathExtension) => ({ ...overlayObservation(), destination: { kind: "link", pathExtension } });
+
+  assert.equal(inspect(withPath("zip")).reply.fileKind, "an archive");
+  assert.equal(inspect(withPath("php")).reply.fileKind, null);
+  assert.equal(inspect(overlayObservation()).reply.fileKind, null);
 });

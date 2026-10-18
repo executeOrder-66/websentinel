@@ -90,7 +90,7 @@ function part(findingItem, className) {
 }
 
 // The one line under a finding's label: a severity badge, then
-// " · 3 elements", read as "High · 3 elements".
+// " · 3 parts of the page", read as "High · 3 parts of the page".
 function meta(findingItem) {
   return findingItem.children
     .find((child) => child.className === "finding-meta")
@@ -157,16 +157,16 @@ test("each finding type gets one line, highest severity first, without reasons",
   assert.deepEqual(
     lines.map((line) => part(line, "finding-type")),
     [
-      "Potentially suspicious URL structure",
-      "Link text does not match its destination",
-      "New tab can reach back to this page"
+      "Unusual link address",
+      "Link text names a different site",
+      "Link lets the new tab redirect this page"
     ]
   );
   // Severity and count share one line, so six finding types fit without
   // the popup scrolling as far (2026-10-09 smoke test).
-  assert.equal(meta(lines[0]), "Severity: High · 9 elements");
-  assert.equal(meta(lines[1]), "Severity: Medium · 3 elements");
-  assert.equal(meta(lines[2]), "Severity: Low · 1 element");
+  assert.equal(meta(lines[0]), "Severity: High · 9 parts of the page");
+  assert.equal(meta(lines[1]), "Severity: Medium · 3 parts of the page");
+  assert.equal(meta(lines[2]), "Severity: Low · 1 part of the page");
   // Red, orange and yellow fills, with the level written in each.
   assert.deepEqual(
     lines.map((line) => [badge(line).className, badge(line).style.declarations.background]),
@@ -187,7 +187,7 @@ test("a new-tab finding counts tabs, not elements", async () => {
   );
   const [line] = nodes["findings-list"].children;
 
-  assert.equal(part(line, "finding-type"), "New tab opened after a press on this page");
+  assert.equal(part(line, "finding-type"), "New tab opened right after a click");
   assert.equal(meta(line), "Severity: Medium · 2 new tabs");
 });
 
@@ -204,8 +204,8 @@ test("no findings says so without calling the page safe", async () => {
   const nodes = await scanWith(async () => summary());
   const message = nodes["findings-list"].children[0].textContent;
 
-  assert.match(message, /not the same as the page being safe/);
-  assert.doesNotMatch(message.replace("not the same as the page being safe", ""), /\bsafe\b/i);
+  assert.match(message, /That doesn't mean the page is safe\./);
+  assert.doesNotMatch(message.replace("doesn't mean the page is safe", ""), /\bsafe\b/i);
 });
 
 test("a kept report is offered, and opens the report page for that tab", async () => {

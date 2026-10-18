@@ -2613,6 +2613,44 @@ With this, Inspect Mode's planned scope (decision 0007 §9) is built and
 smoke-tested. Next: a wording pass over the findings, in the popup, the
 report and the panel.
 
+## Plain-language wording — decision 0008, 2026-10-18
+
+Accepted with §7's context lines. Words only: no change to what's
+detected, severities or scores.
+
+- **Changed:**
+  - the eight finding names and the context lines (`popup/presentation.js`);
+  - the address heuristics' sentences, which now name their evidence: the
+    numeric address, the port, the length, the part count;
+  - every rule's reasons;
+  - the field names ("a field marked for a password").
+- **Tag names are now words** via `detection/element-words.js`: "an image",
+  "a part of the page".
+- **Panel:**
+  - plain destination and observation labels;
+  - a context line under each finding;
+  - download notes only for real file types (`describeFileKind()`, sent in
+    the worker's reply), so `.php` and `.html` page addresses get none.
+- **Popup and report:** the notes, the counts ("Checked 300 parts of the
+  page, including …"; "Found on 3 parts of this page."), and the score
+  explanation with the points ("Low 10, Medium 25, High 40"). A test
+  checks those points against `risk/risk-engine.js`.
+- **Tests and fixtures:**
+  - The tests' expected sentences were rewritten by a script, which mapped
+    each old template to the new one with its values, escaped for the
+    string it sat in, and checked every changed file parsed.
+  - The rest were edited by hand: partial-regex checks, sentences with
+    escaped apostrophes, and the fixtures' prose paraphrases.
+- **Tests.** 483 pass. Mutation checks, each confirmed to fail a test and
+  then restored:
+  - raw tag names;
+  - a file kind for `.php`;
+  - the panel ignoring the file kind;
+  - no context line in the panel or the report;
+  - the worker leaving out the file kind (this one first survived; a worker
+    test was added);
+  - wrong points in the score explanation.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0007 in `docs/decisions/`: the

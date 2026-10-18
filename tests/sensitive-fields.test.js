@@ -7,14 +7,14 @@ import assert from "node:assert/strict";
 import { describeSensitiveFields } from "../extension/detection/sensitive-fields.js";
 
 test("names each declared kind, joined the way a sentence reads", () => {
-  assert.equal(describeSensitiveFields({ hasPasswordField: true }), "a password field");
+  assert.equal(describeSensitiveFields({ hasPasswordField: true }), "a field marked for a password");
   assert.equal(
     describeSensitiveFields({ hasPasswordField: true, hasOneTimeCodeField: true }),
-    "a password field and a one-time-code field"
+    "a field marked for a password and a field marked for a one-time code"
   );
   assert.equal(
     describeSensitiveFields({ hasPasswordField: true, hasPaymentCardField: true, hasOneTimeCodeField: true }),
-    "a password field, a payment-card field and a one-time-code field"
+    "a field marked for a password, a field marked for a card number and a field marked for a one-time code"
   );
 });
 

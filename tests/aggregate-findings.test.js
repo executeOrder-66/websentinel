@@ -75,13 +75,13 @@ test("identical reasons are deduplicated but distinct evidence is kept", () => {
     ]),
     createFinding("suspicious-url-structure", "medium", 25, [
       "The destination hostname is unusually long.",
-      "The destination uses port 8080."
+      "The address names a port (8080), which ordinary site addresses usually don't."
     ])
   ]);
 
   assert.deepEqual(result[0].reasons, [
     "The destination hostname is unusually long.",
-    "The destination uses port 8080."
+    "The address names a port (8080), which ordinary site addresses usually don't."
   ]);
   assert.equal(result[0].count, 3);
 });

@@ -40,12 +40,12 @@ made everything below look same-origin, so neither finding appeared.</p>
 <div class="expect">
   <strong>Expected popup:</strong> Current Page reads <strong>localhost:8000</strong>.
   Status reads "<strong>Highest severity: Medium. Risk score: 35/100.</strong>"
-  Exactly <strong>2 finding lines</strong>: Sensitive form's destination is another host (Medium, 1),
-  then New tab can reach back to this page (Low, 1), and an <strong>Open full report</strong> button.
-  <p><strong>Expected full report:</strong> "Observed … elements, <strong>2 links, 0 buttons, 2 forms, 0 iframes.</strong>", then:</p>
+  Exactly <strong>2 finding lines</strong>: Password or payment form sends to another site (Medium, 1),
+  then Link lets the new tab redirect this page (Low, 1), and an <strong>Open full report</strong> button.
+  <p><strong>Expected full report:</strong> "Checked … parts of the page, including <strong>2 links, 0 buttons, 2 forms and 0 embedded frames.</strong>", then:</p>
   <ol>
-    <li><strong>Sensitive form's destination is another host</strong> — Medium — "Matched 1 element on this page." — 1 bullet: its action resolves to "<code>collector.example</code>", not to this page's host "<code>localhost</code>"</li>
-    <li><strong>New tab can reach back to this page</strong> — Low — "Matched 1 element on this page." — 1 bullet naming <code>collector.example</code></li>
+    <li><strong>Password or payment form sends to another site</strong> — Medium — "Found on 1 part of this page." — 1 bullet: its action resolves to "<code>collector.example</code>", not to this page's host "<code>localhost</code>"</li>
+    <li><strong>Link lets the new tab redirect this page</strong> — Low — "Found on 1 part of this page." — 1 bullet naming <code>collector.example</code></li>
   </ol>
   <p>"How the score adds up" ends "<strong>Total: 35 points.</strong>"</p>
 </div>
@@ -55,7 +55,7 @@ made everything below look same-origin, so neither finding appeared.</p>
   <thead><tr><th>Element</th><th>Resolves to</th><th>Finding</th></tr></thead>
   <tbody>
     <tr><td><a href="partner" target="_blank" rel="opener">partner page, opener re-enabled</a></td>
-        <td><code>https://collector.example/x/partner</code></td><td>new tab can reach back (low)</td></tr>
+        <td><code>https://collector.example/x/partner</code></td><td>link lets the new tab redirect this page (low)</td></tr>
     <tr><td>
       <form action="signin" method="post">
         <label>Password <input type="password" name="pw" autocomplete="off"></label>

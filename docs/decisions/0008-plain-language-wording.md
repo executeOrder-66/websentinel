@@ -237,6 +237,17 @@ be used for, never what this one is:
 
 Accept with §7, or without it.
 
+**Build notes, 2026-10-18.**
+- **The panel's file-type note comes from the service worker.** Its
+  `inspect-result` reply carries `fileKind`, from the download rule's
+  table (`describeFileKind()`), because the table lives in the worker's
+  modules, not in the content scripts.
+- **Popup counts read "· 3 parts of the page",** the popup form of §6's
+  "Found on 3 parts of this page."
+- **The new-tab finding's report line reads "Seen for 2 new tabs."**
+- **The fixtures' expected-popup notes describe the headline as two
+  parts:** the badge "Highest severity: High" and "Risk score: 40/100."
+
 ---
 
 ## 8. What changes in the code, and what doesn't
