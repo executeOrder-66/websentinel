@@ -730,3 +730,92 @@ test("a failed reload is reported, and the switch still holds", async () => {
   assert.deepEqual([reply.blocking, reply.reloaded], [false, false]);
   assert.equal(dynamicRules.length, 1);
 });
+
+// Decision 0007: the popup switches Inspect Mode in the active tab's top frame.
+test("inspect-toggle goes to the active tab's top frame and relays its state", async () => {
+  const sent = [];
+  tabs.sendMessage = async (...args) => {
+    sent.push(args);
+    return { type: "inspect-state", active: true };
+  };
+
+  assert.deepEqual(await askBlocking({ type: "inspect-toggle" }), { type: "inspect-state", active: true });
+  assert.deepEqual(sent, [[7, { type: "inspect-toggle" }, { frameId: 0 }]]);
+});
+
+test("inspect-toggle without a reachable page, or with an odd reply, is unavailable", async () => {
+  tabs.query = async () => [];
+  assert.deepEqual(await askBlocking({ type: "inspect-toggle" }), { type: "inspect-unavailable" });
+
+  tabs.query = async () => [{ id: 7 }];
+  tabs.sendMessage = async () => {
+    throw new Error("Could not establish connection. Receiving end does not exist.");
+  };
+  assert.deepEqual(await askBlocking({ type: "inspect-toggle" }), { type: "inspect-unavailable" });
+
+  for (const reply of [undefined, { type: "inspect-state", active: "yes" }, { type: "other", active: true }]) {
+    tabs.sendMessage = async () => reply;
+    assert.deepEqual(await askBlocking({ type: "inspect-toggle" }), { type: "inspect-unavailable" }, JSON.stringify(reply));
+  }
+});
+
+test("inspect-toggle from anything but the popup is ignored", () => {
+  assert.equal(onMessage({ type: "inspect-toggle" }, CONTENT_SCRIPT_SENDER, () => assert.fail("should not respond")), undefined);
+});
+
+// Decision 0007 §4: the worker runs the page scan's rules on one selected
+// element's observations, from a tab's top frame, and stores nothing.
+const INSPECTING_TAB = { id: "abcdefghijklmnopabcdefghijklmnop", url: "https://site.example/", tab: { id: 3 }, frameId: 0 };
+const overlayObservation = () => ({
+  page: { host: "site.example", protocol: "https:" },
+  viewport: { width: 1280, height: 720 },
+  profile: { tagName: "div" },
+  destination: null,
+  links: [],
+  forms: [],
+  overlays: [{ tagName: "div", opacity: "0.02", pointerEvents: "auto", visibility: "visible", rect: { left: 0, top: 0, width: 1280, height: 720 } }],
+  hitTests: [{ tagName: "button", coveredBy: [0] }]
+});
+
+function inspect(observation, sender = INSPECTING_TAB) {
+  let reply;
+  const keepsOpen = onMessage({ type: "inspect-element", observation }, sender, (response) => {
+    reply = response;
+  });
+  return { keepsOpen, reply };
+}
+
+test("inspect-element runs the page scan's rules on the element and replies with full findings", () => {
+  const { keepsOpen, reply } = inspect(overlayObservation());
+
+  assert.equal(keepsOpen, undefined, "answered synchronously");
+  assert.equal(reply.type, "inspect-result");
+  assert.deepEqual(reply.findings.map(({ type, severity }) => ({ type, severity })), [{ type: "possible-click-interception", severity: "high" }]);
+  assert.ok(reply.findings[0].reasons.length >= 3);
+  assert.deepEqual(stored, {}, "nothing is stored");
+});
+
+test("inspect-element from the popup, a frame, or another extension gets no answer", () => {
+  for (const sender of [POPUP_SENDER, { ...INSPECTING_TAB, frameId: 2 }, { ...INSPECTING_TAB, id: "other" }, { ...INSPECTING_TAB, tab: undefined }]) {
+    assert.equal(inspect(overlayObservation(), sender).reply, undefined, JSON.stringify(sender));
+  }
+});
+
+test("a malformed or oversized inspection report is refused", () => {
+  const valid = overlayObservation();
+  const malformed = [
+    undefined,
+    null,
+    { ...valid, page: null },
+    { ...valid, profile: "div" },
+    { ...valid, destination: "x" },
+    { ...valid, links: "x" },
+    { ...valid, overlays: [valid.overlays[0], valid.overlays[0]] },
+    { ...valid, forms: [{}, {}] },
+    { ...valid, hitTests: [5] }
+  ];
+
+  for (const observation of malformed) {
+    assert.deepEqual(inspect(observation).reply, { type: "inspect-error" }, JSON.stringify(observation)?.slice(0, 80));
+  }
+});

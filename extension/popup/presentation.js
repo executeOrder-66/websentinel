@@ -5,7 +5,9 @@
 // presents; it does not scan, score, or detect).
 //
 // A classic script, loaded with a <script> tag before each page's own
-// script; its functions are globals on that page.
+// script; its functions are globals on that page. It's also a content
+// script (manifest.json), so Inspect Mode's panel (inspect/panel.js) words
+// findings the same way; none of its names clash with the scanners'.
 
 // Human-readable labels for finding types. Falls back to the raw type
 // string for any type not in this map, so a future finding type doesn't
@@ -71,6 +73,50 @@ function describeSeverity(severity) {
     : String(severity);
 }
 
+// The severity badge every surface shows: the popup's finding lines and
+// headline, the report, and Inspect Mode's panel (decided 2026-10-18). A
+// filled pill with the level written in it, so colour is never the only
+// signal. Yellow, orange and red, from least to most severe. No green: a
+// finding of any severity is still something WebSentinel flagged, and
+// green reads as "fine", which CLAUDE.md hard boundary #4 rules out. A
+// page with no findings gets no badge. Text colours are chosen for
+// contrast against each fill: dark on yellow and orange, white on red.
+const SEVERITY_BADGE_COLORS = {
+  low: { background: "#fbc02d", color: "#1f2328" },
+  medium: { background: "#ef6c00", color: "#1f2328" },
+  high: { background: "#c62828", color: "#ffffff" }
+};
+const UNKNOWN_SEVERITY_COLORS = { background: "#d0d7de", color: "#1f2328" };
+
+// A badge element: "Severity: High" in a red pill; the popup's and the
+// report's headline pass "Highest severity". The word stays in the badge
+// (the maintainer, 2026-10-18): a bare "High" doesn't say high what.
+// `createElement` is the page's document.createElement, or Inspect Mode's
+// prototype-read equivalent.
+// Styles are inline, so the popup, the report and the panel's closed
+// shadow root all draw it the same way without sharing a stylesheet.
+function createSeverityBadge(severity, createElement = (tag) => document.createElement(tag), label = "Severity") {
+  const badge = createElement("span");
+  const { background, color } = SEVERITY_BADGE_COLORS[severity] ?? UNKNOWN_SEVERITY_COLORS;
+  const styles = {
+    display: "inline-block",
+    padding: "2px 9px",
+    "border-radius": "999px",
+    "font-size": "13px",
+    "font-weight": "700",
+    "line-height": "1.4",
+    background,
+    color
+  };
+
+  badge.className = `severity-badge severity-${SEVERITY_BADGE_COLORS[severity] ? severity : "unknown"}`;
+  for (const [property, value] of Object.entries(styles)) {
+    badge.style.setProperty(property, value);
+  }
+  badge.textContent = `${label}: ${describeSeverity(severity)}`;
+  return badge;
+}
+
 function severityRank(severity) {
   const rank = SEVERITY_ORDER.indexOf(severity);
   return rank === -1 ? SEVERITY_ORDER.length : rank;
@@ -93,6 +139,18 @@ function describeHeadline(findings, score) {
 
   return `Highest severity: ${describeSeverity(bySeverity(findings)[0].severity)}. Risk score: ${score}/100.`;
 }
+
+// The headline as shown since 2026-10-18: the highest severity as a badge
+// (null with no findings), then the score. Same content as
+// describeHeadline(), which stays the plain-text form.
+function headlineParts(findings, score) {
+  return {
+    severity: findings.length === 0 ? null : bySeverity(findings)[0].severity,
+    text: `Risk score: ${score}/100.`
+  };
+}
+
+const HIGHEST_SEVERITY_LABEL = "Highest severity";
 
 function describeCounts(counts) {
   return (

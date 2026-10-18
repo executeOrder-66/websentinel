@@ -51,6 +51,11 @@ boxes (`extension/blocking/`, licence in `LICENSE-filter-lists.md`). The
 popup says how many requests each list blocked on the page, and has a
 per-site off switch for both.
 
+**Inspect Mode** (popup → "Inspect an element") lets you point at one element
+and see what WebSentinel observes about it: its destination, which of the
+page scan's checks match it, and its layout. Presses don't reach the page
+while you inspect, so selecting a link or button doesn't activate it.
+
 Findings are aggregated to one per type. A tested risk engine
 (`extension/risk/`) combines them into a bounded 0–100 score with its full
 evidence trail. The popup shows a short summary: which page was scanned, the
@@ -130,6 +135,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures
 # and http://localhost:8000/clobber-page.html, a page that shadows document's members
 # and http://localhost:8000/blocking-page.html (turn Brave Shields off for it first)
 # and http://localhost:8000/hiding-benchmark.html (run with blocking on, then off)
+# and http://localhost:8000/inspect-page.html (Inspect Mode; ?overlay for the overlay case)
 ```
 
 Each page lists the popup output to expect, and `tests/smoke-page.test.js`,

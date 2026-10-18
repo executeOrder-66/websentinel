@@ -88,7 +88,7 @@ problems this phase doesn't have yet.
 
 `extension/` is the Chrome-loadable root (`manifest.json` lives there). Subdirectories
 are responsibility-oriented (`scanner/`, `analyzer/`, `detection/`, `risk/`, `models/`, `popup/`,
-`report/`, `content/`, `background/`, `storage/`) and are created when a phase first puts a real
+`report/`, `content/`, `background/`, `storage/`, `blocking/`, `inspect/`) and are created when a phase first puts a real
 file in them — not speculatively. Full reasoning: `docs/architecture.md`.
 
 Pipeline: `scanner (observe)` → `detection (apply heuristics → Findings)` →
@@ -154,14 +154,19 @@ establish.
     2026-10-17: the popup counts what the lists blocked on the page, by
     list, with `getMatchedRules()` and `activeTab`; the toolbar badge shows
     Chrome's per-tab count; and the per-site switch reloads the page
+13–15. Inspect Mode (decision 0007, Lessons 10.7.1–10.9.3) — done,
+    smoke-tested in Brave 2026-10-18: select an element without activating
+    it (13), run the page scan's rules on it in the service worker (14),
+    and show the result in a closed-shadow panel (15). Severity is shown as
+    a coloured badge everywhere
 
-Explicitly out of scope for this build pass (see decisions 0002 to 0005):
-inspect mode, the user-managed destination blocking ruleset, credential
+Explicitly out of scope for this build pass (see decisions 0002 to 0007):
+the user-managed destination blocking ruleset, credential
 hygiene advisor, same-tab navigation pairing, presses inside iframes,
 fetched list updates, extended and procedural hiding rules, and scriptlets. Overlay detection
 moved into scope with decision 0003, new-tab observation with decision
 0004, filter-list blocking with decision 0005, element hiding with
-decision 0006.
+decision 0006, Inspect Mode with decision 0007.
 
 ## Review workflow
 
@@ -174,7 +179,7 @@ Each phase lands as its own branch and commit(s), reviewed before merging to `ma
 4. Check any new user-facing copy against the calibrated-language rule.
 5. Load unpacked in Brave (the verification browser, per decision 0002 §1)
    and smoke-test before approving — on real sites and on
-   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html`, `tests/fixtures/clobber-page.html`, `tests/fixtures/blocking-page.html` and `tests/fixtures/hiding-benchmark.html` (serving instructions are on the pages) — a phase that doesn't
+   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html`, `tests/fixtures/clobber-page.html`, `tests/fixtures/blocking-page.html`, `tests/fixtures/hiding-benchmark.html` and `tests/fixtures/inspect-page.html` (serving instructions are on the pages) — a phase that doesn't
    load is not done, regardless of how the code reads.
 6. Only then: normal code review (naming, duplication, test coverage, etc).
 
@@ -197,5 +202,6 @@ smoke-test page and the input to its own test (`smoke-page.html` →
 `new-tab-page.html` and its `new-tab-cases.js` → `tests/new-tab-page.test.js`,
 `clobber-page.html` → `tests/clobber-page.test.js`,
 `blocking-page.html` → `tests/blocking-page.test.js`,
-`hiding-benchmark.html` → `tests/hiding-benchmark.test.js`) —
+`hiding-benchmark.html` → `tests/hiding-benchmark.test.js`,
+`inspect-page.html` and its `inspect-cases.js` → `tests/inspect-page.test.js`) —
 change them together.

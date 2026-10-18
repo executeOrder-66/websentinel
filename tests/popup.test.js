@@ -22,11 +22,13 @@ const POPUP_HTML = readFileSync(path.join(EXTENSION_ROOT, "popup/popup.html"), "
 const INITIAL_PAGE_STATUS = POPUP_HTML.match(/<p id="page-status">([^<]*)<\/p>/)[1];
 
 function fakeElement() {
+  const declarations = {};
   return {
     textContent: "",
     hidden: false,
     className: "",
     children: [],
+    style: { declarations, setProperty: (name, value) => (declarations[name] = value) },
     handlers: {},
     addEventListener(type, handler) { this.handlers[type] = handler; },
     appendChild(child) { this.children.push(child); },
@@ -41,6 +43,7 @@ async function scanWith(sendMessage) {
   const nodes = {
     "scan-button": fakeElement(),
     "page-status": fakeElement(),
+    "status-severity": fakeElement(),
     status: fakeElement(),
     "findings-section": fakeElement(),
     "findings-list": fakeElement(),
@@ -49,6 +52,7 @@ async function scanWith(sendMessage) {
   };
   nodes["page-status"].textContent = INITIAL_PAGE_STATUS;
   nodes["report-button"].hidden = true;
+  nodes["status-severity"].hidden = true;
 
   const opened = [];
   const context = vm.createContext({
@@ -85,12 +89,24 @@ function part(findingItem, className) {
   return findingItem.children.find((child) => child.className === className)?.textContent;
 }
 
-// The one line under a finding's label: "Severity: High · 3 elements".
+// The one line under a finding's label: a severity badge, then
+// " · 3 elements", read as "High · 3 elements".
 function meta(findingItem) {
   return findingItem.children
     .find((child) => child.className === "finding-meta")
     .children.map((span) => span.textContent)
     .join("");
+}
+
+function badge(findingItem) {
+  return findingItem.children.find((child) => child.className === "finding-meta").children[0];
+}
+
+// The headline's severity line: a badge, then its label. Text pieces are
+// strings; elements contribute their textContent.
+function headlineSeverity(nodes) {
+  const line = nodes["status-severity"];
+  return line.hidden ? null : line.children.map((child) => (typeof child === "string" ? child : child.textContent)).join("");
 }
 
 test("before any scan, the page line says it hasn't been scanned", () => {
@@ -106,6 +122,7 @@ test("with no findings, the headline is the score alone", async () => {
 
   assert.equal(nodes["page-status"].textContent, "youtube.com");
   assert.equal(nodes.status.textContent, "Risk score: 0/100.");
+  assert.equal(headlineSeverity(nodes), null, "no badge without findings");
 });
 
 test("with findings, the headline names the highest severity, then the score", async () => {
@@ -119,7 +136,9 @@ test("with findings, the headline names the highest severity, then the score", a
     })
   );
 
-  assert.equal(nodes.status.textContent, "Highest severity: High. Risk score: 50/100.");
+  assert.equal(headlineSeverity(nodes), "Highest severity: High");
+  assert.equal(nodes["status-severity"].children[0].className, "severity-badge severity-high");
+  assert.equal(nodes.status.textContent, "Risk score: 50/100.");
 });
 
 test("each finding type gets one line, highest severity first, without reasons", async () => {
@@ -148,6 +167,15 @@ test("each finding type gets one line, highest severity first, without reasons",
   assert.equal(meta(lines[0]), "Severity: High · 9 elements");
   assert.equal(meta(lines[1]), "Severity: Medium · 3 elements");
   assert.equal(meta(lines[2]), "Severity: Low · 1 element");
+  // Red, orange and yellow fills, with the level written in each.
+  assert.deepEqual(
+    lines.map((line) => [badge(line).className, badge(line).style.declarations.background]),
+    [
+      ["severity-badge severity-high", "#c62828"],
+      ["severity-badge severity-medium", "#ef6c00"],
+      ["severity-badge severity-low", "#fbc02d"]
+    ]
+  );
   assert.equal(lines[0].children.length, 2, "label and one meta line, nothing else");
   assert.equal(part(lines[0], "finding-reasons"), undefined);
 });

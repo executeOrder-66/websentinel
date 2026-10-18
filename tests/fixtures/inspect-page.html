@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel Inspect Mode fixture</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem 1rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+  .note { color: #555; }
+  .case { border: 1px solid #ddd; border-radius: 6px; padding: .6rem .8rem; margin: .8rem 0; }
+  .case h2 { font-size: 1rem; margin: 0 0 .4rem; }
+  .expect { background: #eef6ee; border: 1px solid #b9d9b9; padding: .3rem .5rem; margin-top: .5rem; font-size: .9rem; }
+  .padded { display: block; padding: 1.2rem; background: #eef; }
+  .zone { background: #fee; padding: .6rem; }
+  #status { background: #fff7e0; border: 1px solid #e6d08a; padding: .5rem .75rem; white-space: pre-line; position: sticky; top: 0; z-index: 1; }
+  .catch-all { position: fixed; inset: 0; opacity: 0.02; background: #c00; z-index: 1000; }
+</style>
+</head>
+<body>
+
+<h1>WebSentinel Inspect Mode fixture</h1>
+<p class="note">Serve it like the other fixtures and open <code>http://localhost:8000/inspect-page.html</code>,
+with Brave Shields off. <code>tests/inspect-page.test.js</code> reads this page and
+<code>inspect-cases.js</code>. For the overlay case, open
+<code>http://localhost:8000/inspect-page.html?overlay</code>.</p>
+
+<p>Open WebSentinel's popup and press <strong>Inspect an element</strong>. Then hover over and click
+each case below. Each click should open WebSentinel's panel on the right, matching the green box,
+and <strong>do nothing else</strong>: no link followed, no form sent, no tab opened, no alert. The
+yellow box counts what the page's own handlers saw; while inspecting, it should stay at zero.
+Press Esc (or the panel's Stop inspecting) to finish.</p>
+
+<p id="status"></p>
+
+<div id="cases"></div>
+
+<script src="inspect-cases.js"></script>
+<script>
+  // The page's own script: builds the cases and counts what its own
+  // handlers see. WebSentinel observes the page like any other.
+  const counts = { "page-wide mousedown": 0, "link click": 0, "form submit": 0, "window.open calls": 0 };
+  const status = document.getElementById("status");
+  const show = () => {
+    status.textContent = "The page's own handlers have seen: " +
+      Object.entries(counts).map(([name, n]) => `${name} ${n}`).join(", ") + ".";
+  };
+  show();
+
+  function build(spec) {
+    const element = document.createElement(spec.tag);
+    for (const [name, value] of Object.entries(spec.attrs ?? {})) element.setAttribute(name, value);
+    if (spec.text) element.append(spec.text);
+    for (const child of spec.children ?? []) element.appendChild(build(child));
+    return element;
+  }
+
+  const cases = [...INSPECT_CASES, ...(new URLSearchParams(location.search).has("overlay") ? [OVERLAY_CASE] : [])];
+  for (const c of cases) {
+    const box = document.createElement("section");
+    box.className = "case";
+    const title = document.createElement("h2");
+    title.textContent = c.title;
+    box.appendChild(title);
+    for (const spec of c.nodes) box.appendChild(build(spec));
+
+    const expect = document.createElement("div");
+    expect.className = "expect";
+    const findings = c.expect.findings.length
+      ? c.expect.findings.map((type) => `"${INSPECT_FINDING_LABELS[type]}"`).join(" and ")
+      : "none (the panel says none of WebSentinel's checks matched)";
+    const destination = c.expect.destination ?? "none";
+    const extra = c.activates ? ` Outside Inspect Mode, a click ${c.activates}; while inspecting, it mustn't.` : "";
+    const hidden = [...(c.mustNotShow ?? []), ...(c.mustNotShowInPanel ?? [])];
+    expect.textContent =
+      `Expected panel: findings ${findings}; destination ${destination}${c.expect.relation === "ancestor" ? ", on the link around the button" : c.expect.relation === "submits" ? ", where the button sends its form" : ""}.` +
+      (hidden.length ? ` The panel must not show: ${hidden.map((s) => `"${s}"`).join(", ")}.` : "") +
+      extra;
+    box.appendChild(expect);
+    document.getElementById("cases").appendChild(box);
+  }
+
+  // The Pirate Bay pattern: a document-level mousedown handler.
+  document.addEventListener("mousedown", (event) => {
+    if (!event.target.closest || !event.target.closest("#popunder-zone")) return;
+    counts["page-wide mousedown"] += 1;
+    counts["window.open calls"] += 1;
+    window.open("inspect-landing.html");
+    show();
+  });
+  // A link that stops its own click from propagating, so a document
+  // listener would never see it.
+  document.getElementById("stop-link").addEventListener("click", (event) => {
+    event.stopPropagation();
+    counts["link click"] += 1;
+    show();
+  });
+  // Keep the password form from really leaving, and count attempts.
+  for (const form of document.querySelectorAll("form")) {
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      counts["form submit"] += 1;
+      show();
+    });
+  }
+</script>
+</body>
+</html>

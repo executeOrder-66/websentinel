@@ -1,7 +1,7 @@
 # WebSentinel — Inspect Mode Phase
 
 **Date:** 2026-10-17
-**Status:** Proposed. Not yet accepted.
+**Status:** Accepted 2026-10-17 by the maintainer, as written; changes to follow from testing.
 **Amends:** decision 0002, "Scope for this build pass", which defers "inspect
 mode (Lessons 10.6–10.8)" and the element panel (Lessons 10.7–10.9).
 
@@ -104,6 +104,28 @@ the panel as Lesson 10.9.3 §5 has it. Otherwise a closed panel would leave
 the page silently unclickable.
 
 ---
+
+**Build notes, 2026-10-17.** Changes from the text above, found while
+building:
+
+- **Selection happens on `pointerdown`,** the press's first event, not on
+  `click`. It no longer depends on later events still firing once this one
+  is cancelled.
+- **WebSentinel's UI is recognised by identity,** in a WeakSet in the
+  isolated world, not by class as Lesson 10.9.3 §2 does. A page could
+  otherwise put `websentinel-ui` on its own overlay and hide it from the
+  scans.
+- **Presses on WebSentinel's UI are cancelled too,** so the page never sees
+  them. On Pirate Bay a press on the panel would otherwise reach the
+  page's `mousedown` handler. The controller hands the click to the panel,
+  which finds its button with the shadow root's own `elementFromPoint()`.
+- **Two highlights:** dashed for hover, solid for the selection, so the
+  selection stays visible while choosing another element.
+- **A submit button carries its form's destination**, its own `formaction`
+  first: Lesson 10.8.2's stretch exercise. Without it, the panel said "no
+  destination" for a button that sends a form elsewhere.
+- **`popup/presentation.js` is also a content script,** so the panel names
+  findings as the popup does. None of its names clash with the scanners'.
 
 ## 4. Observing one element; analysing in the worker (departs from Lesson 10.8.3 §6)
 

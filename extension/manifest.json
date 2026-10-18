@@ -21,13 +21,14 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["scanner/new-tab-observer.js", "content/hiding-request.js"],
+      "js": ["inspect/press-guard.js", "scanner/new-tab-observer.js", "content/hiding-request.js"],
       "run_at": "document_start"
     },
     {
       "matches": ["<all_urls>"],
       "js": [
         "scanner/document-reads.js",
+        "scanner/extension-ui.js",
         "scanner/url-utils.js",
         "scanner/destination-classifier.js",
         "scanner/url-heuristics.js",
@@ -37,6 +38,13 @@
         "scanner/iframe-scanner.js",
         "scanner/overlay-scanner.js",
         "scanner/scanner.js",
+        "inspect/highlight.js",
+        "inspect/selection.js",
+        "inspect/inspect-controller.js",
+        "inspect/element-observation.js",
+        "inspect/inspect-analysis.js",
+        "popup/presentation.js",
+        "inspect/panel.js",
         "content/content.js"
       ]
     }

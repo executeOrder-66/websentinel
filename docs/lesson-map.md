@@ -82,8 +82,8 @@ proposed to the user, not yet done.
 | Chapter | Status in this repo |
 | --- | --- |
 | 10.6 Overlay detection | In progress since 2026-10-10 (decision 0003); see the 10.6.x rows above. The kind of trick it targets, a nearly invisible layer over the page, is one suspected on the manga sites. Whether those sites use one was never checked (`docs/phases.md`). |
-| 10.7 Inspect mode | Deferred by decision 0002 |
-| 10.8–10.9 Element profiles, inspection panel | Not built |
+| 10.7 Inspect mode | Built 2026-10-17 to 2026-10-18 (decision 0007), smoke-tested in Brave; selection on `pointerdown` behind a `document_start` capture guard |
+| 10.8–10.9 Element profiles, inspection panel | Built 2026-10-17 to 2026-10-18 (decision 0007): rules run in the service worker; closed shadow root; no score in the panel |
 | 10.10 Activity events and storage | Not built |
 | 10.12 Notification scams | Not built |
 | Filter-list blocking and element hiding | Built 2026-10-13 to 2026-10-16 (decisions 0005, 0006). No lesson covers broad list-based blocking; the course decided narrow. Rests on Chrome's documentation and Lesson 10.15.1–10.15.2's measurements |

@@ -76,12 +76,19 @@ function isScanRecord(record) {
   );
 }
 
+// A severity badge in its own line (decided 2026-10-18).
+function severityLine(severity, label) {
+  const line = element("p", "finding-severity");
+  line.appendChild(createSeverityBadge(severity, undefined, label));
+  return line;
+}
+
 function renderFinding(finding) {
   const item = element("li", "finding");
 
   item.append(
     element("h3", "finding-type", describeFindingType(finding.type)),
-    element("p", "finding-severity", `Severity: ${describeSeverity(finding.severity)}`),
+    severityLine(finding.severity),
     element("p", "finding-count", `Matched ${describeFindingCount(finding)} on this page.`)
   );
 
@@ -157,8 +164,12 @@ function renderReport(record) {
   );
 
   const summary = element("section", "summary");
+  const { severity, text } = headlineParts(record.findings, record.risk.score);
+  if (severity !== null) {
+    summary.appendChild(severityLine(severity, HIGHEST_SEVERITY_LABEL));
+  }
   summary.append(
-    element("p", "headline", describeHeadline(record.findings, record.risk.score)),
+    element("p", "headline", text),
     element("p", "counts", describeCounts(record.counts)),
     element("p", "report-note", REPORT_NOTE)
   );

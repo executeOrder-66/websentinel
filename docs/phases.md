@@ -2373,9 +2373,249 @@ judged it not an issue.
 
 With this, Phase 12's planned scope is built and smoke-tested.
 
+## Phases 13–15 — Inspect Mode
+
+Accepted 2026-10-17 as decision 0007 (`docs/decisions/0007-inspect-mode-phase.md`),
+which amends decision 0002. Lessons 10.7.1–10.9.3, with four departures:
+- presses are stopped at a `window` capture listener registered at
+  `document_start`, so selecting activates nothing;
+- the rules run in the service worker;
+- the panel's shadow root is closed;
+- the panel shows no risk score.
+
+Built on one branch, one commit per phase, for one Brave check.
+
+### Phase 13 build — selecting without activating, 2026-10-17
+
+- **Press guard.** `inspect/press-guard.js` is first in the
+  `document_start` entry, ahead of the new-tab observer. It registers
+  capture listeners on `window` for the eight press events, `mouseover` and
+  `keydown`. While Inspect Mode is on, every trusted press is cancelled
+  with `preventDefault()` and `stopImmediatePropagation()`. Presses on
+  WebSentinel's own UI are cancelled too and handed to the controller.
+  Untrusted events are left alone. Esc stops Inspect Mode: `event.key` is
+  compared with "Escape" only while it's on, and never kept.
+- **Selection** happens on `pointerdown` with the main button, not on
+  `click` as decision 0007 §3 had it. `pointerdown` is the first event of
+  a press, so selection doesn't depend on later events still firing once
+  it's cancelled.
+- **WebSentinel's UI is recognised by identity.** `scanner/extension-ui.js`
+  keeps the elements WebSentinel creates in a WeakSet in the isolated world.
+  Lesson 10.9.3 §2 tests a class with `closest()`, but a page could put
+  that class on its own overlay to hide it from the scans. A test shows the
+  class alone isn't enough.
+- **Highlights** (`inspect/highlight.js`): a dashed box over the hovered
+  element and a solid one over the selection, so the selection stays
+  visible while choosing another. Inline `!important` styles,
+  `pointer-events: none`, appended to the document element read through
+  `Document.prototype`.
+- **Selection** (`inspect/selection.js`): the nearest ancestor matching the
+  overlay scanner's `INTERACTIVE_SELECTOR`, or the raw target. Both are
+  kept.
+- **Controller** (`inspect/inspect-controller.js`): off, selecting,
+  selected, with hooks for the later phases.
+- **Popup:** an "Inspect an element" button
+  (`popup/inspect-button.js`). It goes popup → worker (`inspect-toggle`,
+  popup-only) → the active tab's top frame, and the popup closes once
+  Inspect Mode is on.
+- **Tests.** 427 pass. Mutation checks, each confirmed to fail a test and
+  then restored:
+  - the bubble phase, no `stopImmediatePropagation()`, only `click`
+    blocked, untrusted events blocked;
+  - any button selecting, any key stopping;
+  - class-based UI detection, a direct `closest()` call (this one first
+    survived; a press on the clobbered form itself was added), no
+    normalising;
+  - highlights left after stopping, styles without `!important`.
+
+### Phase 14 build — observing one element, analysing in the worker, 2026-10-17
+
+- **Scanners factored per element:** `observeLink()`, `observeForm()`
+  with `submitControlsOnPage()`, `observeOverlay()` and
+  `hitTestsAgainst()`. `scanLinks()`, `scanForms()` and `scanOverlays()`
+  call them, and every existing test, the fixture tests among them, passed
+  unchanged.
+- **Observing** (`inspect/element-observation.js`): `observeSelection()`
+  returns:
+  - **The profile:** tag, input type for an `<input>` (never its value),
+    the first 200 characters of text with `isTruncated`, the box, opacity,
+    display, visibility, position, z-index, pointer-events.
+  - **The destination:** the carrier is the element itself, or the link
+    around it. It holds the sanitized `parseUrl()` form, the
+    classification, whether the link contains controls, the `download`
+    attribute as a boolean, and the path extension for http(s) only.
+  - **The rule inputs,** in the page scan's shapes: the carrier link's
+    observation, the form for a form or a submit control in one, the
+    element's overlay observation, and the page's hit tests against it.
+
+  Every read of the element goes through its prototype.
+- **Analysing** (`inspect/inspect-analysis.js`): on selection it
+  observes, sends `inspect-element` to the worker, and publishes
+  `analysing`, then `done` with findings, `failed`, or `gone`. A late reply
+  for an earlier selection, or after stopping, is dropped. An observation
+  that throws is reported as `failed`. That was found when the Phase 13
+  tests began triggering analysis and the rejection went unhandled.
+- **Worker:** `inspect-element` is accepted only from this extension's
+  content script in a tab's top frame. It's checked by shape, with at most
+  one link, form and overlay. It runs `collectFindings()`, the page scan's
+  own rule lists, and replies with full findings. Nothing is stored.
+- **Tests.** 442 pass. Mutation checks, each confirmed to fail a test and
+  then restored:
+  - in the observation: a raw `href`, no text cap, reading `.value`, no
+    ancestor link, `tagName` read directly, a path extension for any scheme
+    (this one first survived; a `mailto:` case was added), no hit tests;
+  - in the analysis: stale replies accepted, no catch around observing;
+  - in the worker: frames accepted, no list cap.
+
+### Phase 15 build — the panel, 2026-10-17
+
+- **Panel** (`inspect/panel.js`): a closed shadow root on a host
+  WebSentinel marks as its own. The host's position and size are inline
+  `!important` styles, and its text is built with `createElement` and
+  `textContent` only.
+  - **Opens** with instructions when Inspect Mode starts.
+  - **Shows four sections:** Element (tag, input type, text), What
+    WebSentinel's checks found (the popup's labels, severity, reasons),
+    Destination, and Observations. There's no risk score.
+  - **Says "Checking this element…"** while the worker answers.
+  - **Says what an empty result doesn't mean,** and says so when an
+    analysis fails or the element has left the page.
+  - **Destination address:** host, port and path for http(s), with notes
+    when a query, fragment or credentials were left out. Any other scheme
+    shows only the scheme.
+  - **Stop inspecting** ends Inspect Mode. The panel is re-attached if the
+    page removed it.
+- **The page scan leaves WebSentinel's own elements out**
+  (`scanPage()` filters with `isExtensionElement()`).
+- **A submit button now carries its form's destination**, its own
+  `formaction` first. That gap was found while writing the fixture.
+- **Fixture.** `tests/fixtures/inspect-page.html`, with `inspect-cases.js`
+  and `inspect-landing.html`: ten cases on one page, plus a full-viewport
+  transparent layer with `?overlay`. The page counts what its own handlers
+  saw. While inspecting, every count should stay at zero.
+  `tests/inspect-page.test.js` builds each case as fakes and checks the
+  findings, the destination and the panel's text, including what must
+  never appear (`hunter2-fixture`, `token=abc`, and the `javascript:`
+  script).
+- **Tests.** 468 pass. Mutation checks, each confirmed to fail a test and
+  then restored:
+  - an open shadow root;
+  - the address for any scheme, no query note;
+  - an unmarked host, styles without `!important`, no re-attaching;
+  - keyboard clicks ignored (this one first survived; the test had pointed
+    both paths at the button);
+  - any panel click stopping, no caveat on an empty result, the panel left
+    after stopping;
+  - the scan including WebSentinel's UI;
+  - no submit-button destination, `formAction` read without the attribute.
+
+  One mutant was judged equivalent: showing an http link's `href` rather
+  than host and path, since `href` is already sanitized.
+
+### Brave check of Inspect Mode, first pass — 2026-10-18
+
+**Fixture**, `inspect-page.html` with Shields off. Every case gave what its
+green box expected, and the page's own counters stayed at 0 throughout:
+
+| Case | Panel |
+| --- | --- |
+| plain button | no findings, no destination |
+| IP link | Potentially suspicious URL structure, Medium (IPv4 and port 8443); `192.0.2.10:8443/setup.zip`; query not shown |
+| button in a link | none; cross-origin, "belongs to a link the selected element is inside" |
+| `javascript:` link | Potentially suspicious URL structure, High; only `javascript:` shown |
+| `paypal.com` link | Link text does not match its destination, Medium |
+| `rel="opener"` link | New tab can reach back to this page, Low; no tab opened |
+| password form, Sign in | Form's destination isn't encrypted, High; Sensitive form's destination is another host, Medium; "where the button sends its form"; the password field selected on its own showed only `type="password"` |
+| clobbered form | `<form>`, same origin, `localhost:8000/save` |
+| page-wide `mousedown` | no tab opened |
+| `stopPropagation` link | not followed |
+| `?overlay` | Nearly invisible layer may catch clicks, High: 99% of the page, opacity 0.02, "At the centre of 2 links and 2 buttons" |
+
+**thepiratebay.org**, with WebSentinel's blocking off there: the "Browse
+Torrents" link, the search field and the "Pirate Search" button were each
+inspected and showed their destinations. No new tab opened.
+
+**Found, and fixed on this branch:**
+- **The highlight boxes stayed where they were drawn while the page
+  scrolled.** They're fixed to the viewport, so each box now keeps its
+  element and is redrawn from it after any scroll, captured on `window` so
+  scroll areas inside the page count too, and after a resize, once per
+  frame. A box whose element leaves the page goes with it.
+- **Severity was small grey text,** "Severity: High", and easy to miss. It's
+  now a filled badge with the level written in it, on every surface:
+  - the popup's finding lines;
+  - a new line above the popup's score, "[High] highest severity on this
+    page";
+  - the report, its headline included;
+  - the Inspect Mode panel.
+
+  The badges are yellow for Low, orange for Medium and red for High, with
+  text colours chosen for contrast. The colours are inline styles from
+  `popup/presentation.js`, so the panel's closed shadow root draws them
+  identically. The maintainer asked for green for Low when there's no "No
+  risk" level, and there isn't one: a page with no findings has no
+  severity. Green wasn't used. A finding of any severity is still
+  something WebSentinel flagged, and green reads as "fine" (hard boundary
+  #4). The no-findings state stays neutral.
+
+**Raised, not yet done:** the findings' wording should be easier to read,
+in the popup as well as the panel. Recorded for a separate wording pass.
+- One instance: "Download indicators: its path ends in .php" (and
+  `.html`) on ordinary pages. A page extension is no sign of a download.
+- Another: the Observations section's terms, "z-index" and "Pointer
+  events".
+
+471 tests pass. Mutation checks, each confirmed to fail a test and then
+restored: no scroll redraw, scroll not captured, no resize redraw, a gone
+element's box kept, a green Low, the popup's headline without its badge.
+
+### Brave check of Inspect Mode, second pass — 2026-10-18
+
+- **The badges showed as designed,** for example a red "High" above the
+  `javascript:` link's finding. The maintainer asked for the word in the
+  badge. It now reads "Severity: High", and the popup's and the report's
+  headline badge reads "Highest severity: High". "Risk: High" was the other
+  option offered; "Severity" was kept because it's the findings' own term,
+  and "Risk" next to one element reads more like a verdict on it.
+- **The boxes followed the page now, but jittered** a couple of pixels
+  during a scroll before settling. They were fixed to the viewport and
+  redrawn after each scroll event. The browser scrolls the page before the
+  event reaches script, so the box was a frame behind.
+  - **Fix:** a box is placed on the page, `position: absolute` in document
+    coordinates, so the browser scrolls it with the content and no script
+    runs.
+  - **An element under a fixed-position ancestor** keeps a fixed box.
+  - **The redraw remains** for scroll areas inside the page and for
+    resizes. Only those can still lag a frame.
+  - **After placing,** the box's own rect is measured and corrected, so a
+    positioned or transformed `<html>` doesn't shift it.
+- **Tests.** 474 pass. Mutation checks, each confirmed to fail a test and
+  then restored: a viewport-fixed box, no fixed-context detection, no
+  correction, a badge without its word. Dropping the scroll offset survived
+  and is equivalent: the correction adds it back on a second write.
+
+**Badge contrast, 2026-10-18.** The maintainer asked whether white text
+would read better on orange and yellow. Measured with the WCAG formula:
+
+| Fill | White | Dark (`#1f2328`) |
+| --- | --- | --- |
+| orange `#ef6c00` | 3.08 | 5.13 |
+| yellow `#fbc02d` | 1.66 | 9.54 |
+| red `#c62828` | 5.62 | 2.81 |
+
+The badges are 13px bold, under WCAG's large-text size, so AA needs 4.5 :
+1. Dark text stays on yellow and orange, and white on red. The other way to
+get white text on orange is an orange dark enough to pass, such as
+`#c2410c` at 5.18. But that orange is 1.09 : 1 against the red, so Medium
+and High would look alike. Kept as is, with the maintainer's agreement.
+
+With this, Inspect Mode's planned scope (decision 0007 §9) is built and
+smoke-tested. Next: a wording pass over the findings, in the popup, the
+report and the panel.
+
 ## Explicitly out of scope for this build pass
 
-See decisions 0002 to 0006 in `docs/decisions/`: inspect mode, the
+See decisions 0002 to 0007 in `docs/decisions/`: the
 user-managed destination blocking ruleset, credential hygiene advisor,
 same-tab navigation pairing, presses inside iframes, fetched list updates,
 extended and procedural hiding rules, and scriptlets. Overlay detection

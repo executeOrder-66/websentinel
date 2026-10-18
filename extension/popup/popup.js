@@ -24,6 +24,7 @@
 const scanButton = document.getElementById("scan-button");
 const pageStatus = document.getElementById("page-status");
 const status = document.getElementById("status");
+const statusSeverity = document.getElementById("status-severity");
 const findingsSection = document.getElementById("findings-section");
 const findingsList = document.getElementById("findings-list");
 const findingsNote = document.getElementById("findings-note");
@@ -63,7 +64,7 @@ function renderSummary(findings) {
     typeEl.className = "finding-type";
     typeEl.textContent = describeFindingType(finding.type);
 
-    // One line under the label: "Severity: High · 3 elements". Two lines
+    // One line under the label: a severity badge, then "· 3 elements". Two lines
     // per finding made the popup scroll on a page with six finding types
     // (2026-10-09 smoke test). Severity is shown as text, not colour alone.
     // The count says how many elements (or, for the new-tab rule, tabs)
@@ -74,9 +75,7 @@ function renderSummary(findings) {
     const metaEl = document.createElement("p");
     metaEl.className = "finding-meta";
 
-    const severityEl = document.createElement("span");
-    severityEl.className = "finding-severity";
-    severityEl.textContent = `Severity: ${describeSeverity(finding.severity)}`;
+    const severityEl = createSeverityBadge(finding.severity);
 
     const countEl = document.createElement("span");
     countEl.className = "finding-count";
@@ -86,6 +85,18 @@ function renderSummary(findings) {
     item.append(typeEl, metaEl);
     findingsList.appendChild(item);
   }
+}
+
+// The highest severity as a badge, above the score (decided 2026-10-18).
+function renderHeadline(findings, score) {
+  const { severity, text } = headlineParts(findings, score);
+
+  statusSeverity.replaceChildren();
+  if (severity !== null) {
+    statusSeverity.append(createSeverityBadge(severity, undefined, HIGHEST_SEVERITY_LABEL));
+  }
+  statusSeverity.hidden = severity === null;
+  status.textContent = text;
 }
 
 function renderReportOffer(report, hasFindings) {
@@ -102,6 +113,7 @@ function renderReportOffer(report, hasFindings) {
 
 scanButton.addEventListener("click", async () => {
   status.textContent = "Sending scan request...";
+  statusSeverity.hidden = true;
   findingsSection.hidden = true;
   reportTabId = null;
 
@@ -114,7 +126,7 @@ scanButton.addEventListener("click", async () => {
       const findings = response.findings ?? [];
 
       pageStatus.textContent = describePage(response.page);
-      status.textContent = describeHeadline(findings, response.score ?? 0);
+      renderHeadline(findings, response.score ?? 0);
 
       renderSummary(findings);
       renderReportOffer(response.report, findings.length > 0);

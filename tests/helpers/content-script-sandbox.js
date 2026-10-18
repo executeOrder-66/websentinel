@@ -55,11 +55,24 @@ FakeElement.prototype.getAttribute = function (name) {
 
 const LINK_TAGS = ["A", "AREA"];
 const CONTROL_TAGS = ["BUTTON", "INPUT", "SELECT", "TEXTAREA", "LABEL", "SUMMARY", "OPTION"];
+const readFakeTag = (element) => Object.getOwnPropertyDescriptor(FakeElement.prototype, "tagName").get.call(element);
+const readFakeAttribute = (element, name) => FakeElement.prototype.getAttribute.call(element, name);
 const FAKE_SELECTORS = {
   "a[href], area[href]": (element) =>
-    LINK_TAGS.includes(element.tagName) && element.getAttribute("href") !== null,
+    LINK_TAGS.includes(readFakeTag(element)) && readFakeAttribute(element, "href") !== null,
   "button, input, select, textarea, label, summary, option": (element) =>
-    CONTROL_TAGS.includes(element.tagName)
+    CONTROL_TAGS.includes(readFakeTag(element)),
+  "a[href]": (element) => readFakeTag(element) === "A" && readFakeAttribute(element, "href") !== null,
+  // Inspect Mode's panel finds its buttons by data-action.
+  "[data-action]": (element) => element.dataset?.action !== undefined,
+  // The overlay scanner's INTERACTIVE_SELECTOR, which Inspect Mode's
+  // selection reuses.
+  'a[href], button, input:not([type="hidden" i]), select, textarea': (element) => {
+    const tag = readFakeTag(element);
+    if (tag === "A") return readFakeAttribute(element, "href") !== null;
+    if (tag === "INPUT") return (readFakeAttribute(element, "type") ?? "").toLowerCase() !== "hidden";
+    return ["BUTTON", "SELECT", "TEXTAREA"].includes(tag);
+  }
 };
 
 FakeElement.prototype.matches = function (selector) {
@@ -68,6 +81,98 @@ FakeElement.prototype.matches = function (selector) {
   }
   return FAKE_SELECTORS[selector](this);
 };
+
+FakeElement.prototype.hasAttribute = function (name) {
+  return FakeElement.prototype.getAttribute.call(this, name) !== null;
+};
+
+// querySelector(): the first descendant (by __children) that matches.
+FakeElement.prototype.querySelector = function (selector) {
+  for (const child of this.__children ?? []) {
+    if (child instanceof FakeElement && FakeElement.prototype.matches.call(child, selector)) return child;
+    const inner = child instanceof FakeElement ? FakeElement.prototype.querySelector.call(child, selector) : null;
+    if (inner) return inner;
+  }
+  return null;
+};
+
+// closest(): this element or the nearest ancestor (by __parent) that
+// matches, using the prototype's own matches().
+FakeElement.prototype.closest = function (selector) {
+  for (let node = this; node; node = node.__parent ?? null) {
+    if (node instanceof FakeElement && FakeElement.prototype.matches.call(node, selector)) {
+      return node;
+    }
+  }
+  return null;
+};
+
+// An element the extension creates (document.createElement): a style
+// object that records setProperty() calls with their priority,
+// appendChild/append/replaceChildren/remove that track isConnected, a
+// dataset, and attachShadow(), whose root is kept on __shadow so tests can
+// read a closed root's content (the page couldn't).
+export function createdElement(tagName) {
+  const declarations = {};
+  const element = Object.assign(new FakeElement(), {
+    __tagName: tagName.toUpperCase(),
+    __children: [],
+    className: "",
+    textContent: "",
+    dataset: {},
+    isConnected: false,
+    style: {
+      declarations,
+      setProperty(name, value, priority) {
+        declarations[name] = { value, priority };
+      }
+    },
+    appendChild(child) {
+      child.__parent = element;
+      child.isConnected = element.isConnected;
+      element.__children.push(child);
+      return child;
+    },
+    append(...children) {
+      children.forEach((child) => element.appendChild(child));
+    },
+    replaceChildren(...children) {
+      element.__children = [];
+      children.forEach((child) => element.appendChild(child));
+    },
+    attachShadow({ mode }) {
+      if (element.__shadow) throw new Error("Shadow root cannot be created on a host which already hosts a shadow tree");
+      const root = createdElement("#shadow-root");
+      root.mode = mode;
+      root.activeElement = null;
+      root.elementFromPoint = () => null;
+      element.__shadow = root;
+      return root;
+    },
+    remove() {
+      element.isConnected = false;
+      const siblings = element.__parent?.__children;
+      if (siblings) siblings.splice(siblings.indexOf(element), 1);
+    }
+  });
+  // Where the browser would draw it: its declared left/top, in viewport
+  // coordinates, so an absolute box is offset by the page's scroll. A real
+  // getter (Object.assign would copy only its value).
+  Object.defineProperty(element, "__rect", {
+    configurable: true,
+    get() {
+      const px = (name) => Number.parseFloat(declarations[name]?.value ?? "0");
+      const absolute = declarations.position?.value === "absolute";
+      return {
+        left: px("left") - (absolute ? FAKE_SCROLL.x : 0),
+        top: px("top") - (absolute ? FAKE_SCROLL.y : 0),
+        width: px("width"),
+        height: px("height")
+      };
+    }
+  });
+  return element;
+}
 
 
 // A stand-in for the browser's Event, for composedPath(), which the
@@ -103,6 +208,21 @@ Object.defineProperty(FakeNode.prototype, "parentElement", {
   }
 });
 
+// textContent and isConnected, which Inspect Mode reads through
+// Node.prototype: a fake's __text (default "") and __connected (default
+// true).
+Object.defineProperty(FakeNode.prototype, "textContent", {
+  get() {
+    return this.__text ?? "";
+  }
+});
+
+Object.defineProperty(FakeNode.prototype, "isConnected", {
+  get() {
+    return this.__connected ?? true;
+  }
+});
+
 // document.baseURI, which scanner/document-reads.js reads through
 // Node.prototype: the fake document's __baseURI.
 Object.defineProperty(FakeNode.prototype, "baseURI", {
@@ -131,6 +251,20 @@ FakeDocument.prototype.elementFromPoint = function (x, y) {
   return this.__elementFromPoint ? this.__elementFromPoint(x, y) : null;
 };
 
+FakeDocument.prototype.createElement = function (tagName) {
+  return createdElement(tagName);
+};
+
+// The document element WebSentinel's on-page UI is appended to.
+Object.defineProperty(FakeDocument.prototype, "documentElement", {
+  get() {
+    if (!this.__root) {
+      this.__root = Object.assign(createdElement("html"), { isConnected: true });
+    }
+    return this.__root;
+  }
+});
+
 // Tests may describe a document as a plain object ({ baseURI,
 // querySelectorAll, ... }); this turns one into a FakeDocument with the same
 // answers, and leaves no methods on the document itself.
@@ -155,11 +289,16 @@ export function fakeGetComputedStyle(element) {
   return {
     opacity: element.__style?.opacity ?? "1",
     pointerEvents: element.__style?.pointerEvents ?? "auto",
-    visibility: element.__style?.visibility ?? "visible"
+    visibility: element.__style?.visibility ?? "visible",
+    position: element.__style?.position ?? "static"
   };
 }
 
 export const FAKE_VIEWPORT = { innerWidth: 1280, innerHeight: 720 };
+
+// The fake page's scroll position (window.scrollX/scrollY). Tests that
+// scroll set it and put it back.
+export const FAKE_SCROLL = { x: 0, y: 0 };
 
 // What new-tab-observer.js needs to load: a chrome.runtime to register its
 // message listener with, and a window to register its press listeners on.
@@ -171,7 +310,9 @@ function inertChrome() {
   return { runtime: { id: FAKE_EXTENSION_ID, onMessage: { addListener() {} } } };
 }
 
-export function loadScannerScripts({ window: windowGlobals, ...globals } = {}) {
+// `prefixes` chooses which of the manifest's content-script files load:
+// the scanners by default, and Inspect Mode's files when a test asks.
+export function loadScannerScripts({ window: windowGlobals, prefixes = ["scanner/"], ...globals } = {}) {
   const context = vm.createContext({
     console,
     URL,
@@ -184,14 +325,24 @@ export function loadScannerScripts({ window: windowGlobals, ...globals } = {}) {
     chrome: inertChrome(),
     ...globals,
     document: asFakeDocument(globals.document),
-    window: { ...FAKE_VIEWPORT, addEventListener() {}, ...windowGlobals }
+    window: {
+      ...FAKE_VIEWPORT,
+      get scrollX() {
+        return FAKE_SCROLL.x;
+      },
+      get scrollY() {
+        return FAKE_SCROLL.y;
+      },
+      addEventListener() {},
+      ...windowGlobals
+    }
   });
   const manifest = JSON.parse(
     readFileSync(path.join(EXTENSION_ROOT, "manifest.json"), "utf8")
   );
 
   for (const file of manifest.content_scripts.flatMap((entry) => entry.js)) {
-    if (!file.startsWith("scanner/")) {
+    if (!prefixes.some((prefix) => file.startsWith(prefix))) {
       continue;
     }
 
@@ -473,4 +624,17 @@ export function fakeDocument({
       return bySelector[selector];
     }
   });
+}
+
+// All the text inside a created element, its shadow root included, as the
+// person would read it: each node's textContent in order.
+export function renderedText(element) {
+  const parts = [];
+  const walk = (node) => {
+    if (node.textContent) parts.push(node.textContent);
+    if (node.__shadow) walk(node.__shadow);
+    for (const child of node.__children ?? []) walk(child);
+  };
+  walk(element);
+  return parts.join("\n");
 }

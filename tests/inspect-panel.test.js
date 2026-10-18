@@ -1,0 +1,243 @@
+// Tests for Inspect Mode's panel (decision 0007 §5–§6, Phase 15):
+// inspect/panel.js with the rest of Inspect Mode, in the content-script
+// sandbox. A press is dispatched to the guard's own listeners; the worker's
+// reply is the real collectFindings() result for the observation sent.
+//
+// Run with: node --test "tests/**/*.test.js"
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import {
+  loadScannerScripts,
+  evaluate,
+  fakeDocument,
+  renderedText,
+  FakeElement,
+  FakeEvent,
+  FakeHTMLFormElement,
+  FAKE_EXTENSION_ID
+} from "./helpers/content-script-sandbox.js";
+import { collectFindings } from "../extension/detection/collect-findings.js";
+
+const PAGE_URL = "https://site.example/account";
+
+function element(tagName, attributes = {}, { parent = null, text = "", rect = { left: 10, top: 20, width: 120, height: 30 }, style, ...rest } = {}) {
+  const el = Object.assign(new FakeElement(), {
+    __tagName: tagName.toUpperCase(),
+    __attributes: attributes,
+    __parent: parent,
+    __text: text,
+    __rect: rect,
+    __style: style,
+    __children: [],
+    textContent: text,
+    ...rest
+  });
+  if (parent) parent.__children.push(el);
+  return el;
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+function inspectingPage({ anchors = [], interactive = [], elementFromPoint, elements = [], worker } = {}) {
+  const listeners = [];
+  const document = fakeDocument({ url: PAGE_URL, anchors, interactive, elementFromPoint, elements });
+  const sandbox = loadScannerScripts({
+    location: new URL(PAGE_URL),
+    prefixes: ["scanner/", "inspect/", "popup/"],
+    HTMLFormElement: FakeHTMLFormElement,
+    console: { ...console, warn() {} },
+    window: { addEventListener: (type, listener) => listeners.push({ type, listener }) },
+    chrome: {
+      runtime: {
+        id: FAKE_EXTENSION_ID,
+        onMessage: { addListener() {} },
+        // The worker's own analysis, run on what was sent.
+        sendMessage: async (message) =>
+          worker ? worker(message) : { type: "inspect-result", findings: collectFindings(JSON.parse(JSON.stringify(message.observation))) }
+      }
+    },
+    document
+  });
+
+  const dispatch = (type, target, fields = {}) => {
+    const event = Object.assign(new FakeEvent(), {
+      type,
+      isTrusted: true,
+      button: 0,
+      detail: 1,
+      __path: [target],
+      preventDefault() {},
+      stopImmediatePropagation() {
+        this.stopped = true;
+      },
+      ...fields
+    });
+    for (const { type: listened, listener } of listeners) {
+      if (listened === type && !event.stopped) listener(event);
+    }
+  };
+
+  vm.runInContext("inspectController.start()", sandbox);
+
+  return {
+    sandbox,
+    document,
+    dispatch,
+    run: (code) => vm.runInContext(code, sandbox),
+    value: (code) => evaluate(sandbox, code),
+    host: () => document.documentElement.__children.find((child) => child.className === "websentinel-ui"),
+    text() {
+      return renderedText(this.host());
+    },
+    async select(target) {
+      dispatch("pointerdown", target);
+      await settle();
+    }
+  };
+}
+
+test("starting opens the panel: a closed shadow root on a host WebSentinel owns, with instructions", () => {
+  const page = inspectingPage();
+  const host = page.host();
+
+  assert.ok(host, "the panel is on the page");
+  assert.equal(host.__shadow.mode, "closed");
+  assert.equal(page.run("(element) => isExtensionElement(element)")(host), true);
+  assert.ok(Object.values(host.style.declarations).every(({ priority }) => priority === "important"));
+  assert.match(page.text(), /WebSentinel Inspection/);
+  assert.match(page.text(), /Click an element to inspect it\. Press Esc to stop\./);
+});
+
+test("a transparent overlay is reported with the popup's label, its severity and reasons", async () => {
+  const overlay = element("div", {}, { rect: { left: 0, top: 0, width: 1280, height: 720 }, style: { opacity: "0.02" } });
+  const button = element("button", {}, { rect: { left: 590, top: 340, width: 100, height: 40 }, type: "button" });
+  const page = inspectingPage({ interactive: [button], elementFromPoint: () => overlay });
+
+  await page.select(overlay);
+  const text = page.text();
+
+  assert.match(text, /Nearly invisible layer may catch clicks/);
+  assert.match(text, /\nSeverity: High\n/);
+  const badge = page.host().__shadow.__children[1].__children[1].__children[1].__children[1].__children[0].__children[0];
+  assert.equal(badge.className, "severity-badge severity-high");
+  assert.match(text, /the browser would send a click to this element instead/);
+  assert.match(text, /This element has no destination WebSentinel can classify\./);
+  assert.match(text, /Opacity\n0\.02/);
+  assert.doesNotMatch(text, /\/100|score/i, "no risk score");
+});
+
+// Lesson 10.9.2 §5: a javascript: or data: "path" is the payload.
+test("a javascript: link shows only its scheme, never the script", async () => {
+  const link = element("a", { href: "javascript:alert(document.cookie)" }, { text: "Open" });
+  const page = inspectingPage({ anchors: [link] });
+
+  await page.select(link);
+  const text = page.text();
+  assert.match(text, /Not a web address/);
+  assert.match(text, /\njavascript:\n/);
+  assert.doesNotMatch(text, /alert|cookie/);
+});
+
+test("an http link shows host and path, says the query was left out, and never shows it", async () => {
+  const link = element("a", { href: "https://user:pw@files.example.net:8443/a.zip?token=abc#frag", download: "" }, { text: "Get it" });
+  const page = inspectingPage({ anchors: [link] });
+
+  await page.select(link);
+  const text = page.text();
+  assert.match(text, /files\.example\.net:8443\/a\.zip/);
+  assert.match(text, /Query string and fragment not shown\./);
+  assert.match(text, /username or password, which WebSentinel doesn't show/);
+  assert.match(text, /Download indicators: it has a download attribute, its path ends in \.zip\./);
+  // The query's, fragment's and credentials' values, not the words naming them.
+  assert.doesNotMatch(text, /token=|abc|#frag|\bfrag\b|user:pw|\bpw\b/);
+});
+
+test("with no findings, the panel says what that doesn't mean", async () => {
+  const button = element("button", {}, { type: "button", text: "Save" });
+  const page = inspectingPage();
+
+  await page.select(button);
+  assert.match(page.text(), /None of WebSentinel's checks matched this element\. That is not the same as the element being safe\./);
+  assert.match(page.text(), /<button>/);
+});
+
+// CLAUDE.md hard boundary #4.
+test("no verdict words anywhere in the panel", async () => {
+  const link = element("a", { href: "https://evil.example/login" }, { text: "paypal.com" });
+  const page = inspectingPage({ anchors: [link] });
+
+  await page.select(link);
+  assert.match(page.text(), /Link text does not match its destination/);
+  assert.doesNotMatch(page.text(), /\b(malicious|dangerous|unsafe|scam|attack)\b/i);
+});
+
+test("a failed analysis, and an element that left the page, say so", async () => {
+  const failing = inspectingPage({ worker: () => ({ type: "inspect-error" }) });
+  await failing.select(element("button", {}, { type: "button" }));
+  assert.match(failing.text(), /couldn't analyse this element\. That's a bug in WebSentinel/);
+
+  const gone = inspectingPage();
+  await gone.select(element("button", {}, { type: "button", __connected: false }));
+  assert.match(gone.text(), /left the page before it could be inspected/);
+});
+
+test("the Stop button, pressed or reached by keyboard, ends Inspect Mode and removes the panel", async () => {
+  for (const fields of [{ detail: 1, clientX: 300, clientY: 20 }, { detail: 0 }]) {
+    const page = inspectingPage();
+    const host = page.host();
+    const stop = host.__shadow.__children[1].__children[0].__children[1];
+    assert.equal(stop.dataset.action, "stop");
+    // A pointer click finds the button under the pointer; a keyboard click
+    // (detail 0) has no position and acts on the focused element.
+    if (fields.detail === 0) {
+      host.__shadow.elementFromPoint = () => null;
+      host.__shadow.activeElement = stop;
+    } else {
+      host.__shadow.elementFromPoint = () => stop;
+      host.__shadow.activeElement = null;
+    }
+
+    page.dispatch("click", host, fields);
+
+    assert.equal(page.run("inspectController.active"), false, JSON.stringify(fields));
+    assert.equal(page.host(), undefined);
+  }
+});
+
+test("a click elsewhere on the panel does nothing", () => {
+  const page = inspectingPage();
+  const host = page.host();
+  host.__shadow.elementFromPoint = () => host.__shadow.__children[1];
+
+  page.dispatch("click", host, { clientX: 100, clientY: 400 });
+  assert.equal(page.run("inspectController.active"), true);
+});
+
+test("a panel the page removed is put back at the next result", async () => {
+  const page = inspectingPage();
+  page.host().remove();
+  assert.equal(page.host(), undefined);
+
+  await page.select(element("button", {}, { type: "button" }));
+  assert.ok(page.host());
+});
+
+test("Esc removes the panel along with the highlights", () => {
+  const page = inspectingPage();
+  page.dispatch("keydown", element("body"), { key: "Escape" });
+  assert.equal(page.host(), undefined);
+  assert.equal(page.document.documentElement.__children.length, 0);
+});
+
+// Lesson 10.9.3 §3: WebSentinel's own UI isn't part of the page.
+test("a page scan leaves WebSentinel's own elements out", () => {
+  const pageDiv = element("div");
+  const own = element("div");
+  const page = inspectingPage({ elements: [pageDiv, own] });
+
+  const before = page.value("scanPage().elementCount");
+  page.run("(element) => markExtensionElement(element)")(own);
+  assert.equal(page.value("scanPage().elementCount"), before - 1);
+});

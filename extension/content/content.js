@@ -4,7 +4,8 @@
 // contain scanning logic itself -- see CLAUDE.md's scanner/detection
 // separation and Lesson 10.3.1's "the scanner observes, it does not decide."
 
-// Depends on scanner/scanner.js (scanPage), loaded earlier by
+// Depends on scanner/scanner.js (scanPage) and inspect/inspect-controller.js
+// (inspectController), loaded earlier by
 // manifest.json's content_scripts "js" array -- content.js must stay last
 // in that array. Classic script, not an ES module: Chrome's content_scripts
 // manifest key has no module option, so an `import` here fails with
@@ -25,6 +26,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       type: "scan-response",
       observations
     });
+  }
+
+  // Inspect Mode on or off, from the popup through the service worker
+  // (decision 0007). The reply says which it is now.
+  if (message.type === "inspect-toggle") {
+    sendResponse({ type: "inspect-state", active: inspectController.toggle() });
   }
 
   // The site the per-site blocking switch acts on (decision 0005): the

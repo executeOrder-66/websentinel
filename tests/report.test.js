@@ -23,23 +23,32 @@ const REPORT_SOURCES = ["popup/presentation.js", "report/report.js"].map((file) 
 const REPORT_HTML = readFileSync(path.join(EXTENSION_ROOT, "report/report.html"), "utf8");
 
 function fakeElement(tag) {
+  const declarations = {};
   return {
     tag,
     textContent: "",
     className: "",
     children: [],
+    style: { declarations, setProperty: (name, value) => (declarations[name] = value) },
     appendChild(child) { this.children.push(child); },
     append(...children) { this.children.push(...children); },
     replaceChildren(...children) { this.children = children; }
   };
 }
 
-// Every piece of text on the rendered page, in document order.
+// Every piece of text on the rendered page, in document order. A string
+// child (a text node appended by append()) counts as its own text.
 function texts(node) {
+  if (typeof node === "string") {
+    return node.trim() === "" ? [] : [node.trim()];
+  }
   return [node.textContent, ...node.children.flatMap(texts)].filter((text) => text !== "");
 }
 
 function findAll(node, className) {
+  if (typeof node === "string") {
+    return [];
+  }
   return [
     ...(node.className === className ? [node] : []),
     ...node.children.flatMap((child) => findAll(child, className))
@@ -143,7 +152,12 @@ test("a stored scan renders the page, headline, counts, and every reason", async
 
   assert.equal(document.title, "WebSentinel report: localhost:8000");
   assert.ok(all.includes("localhost:8000"));
-  assert.ok(all.includes("Highest severity: High. Risk score: 75/100."));
+  assert.ok(all.includes("Risk score: 75/100."));
+  assert.deepEqual(
+    findAll(root, "severity-badge severity-high").map((node) => node.textContent),
+    ["Highest severity: High", "Severity: High"],
+    "the headline's badge and the high finding's"
+  );
   assert.ok(all.includes("Severity: Medium"));
   assert.ok(all.includes("Observed 300 elements, 42 links, 7 buttons, 13 forms, 1 iframe."));
   assert.ok(all.includes("The destination uses port 8080."));
@@ -255,4 +269,31 @@ test("severity reads the same everywhere, and an unknown value isn't hidden", ()
     ["high", "medium", "low", "critical"].map((value) => vm.runInContext(`describeSeverity(${JSON.stringify(value)})`, context)),
     ["High", "Medium", "Low", "critical"]
   );
+});
+
+// Decided 2026-10-18: severity as a coloured badge with the level written
+// in it. Yellow, orange, red; no green (hard boundary #4: a finding isn't a
+// sign that something is fine).
+test("each severity has its own badge colour, none of them green, and unknown is grey", async () => {
+  const context = vm.createContext({
+    document: {
+      createElement: () => {
+        const declarations = {};
+        return { className: "", textContent: "", style: { declarations, setProperty: (name, value) => (declarations[name] = value) } };
+      }
+    }
+  });
+  vm.runInContext(REPORT_SOURCES[0], context);
+  const badge = (severity) => vm.runInContext(`createSeverityBadge(${JSON.stringify(severity)})`, context);
+
+  const colours = ["low", "medium", "high"].map((severity) => badge(severity).style.declarations.background);
+  assert.deepEqual(colours, ["#fbc02d", "#ef6c00", "#c62828"]);
+  assert.equal(new Set(colours).size, 3);
+  for (const hex of colours) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    assert.ok(!(g > r && g > b), `${hex} is green`);
+  }
+  assert.equal(badge("high").textContent, "Severity: High");
+  assert.equal(badge("critical").className, "severity-badge severity-unknown");
+  assert.equal(badge("critical").textContent, "Severity: critical");
 });
