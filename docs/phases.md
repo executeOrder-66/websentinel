@@ -2724,6 +2724,24 @@ nothing as invisible.
   - in the analyzer: alpha, pseudo content or the tag ignored;
   - in the scanner: paint facts for every element.
 
+### Brave check — layers that draw nothing, and looking underneath, 2026-10-18
+
+| Page | Result |
+| --- | --- |
+| `overlay-page.html?case=empty-layer` | High, 40/100, "Invisible layer may catch your clicks" |
+| `?case=empty-underlay` | 0/100; the button takes its own click |
+| `?case=tinted-backdrop` | 0/100, with the backdrop visible over the page |
+| `?case=empty-with-pseudo` | 0/100, with "Advertisement" drawn by its `::before` |
+| `inspect-page.html?overlay`, a press on a link under the layer | "Under this spot": `<div>` (inspecting), `<a> Download the setup` |
+| ww3.mangafreak.me, Shields and blocking off, after the layer appeared | **Inspect Mode:** the layer at High, "It draws nothing you can see…", "Clicking the middle of 35 links and 1 form field on this page would hit this layer instead.", with "Under this spot" listing it and `<div> TODAY'S MANGA` beneath. **Page scan:** High, 40/100, the same finding, "43 links and 2 form fields" |
+
+The link and field counts differ between the two mangafreak readings
+because they were taken at different times and scroll positions: only
+controls whose centre is in the window are hit-tested. A press on empty
+space under the fixture's layer lists only the layer, because its one
+other element there, `<body>`, contains it and is dropped as an ancestor.
+That works as designed.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0007 in `docs/decisions/`: the
