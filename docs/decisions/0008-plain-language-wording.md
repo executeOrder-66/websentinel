@@ -1,7 +1,7 @@
 # WebSentinel — Plain-Language Wording
 
 **Date:** 2026-10-18
-**Status:** Proposed. Not yet accepted.
+**Status:** Accepted 2026-10-18 by the maintainer, as written, with §7's context lines included.
 
 The maintainer found the findings hard to read, in the popup as well as in
 the Inspect Mode panel (`docs/phases.md`, 2026-10-18). This record proposes
@@ -218,7 +218,8 @@ left as they are.
 
 ## 7. Optional: a line on why each kind of finding is worth a look
 
-Not proposed by default, because it goes beyond describing what was seen.
+**Accepted** (the maintainer, 2026-10-18). Proposed as optional because it
+goes beyond describing what was seen.
 Each finding type could carry one fixed sentence of context, shown in the
 report and the panel only. Every sentence says what such a pattern *can*
 be used for, never what this one is:
