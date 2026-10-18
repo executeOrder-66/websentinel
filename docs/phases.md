@@ -2594,6 +2594,25 @@ element's box kept, a green Low, the popup's headline without its badge.
   correction, a badge without its word. Dropping the scroll offset survived
   and is equivalent: the correction adds it back on a second write.
 
+**Badge contrast, 2026-10-18.** The maintainer asked whether white text
+would read better on orange and yellow. Measured with the WCAG formula:
+
+| Fill | White | Dark (`#1f2328`) |
+| --- | --- | --- |
+| orange `#ef6c00` | 3.08 | 5.13 |
+| yellow `#fbc02d` | 1.66 | 9.54 |
+| red `#c62828` | 5.62 | 2.81 |
+
+The badges are 13px bold, under WCAG's large-text size, so AA needs 4.5 :
+1. Dark text stays on yellow and orange, and white on red. The other way to
+get white text on orange is an orange dark enough to pass, such as
+`#c2410c` at 5.18. But that orange is 1.09 : 1 against the red, so Medium
+and High would look alike. Kept as is, with the maintainer's agreement.
+
+With this, Inspect Mode's planned scope (decision 0007 §9) is built and
+smoke-tested. Next: a wording pass over the findings, in the popup, the
+report and the panel.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0007 in `docs/decisions/`: the

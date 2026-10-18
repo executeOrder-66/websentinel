@@ -154,10 +154,11 @@ establish.
     2026-10-17: the popup counts what the lists blocked on the page, by
     list, with `getMatchedRules()` and `activeTab`; the toolbar badge shows
     Chrome's per-tab count; and the per-site switch reloads the page
-13–15. Inspect Mode (decision 0007, Lessons 10.7.1–10.9.3) — in progress:
-    select an element without activating it (13), run the page scan's
-    rules on it in the service worker (14), and show the result in a
-    closed-shadow panel (15)
+13–15. Inspect Mode (decision 0007, Lessons 10.7.1–10.9.3) — done,
+    smoke-tested in Brave 2026-10-18: select an element without activating
+    it (13), run the page scan's rules on it in the service worker (14),
+    and show the result in a closed-shadow panel (15). Severity is shown as
+    a coloured badge everywhere
 
 Explicitly out of scope for this build pass (see decisions 0002 to 0007):
 the user-managed destination blocking ruleset, credential
