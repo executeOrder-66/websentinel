@@ -187,7 +187,7 @@ test("the findings' reasons describe the press", () => {
   assert.deepEqual(runPress(byId["page-wide"], onText)[0].reasons, [
     'A new tab opened within 0 ms of a click on some text on this page.',
     "That click wasn't on a link, button or form field.",
-    "This shows only the timing, not what opened the tab. WebSentinel doesn't see the new tab's address."
+    "This shows only the timing, not what opened the tab."
   ]);
   assert.equal(runPress(byId["page-wide"], onLink)[0].reasons[1], "That click was on a link that opens in this same tab.");
   assert.equal(

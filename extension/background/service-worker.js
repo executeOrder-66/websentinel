@@ -19,12 +19,13 @@
 // leaves the service worker, which was already the message-passing hub
 // between popup and content script.
 //
-// No "tabs" permission needed here: only tab.id, tab.incognito and
-// tab.openerTabId are read, and they are available without it (the
-// permission gates url, pendingUrl, title and favIconUrl -- we don't use
-// them). declarativeNetRequest (the per-site blocking switch) and scripting
-// (element hiding) need their own permissions, in manifest.json and the
-// ledger.
+// No "tabs" permission needed here. It gates url, pendingUrl, title and
+// favIconUrl, and host permissions expose those too. The worker reads
+// tab.id, tab.incognito and tab.openerTabId everywhere, and url and
+// pendingUrl only to close pop-ups (decision 0009 §3, below), never title
+// or favIconUrl. declarativeNetRequest (the per-site blocking switch) and
+// scripting (element hiding) need their own permissions, in manifest.json
+// and the ledger.
 
 import { collectFindings } from "../detection/collect-findings.js";
 import { describeFileKind } from "../detection/download-indicator-rule.js";
@@ -42,6 +43,7 @@ import {
   hidingCss
 } from "../blocking/hiding.js";
 import { ALLOW_RULES_FILE, summarizeMatches } from "../blocking/summary.js";
+import { POPUP_RULES_FILE, compilePopupRules, popupListFor, countClosures } from "../blocking/popup-rules.js";
 
 // Three different failures get three different messages, because they call
 // for different things from the user.
@@ -182,6 +184,10 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   removeScan(tabId).catch((error) => {
     console.warn("WebSentinel couldn't remove a closed tab's report:", error?.name);
   });
+  stopWatching(tabId);
+  chrome.storage.session.remove(popupClosuresKey(tabId)).catch((error) => {
+    console.warn("WebSentinel couldn't remove a closed tab's pop-up count:", error?.name);
+  });
 });
 
 // New-tab observation (decision 0004): when a tab is opened from another,
@@ -190,27 +196,176 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 // property is only present if the opener tab still exists." Needs no
 // permission, for the same reason as onRemoved.
 //
-// Reads openerTabId and incognito and nothing else. Because the content
-// scripts match <all_urls>, this extension holds host permissions, and
-// Chrome's tabs reference says those "allow an extension to read and query
-// a matching tab's four sensitive tabs.Tab properties" -- so `tab` here
-// may carry the new tab's url or pendingUrl. Reading them would mean
-// watching the address of every tab the person opens (hard boundary #3).
+// The relay reads id, openerTabId and incognito and nothing else. The id
+// goes with it so that a later "opened-tab-closed" (pop-up blocking,
+// below) can name the same entry; the observer never reports it. `tab`
+// may also carry the new tab's url or pendingUrl, because this extension
+// holds host permissions, and Chrome's tabs reference says those "allow
+// an extension to read and query a matching tab's four sensitive tabs.Tab
+// properties". Only the pop-up watcher reads them (decision 0009 §3).
 //
 // Private tabs are skipped, as their reports are. A failed message (no
 // observer in the opener, as on the browser's own pages, or the opener
 // gone) means nothing is logged, which is all it can mean.
-chrome.tabs.onCreated.addListener((tab) => {
-  const { openerTabId, incognito } = tab;
+function isOpenedFromAnotherTab({ id, openerTabId, incognito }) {
+  return Number.isInteger(id) && Number.isInteger(openerTabId) && openerTabId >= 0 && incognito === false;
+}
 
-  if (!Number.isInteger(openerTabId) || openerTabId < 0 || incognito !== false) {
+chrome.tabs.onCreated.addListener((tab) => {
+  if (!isOpenedFromAnotherTab(tab)) {
     return;
   }
 
   chrome.tabs
-    .sendMessage(openerTabId, { type: "tab-opened-from-here" }, { frameId: 0 })
+    .sendMessage(tab.openerTabId, { type: "tab-opened-from-here", tab: tab.id }, { frameId: 0 })
     .catch(() => {});
+  watchForPopup(tab);
 });
+
+// Pop-up blocking (decision 0009): a tab a page opens is closed if its
+// address is on a list's $popup rules (blocking/popup-rules.js). Chrome
+// has no pop-up resource type for declarativeNetRequest, so this reacts
+// after the tab exists: its request has already gone out (Lesson 10.15.2
+// §3, "What Cannot Be Intercepted Perfectly"), and the person may see it
+// appear and close.
+//
+// What is read (decision 0009 §3): the new tab's pendingUrl and url, from
+// when it opens until its first web page finishes loading or
+// POPUP_WATCH_MS passes. A tab that starts on about:blank stays watched,
+// since a script may send it on. And the opener's url, once, for the
+// rules' $domain= and $third-party and for the per-site switch. Each
+// address is matched in memory and dropped: never stored, logged, sent or
+// passed to a content script. Kept, in chrome.storage.session, are the
+// times of closures per opening tab, for the popup's summary.
+//
+// Nothing is closed when the opener isn't a web page, or when blocking is
+// switched off for the opener's site or for the new tab's own site.
+// chrome.tabs.remove() names no permission in Chrome's reference. The
+// badge count goes up by one on the opening tab with tabUpdate ("The
+// amount to increment the tab's action count by").
+const POPUP_WATCH_MS = 30_000;
+const POPUP_CLOSURES_PREFIX = "popups:";
+const MAX_CLOSURES_KEPT = 100;
+// New tab id -> { openerTabId, openerUrl (a promise), until, done }.
+const watchedTabs = new Map();
+let popupRules = null;
+
+function popupClosuresKey(tabId) {
+  return `${POPUP_CLOSURES_PREFIX}${tabId}`;
+}
+
+function isWebAddress(url) {
+  return typeof url === "string" && /^https?:/i.test(url);
+}
+
+function loadPopupRules() {
+  popupRules ??= loadPackagedData(POPUP_RULES_FILE)
+    .then(compilePopupRules)
+    .catch((error) => {
+      popupRules = null;
+      throw error;
+    });
+  return popupRules;
+}
+
+function stopWatching(tabId) {
+  const watch = watchedTabs.get(tabId);
+  if (watch) {
+    watch.done = true;
+    watchedTabs.delete(tabId);
+  }
+}
+
+function watchForPopup(tab) {
+  const now = Date.now();
+  for (const [tabId, watch] of watchedTabs) {
+    if (now > watch.until) stopWatching(tabId);
+  }
+
+  const watch = {
+    openerTabId: tab.openerTabId,
+    openerUrl: chrome.tabs.get(tab.openerTabId).then(
+      (opener) => (isWebAddress(opener?.url) ? opener.url : null),
+      () => null
+    ),
+    until: now + POPUP_WATCH_MS,
+    done: false
+  };
+  watchedTabs.set(tab.id, watch);
+  checkPopup(tab.id, watch, tab.pendingUrl || tab.url);
+}
+
+async function checkPopup(tabId, watch, url) {
+  if (typeof url !== "string" || url === "" || watch.done) {
+    return;
+  }
+
+  try {
+    const [openerUrl, compiled] = await Promise.all([watch.openerUrl, loadPopupRules()]);
+    const list = openerUrl === null ? null : popupListFor(compiled, url, openerUrl);
+    if (list === null || watch.done) {
+      return;
+    }
+
+    const dynamicRules = await chrome.declarativeNetRequest.getDynamicRules();
+    if (
+      watch.done ||
+      isHostSwitchedOff(dynamicRules, new URL(openerUrl).hostname) ||
+      isHostSwitchedOff(dynamicRules, new URL(url).hostname)
+    ) {
+      return;
+    }
+
+    stopWatching(tabId);
+    await chrome.tabs.remove(tabId);
+    await recordClosure(watch.openerTabId, tabId, list);
+  } catch (error) {
+    // The error's message, never the address.
+    console.warn("WebSentinel couldn't check or close a tab a page opened:", error?.message);
+  }
+}
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  const watch = watchedTabs.get(tabId);
+  if (!watch) {
+    return;
+  }
+  if (Date.now() > watch.until) {
+    stopWatching(tabId);
+    return;
+  }
+
+  checkPopup(tabId, watch, changeInfo.url);
+  if (changeInfo.status === "complete" && isWebAddress(tab?.url)) {
+    // Its first web page has loaded: one last check, then no more reads.
+    checkPopup(tabId, watch, tab.url);
+    watchedTabs.delete(tabId);
+  }
+});
+
+// The closure's time and list for the opening tab's summary, one more on
+// its badge, and word to its observer for the new-tab finding (decision
+// 0009 §5). Writes are queued so two closures can't overwrite each other.
+let closureWrites = Promise.resolve();
+
+function recordClosure(openerTabId, closedTabId, list) {
+  chrome.declarativeNetRequest
+    .setExtensionActionOptions({ tabUpdate: { tabId: openerTabId, increment: 1 } })
+    .catch((error) => console.warn("WebSentinel couldn't count a closed tab on the badge:", error?.message));
+  chrome.tabs
+    .sendMessage(openerTabId, { type: "opened-tab-closed", tab: closedTabId, list }, { frameId: 0 })
+    .catch(() => {});
+
+  closureWrites = closureWrites
+    .then(async () => {
+      const key = popupClosuresKey(openerTabId);
+      const kept = (await chrome.storage.session.get(key))[key];
+      const closures = [...(Array.isArray(kept) ? kept : []), { at: Date.now(), list }].slice(-MAX_CLOSURES_KEPT);
+      await chrome.storage.session.set({ [key]: closures });
+    })
+    .catch((error) => console.warn("WebSentinel couldn't keep a closed tab's count:", error?.name));
+  return closureWrites;
+}
 
 // Answers the popup's scan request: the active tab's observations, analysed
 // and kept for the report.
@@ -304,6 +459,22 @@ async function blockingTarget() {
   return { host, tabId: tab.id, startedAt };
 }
 
+// The tabs this page opened that were closed as pop-ups, since it started:
+// { total, byList }, or null when that can't be said.
+async function closedTabsOnPage(target) {
+  if (target.startedAt === null) {
+    return null;
+  }
+
+  try {
+    const key = popupClosuresKey(target.tabId);
+    return countClosures((await chrome.storage.session.get(key))[key], target.startedAt);
+  } catch (error) {
+    console.warn("WebSentinel couldn't read this page's closed tabs:", error?.name);
+    return null;
+  }
+}
+
 // What the lists blocked on this page (blocking/summary.js), or why it
 // can't be said: { counted: true, total, byList } or { counted: false }.
 // getMatchedRules() needs "declarativeNetRequestFeedback", which isn't
@@ -319,7 +490,7 @@ async function blockedOnPage(target) {
   try {
     const [{ rulesMatchedInfo }, allowRules] = await Promise.all([
       chrome.declarativeNetRequest.getMatchedRules({ tabId: target.tabId, minTimeStamp: target.startedAt }),
-      loadHidingData(ALLOW_RULES_FILE)
+      loadPackagedData(ALLOW_RULES_FILE)
     ]);
     return { counted: true, ...summarizeMatches(rulesMatchedInfo, allowRules) };
   } catch (error) {
@@ -378,6 +549,7 @@ async function answerBlocking(message, sendResponse) {
     // blocking is on here: after a switch, the page hasn't reloaded yet.
     if (message.type === "blocking-state" && blocking) {
       reply.blocked = await blockedOnPage(target);
+      reply.closedTabs = await closedTabsOnPage(target);
     }
 
     sendResponse(reply);
@@ -392,23 +564,23 @@ async function answerBlocking(message, sendResponse) {
 // sites and the lists' exception sites. Registrations persist ("The default
 // is true"), so they are brought in line when the extension is installed
 // or updated, when the browser starts, and after each switch.
-const hidingData = {};
+const packagedData = {};
 
-function loadHidingData(file) {
-  hidingData[file] ??= fetch(chrome.runtime.getURL(file))
+function loadPackagedData(file) {
+  packagedData[file] ??= fetch(chrome.runtime.getURL(file))
     .then((response) => response.json())
     .catch((error) => {
-      delete hidingData[file];
+      delete packagedData[file];
       throw error;
     });
-  return hidingData[file];
+  return packagedData[file];
 }
 
 async function syncGenericHiding() {
   try {
     const [dynamicRules, exceptionSites] = await Promise.all([
       chrome.declarativeNetRequest.getDynamicRules(),
-      loadHidingData(EXCEPTION_SITES_FILE)
+      loadPackagedData(EXCEPTION_SITES_FILE)
     ]);
     const wanted = genericHidingScripts([...switchedOffHosts(dynamicRules), ...exceptionSites]);
     const registered = new Set(
@@ -469,7 +641,7 @@ async function answerHiding(sender) {
   try {
     const [dynamicRules, sites] = await Promise.all([
       chrome.declarativeNetRequest.getDynamicRules(),
-      loadHidingData(SITE_SELECTORS_FILE)
+      loadPackagedData(SITE_SELECTORS_FILE)
     ]);
     if (isHostSwitchedOff(dynamicRules, host)) {
       return;

@@ -117,7 +117,7 @@ test("a tab opened after a trusted press is logged with the press's facts and ag
   page.clock.now = 1035.4;
   page.openTab();
 
-  assert.deepEqual(page.log(), [{ press: PLAIN_IMG_PRESS, ageMs: 35 }]);
+  assert.deepEqual(page.log(), [{ press: PLAIN_IMG_PRESS, ageMs: 35, closed: null }]);
 });
 
 test("only the latest press is kept", () => {
@@ -129,7 +129,7 @@ test("only the latest press is kept", () => {
   page.clock.now = 250;
   page.openTab();
 
-  assert.deepEqual(page.log(), [{ press: { ...PLAIN_IMG_PRESS, kind: "key", button: null, tagName: "p" }, ageMs: 50 }]);
+  assert.deepEqual(page.log(), [{ press: { ...PLAIN_IMG_PRESS, kind: "key", button: null, tagName: "p" }, ageMs: 50, closed: null }]);
 });
 
 // Measured in Brave, 2026-10-12: with a page that opens a tab on
@@ -145,7 +145,7 @@ test("the click that ends a pointer press keeps the press's facts and refreshes 
   page.openTab();
 
   assert.deepEqual(page.log(), [
-    { press: { ...PLAIN_IMG_PRESS, tagName: "a", link: { target: "" } }, ageMs: 74 }
+    { press: { ...PLAIN_IMG_PRESS, tagName: "a", link: { target: "" } }, ageMs: 74, closed: null }
   ]);
 });
 
@@ -184,7 +184,7 @@ test("a tab opened with no press yet is logged without one", () => {
 
   page.openTab();
 
-  assert.deepEqual(page.log(), [{ press: null, ageMs: null }]);
+  assert.deepEqual(page.log(), [{ press: null, ageMs: null, closed: null }]);
 });
 
 // MDN, Event.isTrusted: false "when the event was dispatched via
@@ -197,7 +197,7 @@ test("forged presses are ignored", () => {
   }
   page.openTab();
 
-  assert.deepEqual(page.log(), [{ press: null, ageMs: null }]);
+  assert.deepEqual(page.log(), [{ press: null, ageMs: null, closed: null }]);
 });
 
 test("the button and modifier keys are recorded", () => {
@@ -242,7 +242,8 @@ test("a key press records the focused element and modifiers, never the key", () 
   assert.deepEqual(page.log(), [
     {
       press: { kind: "key", button: null, modifiers: true, tagName: "input", link: null, control: "input", submitTarget: null },
-      ageMs: 0
+      ageMs: 0,
+      closed: null
     }
   ]);
 });
@@ -325,7 +326,7 @@ test("a clobbered form on the path doesn't break the press record", () => {
   page.openTab();
 
   const [onText, onSubmit, onForm] = page.log();
-  assert.deepEqual(onText, { press: { ...PLAIN_IMG_PRESS, tagName: "p" }, ageMs: 0 });
+  assert.deepEqual(onText, { press: { ...PLAIN_IMG_PRESS, tagName: "p" }, ageMs: 0, closed: null });
   assert.equal(onSubmit.press.submitTarget, "_blank");
   assert.equal(onForm.press?.tagName, "form");
 });
@@ -345,7 +346,7 @@ test("a press that can't be read is forgotten, and the page's event goes on", ()
   assert.doesNotThrow(() => page.press(unreadable));
   page.openTab();
 
-  assert.deepEqual(page.log(), [{ press: null, ageMs: null }]);
+  assert.deepEqual(page.log(), [{ press: null, ageMs: null, closed: null }]);
 });
 
 test("only this extension's tab-opened message is logged", () => {
@@ -379,10 +380,14 @@ test("a scan gets a copy of the log, not the log itself", () => {
   const page = observer();
 
   page.press(press("pointerdown", [element("img")]));
-  page.openTab();
-  evaluate(page.sandbox, "(() => { const log = newTabsOpenedFromThisPage(); log[0].press.tagName = 'x'; log.push({}); return 0; })()");
+  page.openTab({ type: "tab-opened-from-here", tab: 12 });
+  page.openTab({ type: "opened-tab-closed", tab: 12, list: "easylist" });
+  evaluate(
+    page.sandbox,
+    "(() => { const log = newTabsOpenedFromThisPage(); log[0].press.tagName = 'x'; log[0].closed.list = 'x'; log.push({}); return 0; })()"
+  );
 
-  assert.deepEqual(page.log(), [{ press: PLAIN_IMG_PRESS, ageMs: 0 }]);
+  assert.deepEqual(page.log(), [{ press: PLAIN_IMG_PRESS, ageMs: 0, closed: { list: "easylist" } }]);
 });
 
 test("scanPage() includes the log as newTabs", () => {
@@ -391,5 +396,35 @@ test("scanPage() includes the log as newTabs", () => {
   page.press(press("pointerdown", [element("img")]));
   page.openTab();
 
-  assert.deepEqual(evaluate(page.sandbox, "scanPage().newTabs"), [{ press: PLAIN_IMG_PRESS, ageMs: 0 }]);
+  assert.deepEqual(evaluate(page.sandbox, "scanPage().newTabs"), [{ press: PLAIN_IMG_PRESS, ageMs: 0, closed: null }]);
+});
+
+// Pop-up blocking (decision 0009 §5): the worker names the tab it opened
+// and, if it closed it as a pop-up, says so with the list. The tab's id
+// pairs the two and is never reported.
+test("a tab the worker closed as a pop-up is marked closed, with its list", () => {
+  const page = observer();
+
+  page.press(press("pointerdown", [element("img")]));
+  page.openTab({ type: "tab-opened-from-here", tab: 12 });
+  page.openTab({ type: "tab-opened-from-here", tab: 13 });
+  page.openTab({ type: "opened-tab-closed", tab: 13, list: "easylist" });
+
+  assert.deepEqual(page.log(), [
+    { press: PLAIN_IMG_PRESS, ageMs: 0, closed: null },
+    { press: PLAIN_IMG_PRESS, ageMs: 0, closed: { list: "easylist" } }
+  ]);
+});
+
+test("a closed message from elsewhere, for an unknown tab, or malformed changes nothing", () => {
+  const page = observer();
+
+  page.openTab({ type: "tab-opened-from-here", tab: 12 });
+  page.openTab({ type: "opened-tab-closed", tab: 12, list: "easylist" }, { id: "anotherextension" });
+  page.openTab({ type: "opened-tab-closed", tab: 99, list: "easylist" });
+  page.openTab({ type: "opened-tab-closed", tab: "12", list: "easylist" });
+  page.openTab({ type: "opened-tab-closed", tab: 12 });
+  page.openTab({ type: "opened-tab-closed", tab: 12, list: { title: "x" } });
+
+  assert.deepEqual(page.log(), [{ press: null, ageMs: null, closed: null }]);
 });

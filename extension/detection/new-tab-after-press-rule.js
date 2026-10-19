@@ -28,13 +28,19 @@
 // The reasons say "within N ms", an upper bound: the age is taken when the
 // worker's message reaches the page, after the tab exists. And they say
 // what isn't known: the timing isn't the cause (Lesson 10.14.2 §7,
-// "Avoiding False Causation Claims": never "caused" or "because"), and the
-// new tab's address isn't read (hard boundary #3). CLAUDE.md hard boundary
-// #4: "opens a new tab", never "pop-under" or "hijack".
+// "Avoiding False Causation Claims": never "caused" or "because"). The
+// finding doesn't use the new tab's address. Until decision 0009 the
+// reasons also said WebSentinel doesn't see it; pop-up blocking now reads
+// it to match the lists, so that sentence went. When WebSentinel closed
+// the tab as a pop-up, a reason says so and names the list (decision 0009
+// §5). The severity stays: the page still opened a tab after a press.
+// CLAUDE.md hard boundary #4: "opens a new tab", never "pop-under" or
+// "hijack".
 
 import { createFinding } from "./create-finding.js";
 import { getSeverityWeight } from "../risk/risk-engine.js";
 import { describeElement } from "./element-words.js";
+import { SUMMARY_LISTS } from "../blocking/summary.js";
 
 const FINDING_TYPE = "new-tab-after-press";
 
@@ -52,6 +58,13 @@ const SAME_TAB_TARGETS = new Set(["", "_self", "_parent", "_top"]);
 
 function opensElsewhere(target) {
   return typeof target === "string" && !SAME_TAB_TARGETS.has(target.toLowerCase());
+}
+
+// The list's title for a closed tab, or null if the entry doesn't name a
+// list WebSentinel has.
+function closingList(entry) {
+  const id = entry?.closed?.list;
+  return SUMMARY_LISTS.find((list) => list.id === id)?.title ?? null;
 }
 
 function describePress(press) {
@@ -89,8 +102,12 @@ export function detectNewTabAfterPress(entry) {
   const reasons = [
     `A new tab opened within ${ageMs} ms of ${describePress(press)} on this page.`,
     onLink ? "That click was on a link that opens in this same tab." : "That click wasn't on a link, button or form field.",
-    "This shows only the timing, not what opened the tab. WebSentinel doesn't see the new tab's address."
+    "This shows only the timing, not what opened the tab."
   ];
+  const list = closingList(entry);
+  if (list !== null) {
+    reasons.push(`WebSentinel closed that tab: its address is on ${list}'s pop-up list.`);
+  }
   const severity = onLink ? "low" : "medium";
 
   return createFinding(FINDING_TYPE, severity, getSeverityWeight(severity), reasons);

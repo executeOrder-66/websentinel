@@ -17,9 +17,11 @@ import { EXTENSION_ROOT } from "./helpers/content-script-sandbox.js";
 const listeners = [];
 const removedListeners = [];
 const createdListeners = [];
+const updatedListeners = [];
 const tabs = {
   onRemoved: { addListener: (listener) => removedListeners.push(listener) },
-  onCreated: { addListener: (listener) => createdListeners.push(listener) }
+  onCreated: { addListener: (listener) => createdListeners.push(listener) },
+  onUpdated: { addListener: (listener) => updatedListeners.push(listener) }
 };
 const session = {};
 
@@ -68,6 +70,7 @@ await import("../extension/background/service-worker.js");
 const [onMessage] = listeners;
 const [onTabRemoved] = removedListeners;
 const [onTabCreated] = createdListeners;
+const [onTabUpdated] = updatedListeners;
 const originalConsoleError = console.error;
 const originalConsoleWarn = console.warn;
 let stored;
@@ -79,6 +82,7 @@ let matchedRules;
 let matchedRulesAsked;
 let badgeOptions;
 let warnings;
+let openTabs;
 
 beforeEach(() => {
   // The worker logs failures; the tests assert on what the user is shown.
@@ -88,10 +92,20 @@ beforeEach(() => {
   stored = {};
   session.set = async (items) => Object.assign(stored, items);
   session.remove = async (key) => delete stored[key];
+  session.get = async (key) => (key in stored ? { [key]: structuredClone(stored[key]) } : {});
   tabs.query = async () => [{ id: 7 }];
   events = [];
   tabs.reload = async (tabId) => {
     events.push(["reload", tabId]);
+  };
+  // The tabs a pop-up check can ask about, by id (decision 0009).
+  openTabs = { 7: { id: 7, url: "http://localhost:8000/popup-page.html" } };
+  tabs.get = async (tabId) => {
+    if (!openTabs[tabId]) throw new Error(`No tab with id: ${tabId}.`);
+    return structuredClone(openTabs[tabId]);
+  };
+  tabs.remove = async (tabId) => {
+    events.push(["remove", tabId]);
   };
   dynamicRules = [];
   dnr.getDynamicRules = async () => structuredClone(dynamicRules);
@@ -153,6 +167,7 @@ test("the worker registers one each of its message, tab and lifecycle listeners"
   assert.equal(listeners.length, 1);
   assert.equal(removedListeners.length, 1);
   assert.equal(createdListeners.length, 1);
+  assert.equal(updatedListeners.length, 1);
   assert.equal(installedListeners.length, 1);
   assert.equal(startupListeners.length, 1);
 });
@@ -406,7 +421,7 @@ function relaySends(tab) {
 
 test("a tab opened from another tells the opener's top frame", () => {
   assert.deepEqual(relaySends({ id: 12, openerTabId: 7, incognito: false }), [
-    [7, { type: "tab-opened-from-here" }, { frameId: 0 }]
+    [7, { type: "tab-opened-from-here", tab: 12 }, { frameId: 0 }]
   ]);
 });
 
@@ -416,19 +431,29 @@ test("a tab with no opener, or in a private window, tells no one", () => {
     { id: 12, openerTabId: -1, incognito: false },
     { id: 12, openerTabId: "7", incognito: false },
     { id: 12, openerTabId: 7, incognito: true },
-    { id: 12, openerTabId: 7 }
+    { id: 12, openerTabId: 7 },
+    { openerTabId: 7, incognito: false }
   ]) {
     assert.deepEqual(relaySends(tab), [], JSON.stringify(tab));
   }
 });
 
 // With host permissions the Tab may carry the new tab's url and pendingUrl
-// (Chrome's tabs reference). The relay must not touch them, or anything
-// else it doesn't need.
-test("the relay reads only openerTabId and incognito from the tab", () => {
+// (Chrome's tabs reference). The relay doesn't touch them; only the pop-up
+// watcher reads them (decision 0009 §3), and nothing reads title or
+// favIconUrl.
+test("a new tab's title and icon are never read; its address only by the pop-up watcher", () => {
   const read = new Set();
   const tab = new Proxy(
-    { id: 12, openerTabId: 7, incognito: false, url: "https://ads.example/x", pendingUrl: "https://ads.example/x", title: "Ad" },
+    {
+      id: 12,
+      openerTabId: 7,
+      incognito: false,
+      url: "",
+      pendingUrl: "https://ads.example/x",
+      title: "Ad",
+      favIconUrl: "https://ads.example/favicon.ico"
+    },
     {
       get(target, key) {
         read.add(key);
@@ -438,7 +463,7 @@ test("the relay reads only openerTabId and incognito from the tab", () => {
   );
 
   assert.equal(relaySends(tab).length, 1);
-  assert.deepEqual([...read].sort(), ["incognito", "openerTabId"]);
+  assert.deepEqual([...read].sort(), ["id", "incognito", "openerTabId", "pendingUrl"]);
 });
 
 test("a failed relay is swallowed", async () => {
@@ -452,6 +477,168 @@ test("a failed relay is swallowed", async () => {
   await new Promise((resolve) => setImmediate(resolve));
 
   assert.equal(rejected, true);
+});
+
+// Pop-up blocking (decision 0009): a tab a page opens is closed when its
+// address is on a list's $popup rules. The addresses are the fixture's
+// (tests/fixtures/popup-cases.js), matched by the committed rules.
+const LISTED = "http://localhost:8000/popup-landing.html?case=listed&popunder=1";
+const UNLISTED = "http://localhost:8000/popup-landing.html?case=control";
+const settleChecks = () => new Promise((resolve) => setTimeout(resolve, 10));
+let nextPopupTabId = 100;
+let popupMessages;
+
+function openFromTab7(fields) {
+  const id = nextPopupTabId++;
+  popupMessages = [];
+  tabs.sendMessage = async (...args) => {
+    popupMessages.push(args);
+  };
+  onTabCreated({ id, openerTabId: 7, incognito: false, url: "", ...fields });
+  return id;
+}
+
+const removed = () => events.filter(([kind]) => kind === "remove").map(([, tabId]) => tabId);
+const switchedOff = (host) => ({
+  id: 50,
+  priority: 100,
+  action: { type: "allowAllRequests" },
+  condition: { requestDomains: [host], resourceTypes: ["main_frame"] }
+});
+
+test("a tab opened to a listed address is closed, counted for its opener, and its observer told", async () => {
+  const id = openFromTab7({ pendingUrl: LISTED });
+  await settleChecks();
+
+  assert.deepEqual(removed(), [id]);
+  assert.deepEqual(Object.keys(stored), ["popups:7"]);
+  assert.equal(stored["popups:7"].length, 1);
+  assert.equal(stored["popups:7"][0].list, "easylist");
+  assert.ok(Number.isFinite(stored["popups:7"][0].at));
+  assert.deepEqual(badgeOptions, [{ tabUpdate: { tabId: 7, increment: 1 } }]);
+  assert.deepEqual(popupMessages, [
+    [7, { type: "tab-opened-from-here", tab: id }, { frameId: 0 }],
+    [7, { type: "opened-tab-closed", tab: id, list: "easylist" }, { frameId: 0 }]
+  ]);
+});
+
+test("a tab opened to an unlisted address stays open, and nothing is kept", async () => {
+  openFromTab7({ pendingUrl: UNLISTED });
+  await settleChecks();
+
+  assert.deepEqual(removed(), []);
+  assert.deepEqual(stored, {});
+  assert.deepEqual(badgeOptions, []);
+});
+
+test("a tab that starts blank is closed when it moves to a listed address", async () => {
+  const id = openFromTab7({ pendingUrl: "about:blank" });
+  onTabUpdated(id, { status: "complete" }, { id, url: "about:blank" });
+  await settleChecks();
+  assert.deepEqual(removed(), []);
+
+  onTabUpdated(id, { url: LISTED }, { id, url: LISTED });
+  await settleChecks();
+  assert.deepEqual(removed(), [id]);
+});
+
+test("the watch ends once the tab's first web page has loaded, or after 30 seconds", async () => {
+  const loaded = openFromTab7({ pendingUrl: UNLISTED });
+  onTabUpdated(loaded, { status: "complete" }, { id: loaded, url: UNLISTED });
+  onTabUpdated(loaded, { url: LISTED }, { id: loaded, url: LISTED });
+
+  const late = openFromTab7({ pendingUrl: "about:blank" });
+  const realNow = Date.now;
+  Date.now = () => realNow() + 30_001;
+  try {
+    onTabUpdated(late, { url: LISTED }, { id: late, url: LISTED });
+  } finally {
+    Date.now = realNow;
+  }
+
+  await settleChecks();
+  assert.deepEqual(removed(), []);
+});
+
+test("a tab that's closed, by the person or the page, stops being watched", async () => {
+  const id = openFromTab7({ pendingUrl: "about:blank" });
+  onTabRemoved(id, { windowId: 1, isWindowClosing: false });
+  onTabUpdated(id, { url: LISTED }, { id, url: LISTED });
+  await settleChecks();
+
+  assert.deepEqual(removed(), []);
+});
+
+test("nothing is closed when blocking is off for the opener's site or the new tab's", async () => {
+  dynamicRules = [switchedOff("localhost")];
+  openFromTab7({ pendingUrl: LISTED });
+  await settleChecks();
+  assert.deepEqual(removed(), []);
+
+  // A listed domain opened from another site: with the opener's site
+  // switched off, with its own, and with neither.
+  openTabs[7] = { id: 7, url: "https://www.site.example/" };
+  dynamicRules = [switchedOff("site.example")];
+  openFromTab7({ pendingUrl: "https://vaitotoo.net/go" });
+  await settleChecks();
+  assert.deepEqual(removed(), []);
+
+  dynamicRules = [switchedOff("vaitotoo.net")];
+  openFromTab7({ pendingUrl: "https://vaitotoo.net/go" });
+  await settleChecks();
+  assert.deepEqual(removed(), []);
+
+  dynamicRules = [];
+  const id = openFromTab7({ pendingUrl: "https://vaitotoo.net/go" });
+  await settleChecks();
+  assert.deepEqual(removed(), [id]);
+});
+
+test("nothing is closed when the opener isn't a web page, can't be read, or is private", async () => {
+  openTabs[7] = { id: 7, url: "chrome://newtab/" };
+  openFromTab7({ pendingUrl: LISTED });
+
+  openTabs = {};
+  openFromTab7({ pendingUrl: LISTED });
+
+  openTabs = { 7: { id: 7, url: "http://localhost:8000/popup-page.html" } };
+  openFromTab7({ pendingUrl: LISTED, incognito: true });
+  await settleChecks();
+
+  assert.deepEqual(removed(), []);
+  assert.deepEqual(stored, {});
+});
+
+test("two closures in a row are both kept, and a closed opener's count goes with it", async () => {
+  openFromTab7({ pendingUrl: LISTED });
+  openFromTab7({ pendingUrl: LISTED });
+  await settleChecks();
+  assert.equal(stored["popups:7"].length, 2);
+
+  onTabRemoved(7, { windowId: 1, isWindowClosing: false });
+  await settleChecks();
+  assert.equal("popups:7" in stored, false);
+});
+
+test("no address reaches storage or the console, even when closing fails", async () => {
+  openFromTab7({ pendingUrl: LISTED });
+  await settleChecks();
+  tabs.remove = async (tabId) => {
+    throw new Error(`No tab with id: ${tabId}.`);
+  };
+  openFromTab7({ pendingUrl: LISTED });
+  dnr.getDynamicRules = async () => {
+    throw new Error("Rules unavailable.");
+  };
+  openFromTab7({ pendingUrl: LISTED });
+  await settleChecks();
+
+  assert.equal(warnings.length, 2);
+  for (const text of [JSON.stringify(stored), ...warnings]) {
+    for (const part of ["localhost", "popup-landing", "popunder", "popup-page"]) {
+      assert.ok(!text.includes(part), `"${part}" in ${text}`);
+    }
+  }
 });
 
 // The per-site blocking switch (decision 0005 §2). The popup asks; the
@@ -481,7 +668,8 @@ test("the blocking state is on for a site with no switch rule", async () => {
     type: "blocking-state",
     host: "www.youtube.com",
     blocking: true,
-    blocked: { counted: true, total: 0, byList: { easylist: 0, easyprivacy: 0 } }
+    blocked: { counted: true, total: 0, byList: { easylist: 0, easyprivacy: 0 } },
+    closedTabs: { total: 0, byList: {} }
   });
 });
 
@@ -668,6 +856,29 @@ test("the summary counts this page's block-rule matches by list, and nothing els
 
   assert.deepEqual(matchedRulesAsked, [{ tabId: 7, minTimeStamp: PAGE_STARTED_AT }]);
   assert.deepEqual(reply.blocked, { counted: true, total: 3, byList: { easylist: 2, easyprivacy: 1 } });
+});
+
+test("the summary counts the tabs closed as pop-ups since this page started", async () => {
+  pageAt("localhost");
+  stored["popups:7"] = [
+    { at: PAGE_STARTED_AT - 10, list: "easylist" },
+    { at: PAGE_STARTED_AT + 10, list: "easylist" },
+    { at: PAGE_STARTED_AT + 20, list: "easylist" }
+  ];
+
+  assert.deepEqual((await askBlocking({ type: "blocking-state" })).closedTabs, { total: 2, byList: { easylist: 2 } });
+
+  // Shown even when the request count is refused; not when the page's start
+  // time is unusable, or while blocking is off here.
+  dnr.getMatchedRules = async () => {
+    throw new Error("The extension must have the activeTab permission for the tab.");
+  };
+  assert.deepEqual((await askBlocking({ type: "blocking-state" })).closedTabs, { total: 2, byList: { easylist: 2 } });
+  pageAt("localhost", null);
+  assert.equal((await askBlocking({ type: "blocking-state" })).closedTabs, null);
+  pageAt("localhost");
+  dynamicRules = [switchedOff("localhost")];
+  assert.equal("closedTabs" in (await askBlocking({ type: "blocking-state" })), false);
 });
 
 test("a refused or impossible count says so; it never reads as zero", async () => {

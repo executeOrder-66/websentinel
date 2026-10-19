@@ -172,11 +172,29 @@ test("the summary says how many requests each list's rules blocked, and that the
   }
 });
 
+// Pop-up blocking (decision 0009 §5): tabs the page opened that
+// WebSentinel closed, after the request count.
+test("the summary adds the tabs closed as pop-ups, naming the list", async () => {
+  const cases = [
+    [counted(1, 0), { total: 1, byList: { easylist: 1 } }, `Blocked 1 request on this page, 1 matching EasyList (ads) rule. ${NOTE} Closed 1 tab this page opened: its address is on EasyList's pop-up list.`],
+    [counted(0, 0), { total: 2, byList: { easylist: 2 } }, "No requests on this page matched the filter lists. Closed 2 tabs this page opened: their addresses are on EasyList's pop-up list."],
+    [{ counted: false }, { total: 3, byList: { easylist: 1, easyprivacy: 2 } }, "WebSentinel couldn't count what was blocked on this page. Closed 3 tabs this page opened: their addresses are on EasyList's or EasyPrivacy's pop-up lists."],
+    [counted(0, 0), { total: 0, byList: {} }, "No requests on this page matched the filter lists."],
+    [counted(0, 0), null, "No requests on this page matched the filter lists."],
+    [counted(0, 0), { total: 1, byList: { unknown: 1 } }, "No requests on this page matched the filter lists."]
+  ];
+
+  for (const [blocked, closedTabs, expected] of cases) {
+    const panel = await openPanel(() => ({ ...state(true), blocked, closedTabs }));
+    assert.equal(panel.summary(), expected, JSON.stringify(closedTabs));
+  }
+});
+
 // CLAUDE.md hard boundary #4: never a verdict about the page.
 test("no summary sentence claims anything about the page itself", async () => {
   for (const blocked of [counted(9, 3), counted(0, 0), { counted: false }]) {
-    const panel = await openPanel(() => ({ ...state(true), blocked }));
-    assert.doesNotMatch(panel.summary(), /\b(safe|malicious|dangerous|clean|no ads|ad-free)\b/i);
+    const panel = await openPanel(() => ({ ...state(true), blocked, closedTabs: { total: 2, byList: { easylist: 2 } } }));
+    assert.doesNotMatch(panel.summary(), /\b(safe|malicious|dangerous|clean|no ads|ad-free|blocked a pop-up|prevented|stopped)\b/i);
   }
 });
 
