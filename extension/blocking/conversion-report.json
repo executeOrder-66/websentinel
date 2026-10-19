@@ -51,6 +51,26 @@
   "totalRules": 12985,
   "budget": 30000,
   "domainsPerRule": 1000,
+  "popup": {
+    "easylist": {
+      "lines": 2969,
+      "converted": 2965,
+      "groupedDomains": 2652,
+      "duplicates": 4,
+      "skipped": {},
+      "blockConditions": 314,
+      "allowConditions": 18
+    },
+    "easyprivacy": {
+      "lines": 0,
+      "converted": 0,
+      "groupedDomains": 0,
+      "duplicates": 0,
+      "skipped": {},
+      "blockConditions": 0,
+      "allowConditions": 0
+    }
+  },
   "hiding": {
     "lists": {
       "easylist": {

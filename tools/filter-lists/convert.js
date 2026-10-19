@@ -42,6 +42,12 @@
 // $redirect, $rewrite, $important and $generichide. A $badfilter line
 // stops the conversion: it cancels another rule, and skipping it would
 // block what the list meant to unblock.
+//
+// $popup rules (decision 0009) can't be network rules: Chrome has no
+// pop-up resource type. They go to blocking/popup-rules.json, in the same
+// condition shapes, for the service worker's own matcher
+// (extension/blocking/popup-rules.js), which closes a page-opened tab whose
+// address they name.
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
@@ -94,18 +100,54 @@ export function parseLine(rawLine) {
     return { kind: "cosmetic" };
   }
 
-  const isException = line.startsWith("@@");
-  const body = isException ? line.slice(2) : line;
+  const { isException, body, pattern, options } = splitLine(line);
 
-  if (body.startsWith("/") && /\/(\$[^/]*)?$/.test(body) && body.length > 1) {
+  if (isRegularExpression(body)) {
     return { kind: "skipped", reason: "regular expression" };
   }
 
-  const separator = body.lastIndexOf(OPTION_SEPARATOR);
-  const pattern = separator === -1 ? body : body.slice(0, separator);
-  const options = separator === -1 ? [] : body.slice(separator + 1).split(",");
+  const parsed = optionsCondition(options, line);
+  if (parsed.skipped) {
+    return { kind: "skipped", reason: parsed.skipped };
+  }
 
-  if (options.some((option) => option.trim() === "badfilter")) {
+  const { condition, positiveTypes, negativeTypes } = parsed;
+
+  if (positiveTypes.length > 0) {
+    const types = unique(positiveTypes.filter((type) => !negativeTypes.includes(type)));
+    if (types.length === 0) {
+      return { kind: "skipped", reason: "resource types cancel out" };
+    }
+    condition.resourceTypes = types;
+  } else if (negativeTypes.length > 0) {
+    condition.excludedResourceTypes = unique(negativeTypes);
+  }
+
+  return patternRule(isException ? "allow" : "block", pattern, condition);
+}
+
+function splitLine(line) {
+  const isException = line.startsWith("@@");
+  const body = isException ? line.slice(2) : line;
+  const separator = body.lastIndexOf(OPTION_SEPARATOR);
+
+  return {
+    isException,
+    body,
+    pattern: separator === -1 ? body : body.slice(0, separator),
+    options: separator === -1 ? [] : body.slice(separator + 1).split(",").map((option) => option.trim())
+  };
+}
+
+// /…/ with nothing after the closing slash but options.
+function isRegularExpression(body) {
+  return body.startsWith("/") && /\/(\$[^/]*)?$/.test(body) && body.length > 1;
+}
+
+// The options' condition, with the resource types still to be combined:
+// { condition, positiveTypes, negativeTypes }, or { skipped: reason }.
+function optionsCondition(options, line) {
+  if (options.includes("badfilter")) {
     throw new Error(`$badfilter is not supported: ${line}`);
   }
 
@@ -113,8 +155,7 @@ export function parseLine(rawLine) {
   const positiveTypes = [];
   const negativeTypes = [];
 
-  for (const rawOption of options) {
-    const option = rawOption.trim();
+  for (const option of options) {
     const negated = option.startsWith("~");
     const name = (negated ? option.slice(1) : option).split("=")[0];
 
@@ -128,26 +169,20 @@ export function parseLine(rawLine) {
       const domains = parseDomainOption(option.slice("domain=".length));
 
       if (!domains) {
-        return { kind: "skipped", reason: "$domain= entry that isn't a plain domain" };
+        return { skipped: "$domain= entry that isn't a plain domain" };
       }
       if (domains.include.length > 0) condition.initiatorDomains = domains.include;
       if (domains.exclude.length > 0) condition.excludedInitiatorDomains = domains.exclude;
     } else {
-      return { kind: "skipped", reason: `option $${name || "(empty)"}` };
+      return { skipped: `option $${name || "(empty)"}` };
     }
   }
 
-  if (positiveTypes.length > 0) {
-    const types = unique(positiveTypes.filter((type) => !negativeTypes.includes(type)));
-    if (types.length === 0) {
-      return { kind: "skipped", reason: "resource types cancel out" };
-    }
-    condition.resourceTypes = types;
-  } else if (negativeTypes.length > 0) {
-    condition.excludedResourceTypes = unique(negativeTypes);
-  }
+  return { condition, positiveTypes, negativeTypes };
+}
 
-  const action = isException ? "allow" : "block";
+// A rule from a non-regex pattern and its condition.
+function patternRule(action, pattern, condition) {
   const domainOnly = DOMAIN_ONLY.exec(pattern.toLowerCase());
 
   // Only a plain hostname is grouped. An IP address, or anything with an
@@ -288,6 +323,109 @@ export function convertList(text, { domainsPerRule = DOMAINS_PER_RULE } = {}) {
   report.skipped = Object.fromEntries(Object.entries(report.skipped).sort(([a], [b]) => a.localeCompare(b)));
 
   return { rules, report };
+}
+
+// --- Pop-up rules (decision 0009) ----------------------------------------
+//
+// A $popup line names the address a page-opened tab goes to. Only its
+// pop-up part is kept: $document and resource types on the same line
+// ($document,popup, $popup,subdocument) are about requests, which the
+// network rules handle or skip. Regular expressions are kept as
+// regexFilter, unlike for network rules: the lists write JavaScript's
+// dialect, and the worker's matcher is JavaScript (decision 0009 §4).
+
+const DOCUMENT_OPTIONS = new Set(["document", "doc"]);
+
+// null for a line that isn't a $popup rule; otherwise like parseLine().
+export function parsePopupLine(rawLine) {
+  const line = rawLine.trim();
+
+  if (line === "" || line.startsWith("!") || line.startsWith("[") || COSMETIC.test(line)) {
+    return null;
+  }
+
+  const { isException, body, pattern, options } = splitLine(line);
+  if (!options.includes("popup")) {
+    return null;
+  }
+
+  const rest = options.filter(
+    (option) => option !== "popup" && !DOCUMENT_OPTIONS.has(option) && !Object.hasOwn(RESOURCE_TYPES, option)
+  );
+  const parsed = optionsCondition(rest, line);
+  if (parsed.skipped) {
+    return { kind: "skipped", reason: parsed.skipped };
+  }
+
+  const action = isException ? "allow" : "block";
+
+  if (isRegularExpression(body)) {
+    const source = pattern.slice(1, -1);
+    try {
+      new RegExp(source);
+    } catch {
+      return { kind: "skipped", reason: "regular expression JavaScript rejects" };
+    }
+    return { kind: "rule", action, condition: { regexFilter: source, ...parsed.condition } };
+  }
+
+  return patternRule(action, pattern, parsed.condition);
+}
+
+// One list's text -> { block, allow, report }. Each is a list of
+// conditions; plain domains with the same options are grouped into one
+// requestDomains condition, with no size limit, since these aren't
+// Chrome rules.
+export function convertPopupList(text) {
+  const report = { lines: 0, converted: 0, groupedDomains: 0, duplicates: 0, skipped: {} };
+  const out = { block: { groups: new Map(), others: [] }, allow: { groups: new Map(), others: [] } };
+  const seen = new Set();
+
+  for (const line of text.split(/\r?\n/)) {
+    const parsed = parsePopupLine(line);
+    if (parsed === null) {
+      continue;
+    }
+    report.lines += 1;
+
+    if (parsed.kind === "skipped") {
+      report.skipped[parsed.reason] = (report.skipped[parsed.reason] ?? 0) + 1;
+      continue;
+    }
+
+    const key = JSON.stringify([parsed.action, parsed.condition, parsed.domain ?? null]);
+    if (seen.has(key)) {
+      report.duplicates += 1;
+      continue;
+    }
+    seen.add(key);
+    report.converted += 1;
+
+    const target = out[parsed.action];
+    if (parsed.domain) {
+      const groupKey = JSON.stringify(parsed.condition);
+      if (!target.groups.has(groupKey)) {
+        target.groups.set(groupKey, { condition: parsed.condition, domains: [] });
+      }
+      target.groups.get(groupKey).domains.push(parsed.domain);
+      report.groupedDomains += 1;
+    } else {
+      target.others.push(parsed.condition);
+    }
+  }
+
+  const conditions = ({ groups, others }) => [
+    ...[...groups.values()].map(({ condition, domains }) => ({ requestDomains: domains, ...condition })),
+    ...others
+  ];
+  const block = conditions(out.block);
+  const allow = conditions(out.allow);
+
+  report.blockConditions = block.length;
+  report.allowConditions = allow.length;
+  report.skipped = Object.fromEntries(Object.entries(report.skipped).sort(([a], [b]) => a.localeCompare(b)));
+
+  return { block, allow, report };
 }
 
 // --- Element hiding (decision 0006) ---------------------------------------
@@ -526,6 +664,17 @@ export function convertAll({ toolsDir, extensionDir }) {
   }
 
   writeFileSync(path.join(extensionDir, "blocking", "allow-rules.json"), `${JSON.stringify(allowRules)}\n`);
+
+  const popupRules = {};
+  report.popup = {};
+  for (const list of LISTS) {
+    const { block, allow, report: popupReport } = convertPopupList(
+      readFileSync(path.join(toolsDir, "sources", list.source), "utf8")
+    );
+    popupRules[list.id] = { block, allow };
+    report.popup[list.id] = popupReport;
+  }
+  writeFileSync(path.join(extensionDir, "blocking", "popup-rules.json"), `${JSON.stringify(popupRules)}\n`);
 
   const hiding = convertHiding(
     Object.fromEntries(LISTS.map((list) => [list.id, readFileSync(path.join(toolsDir, "sources", list.source), "utf8")]))
