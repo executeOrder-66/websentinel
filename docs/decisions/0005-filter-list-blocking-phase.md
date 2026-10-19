@@ -195,6 +195,9 @@ above, none to scope:
   destinations, so they bear on the Pirate Bay case. Approximating them as
   `main_frame` blocks would also block a person who goes to those
   addresses on purpose. That is a later decision, not a conversion detail.
+  **Amended 2026-10-19:** decided in `0009-popup-blocking-phase.md`. The
+  rules close a listed tab after a page opens it, rather than block an
+  address.
 
 **Build note, 2026-10-17 (Phase 12): the switch reloads the page.** "As
 now, the page needs a reload" is replaced, by the maintainer's choice, with

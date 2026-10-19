@@ -228,6 +228,11 @@ finding that `sender.tab` carried a `url` in its lab. The relay reads
 `openerTabId` and `incognito` only, and a test fails if it reads anything
 else.
 
+**Amended 2026-10-19** by `0009-popup-blocking-phase.md` §3: the relay
+still reads only these. Pop-up blocking now reads a page-opened tab's
+`pendingUrl` and `url`, for at most its first page load, and keeps
+neither. The new-tab finding doesn't use them.
+
 **Hard boundaries.**
 
 1. *No secrets:* the observer never reads `key`, `code`, field values or
@@ -297,6 +302,9 @@ else.
   Rejected: it means the worker reading the address of every new tab the
   person opens, which is browsing activity even if never stored (hard
   boundary #3).
+  **Amended 2026-10-19:** pop-up blocking needs that read, and decision
+  0009 §3 accepts it within limits. The finding still doesn't compare
+  addresses.
 - **Read the page's listeners.** The Pirate Bay diagnostic showed why not:
   obfuscated source, and `getEventListeners()` exists only in DevTools.
 - **Records in `chrome.storage.session`, as Lesson 10.14.2 keeps them.** The
