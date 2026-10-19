@@ -311,6 +311,29 @@ pop-up's request arriving, which is the reaction §2 describes.
 
 ---
 
+**Measured in Brave, 2026-10-19 and 2026-10-20** (`docs/phases.md` has the
+full record):
+- **`pendingUrl`:** `onCreated` carried no address for a button's
+  `window.open()`, a `_blank` link or a blank tab. The first `onUpdated`
+  brought it 32–42 ms later, so the watch, not the creation check, closes
+  the tab.
+- **Closing:** the tab was closed 88–129 ms after it was created, and
+  67 ms after a blank tab's address arrived.
+- **On screen:**
+  - with the worker awake, most closed tabs went before their page's
+    script ran;
+  - after a minute idle, one loaded at 149 ms and went at 287 ms;
+  - one run after a browser restart was much slower: 1.7–4.7 s, and
+    10.2 s for its first tab. It wasn't explained, and the timing run
+    didn't reproduce it.
+- **Pop-up windows** have an opener and are closed.
+- **Session restore:** a listed tab that was open at restart was restored
+  and not closed, so no guard is needed.
+- **Badge:** the increment shows. Whether it resets on navigation wasn't
+  checked.
+
+---
+
 ## 9. Fallbacks, recorded but not built
 
 - **B, opening address only:** match `pendingUrl` at creation and don't

@@ -2824,6 +2824,47 @@ whether the badge increment shows and resets on navigation; whether a
 pop-up window has an opener; and whether restored tabs are closed after a
 restart.
 
+### Brave check — pop-up blocking, 2026-10-19 and 2026-10-20
+
+Shields off, blocking on for `localhost`, on `tests/fixtures/popup-page.html`.
+
+| Check | Result |
+| --- | --- |
+| The six listed cases (button, `_blank` link, blank tab sent on, pop-up window, `/AdServer/` from `127.0.0.1`, press on plain text) | All closed |
+| The control, the same-party `/AdServer/` page and the page that moves after loading | All stayed open |
+| Popup | "Closed 6 tabs this page opened: their addresses are on EasyList's pop-up list." |
+| Badge | 6 |
+| Scan after the press on plain text | Medium, "New tab opened right after a click": "A new tab opened within 3 ms of a click on some text on this page.", "That click wasn't on a link, button or form field.", "This shows only the timing, not what opened the tab.", "WebSentinel closed that tab: its address is on EasyList's pop-up list." |
+| Fixture server's log | A request for every case, the closed ones included. Closing comes after the request (decision 0009 §2) |
+| Restart with "Continue where you left off", with a listed tab left open while blocking was off, then switched on | The listed tab was restored and not closed ("The listed tab gets opened on restart after shutting Brave with the adblock on") |
+| Real sites | None found that opens pop-ups the network rules don't already stop |
+
+**Timing (a temporary log in the worker, tab numbers and milliseconds
+only, since removed; 2026-10-20):**
+
+| Case | Address at creation | First address update | Closed |
+| --- | --- | --- | --- |
+| Button | none | +32 ms | +88 ms |
+| `_blank` link | none | +42 ms | +129 ms |
+| Blank tab, sent on after 300 ms | none (`about:blank` loaded at +44 ms) | +516 ms | +583 ms |
+
+So in Brave the creation check never has an address, and the watch's
+first update closes the tab. The fixture's own reports agree with the log.
+- **With the worker awake** (the first run), five of the six closed tabs
+  went before their landing page's script could report.
+- **After a minute idle,** the first case's tab loaded at 149 ms and went
+  at 287 ms.
+
+**Not explained.** One run after the browser restart (the server log puts
+it at 01:11 on 2026-10-20) was much slower, with the worker awake. Every
+closed tab loaded and stayed up 1.7–4.7 s, the first 10.2 s. The timing
+run soon after didn't reproduce it. The diagnostic is kept in a git stash
+("TEMPORARY pop-up timing diagnostic") in case it recurs.
+
+**Not checked:** whether the badge's count resets when the page reloads.
+One screenshot showed 9 later in the session, when the popup counts only
+since the page loaded.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0007 in `docs/decisions/`: the

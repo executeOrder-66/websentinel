@@ -232,7 +232,10 @@ chrome.tabs.onCreated.addListener((tab) => {
 // What is read (decision 0009 §3): the new tab's pendingUrl and url, from
 // when it opens until its first web page finishes loading or
 // POPUP_WATCH_MS passes. A tab that starts on about:blank stays watched,
-// since a script may send it on. And the opener's url, once, for the
+// since a script may send it on. In Brave (2026-10-20) onCreated carried no
+// address for a window.open() or a _blank link. The first onUpdated
+// brought it 32-42 ms later, and the tab was closed 88-129 ms after it
+// was created. And the opener's url, once, for the
 // rules' $domain= and $third-party and for the per-site switch. Each
 // address is matched in memory and dropped: never stored, logged, sent or
 // passed to a content script. Kept, in chrome.storage.session, are the

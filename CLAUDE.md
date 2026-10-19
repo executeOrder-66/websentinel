@@ -165,8 +165,8 @@ establish.
     this spot" lists the layers at the pressed point, so an element under
     a covering layer can still be inspected
 
-16. Pop-up blocking (decision 0009; no lesson covers it) — built
-    2026-10-19, not yet smoke-tested: a tab a page opens is closed when its
+16. Pop-up blocking (decision 0009; no lesson covers it) — done,
+    smoke-tested in Brave 2026-10-20: a tab a page opens is closed when its
     address is on EasyList's `$popup` rules, matched in the service worker.
     It reacts after the tab opens, and its request has already gone out.
     The worker reads a page-opened tab's address for this alone, for at
