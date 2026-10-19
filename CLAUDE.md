@@ -165,16 +165,25 @@ establish.
     this spot" lists the layers at the pressed point, so an element under
     a covering layer can still be inspected
 
+16. Pop-up blocking (decision 0009; no lesson covers it) — done,
+    smoke-tested in Brave 2026-10-20: a tab a page opens is closed when its
+    address is on EasyList's `$popup` rules, matched in the service worker.
+    It reacts after the tab opens, and its request has already gone out.
+    The worker reads a page-opened tab's address for this alone, for at
+    most its first page load, and keeps none (decision 0009 §3)
+
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.
 
-Explicitly out of scope for this build pass (see decisions 0002 to 0007):
+Explicitly out of scope for this build pass (see decisions 0002 to 0007,
+and 0009):
 the user-managed destination blocking ruleset, credential
 hygiene advisor, same-tab navigation pairing, presses inside iframes,
 fetched list updates, extended and procedural hiding rules, and scriptlets. Overlay detection
 moved into scope with decision 0003, new-tab observation with decision
 0004, filter-list blocking with decision 0005, element hiding with
-decision 0006, Inspect Mode with decision 0007.
+decision 0006, Inspect Mode with decision 0007, pop-up blocking with
+decision 0009.
 
 ## Review workflow
 
@@ -187,7 +196,7 @@ Each phase lands as its own branch and commit(s), reviewed before merging to `ma
 4. Check any new user-facing copy against the calibrated-language rule.
 5. Load unpacked in Brave (the verification browser, per decision 0002 §1)
    and smoke-test before approving — on real sites and on
-   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html`, `tests/fixtures/clobber-page.html`, `tests/fixtures/blocking-page.html`, `tests/fixtures/hiding-benchmark.html` and `tests/fixtures/inspect-page.html` (serving instructions are on the pages) — a phase that doesn't
+   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html`, `tests/fixtures/clobber-page.html`, `tests/fixtures/blocking-page.html`, `tests/fixtures/hiding-benchmark.html`, `tests/fixtures/inspect-page.html` and `tests/fixtures/popup-page.html` (serving instructions are on the pages) — a phase that doesn't
    load is not done, regardless of how the code reads.
 6. Only then: normal code review (naming, duplication, test coverage, etc).
 
@@ -211,5 +220,6 @@ smoke-test page and the input to its own test (`smoke-page.html` →
 `clobber-page.html` → `tests/clobber-page.test.js`,
 `blocking-page.html` → `tests/blocking-page.test.js`,
 `hiding-benchmark.html` → `tests/hiding-benchmark.test.js`,
-`inspect-page.html` and its `inspect-cases.js` → `tests/inspect-page.test.js`) —
+`inspect-page.html` and its `inspect-cases.js` → `tests/inspect-page.test.js`,
+`popup-page.html` and its `popup-cases.js` → `tests/popup-page.test.js`) —
 change them together.

@@ -38,7 +38,7 @@ test("a plain press on nothing interactive is a medium finding with its reasons"
     reasons: [
       'A new tab opened within 35 ms of a click on an image on this page.',
       "That click wasn't on a link, button or form field.",
-      "This shows only the timing, not what opened the tab. WebSentinel doesn't see the new tab's address."
+      "This shows only the timing, not what opened the tab."
     ],
     count: 1
   });
@@ -139,4 +139,22 @@ test("a scan's newTabs reach the rule, merged into one finding per page", () => 
     findings.map(({ type, severity, count }) => ({ type, severity, count })),
     [{ type: "new-tab-after-press", severity: "medium", count: 2 }]
   );
+});
+
+// Pop-up blocking (decision 0009 §5): when WebSentinel closed the tab, a
+// reason says so and names the list. The severity doesn't change.
+test("a tab WebSentinel closed as a pop-up says so, naming the list", () => {
+  const closed = detectNewTabAfterPress({ ...entry(), closed: { list: "easylist" } });
+
+  assert.equal(closed.severity, "medium");
+  assert.deepEqual(closed.reasons.slice(2), [
+    "This shows only the timing, not what opened the tab.",
+    "WebSentinel closed that tab: its address is on EasyList's pop-up list."
+  ]);
+
+  for (const odd of [null, {}, { list: "unknown-list" }, { list: 3 }, "easylist"]) {
+    assert.equal(detectNewTabAfterPress({ ...entry(), closed: odd }).reasons.length, 3, JSON.stringify(odd));
+  }
+  // A press the rule ignores still produces nothing, closed or not.
+  assert.equal(detectNewTabAfterPress({ ...entry({ modifiers: true }), closed: { list: "easylist" } }), null);
 });

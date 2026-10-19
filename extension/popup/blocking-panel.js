@@ -58,6 +58,24 @@ function describeBlocked(blocked) {
   return [`Blocked ${requests} on this page${which}.`, SUMMARY_NOTE];
 }
 
+// Tabs this page opened that WebSentinel closed, because a list's pop-up
+// rules name their address (decision 0009 §5): { total, byList } -> a
+// sentence, or none. The sentence names the list, as the request count
+// does.
+function describeClosedTabs(closedTabs) {
+  const total = closedTabs?.total;
+  const lists = SUMMARY_LISTS.filter(({ id }) => closedTabs?.byList?.[id] > 0).map(({ title }) => `${title}'s`);
+
+  if (!Number.isInteger(total) || total <= 0 || lists.length === 0) {
+    return [];
+  }
+
+  const one = total === 1;
+  return [
+    `Closed ${total} ${one ? "tab" : "tabs"} this page opened: ${one ? "its address is" : "their addresses are"} on ${lists.join(" or ")} pop-up ${lists.length === 1 ? "list" : "lists"}.`
+  ];
+}
+
 let shownState = null;
 
 function renderBlocking(response, { changed = false } = {}) {
@@ -83,7 +101,7 @@ function renderBlocking(response, { changed = false } = {}) {
   // Shown only with what the worker counted for this page load: not after a
   // switch (the page hasn't reloaded) and not while blocking is off.
   if (response.blocking && response.blocked !== undefined && !changed) {
-    blockingSummary.textContent = describeBlocked(response.blocked).join(" ");
+    blockingSummary.textContent = [...describeBlocked(response.blocked), ...describeClosedTabs(response.closedTabs)].join(" ");
     blockingSummary.hidden = false;
   } else {
     blockingSummary.hidden = true;

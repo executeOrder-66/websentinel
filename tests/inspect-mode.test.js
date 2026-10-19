@@ -136,7 +136,7 @@ test("while inspecting, every press is cancelled before the page or the new-tab 
   assert.deepEqual(p.pageHeard, []);
   // Had a tab opened now, the observer would have no press to pair it with.
   p.tabOpened();
-  assert.deepEqual(p.value("newTabsOpenedFromThisPage()"), [{ press: null, ageMs: null }]);
+  assert.deepEqual(p.value("newTabsOpenedFromThisPage()"), [{ press: null, ageMs: null, closed: null }]);
 });
 
 test("a press selects the nearest interactive ancestor, and keeps what was pressed", () => {

@@ -14,39 +14,12 @@
 //   With neither resourceTypes nor excludedResourceTypes, "all resource
 //   types except main_frame".
 
-// "|" is an anchor only "at either end of the pattern"; anywhere else it's
-// an ordinary character, as in EasyList's /addyn|*|adtech;.
-function escapeRegex(text) {
-  return text.replace(/[.+?${}()[\]\\/|]/g, "\\$&");
-}
+// The urlFilter and domain matching are the extension's own
+// (blocking/popup-rules.js), which pop-up blocking uses for real; its
+// tests pin them to Chrome's documented meaning.
+import { urlFilterRegex, domainMatches } from "../../extension/blocking/popup-rules.js";
 
-export function urlFilterRegex(urlFilter, caseSensitive = false) {
-  let pattern = urlFilter;
-  let prefix = "";
-  let suffix = "";
-
-  if (pattern.startsWith("||")) {
-    prefix = "^[a-z][a-z0-9+.-]*://(?:[^/?#]*\\.)?";
-    pattern = pattern.slice(2);
-  } else if (pattern.startsWith("|")) {
-    prefix = "^";
-    pattern = pattern.slice(1);
-  }
-  if (pattern.endsWith("|")) {
-    suffix = "$";
-    pattern = pattern.slice(0, -1);
-  }
-
-  const body = [...pattern]
-    .map((char) => (char === "*" ? ".*" : char === "^" ? "(?:[^A-Za-z0-9_.%-]|$)" : escapeRegex(char)))
-    .join("");
-
-  return new RegExp(prefix + body + suffix, caseSensitive ? "" : "i");
-}
-
-function domainMatches(host, domains) {
-  return domains.some((domain) => host === domain || host.endsWith(`.${domain}`));
-}
+export { urlFilterRegex };
 
 // request: { url, type, initiator (a hostname), thirdParty }
 export function ruleApplies(rule, request) {

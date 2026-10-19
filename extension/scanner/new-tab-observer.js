@@ -47,6 +47,7 @@
 
 const newTabsOpenedFromThisPage = (() => {
   const TAB_OPENED_MESSAGE = "tab-opened-from-here";
+  const TAB_CLOSED_MESSAGE = "opened-tab-closed";
 
   // The nearest of each on the press's path decides what was pressed.
   const LINK_SELECTOR = "a[href], area[href]";
@@ -167,25 +168,38 @@ const newTabsOpenedFromThisPage = (() => {
     window.addEventListener(type, rememberPress, { capture: true });
   }
 
-  // The worker sends this when a tab is created with this tab as its opener
-  // (background/service-worker.js). Only this extension can send it.
+  // The worker sends the first when a tab is created with this tab as its
+  // opener, and the second if it then closed that tab as a pop-up
+  // (background/service-worker.js, decision 0009 §5). Only this extension
+  // can send them. The new tab's id pairs the two and is never reported;
+  // neither message carries an address.
   chrome.runtime.onMessage.addListener((message, sender) => {
-    if (sender?.id !== chrome.runtime.id || message?.type !== TAB_OPENED_MESSAGE) {
+    if (sender?.id !== chrome.runtime.id) {
       return;
     }
 
-    newTabLog.push(
-      lastPress
-        ? { press: lastPress.facts, ageMs: Math.round(performance.now() - lastPress.at) }
-        : { press: null, ageMs: null }
-    );
+    if (message?.type === TAB_OPENED_MESSAGE) {
+      newTabLog.push({
+        ...(lastPress
+          ? { press: lastPress.facts, ageMs: Math.round(performance.now() - lastPress.at) }
+          : { press: null, ageMs: null }),
+        tab: Number.isInteger(message.tab) ? message.tab : null,
+        closed: null
+      });
+    } else if (message?.type === TAB_CLOSED_MESSAGE && Number.isInteger(message.tab) && typeof message.list === "string") {
+      const entry = newTabLog.find((logged) => logged.tab === message.tab);
+      if (entry) {
+        entry.closed = { list: message.list };
+      }
+    }
   });
 
   // A copy, so a scan can't change the log.
   return function newTabsOpenedFromThisPage() {
     return newTabLog.map((entry) => ({
       press: entry.press && { ...entry.press, link: entry.press.link && { ...entry.press.link } },
-      ageMs: entry.ageMs
+      ageMs: entry.ageMs,
+      closed: entry.closed && { ...entry.closed }
     }));
   };
 })();
