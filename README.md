@@ -41,15 +41,18 @@ turn link, form, overlay and new-tab observations into explainable
   when the browser's own hit test sends a link's or button's click to it
 - a new tab opened from the page within a second of a plain press on it
   that wasn't on a link or form control (medium), or was on a link that
-  opens in the same tab (low). WebSentinel records the timing and what was
-  pressed, never the new tab's address
+  opens in the same tab (low). The finding is built from the timing and
+  what was pressed, never from the new tab's address
 
 It also blocks network requests that match the EasyList (ads) and
 EasyPrivacy (trackers) filter lists, bundled as converted Chrome rules, and
 hides the page elements those lists name, so blocked ads don't leave empty
 boxes (`extension/blocking/`, licence in `LICENSE-filter-lists.md`). The
 popup says how many requests each list blocked on the page, and has a
-per-site off switch for both.
+per-site off switch for both. A tab the page opens to an address on
+EasyList's pop-up list is closed after it opens, and the popup counts those
+too. The tab's request has already been sent by then, so this cleans up
+after a pop-up rather than preventing it (decision 0009).
 
 **Inspect Mode** (popup → "Inspect an element") lets you point at one element
 and see what WebSentinel observes about it: its destination, which of the

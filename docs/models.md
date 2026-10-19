@@ -169,11 +169,14 @@ worker reported them. Kept in the page document's memory, not in storage:
     submitTarget: null         // for a submit control in a form: formtarget, else the
                                // form's target, else <base target>; else null
   },
-  ageMs: 35                    // press to log entry, whole ms; null when press is null
+  ageMs: 35,                   // press to log entry, whole ms; null when press is null
+  closed: null                 // { list: "easylist" } when WebSentinel closed the tab as a
+                               // pop-up (decision 0009 §5); added 2026-10-19
 }
 ```
 
-No text, address, id, class or key value. `detection/new-tab-after-press-rule.js`
+No text, address, id, class or key value. The worker names the new tab's id
+in its two messages so the observer can pair them; the id isn't reported. `detection/new-tab-after-press-rule.js`
 applies the time window and decides.
 
 **Form observation, as implemented** (`scanner/form-scanner.js`):

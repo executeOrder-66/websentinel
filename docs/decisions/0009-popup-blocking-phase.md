@@ -334,6 +334,24 @@ pop-up's request arriving, which is the reaction §2 describes.
 
 ---
 
+## Build notes, 2026-10-19
+
+- **The new-tab finding's third reason** said "This shows only the
+  timing, not what opened the tab. WebSentinel doesn't see the new tab's
+  address." The second sentence stopped being true once the worker reads
+  pop-up addresses. It was removed, and nothing replaces it: the finding
+  still doesn't use the address. That changes decision 0008 §3's wording
+  for this reason.
+- **The fixture has a ninth case,** a press on plain text that opens a
+  listed address from a document `mousedown` handler, the Pirate Bay
+  pattern. A button or a `_blank` link gives no new-tab finding, so §5's
+  sentence needed a case that does.
+- **The relay message names the new tab's id**
+  (`{ type: "tab-opened-from-here", tab }`), so a later closure can mark
+  the right logged entry. The observer doesn't report the id.
+
+---
+
 ## Sources
 
 - **Chrome for Developers**, read 2026-10-19:

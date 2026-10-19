@@ -2742,6 +2742,88 @@ space under the fixture's layer lists only the layer, because its one
 other element there, `<body>`, contains it and is dropped as an ancestor.
 That works as designed.
 
+## Phase 16 — Pop-up blocking (decision 0009), 2026-10-19
+
+EasyList's 2,969 `$popup` lines, skipped since Phase 10, now close a tab a
+page opens when its address is on them. Chrome has no pop-up resource type
+for `declarativeNetRequest`, so the tab is closed after it opens. Its
+request has already gone out by then (Lesson 10.15.2 §3). Decision 0009 §3
+accepted the trade this needs: the worker reads a page-opened tab's
+address, which decision 0004 had declined.
+
+### Build, 2026-10-19
+
+- **Converter** (`tools/filter-lists/convert.js`):
+  - `parseLine`'s option handling is now shared, and the network rulesets
+    came out byte for byte the same.
+  - `parsePopupLine` and `convertPopupList` write
+    `blocking/popup-rules.json` (65 KB): 2,965 of 2,969 lines converted, 4
+    duplicates, nothing skipped. 2,652 plain domains are grouped.
+  - Only a line's pop-up part is kept: `$document,popup` and
+    `$popup,subdocument` drop the rest. The four regular expressions are
+    kept, because the matcher is JavaScript.
+- **Matcher** (`blocking/popup-rules.js`):
+  - Chrome's documented `urlFilter`, domain-list and `domainType` meaning.
+  - Exceptions from any list win.
+  - Third party is decided by the last two labels, erring toward leaving
+    a tab open. An address with no host is neither party.
+  - `tests/helpers/rule-matcher.js` now uses its `urlFilter` code.
+- **Worker:**
+  - **Watching:** each tab opened from another, outside private windows,
+    from creation until its first web page loads or 30 seconds pass. It
+    reads `pendingUrl`/`url`, and the opener's `url` once.
+  - **Closing:** nothing is closed when the opener isn't a web page, or
+    when the opener's site or the tab's own site is switched off.
+  - **After a closure:**
+    - `tabs.remove()`;
+    - one more on the opener's badge (`tabUpdate`);
+    - its time and list in `chrome.storage.session` under `popups:<tab>`,
+      removed with the tab;
+    - an `opened-tab-closed` message to the opener's observer.
+  - **The popup's reply** gains `closedTabs`, counted since the page
+    started.
+- **New-tab finding:**
+  - The observer pairs the closure with its logged tab by the new tab's id,
+    which it never reports.
+  - The rule adds "WebSentinel closed that tab: its address is on
+    EasyList's pop-up list." Its severity doesn't change.
+  - Its third reason lost "WebSentinel doesn't see the new tab's address",
+    which stopped being true.
+- **Popup:** "Closed 1 tab this page opened: its address is on EasyList's
+  pop-up list." (or "Closed N tabs…: their addresses are…"), after the
+  request count.
+- **Fixture:**
+  - `popup-page.html` with `popup-cases.js`, nine cases.
+  - Landing pages `popup-landing.html` and `AdServer/landing.html`. They
+    report their load and their going back to the page, with the time
+    since the press.
+  - It also has a switch check and a browser-restart check.
+- **Tests.** 540 pass. Mutation checks, each confirmed to fail a test and
+  then restored:
+  - **matcher:** exceptions ignored, a hostless address treated as a
+    party, no parent-domain walk, closures counted from 0;
+  - **converter:** `$document` kept on a pop-up line;
+  - **worker:**
+    - either switch check removed (the opener's survived at first, since
+      the test's opener and pop-up shared a site; a case was added);
+    - no stop on close, on timeout or on load;
+    - any opener address accepted;
+    - closure writes not queued;
+    - updates ignored;
+    - `url` read in place of `pendingUrl`;
+    - no badge increment;
+  - **observer:** the wrong entry marked, an unchecked message, an
+    uncopied `closed` (it survived at first; the copy test now covers it);
+  - **rule and popup:** the closed sentence always added; an unknown
+    list's closures counted.
+
+**For the Brave check** (decision 0009 §8): whether `onCreated` carries
+`pendingUrl`; whether a blank tab's later address arrives in `onUpdated`;
+how long a closed pop-up is visible, with the worker awake and asleep;
+whether the badge increment shows and resets on navigation; whether a
+pop-up window has an opener; and whether restored tabs are closed after a
+restart.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0007 in `docs/decisions/`: the
