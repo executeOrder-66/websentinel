@@ -329,8 +329,8 @@ full record):
 - **Pop-up windows** have an opener and are closed.
 - **Session restore:** a listed tab that was open at restart was restored
   and not closed, so no guard is needed.
-- **Badge:** the increment shows. Whether it resets on navigation wasn't
-  checked.
+- **Badge:** the increment shows, and the badge clears when the page
+  reloads.
 
 ---
 

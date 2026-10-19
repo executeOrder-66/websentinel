@@ -2861,9 +2861,9 @@ closed tab loaded and stayed up 1.7–4.7 s, the first 10.2 s. The timing
 run soon after didn't reproduce it. The diagnostic is kept in a git stash
 ("TEMPORARY pop-up timing diagnostic") in case it recurs.
 
-**Not checked:** whether the badge's count resets when the page reloads.
-One screenshot showed 9 later in the session, when the popup counts only
-since the page loaded.
+**Badge on reload (2026-10-20):** the badge clears when the page reloads,
+so it and the popup's count both start again with each page. The 9 in one
+screenshot was before a reload.
 
 ## Explicitly out of scope for this build pass
 
