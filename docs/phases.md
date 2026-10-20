@@ -2922,6 +2922,87 @@ refresh the maintainer runs instead (decision 0005 §6, amended):
   1 ms once. It now uses a fixed clock. 549 tests pass, three runs in a
   row.
 
+## Phase 17 — Blocked sites (decision 0010), 2026-10-20
+
+The user-managed Destination Blocking Ruleset, deferred since decision
+0001, built from Lesson 10.15.3's design with decision 0010 §3's
+simplifications.
+
+### Build, 2026-10-20
+
+- **`blocking/blocked-sites.js`** (pure, an ES module):
+  - **Hostnames:** the lesson's `normaliseHostname()`.
+  - **Rules:** a redirect for the top frame and a block for frames at
+    priority 200, above the switch's `allowAllRequests` (100); open-once at
+    300, only with "warn". Ids 900001–900003. Matched by `requestDomains`,
+    never `urlFilter`.
+  - **The warning page's state:** decided from its address.
+  - **What it shows of the address:** host, protocol and port, and
+    whether there was a query, a fragment or credentials.
+- **`blocking/blocked-sites-store.js`:**
+  - `chrome.storage.local`, locked with `setAccessLevel`;
+  - edits under a Web Lock.
+- **The switch's `nextRuleId()`** allocates below the reserved ids.
+- **Worker:**
+  - **Syncing the rules:** queued, touching only the reserved ids:
+    - at every worker start;
+    - on `storage.onChanged` for the two keys;
+    - forced at browser start and on install.
+  - **Answering the warning page:** only its own top frame, checked by
+    protocol, host and path:
+    - `open` gives the state;
+    - `go-back` uses `tabs.goBack()`, or a new tab page;
+    - `open-once` only with a warning;
+    - `stop-blocking` removes the matched site and rewrites the rules
+      before answering.
+- **`warning/`:** `warning.html`, `warning.js`, `warning-view.js` and
+  `warning.css`. In a frame it renders the framed state and asks nothing.
+  It ignores untrusted clicks, focuses Go back, and uses
+  `location.replace()`. The sentences are decision 0010 §4's.
+- **`settings/`:** the list, add with reasons for a refusal, remove, the
+  setting, and a refresh on outside changes. It's the `options_ui` page.
+- **Popup:** "Blocked sites", with "N sites on your list." and Manage.
+- **Manifest:** `options_ui`, and `web_accessible_resources` for the
+  warning page on every site. No permission added. Both keys are in the
+  ledger.
+- **The extension pages that share code with the worker** load as ES
+  modules (`<script type="module">`), so the worker and pages import the
+  same files. Tests import them under fake globals
+  (`tests/helpers/fake-page.js`).
+- **A trailing dot now matches,** as Chrome's `requestDomains` does
+  (Lesson 10.15.2 §6, measured). It applies in the pop-up matcher and in
+  the test rule matcher, which also gained `regexFilter`. Before, a
+  pop-up to `ads.example.` got past `||ads.example^`-grouped domains.
+- **Fixture:**
+  - `blocked-sites-page.html` with `blocked-sites-cases.js`: nine cases
+    on `*.localhost` names, and the warning page opened by hand with odd
+    fragments;
+  - `warning-frame.html`, which frames the warning page;
+  - `blocked-landing.html`.
+- **Tests.** 603 pass. Mutation checks, each confirmed to fail a test and
+  then restored (23 in all):
+  - **hostnames and rules:** the character test, the numeric last label,
+    the frame exclusion, open-once without "warn", the most specific
+    site, the address length;
+  - **store:** the Web Lock bypassed;
+  - **worker:**
+    - the frame check, the page's path, the state check;
+    - Stop blocking not waiting for the rules;
+    - the forced rewrite, the reserved-id filter, the storage area;
+    - the new-tab fallback;
+  - **warning page:** the frame check, `isTrusted`, replacing on Go back,
+    facts shown for an invalid state;
+  - **settings:** the duplicate and full checks, the refresh;
+  - **switch:** allocating inside the reserved ids.
+
+**For the Brave check** (decision 0010 §7):
+- whether `*.localhost` reaches the fixture server;
+- whether open-once's `initiatorDomains` matches in Brave;
+- whether history records the warning page's address;
+- whether the badge counts redirects;
+- the rules after a restart;
+- whether reloading the extension asks for anything.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0007 in `docs/decisions/`: the

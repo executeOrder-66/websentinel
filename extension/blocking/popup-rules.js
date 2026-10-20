@@ -139,7 +139,10 @@ function requestFor(url, openerUrl) {
   try {
     const target = new URL(url);
     const opener = new URL(openerUrl);
-    return { url: target.href, host: target.hostname, openerHost: opener.hostname };
+    // One trailing dot is dropped from the hosts, as Chrome's requestDomains
+    // does (Lesson 10.15.2 §6 measured "evil.localhost." matched). urlFilter
+    // still sees the address as written, as Chrome's does.
+    return { url: target.href, host: target.hostname.replace(/\.$/, ""), openerHost: opener.hostname.replace(/\.$/, "") };
   } catch {
     return null;
   }

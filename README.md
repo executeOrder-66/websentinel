@@ -54,6 +54,13 @@ EasyList's pop-up list is closed after it opens, and the popup counts those
 too. The tab's request has already been sent by then, so this cleans up
 after a pop-up rather than preventing it (decision 0009).
 
+**Blocked sites** (popup → "Blocked sites" → Manage) is a list of sites you
+never want to open. The browser stops a listed site before its request
+leaves and shows WebSentinel's warning page instead, with Go back, Open it
+once, and Stop blocking this site. A listed site inside another site's frame
+is blocked too. You add every entry yourself; WebSentinel never adds one
+(decision 0010).
+
 **Inspect Mode** (popup → "Inspect an element") lets you point at one element
 and see what WebSentinel observes about it: its destination, which of the
 page scan's checks match it, and its layout. Presses don't reach the page

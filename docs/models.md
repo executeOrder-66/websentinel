@@ -442,6 +442,41 @@ worker's fixed messages, never text from the page.
 
 ---
 
+## Blocked sites (Phase 17, decision 0010)
+
+**Stored** in `chrome.storage.local` (`blocking/blocked-sites-store.js`),
+locked to extension pages and the worker:
+
+```javascript
+{
+  blockedSites: ["blocked.localhost", "example.com"],  // hostnames the person typed,
+                                                      // normalised; at most 50
+  blockedSiteAction: "warn"                           // "warn" (default) or "stop"
+}
+```
+
+Nothing else is stored: no address, no count of blocks, no log.
+
+**The warning page's messages** to the worker,
+`{ type: "blocked-site-warning", request }`, with `request` one of:
+- `"open"`, answered `{ ok: true, state }`;
+- `"go-back"`;
+- `"open-once"`;
+- `"stop-blocking"`.
+
+Each is answered `{ ok }`, or `{ ok: false, reason: "sender" | "state" |
+"error" }`. `state` is `"warn"`, `"stop"`, `"not-listed"` or `"invalid"`,
+decided from the page's own address (`sender.url`'s fragment) and the
+current list. The page renders `"framed"` itself.
+
+**The rules** (`buildBlockedSiteRules()`), dynamic, with ids 900001–900003:
+
+| Rule | Priority | Condition |
+| --- | --- | --- |
+| Redirect to `warning/warning.html#<address>` | 200 | `requestDomains`: the list; `main_frame` |
+| Block | 200 | `requestDomains`: the list, `excludedInitiatorDomains`: the list; `sub_frame` |
+| Allow (open once, only with `"warn"`) | 300 | `requestDomains`: the list, `initiatorDomains`: the extension's id; `main_frame` |
+
 ## Interaction (context model, used only where needed)
 
 **Purpose:** what the user did, when a detection rule needs that context (e.g.

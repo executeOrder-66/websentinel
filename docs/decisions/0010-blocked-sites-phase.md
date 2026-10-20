@@ -274,6 +274,24 @@ server, which Chromium resolves to this computer (Lesson 10.15.3 §2), with
 
 ---
 
+## Build notes, 2026-10-20
+
+- **The pages are ES modules.** The warning page, the settings page and
+  the popup's new line share `blocking/blocked-sites.js` with the worker.
+  So they load with `<script type="module">`, where the popup's older
+  scripts are classic files shared with content scripts.
+- **A trailing dot.** WebSentinel's own matcher (pop-up closing, decision
+  0009) didn't match `ads.example.` against a listed domain, where
+  Chrome's `requestDomains` does (Lesson 10.15.2 §6). It now drops one
+  trailing dot from the hosts. `urlFilter` still sees the address as
+  written, as in Chrome.
+- **Frames that listed sites start themselves** are excluded from the
+  frame block by `excludedInitiatorDomains`, listing every blocked site.
+  So one blocked site opened once can frame another blocked site.
+  Accepted as an edge case.
+
+---
+
 ## Sources
 
 - **The curriculum:**

@@ -88,7 +88,7 @@ problems this phase doesn't have yet.
 
 `extension/` is the Chrome-loadable root (`manifest.json` lives there). Subdirectories
 are responsibility-oriented (`scanner/`, `analyzer/`, `detection/`, `risk/`, `models/`, `popup/`,
-`report/`, `content/`, `background/`, `storage/`, `blocking/`, `inspect/`) and are created when a phase first puts a real
+`report/`, `content/`, `background/`, `storage/`, `blocking/`, `inspect/`, `warning/`, `settings/`) and are created when a phase first puts a real
 file in them — not speculatively. Full reasoning: `docs/architecture.md`.
 
 Pipeline: `scanner (observe)` → `detection (apply heuristics → Findings)` →
@@ -171,19 +171,25 @@ establish.
     It reacts after the tab opens, and its request has already gone out.
     The worker reads a page-opened tab's address for this alone, for at
     most its first page load, and keeps none (decision 0009 §3)
+17. Blocked sites (decision 0010, Lessons 10.15.1–10.15.3) — built
+    2026-10-20, not yet smoke-tested: hostnames the person adds on the
+    settings page are redirected by the browser to a warning page (Go back,
+    Open it once, Stop blocking), and blocked in other sites' frames. The
+    list is the only evidence: WebSentinel never adds a site
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.
 
 Explicitly out of scope for this build pass (see decisions 0002 to 0007,
-and 0009):
-the user-managed destination blocking ruleset, credential
+0009 and 0010):
+blocking from WebSentinel's own findings, credential
 hygiene advisor, same-tab navigation pairing, presses inside iframes,
 fetched list updates, extended and procedural hiding rules, and scriptlets. Overlay detection
 moved into scope with decision 0003, new-tab observation with decision
 0004, filter-list blocking with decision 0005, element hiding with
 decision 0006, Inspect Mode with decision 0007, pop-up blocking with
-decision 0009.
+decision 0009, the user-managed destination blocking list (blocked sites)
+with decision 0010.
 
 ## Review workflow
 
@@ -196,7 +202,7 @@ Each phase lands as its own branch and commit(s), reviewed before merging to `ma
 4. Check any new user-facing copy against the calibrated-language rule.
 5. Load unpacked in Brave (the verification browser, per decision 0002 §1)
    and smoke-test before approving — on real sites and on
-   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html`, `tests/fixtures/clobber-page.html`, `tests/fixtures/blocking-page.html`, `tests/fixtures/hiding-benchmark.html`, `tests/fixtures/inspect-page.html` and `tests/fixtures/popup-page.html` (serving instructions are on the pages) — a phase that doesn't
+   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html`, `tests/fixtures/clobber-page.html`, `tests/fixtures/blocking-page.html`, `tests/fixtures/hiding-benchmark.html`, `tests/fixtures/inspect-page.html`, `tests/fixtures/popup-page.html` and `tests/fixtures/blocked-sites-page.html` (serving instructions are on the pages) — a phase that doesn't
    load is not done, regardless of how the code reads.
 6. Only then: normal code review (naming, duplication, test coverage, etc).
 
@@ -223,5 +229,6 @@ smoke-test page and the input to its own test (`smoke-page.html` →
 `blocking-page.html` → `tests/blocking-page.test.js`,
 `hiding-benchmark.html` → `tests/hiding-benchmark.test.js`,
 `inspect-page.html` and its `inspect-cases.js` → `tests/inspect-page.test.js`,
-`popup-page.html` and its `popup-cases.js` → `tests/popup-page.test.js`) —
+`popup-page.html` and its `popup-cases.js` → `tests/popup-page.test.js`,
+`blocked-sites-page.html` and its `blocked-sites-cases.js` → `tests/blocked-sites-page.test.js`) —
 change them together.
