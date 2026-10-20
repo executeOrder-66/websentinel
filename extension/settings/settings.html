@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WebSentinel settings</title>
+  <link rel="stylesheet" href="../warning/warning.css">
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <main>
+    <p class="brand">WebSentinel</p>
+    <h1>Settings</h1>
+
+    <h2>Blocked sites</h2>
+    <p>Sites you don't want to open. Each one covers its subdomains: <code>example.com</code> also
+    blocks <code>www.example.com</code>. The browser stops them itself, and your list stays on this
+    computer.</p>
+
+    <form id="add-form">
+      <label for="site-input">Site</label>
+      <input id="site-input" type="text" autocomplete="off" spellcheck="false" placeholder="example.com">
+      <button type="submit">Add</button>
+    </form>
+    <p id="message" role="status"></p>
+    <ul id="site-list" class="site-list"></ul>
+    <p id="empty" class="empty">No sites yet.</p>
+
+    <fieldset id="actions">
+      <legend>When you open a blocked site</legend>
+      <p><label><input type="radio" name="action" value="warn"> Show a warning, with options to go back,
+      open it once, or stop blocking it</label></p>
+      <p><label><input type="radio" name="action" value="stop"> Stop it, with only an option to go
+      back</label></p>
+    </fieldset>
+  </main>
+  <script type="module" src="settings.js"></script>
+</body>
+</html>

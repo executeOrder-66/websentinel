@@ -41,6 +41,8 @@ test("the switch's rule is found by its host, and nothing else is", () => {
 test("a new rule id is one above the highest in use", () => {
   assert.equal(nextRuleId([]), 1);
   assert.equal(nextRuleId([{ id: 3 }, { id: 9 }, { id: 4 }]), 10);
+  // Blocked sites' reserved ids (decision 0010) don't count.
+  assert.equal(nextRuleId([{ id: 3 }, { id: 900001 }, { id: 900003 }]), 4);
 });
 
 test("only a plain hostname is accepted as a site", () => {

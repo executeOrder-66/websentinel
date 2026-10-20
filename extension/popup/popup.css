@@ -125,6 +125,24 @@ section p {
   font-size: 12px;
 }
 
+/* Blocked sites (decision 0010): a count and a way to the settings page,
+   styled like the blocking switch. */
+.blocked-sites {
+  margin-top: 12px;
+  margin-bottom: 0;
+  padding-top: 12px;
+  border-top: 1px solid #ddd;
+}
+
+#blocked-sites-button {
+  margin-top: 6px;
+  padding: 5px 10px;
+  border: 1px solid #bbb;
+  background: #fff;
+  cursor: pointer;
+  font-size: 12px;
+}
+
 /* Inspect Mode's start/stop button (decision 0007), below Scan Page. */
 #inspect-button {
   margin-top: 6px;

@@ -1,0 +1,198 @@
+// Tests for extension/settings/ (the blocked-sites settings page) and
+// extension/popup/blocked-sites-line.js (the popup's count), decision 0010.
+// Both run on a fake DOM with a fake chrome.storage.local; the worker's
+// side, rewriting the rules when the list changes, is in
+// tests/service-worker.test.js.
+//
+// Run with: node --test "tests/**/*.test.js"
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fakePage, loadPage, FakeElement } from "./helpers/fake-page.js";
+import { MAX_BLOCKED_SITES } from "../extension/blocking/blocked-sites.js";
+
+const SETTINGS_HTML = readFileSync(new URL("../extension/settings/settings.html", import.meta.url), "utf8");
+const POPUP_HTML = readFileSync(new URL("../extension/popup/popup.html", import.meta.url), "utf8");
+const MANIFEST = JSON.parse(readFileSync(new URL("../extension/manifest.json", import.meta.url), "utf8"));
+
+// chrome.storage.local, its change listeners, and Web Locks.
+function fakeChrome(data) {
+  const listeners = [];
+  let optionsOpened = 0;
+  const chrome = {
+    storage: {
+      local: {
+        get: async (keys) => {
+          const wanted = Array.isArray(keys) ? keys : [keys];
+          return Object.fromEntries(wanted.filter((key) => key in data).map((key) => [key, structuredClone(data[key])]));
+        },
+        set: async (items) => {
+          Object.assign(data, structuredClone(items));
+        }
+      },
+      onChanged: { addListener: (listener) => listeners.push(listener) }
+    },
+    runtime: {
+      openOptionsPage: () => {
+        optionsOpened += 1;
+      }
+    }
+  };
+  let queue = Promise.resolve();
+  const navigator = {
+    locks: {
+      request: (name, callback) => {
+        const run = queue.then(callback);
+        queue = run.catch(() => {});
+        return run;
+      }
+    }
+  };
+  return { chrome, navigator, listeners, optionsOpened: () => optionsOpened };
+}
+
+async function openSettings(data = {}) {
+  const page = fakePage({ "add-form": "form", "site-input": "input", message: "p", "site-list": "ul", empty: "p" });
+  const radios = ["warn", "stop"].map((value) => {
+    const radio = new FakeElement("input", page);
+    radio.setAttribute("name", "action");
+    radio.value = value;
+    page.root.append(radio);
+    return radio;
+  });
+  const fake = fakeChrome(data);
+  const module = await loadPage(new URL("../extension/settings/settings.js", import.meta.url).href, {
+    document: page.document,
+    chrome: fake.chrome,
+    navigator: fake.navigator
+  });
+  await module.settingsPageShown;
+
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+  return {
+    page,
+    data,
+    fake,
+    radios,
+    settle,
+    listed: () => page.byId["site-list"].children.map((item) => item.children[0].textContent),
+    message: () => page.byId.message.textContent,
+    add: async (text) => {
+      page.byId["site-input"].value = text;
+      const event = await page.byId["add-form"].dispatch("submit");
+      assert.equal(event.defaultPrevented, true);
+      await settle();
+    }
+  };
+}
+
+test("the page loads its module and has the list, the form and the setting", () => {
+  assert.ok(SETTINGS_HTML.includes('<script type="module" src="settings.js"></script>'));
+  for (const id of ["add-form", "site-input", "message", "site-list", "empty"]) {
+    assert.ok(SETTINGS_HTML.includes(`id="${id}"`), id);
+  }
+  assert.ok(SETTINGS_HTML.includes('name="action" value="warn"'));
+  assert.ok(SETTINGS_HTML.includes('name="action" value="stop"'));
+  assert.deepEqual(MANIFEST.options_ui, { page: "settings/settings.html", open_in_tab: true });
+});
+
+test("it shows the stored list and setting, cleaned", async () => {
+  const shown = await openSettings({ blockedSites: ["Blocked.localhost", "bad/path", "other.example"], blockedSiteAction: "stop" });
+
+  assert.deepEqual(shown.listed(), ["blocked.localhost", "other.example"]);
+  assert.equal(shown.page.byId.empty.hidden, true);
+  assert.deepEqual(shown.radios.map((radio) => radio.checked), [false, true]);
+
+  const empty = await openSettings();
+  assert.deepEqual(empty.listed(), []);
+  assert.equal(empty.page.byId.empty.hidden, false);
+  assert.deepEqual(empty.radios.map((radio) => radio.checked), [true, false]);
+});
+
+test("adding a site stores its hostname and clears the field", async () => {
+  const shown = await openSettings();
+  await shown.add("  Blocked.LOCALHOST. ");
+
+  assert.deepEqual(shown.data.blockedSites, ["blocked.localhost"]);
+  assert.deepEqual(shown.listed(), ["blocked.localhost"]);
+  assert.equal(shown.page.byId["site-input"].value, "");
+  assert.equal(shown.message(), "Added.");
+});
+
+test("an address, a duplicate or a full list is refused with a reason", async () => {
+  const shown = await openSettings({ blockedSites: ["blocked.localhost"] });
+
+  await shown.add("https://example.com/page");
+  assert.match(shown.message(), /isn't a site name WebSentinel can use/);
+  await shown.add("BLOCKED.localhost");
+  assert.equal(shown.message(), "That site is already on the list.");
+  assert.deepEqual(shown.data.blockedSites, ["blocked.localhost"]);
+
+  const full = await openSettings({ blockedSites: Array.from({ length: MAX_BLOCKED_SITES }, (_, i) => `site${i}.example`) });
+  await full.add("one-more.example");
+  assert.equal(full.message(), `The list holds at most ${MAX_BLOCKED_SITES} sites.`);
+  assert.equal(full.data.blockedSites.length, MAX_BLOCKED_SITES);
+});
+
+test("Remove takes a site off the list", async () => {
+  const shown = await openSettings({ blockedSites: ["blocked.localhost", "other.example"] });
+  const remove = shown.page.byId["site-list"].children[0].children[1];
+
+  assert.equal(remove.attributes["aria-label"], "Remove blocked.localhost");
+  await remove.dispatch("click");
+  await shown.settle();
+  assert.deepEqual(shown.data.blockedSites, ["other.example"]);
+  assert.deepEqual(shown.listed(), ["other.example"]);
+});
+
+test("choosing what happens is saved", async () => {
+  const shown = await openSettings();
+  await shown.radios[1].dispatch("change");
+  await shown.settle();
+  assert.equal(shown.data.blockedSiteAction, "stop");
+  assert.equal(shown.message(), "Saved.");
+});
+
+test("a change made elsewhere, such as the warning page's Stop blocking, is shown", async () => {
+  const shown = await openSettings({ blockedSites: ["blocked.localhost"] });
+  shown.data.blockedSites = [];
+  for (const listener of shown.fake.listeners) listener({ blockedSites: { newValue: [] } }, "local");
+  await shown.settle();
+  assert.deepEqual(shown.listed(), []);
+});
+
+// --- The popup's line ------------------------------------------------------
+
+async function openPopupLine(data, { failing = false } = {}) {
+  const page = fakePage({ "blocked-sites-count": "p", "blocked-sites-button": "button" });
+  const fake = fakeChrome(data);
+  if (failing) {
+    fake.chrome.storage.local.get = async () => {
+      throw new Error("storage unavailable");
+    };
+  }
+  const module = await loadPage(new URL("../extension/popup/blocked-sites-line.js", import.meta.url).href, {
+    document: page.document,
+    chrome: fake.chrome,
+    navigator: fake.navigator
+  });
+  await module.blockedSitesLineShown;
+  return { page, fake, module };
+}
+
+test("the popup counts the listed sites and opens the settings page", async () => {
+  assert.ok(POPUP_HTML.includes('<script type="module" src="blocked-sites-line.js"></script>'));
+
+  const none = await openPopupLine({});
+  assert.equal(none.page.byId["blocked-sites-count"].textContent, "None yet. Add sites you never want to open.");
+  // Before the next page replaces the global chrome the button uses.
+  await none.page.byId["blocked-sites-button"].dispatch("click");
+  assert.equal(none.fake.optionsOpened(), 1);
+  assert.equal((await openPopupLine({ blockedSites: ["a.example"] })).page.byId["blocked-sites-count"].textContent, "1 site on your list.");
+  assert.equal(
+    (await openPopupLine({ blockedSites: ["a.example", "b.example", "bad/one"] })).page.byId["blocked-sites-count"].textContent,
+    "2 sites on your list."
+  );
+  assert.equal((await openPopupLine({}, { failing: true })).page.byId["blocked-sites-count"].textContent, "WebSentinel couldn't read your blocked sites.");
+});

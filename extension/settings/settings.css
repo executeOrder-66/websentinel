@@ -1,0 +1,11 @@
+h2 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
+code { font-family: ui-monospace, monospace; }
+form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 1rem 0 0.5rem; }
+input[type="text"] { font: inherit; padding: 0.45rem 0.6rem; min-width: 16rem; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+.site-list { list-style: none; padding: 0; color: var(--text); }
+.site-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.35rem 0; border-bottom: 1px solid var(--border); }
+.site-list span { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+.empty { color: var(--muted); }
+fieldset { border: 1px solid var(--border); border-radius: 6px; margin: 1.5rem 0; padding: 0.5rem 1rem; }
+fieldset p { margin: 0.5rem 0; }
+#message:empty { display: none; }

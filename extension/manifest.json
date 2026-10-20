@@ -8,6 +8,10 @@
   "action": {
     "default_popup": "popup/popup.html"
   },
+  "options_ui": {
+    "page": "settings/settings.html",
+    "open_in_tab": true
+  },
   "declarative_net_request": {
     "rule_resources": [
       { "id": "easylist", "enabled": true, "path": "blocking/rules/easylist.json" },
@@ -47,6 +51,12 @@
         "inspect/panel.js",
         "content/content.js"
       ]
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["warning/warning.html"],
+      "matches": ["<all_urls>"]
     }
   ]
 }

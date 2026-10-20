@@ -1,0 +1,31 @@
+:root {
+  color-scheme: light dark;
+  --text: #1b1b1b;
+  --muted: #555;
+  --background: #fafafa;
+  --surface: #fff;
+  --border: #ccc;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #eee;
+    --muted: #b5b5b5;
+    --background: #1c1c1c;
+    --surface: #262626;
+    --border: #555;
+  }
+}
+body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 24px 16px; color: var(--text); background: var(--background); }
+main { max-width: 36rem; margin: 0 auto; }
+.brand { color: var(--muted); font-size: 0.9rem; margin: 0 0 0.5rem; }
+h1 { font-size: 1.4rem; margin: 0 0 1rem; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 1rem 0; }
+dt { font-weight: 600; }
+dd { margin: 0; overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
+ul { padding-left: 1.2rem; color: var(--muted); }
+button { font: inherit; padding: 0.5rem 1rem; margin: 0.25rem 0.5rem 0.25rem 0; cursor: pointer; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+button:disabled { cursor: default; opacity: 0.6; }
+button.link { background: none; border: 0; padding: 0; text-decoration: underline; }
+.action { margin: 0.75rem 0; }
+.action p { margin: 0.25rem 0 0; font-size: 0.9rem; color: var(--muted); }

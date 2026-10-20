@@ -24,11 +24,37 @@ const tabs = {
   onUpdated: { addListener: (listener) => updatedListeners.push(listener) }
 };
 const session = {};
+// Blocked sites (decision 0010): the list's storage, its change listener,
+// and Web Locks, which run callbacks one at a time.
+const local = {};
+const storageListeners = [];
+let localData = {};
+local.get = async (keys) => {
+  const wanted = Array.isArray(keys) ? keys : [keys];
+  return Object.fromEntries(wanted.filter((key) => key in localData).map((key) => [key, structuredClone(localData[key])]));
+};
+local.set = async (items) => {
+  Object.assign(localData, structuredClone(items));
+};
+local.setAccessLevel = async () => {};
+let lockQueue = Promise.resolve();
+Object.defineProperty(globalThis, "navigator", {
+  configurable: true,
+  value: {
+    locks: {
+      request: (name, callback) => {
+        const run = lockQueue.then(callback);
+        lockQueue = run.catch(() => {});
+        return run;
+      }
+    }
+  }
+});
 
 const EXTENSION_ORIGIN = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
 
 // The dynamic rules the per-site blocking switch reads and writes.
-const dnr = {};
+const dnr = { getDynamicRules: async () => [], updateDynamicRules: async () => {} };
 // The element-hiding registrations and insertions (decision 0006).
 const scripting = {};
 const installedListeners = [];
@@ -43,7 +69,7 @@ globalThis.chrome = {
     getURL: (path) => `${EXTENSION_ORIGIN}/${path}`
   },
   tabs,
-  storage: { session },
+  storage: { session, local, onChanged: { addListener: (listener) => storageListeners.push(listener) } },
   declarativeNetRequest: dnr,
   scripting
 };
@@ -90,6 +116,8 @@ beforeEach(() => {
   warnings = [];
   console.warn = (...args) => warnings.push(args.join(" "));
   stored = {};
+  localData = {};
+  local.setAccessLevel = async () => {};
   session.set = async (items) => Object.assign(stored, items);
   session.remove = async (key) => delete stored[key];
   session.get = async (key) => (key in stored ? { [key]: structuredClone(stored[key]) } : {});
@@ -106,6 +134,12 @@ beforeEach(() => {
   };
   tabs.remove = async (tabId) => {
     events.push(["remove", tabId]);
+  };
+  tabs.goBack = async (tabId) => {
+    events.push(["goBack", tabId]);
+  };
+  tabs.update = async (tabId, properties) => {
+    events.push(["update", tabId, properties]);
   };
   dynamicRules = [];
   dnr.getDynamicRules = async () => structuredClone(dynamicRules);
@@ -1039,4 +1073,136 @@ test("inspect-element replies with the destination's file kind, or null for a pa
   assert.equal(inspect(withPath("zip")).reply.fileKind, "an archive");
   assert.equal(inspect(withPath("php")).reply.fileKind, null);
   assert.equal(inspect(overlayObservation()).reply.fileKind, null);
+});
+
+// Blocked sites (decision 0010): the rules follow the list and its setting,
+// and the warning page's buttons are answered only for its own top frame.
+const WARNING_PAGE_URL = `${EXTENSION_ORIGIN}/warning/warning.html`;
+const switchRule = { id: 4, priority: 100, action: { type: "allowAllRequests" }, condition: { requestDomains: ["other.example"], resourceTypes: ["main_frame"] } };
+const ourRules = () => dynamicRules.filter((rule) => rule.id >= 900000 && rule.id <= 900999);
+const changeList = (sites, action) => {
+  localData = { blockedSites: sites, ...(action ? { blockedSiteAction: action } : {}) };
+  for (const listener of storageListeners) listener({ blockedSites: { newValue: sites } }, "local");
+};
+
+test("the rules follow the list and its setting, and leave other rules alone", async () => {
+  dynamicRules = [switchRule];
+
+  changeList(["blocked.localhost"]);
+  await settle();
+  assert.deepEqual(ourRules().map((rule) => [rule.id, rule.action.type]), [
+    [900001, "redirect"],
+    [900002, "block"],
+    [900003, "allow"]
+  ]);
+  assert.equal(ourRules()[0].action.redirect.regexSubstitution, `${WARNING_PAGE_URL}#\\0`);
+  assert.deepEqual(ourRules()[2].condition.initiatorDomains, ["abcdefghijklmnopabcdefghijklmnop"]);
+
+  changeList(["blocked.localhost"], "stop");
+  await settle();
+  assert.deepEqual(ourRules().map((rule) => rule.id), [900001, 900002]);
+
+  changeList([]);
+  await settle();
+  assert.deepEqual(dynamicRules, [switchRule]);
+});
+
+test("a change elsewhere in storage, or to other keys, doesn't touch the rules", async () => {
+  localData = { blockedSites: ["blocked.localhost"] };
+  for (const listener of storageListeners) {
+    listener({ blockedSites: { newValue: ["blocked.localhost"] } }, "session");
+    listener({ somethingElse: { newValue: 1 } }, "local");
+  }
+  await settle();
+  assert.deepEqual(events.filter(([kind]) => kind === "rules"), []);
+});
+
+test("the browser starting locks the storage and rewrites the rules even when they look right", async () => {
+  const accessLevels = [];
+  local.setAccessLevel = async (options) => accessLevels.push(options);
+  changeList(["blocked.localhost"]);
+  await settle();
+  const writes = () => events.filter(([kind]) => kind === "rules").length;
+  const before = writes();
+
+  // Nothing changed: an ordinary sync doesn't write.
+  changeList(["blocked.localhost"]);
+  await settle();
+  assert.equal(writes(), before);
+
+  await startupListeners[0]();
+  assert.deepEqual(accessLevels, [{ accessLevel: "TRUSTED_CONTEXTS" }]);
+  assert.equal(writes(), before + 1);
+  assert.equal(ourRules().length, 3);
+});
+
+function askWarning(request, url = `${WARNING_PAGE_URL}#http://sub.blocked.localhost:8000/landing?case=1`, overrides = {}) {
+  return new Promise((resolve) => {
+    const sender = { id: "abcdefghijklmnopabcdefghijklmnop", url, frameId: 0, tab: { id: 21 }, ...overrides };
+    const keepsChannelOpen = onMessage({ type: "blocked-site-warning", request }, sender, resolve);
+    if (keepsChannelOpen !== true) resolve("no answer");
+  });
+}
+
+test("the warning page is told its state from its own address and the current list", async () => {
+  localData = { blockedSites: ["blocked.localhost"] };
+  assert.deepEqual(await askWarning("open"), { ok: true, state: "warn" });
+  localData.blockedSiteAction = "stop";
+  assert.deepEqual(await askWarning("open"), { ok: true, state: "stop" });
+  assert.deepEqual(await askWarning("open", `${WARNING_PAGE_URL}#http://other.localhost/`), { ok: true, state: "not-listed" });
+  assert.deepEqual(await askWarning("open", `${WARNING_PAGE_URL}#javascript:alert(1)`), { ok: true, state: "invalid" });
+  assert.deepEqual(await askWarning("open", WARNING_PAGE_URL), { ok: true, state: "invalid" });
+});
+
+test("only the warning page's own top frame is answered", async () => {
+  localData = { blockedSites: ["blocked.localhost"] };
+  const refusals = [
+    [undefined, { frameId: 3 }],
+    [undefined, { id: "anotherextensionid" }],
+    [undefined, { tab: undefined }],
+    [`${EXTENSION_ORIGIN}/popup/popup.html#http://blocked.localhost/`, {}],
+    ["chrome-extension://otherextensionidotherextension/warning/warning.html#http://blocked.localhost/", {}],
+    ["http://blocked.localhost/warning/warning.html#http://blocked.localhost/", {}],
+    [undefined, { url: undefined }]
+  ];
+  for (const [url, overrides] of refusals) {
+    assert.deepEqual(await askWarning("stop-blocking", url, overrides), { ok: false, reason: "sender" }, JSON.stringify([url, overrides]));
+  }
+  assert.deepEqual(localData.blockedSites, ["blocked.localhost"]);
+  assert.equal(await askWarning("delete-everything"), "no answer");
+});
+
+test("Go back goes back one page, or to a new tab page when there's none", async () => {
+  localData = { blockedSites: ["blocked.localhost"] };
+  assert.deepEqual(await askWarning("go-back"), { ok: true });
+  assert.deepEqual(events.at(-1), ["goBack", 21]);
+
+  tabs.goBack = async () => {
+    throw new Error("Cannot find a next page in history.");
+  };
+  assert.deepEqual(await askWarning("go-back"), { ok: true });
+  assert.deepEqual(events.at(-1), ["update", 21, { url: "chrome://newtab/" }]);
+});
+
+test("Open it once and Stop blocking are answered only with a warning", async () => {
+  localData = { blockedSites: ["blocked.localhost"], blockedSiteAction: "stop" };
+  assert.deepEqual(await askWarning("open-once"), { ok: false, reason: "state" });
+  assert.deepEqual(await askWarning("stop-blocking"), { ok: false, reason: "state" });
+  assert.deepEqual(await askWarning("open-once", `${WARNING_PAGE_URL}#http://other.localhost/`), { ok: false, reason: "state" });
+  assert.deepEqual(localData.blockedSites, ["blocked.localhost"]);
+
+  localData.blockedSiteAction = "warn";
+  assert.deepEqual(await askWarning("open-once"), { ok: true });
+  assert.deepEqual(localData.blockedSites, ["blocked.localhost"]);
+});
+
+test("Stop blocking removes the listed site that matched, and answers after the rules change", async () => {
+  localData = { blockedSites: ["blocked.localhost", "sub.blocked.localhost", "other.localhost"] };
+  dynamicRules = [];
+
+  const reply = await askWarning("stop-blocking", `${WARNING_PAGE_URL}#http://deep.sub.blocked.localhost/x`);
+
+  assert.deepEqual(reply, { ok: true });
+  assert.deepEqual(localData.blockedSites, ["blocked.localhost", "other.localhost"]);
+  assert.deepEqual(ourRules()[0].condition.requestDomains, ["blocked.localhost", "other.localhost"]);
 });
