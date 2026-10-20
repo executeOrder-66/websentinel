@@ -2897,6 +2897,18 @@ refresh the maintainer runs instead (decision 0005 §6, amended):
   - any version taken as newer;
   - the notice not updated;
   - the notice test with `popup-rules.json` unnamed.
+- **First run, 2026-10-20:**
+  - **Versions:** EasyList `202610131011` -> `202610201417`, EasyPrivacy
+    `202610131011` -> `202610201409`.
+  - **Network rules:** 12,985 -> 13,009, well within Chrome's guaranteed
+    30,000. Converted lines: EasyList 53,333 -> 55,758, EasyPrivacy
+    56,228 -> 56,283.
+  - **Hiding:** sites with their own rules 7,915 -> 7,926.
+  - **Unchanged:** pop-up rules (2,965) and generic hiding selectors
+    (13,636). That was checked against the two sources and is real:
+    EasyList gained 2,489 lines and lost 22, none of them `$popup` or
+    `##` lines, and `popup-rules.json` came out byte for byte the same.
+  - All tests pass on the new lists. Brave check pending.
 - **A flaky test, fixed.** `tests/new-tab-page.test.js` timed presses with
   the real clock and expected "within 0 ms". With the heavier suite it gave
   1 ms once. It now uses a fixed clock. 549 tests pass, three runs in a

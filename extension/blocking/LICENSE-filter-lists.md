@@ -8,8 +8,8 @@ and updates this table.
 
 | Ruleset | Converted from | Version |
 | --- | --- | --- |
-| `rules/easylist.json` | EasyList, https://easylist.to/easylist/easylist.txt | 202610131011 |
-| `rules/easyprivacy.json` | EasyPrivacy, https://easylist.to/easylist/easyprivacy.txt | 202610131011 |
+| `rules/easylist.json` | EasyList, https://easylist.to/easylist/easylist.txt | 202610201417 |
+| `rules/easyprivacy.json` | EasyPrivacy, https://easylist.to/easylist/easyprivacy.txt | 202610201409 |
 
 **Source:** The EasyList authors, https://easylist.to/
 
