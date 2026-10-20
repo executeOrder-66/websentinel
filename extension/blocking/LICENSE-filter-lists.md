@@ -1,13 +1,15 @@
 # Filter-list rules: sources and licence
 
-The rulesets in `rules/` and the element-hiding files in `hiding/` are
-converted from two filter lists, by `tools/filter-lists/convert.js`
-(decisions 0005 and 0006):
+The rulesets in `rules/`, the element-hiding files in `hiding/` and the
+pop-up rules in `popup-rules.json` are converted from two filter lists, by
+`tools/filter-lists/convert.js` (decisions 0005, 0006 and 0009), from the
+versions below. `tools/filter-lists/refresh.js` downloads newer versions
+and updates this table.
 
 | Ruleset | Converted from | Version |
 | --- | --- | --- |
-| `rules/easylist.json` | EasyList, https://easylist.to/easylist/easylist.txt | 202610131011 |
-| `rules/easyprivacy.json` | EasyPrivacy, https://easylist.to/easylist/easyprivacy.txt | 202610131011 |
+| `rules/easylist.json` | EasyList, https://easylist.to/easylist/easylist.txt | 202610201417 |
+| `rules/easyprivacy.json` | EasyPrivacy, https://easylist.to/easylist/easyprivacy.txt | 202610201409 |
 
 **Source:** The EasyList authors, https://easylist.to/
 
@@ -25,7 +27,10 @@ rules were grouped, many to a rule. The element-hiding rules with plain CSS
 selectors were written as stylesheets (`hiding/generic-indexed.css`,
 `hiding/generic-unindexed.css`) and per-site lists (`hiding/sites.json`,
 `hiding/exception-sites.json`). Extended, procedural and style rules were
-left out. `conversion-report.json` counts each by reason.
+left out. The `$popup` rules were written in the same rule-condition
+format to `popup-rules.json`, keeping only their pop-up part, with
+domain-only rules grouped. `conversion-report.json` counts each by reason.
 
-This notice covers only the files in `rules/` and `hiding/` and the report.
+This notice covers only the files in `rules/` and `hiding/`,
+`popup-rules.json` and the report.
 It doesn't license the rest of WebSentinel.

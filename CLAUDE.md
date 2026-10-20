@@ -206,7 +206,9 @@ Plain JavaScript, no build step, no framework (per the curriculum's own scope �
 Node/React/Vue are explicitly out of scope for this milestone). One exception,
 decided in decision 0005: the filter-list rulesets are generated data, made
 by `tools/filter-lists/convert.js` and committed; the extension still loads
-plain files. Tests use Node's
+plain files. `tools/filter-lists/refresh.js` downloads newer lists on the
+maintainer's machine and reconverts them (decision 0005 §6's 2026-10-20
+amendment). The extension itself never fetches them. Tests use Node's
 built-in test runner — a testing-only dependency, not a build step for the extension
 itself. `detection/` and `risk/` are tested directly as pure functions. `scanner/` and
 `popup/` are tested by running the real files in a `node:vm` sandbox against a

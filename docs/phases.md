@@ -2865,6 +2865,63 @@ run soon after didn't reproduce it. The diagnostic is kept in a git stash
 so it and the popup's count both start again with each page. The 9 in one
 screenshot was before a reload.
 
+## List refresh — 2026-10-20
+
+The bundled EasyList and EasyPrivacy (`202610131011`) were seven days old,
+and their headers say "Expires: 4 days". Automatic updates inside the
+extension would need an exception to hard boundary #2, so this adds a
+refresh the maintainer runs instead (decision 0005 §6, amended):
+`node tools/filter-lists/refresh.js`.
+
+- **What it does:**
+  - downloads both lists from `LISTS`' addresses, now kept in
+    `convert.js`;
+  - checks each before anything is written: the "[Adblock Plus" first
+    line, its "! Title:", a 12-digit "! Version:", and 100 KB to 20 MB;
+  - keeps a list only if its version is newer;
+  - reconverts with `convertAll()`;
+  - updates the licence notice's version table;
+  - prints the counts that moved.
+- **Failures:** if a download, a check or the conversion fails, the old
+  sources are written back and reconverted, and the notice restored. The
+  conversion is deterministic, so that gives back the committed outputs.
+- **The licence notice now names `popup-rules.json`.** Phase 16 added that
+  file from EasyList without listing it among the notice's derived files,
+  which CC BY-SA's attribution needs. Its test now requires every derived
+  file.
+- **Tests:** `tests/filter-list-refresh.test.js`, on made-up lists in a
+  temporary folder with a fake download, never the network or the real
+  files. Mutation checks, each confirmed to fail a test and then restored:
+  - no restore on failure;
+  - the checks skipped, and the title and size checks one at a time;
+  - any version taken as newer;
+  - the notice not updated;
+  - the notice test with `popup-rules.json` unnamed.
+- **First run, 2026-10-20:**
+  - **Versions:** EasyList `202610131011` -> `202610201417`, EasyPrivacy
+    `202610131011` -> `202610201409`.
+  - **Network rules:** 12,985 -> 13,009, well within Chrome's guaranteed
+    30,000. Converted lines: EasyList 53,333 -> 55,758, EasyPrivacy
+    56,228 -> 56,283.
+  - **Hiding:** sites with their own rules 7,915 -> 7,926.
+  - **Unchanged:** pop-up rules (2,965) and generic hiding selectors
+    (13,636). That was checked against the two sources and is real:
+    EasyList gained 2,489 lines and lost 22, none of them `$popup` or
+    `##` lines, and `popup-rules.json` came out byte for byte the same.
+  - All tests pass on the new lists.
+  - **Brave check, 2026-10-20:**
+    - WebSentinel reloaded with no errors, so Brave accepted the refreshed
+      rulesets.
+    - On `blocking-page.html` (Shields off): both listed files were
+      "Blocked or failed" and both controls "Loaded". Boxes 1 and 2 were
+      hidden and box 3 shown. Badge 2.
+    - On theguardian.com/international (Shields off): no empty box where
+      the top ad was. Badge 15.
+- **A flaky test, fixed.** `tests/new-tab-page.test.js` timed presses with
+  the real clock and expected "within 0 ms". With the heavier suite it gave
+  1 ms once. It now uses a fixed clock. 549 tests pass, three runs in a
+  row.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0007 in `docs/decisions/`: the

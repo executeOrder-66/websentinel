@@ -4,35 +4,35 @@
       "title": "EasyList",
       "covers": "ads",
       "source": "easylist.txt",
-      "version": "202610131011",
-      "lines": 82023,
+      "version": "202610201417",
+      "lines": 84490,
       "comments": 277,
-      "elementHiding": 24652,
-      "networkRules": 57094,
-      "converted": 53333,
-      "groupedDomains": 49673,
+      "elementHiding": 24696,
+      "networkRules": 59517,
+      "converted": 55758,
+      "groupedDomains": 52097,
       "duplicates": 8,
       "skipped": {
         "option $csp": 3,
         "option $document": 594,
-        "option $generichide": 169,
+        "option $generichide": 167,
         "option $popup": 2958,
         "option $rewrite": 7,
         "regular expression": 22
       },
-      "rules": 3856
+      "rules": 3860
     },
     "easyprivacy": {
       "title": "EasyPrivacy",
       "covers": "trackers",
       "source": "easyprivacy.txt",
-      "version": "202610131011",
-      "lines": 57088,
+      "version": "202610201409",
+      "lines": 57145,
       "comments": 774,
-      "elementHiding": 36,
-      "networkRules": 56278,
-      "converted": 56228,
-      "groupedDomains": 47327,
+      "elementHiding": 37,
+      "networkRules": 56334,
+      "converted": 56283,
+      "groupedDomains": 47364,
       "duplicates": 2,
       "skipped": {
         "$domain= entry that isn't a plain domain": 3,
@@ -40,15 +40,15 @@
         "option $document": 1,
         "option $important": 10,
         "option $method": 1,
-        "option $redirect": 22,
+        "option $redirect": 23,
         "option $redirect-rule": 1,
         "option $rewrite": 1,
         "regular expression": 7
       },
-      "rules": 9129
+      "rules": 9149
     }
   },
-  "totalRules": 12985,
+  "totalRules": 13009,
   "budget": 30000,
   "domainsPerRule": 1000,
   "popup": {
@@ -75,19 +75,19 @@
     "lists": {
       "easylist": {
         "generic": 13634,
-        "specific": 10128,
+        "specific": 10162,
         "exceptions": 337,
-        "droppedSiteEntries": 92,
+        "droppedSiteEntries": 94,
         "skipped": {
-          "extended syntax": 284,
-          "no plain-hostname site": 223,
+          "extended syntax": 287,
+          "no plain-hostname site": 230,
           "procedural pseudo-class": 6,
           "style rule ({…}), not hiding": 40
         }
       },
       "easyprivacy": {
         "generic": 2,
-        "specific": 27,
+        "specific": 28,
         "exceptions": 0,
         "droppedSiteEntries": 2,
         "skipped": {
@@ -98,8 +98,8 @@
     },
     "genericIndexed": 13207,
     "genericUnindexed": 429,
-    "sites": 7915,
-    "siteSelectors": 17033,
-    "exceptionSites": 517
+    "sites": 7926,
+    "siteSelectors": 17079,
+    "exceptionSites": 518
   }
 }
