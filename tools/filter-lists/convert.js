@@ -54,9 +54,17 @@ import path from "node:path";
 import { domainToASCII } from "node:url";
 import { fileURLToPath } from "node:url";
 
+// `url` is where tools/filter-lists/refresh.js downloads each list from,
+// the addresses decision 0005 used.
 export const LISTS = [
-  { id: "easylist", source: "easylist.txt", title: "EasyList", covers: "ads" },
-  { id: "easyprivacy", source: "easyprivacy.txt", title: "EasyPrivacy", covers: "trackers" }
+  { id: "easylist", source: "easylist.txt", title: "EasyList", covers: "ads", url: "https://easylist.to/easylist/easylist.txt" },
+  {
+    id: "easyprivacy",
+    source: "easyprivacy.txt",
+    title: "EasyPrivacy",
+    covers: "trackers",
+    url: "https://easylist.to/easylist/easyprivacy.txt"
+  }
 ];
 
 // How many domains one grouped rule holds. Chrome's reference says "each

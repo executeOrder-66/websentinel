@@ -87,6 +87,10 @@ test("the licence notice names the sources, their versions, the authors and the 
 
   assert.match(notice, /The EasyList authors/);
   assert.match(notice, /Creative Commons\s+Attribution-ShareAlike 3\.0 Unported/);
+  // Every file made from the lists is named, pop-up rules included (decision 0009).
+  for (const file of ["rules/", "hiding/", "popup-rules.json", "conversion-report.json"]) {
+    assert.ok(notice.includes(`\`${file}\``), file);
+  }
   for (const list of LISTS) {
     assert.ok(notice.includes(`rules/${list.id}.json`), list.id);
     assert.ok(notice.includes(committedReport.lists[list.id].version), `${list.id} version`);

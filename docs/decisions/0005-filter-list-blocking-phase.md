@@ -316,6 +316,23 @@ history." (Lesson 10.15.2 §5), and the summary doesn't need addresses.
 - **Fetching list updates.** A network call to a third party, sending no
   browsing data. It needs its own exception to hard boundary #2, as the
   Pwned Passwords check got in decision 0001 §4.
+  **Amended 2026-10-20:** the extension still never fetches, but the
+  maintainer can refresh the bundled lists. `tools/filter-lists/refresh.js`
+  runs on the maintainer's machine and works like this:
+  - It downloads both lists from the addresses above, and checks each is
+    the list it claims to be: first line, title, version and size.
+  - It keeps a list only if its version is newer.
+  - It converts with the same converter, and updates the version table in
+    `LICENSE-filter-lists.md`.
+  - If any step fails, it puts every file back.
+
+  The tests and a Brave check follow, then a commit, as for any change to
+  the rules. Distribution is local and unpacked (decision 0002), so a
+  refresh reaches the extension when the maintainer reloads it. Hard
+  boundary #2 is unchanged: nothing the extension sees is sent anywhere.
+  The lists' own headers say "Expires: 4 days (update frequency)", and
+  the version bundled on 2026-10-13 was seven days old when this was
+  written.
 - **Element hiding** (EasyList's 24,656 cosmetic rules). It needs injected
   styles, and later scripts. Blocked ads leave empty boxes until then.
   **Amended 2026-10-14:** plain-CSS element hiding is now in scope, per

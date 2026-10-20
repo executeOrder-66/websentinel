@@ -120,6 +120,10 @@ function runPress(testCase, press) {
   const base = testCase.base ? fakeElement("base", { target: testCase.base }) : null;
   const sandbox = loadScannerScripts({
     location: new URL(`${PAGE_URL}?case=${testCase.id}`),
+    // A fixed clock: the press and the tab are logged in the same instant,
+    // so every age is 0 ms however busy the machine is. The real clock
+    // gave 1 ms once, with the full suite running (2026-10-20).
+    performance: { now: () => 1000 },
     HTMLFormElement: FakeHTMLFormElement,
     chrome: { runtime: { id: FAKE_EXTENSION_ID, onMessage: { addListener: (listener) => messageListeners.push(listener) } } },
     window: {
