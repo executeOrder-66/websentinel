@@ -25,6 +25,10 @@ finding.
 a finding. Bundled filter lists (EasyList, EasyPrivacy) block network requests broadly. The
 user-managed ruleset described here is still deferred.
 
+**Amended 2026-10-20** (decision 0010): the user-managed list is now in scope, as "blocked
+sites". The person adds hostnames, and the browser redirects them to a warning page. Rules
+traceable to a finding stay out.
+
 Reasoning:
 
 - Manifest V3 removed blocking `webRequest` for normally-installed extensions.

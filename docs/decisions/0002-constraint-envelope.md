@@ -153,6 +153,8 @@ curriculum's own Version 2+ roadmap in `WebSentinel_Project_Context.md`):
   (EasyList and EasyPrivacy) is now in scope, per
   `0005-filter-list-blocking-phase.md`. The user-managed Destination
   Blocking Ruleset itself stays deferred.
+  **Amended 2026-10-20:** the user-managed list is now in scope, per
+  `0010-blocked-sites-phase.md`.
 - Credential Hygiene Advisor (from the prior decisions log, §4)
 - Any threat-intelligence or reputation lookups
 
