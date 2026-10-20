@@ -2908,7 +2908,15 @@ refresh the maintainer runs instead (decision 0005 §6, amended):
     (13,636). That was checked against the two sources and is real:
     EasyList gained 2,489 lines and lost 22, none of them `$popup` or
     `##` lines, and `popup-rules.json` came out byte for byte the same.
-  - All tests pass on the new lists. Brave check pending.
+  - All tests pass on the new lists.
+  - **Brave check, 2026-10-20:**
+    - WebSentinel reloaded with no errors, so Brave accepted the refreshed
+      rulesets.
+    - On `blocking-page.html` (Shields off): both listed files were
+      "Blocked or failed" and both controls "Loaded". Boxes 1 and 2 were
+      hidden and box 3 shown. Badge 2.
+    - On theguardian.com/international (Shields off): no empty box where
+      the top ad was. Badge 15.
 - **A flaky test, fixed.** `tests/new-tab-page.test.js` timed presses with
   the real clock and expected "within 0 ms". With the heavier suite it gave
   1 ms once. It now uses a fixed clock. 549 tests pass, three runs in a
