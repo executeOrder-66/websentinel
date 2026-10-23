@@ -21,7 +21,9 @@ const FINDING_TYPE_LABELS = {
   "unencrypted-form-submission": "Form sends information unencrypted",
   "sensitive-form-other-host": "Password or payment form sends to another site",
   "possible-click-interception": "Invisible layer may catch your clicks",
-  "new-tab-after-press": "New tab opened right after a click"
+  "new-tab-after-press": "New tab opened right after a click",
+  "notification-permission-request": "Asked to show you notifications",
+  "notification-allow-pretext": '"Allow" button next to "continue", "verify" or "download" wording'
 };
 
 // One fixed line per kind of finding on why it's worth a look (decision
@@ -39,7 +41,11 @@ const FINDING_CONTEXT = {
   "unencrypted-form-submission": "Anything sent unencrypted can be read by others on the same network.",
   "sensitive-form-other-host": "A form can send details anywhere; this one sends them away from the site you're on.",
   "possible-click-interception": "A layer like this can make a click do something other than what you see.",
-  "new-tab-after-press": "Some pages open ad or pop-up tabs on any click."
+  "new-tab-after-press": "Some pages open ad or pop-up tabs on any click.",
+  "notification-permission-request":
+    "Allowing notifications can let a site send you messages even after its page is closed; you can change this in the browser's settings for the site.",
+  "notification-allow-pretext":
+    "Wording like this can be used to get people to allow notifications, which can let a site message them after its page is closed, though cookie banners use the same words."
 };
 
 function describeFindingContext(type) {
@@ -49,7 +55,8 @@ function describeFindingContext(type) {
 // What a finding's count counts. Most rules run per element; the new-tab
 // rule runs per tab opened, so "3 elements" would misdescribe it.
 const FINDING_COUNT_NOUNS = {
-  "new-tab-after-press": ["new tab", "new tabs"]
+  "new-tab-after-press": ["new tab", "new tabs"],
+  "notification-permission-request": ["request", "requests"]
 };
 
 // "3 parts of the page", "1 new tab" (decision 0008 §6).

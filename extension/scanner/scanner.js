@@ -6,8 +6,9 @@
 
 // Depends on link-scanner.js, button-scanner.js, form-scanner.js,
 // iframe-scanner.js and overlay-scanner.js, loaded earlier by
-// manifest.json's content_scripts "js" array, and on new-tab-observer.js,
-// which its own entry loads at document_start into the same isolated world.
+// manifest.json's content_scripts "js" array, and on new-tab-observer.js
+// and notification-request-observer.js, which the document_start entry
+// loads into the same isolated world.
 // Classic script, not an ES module -- see link-scanner.js.
 
 // `page` identifies which page was scanned, so the popup can show it. Host
@@ -44,6 +45,11 @@ function scanPage() {
     hitTests,
     // Tabs opened from this page since it loaded, each with the last press
     // before it (decision 0004).
-    newTabs: newTabsOpenedFromThisPage()
+    newTabs: newTabsOpenedFromThisPage(),
+    // The page's calls that can bring up the notification prompt, each
+    // with the last press before it, and the site's notification
+    // permission (decision 0011 §3, §5).
+    notificationRequests: notificationRequestsOnThisPage(),
+    notificationPermission: notificationPermissionHere()
   };
 }

@@ -30,11 +30,13 @@
 //
 // Its own manifest entry, at document_start, top frame only. The scanner
 // files run later in the same isolated world and call
-// newTabsOpenedFromThisPage(), the one name this file defines: everything
-// else is inside the function below, because every content script shares
-// that world's global scope, and a second top-level readTagName (the
-// overlay scanner has one) is a SyntaxError that stops the later file
-// loading. Classic script, not an ES module -- see link-scanner.js.
+// newTabsOpenedFromThisPage(). The notification request observer calls
+// lastPressOnThisPage(), so the page's presses are recorded once (decision
+// 0011 §3). Those are the two names this file defines: everything else is
+// inside the function below, because every content script shares that
+// world's global scope, and a second top-level readTagName (the overlay
+// scanner has one) is a SyntaxError that stops the later file loading.
+// Classic script, not an ES module -- see link-scanner.js.
 //
 // Reads go through prototypes, as the form and overlay scanners do: a
 // pressed element inside a <form> puts the form on the event's path, and a
@@ -45,7 +47,7 @@
 // looked up when a press happens, not when this file loads, so the file
 // can load before any DOM exists.
 
-const newTabsOpenedFromThisPage = (() => {
+const [newTabsOpenedFromThisPage, lastPressOnThisPage] = (() => {
   const TAB_OPENED_MESSAGE = "tab-opened-from-here";
   const TAB_CLOSED_MESSAGE = "opened-tab-closed";
 
@@ -54,7 +56,11 @@ const newTabsOpenedFromThisPage = (() => {
   const CONTROL_SELECTOR = "button, input, select, textarea, label, summary, option";
 
   const newTabLog = [];
+  // { id, at, facts, element }. The id is the press's: the click that ends
+  // a pointer press keeps it. The element, the innermost on the press's
+  // path, is held only until the next press.
   let lastPress = null;
+  let pressCount = 0;
   // True from a pointerdown until the click that ends it, or until any
   // other press.
   let pointerPressOpen = false;
@@ -149,12 +155,13 @@ const newTabsOpenedFromThisPage = (() => {
       const at = performance.now();
 
       if (event.type === "click" && pointerPressOpen && lastPress) {
-        lastPress = { at, facts: lastPress.facts };
+        lastPress = { ...lastPress, at };
         pointerPressOpen = false;
         return;
       }
 
-      lastPress = { at, facts: pressFacts(event) };
+      const first = Event.prototype.composedPath.call(event).find((node) => node instanceof Element) ?? null;
+      lastPress = { id: ++pressCount, at, facts: pressFacts(event), element: first };
       pointerPressOpen = event.type === "pointerdown";
     } catch (error) {
       // Never let the observer break the page's own handling of the press.
@@ -195,11 +202,19 @@ const newTabsOpenedFromThisPage = (() => {
   });
 
   // A copy, so a scan can't change the log.
-  return function newTabsOpenedFromThisPage() {
+  function newTabsOpenedFromThisPage() {
     return newTabLog.map((entry) => ({
       press: entry.press && { ...entry.press, link: entry.press.link && { ...entry.press.link } },
       ageMs: entry.ageMs,
       closed: entry.closed && { ...entry.closed }
     }));
-  };
+  }
+
+  // The last trusted press, or null: { id, at, facts, element }. A copy, so
+  // a caller can't change the record.
+  function lastPressOnThisPage() {
+    return lastPress && { ...lastPress, facts: { ...lastPress.facts, link: lastPress.facts.link && { ...lastPress.facts.link } } };
+  }
+
+  return [newTabsOpenedFromThisPage, lastPressOnThisPage];
 })();

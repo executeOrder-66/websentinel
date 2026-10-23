@@ -127,10 +127,10 @@ function isFromPopup(sender) {
 }
 
 // The shape scanPage() returns (docs/models.md). Checked only as far as the
-// analysis relies on: the seven observation lists are arrays of objects, and
+// analysis relies on: the eight observation lists are arrays of objects, and
 // page, viewport and elementCount are present. The rules themselves read every field
-// defensively.
-const OBSERVATION_LISTS = ["links", "buttons", "forms", "iframes", "overlays", "hitTests", "newTabs"];
+// defensively, the site's notification permission included.
+const OBSERVATION_LISTS = ["links", "buttons", "forms", "iframes", "overlays", "hitTests", "newTabs", "notificationRequests"];
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -836,7 +836,8 @@ function isInspectionReport(observation) {
     isObjectList(observation.links, 1) &&
     isObjectList(observation.forms, 1) &&
     isObjectList(observation.overlays, 1) &&
-    isObjectList(observation.hitTests, Infinity)
+    isObjectList(observation.hitTests, Infinity) &&
+    isObjectList(observation.allowControls, 1)
   );
 }
 
@@ -851,8 +852,17 @@ function answerInspection(message, sender, sendResponse) {
   }
 
   try {
-    const { page, viewport, links, forms, overlays, hitTests } = message.observation;
-    const findings = collectFindings({ page, viewport, links, forms, overlays, hitTests });
+    const { page, viewport, links, forms, overlays, hitTests, allowControls, notificationPermission } = message.observation;
+    const findings = collectFindings({
+      page,
+      viewport,
+      links,
+      forms,
+      overlays,
+      hitTests,
+      allowControls,
+      notificationPermission
+    });
     // What kind of file the destination's path names, in words, from the
     // download rule's table, so the panel mentions only real file types and
     // not page addresses ending in .php or .html (decision 0008 §5).

@@ -23,6 +23,8 @@ import { detectUnencryptedFormSubmission } from "./unencrypted-form-rule.js";
 import { detectSensitiveFormOtherHost } from "./sensitive-form-other-host-rule.js";
 import { detectClickInterception } from "./click-interception-rule.js";
 import { detectNewTabAfterPress } from "./new-tab-after-press-rule.js";
+import { detectNotificationRequest } from "./notification-request-rule.js";
+import { detectAllowPretext } from "./allow-pretext-rule.js";
 import { aggregateFindings } from "./aggregate-findings.js";
 
 // Every detection rule that takes a single link observation. Adding a rule
@@ -54,6 +56,17 @@ export const OVERLAY_RULES = [detectClickInterception];
 // press before it.
 export const NEW_TAB_RULES = [detectNewTabAfterPress];
 
+// Every detection rule that takes one entry of the notification request
+// log (scanner/notification-request-observer.js): calls that can bring up
+// the browser's notification prompt, with the last press before them
+// (decision 0011 §4). The site's permission comes through the context.
+export const NOTIFICATION_REQUEST_RULES = [detectNotificationRequest];
+
+// Every detection rule that takes one Allow-type control
+// (scanner/allow-control-scanner.js). Only Inspect Mode observes one, so
+// only Inspect Mode runs these (decision 0011 §6).
+export const ALLOW_CONTROL_RULES = [detectAllowPretext];
+
 function runRules(rules, observations, context, findings) {
   for (const [index, observation] of observations.entries()) {
     for (const rule of rules) {
@@ -70,7 +83,8 @@ export function collectFindings(observations) {
   const context = {
     page: observations?.page ?? null,
     viewport: observations?.viewport ?? null,
-    hitTests: observations?.hitTests ?? []
+    hitTests: observations?.hitTests ?? [],
+    notificationPermission: observations?.notificationPermission ?? null
   };
   const findings = [];
 
@@ -78,6 +92,8 @@ export function collectFindings(observations) {
   runRules(FORM_RULES, observations?.forms ?? [], context, findings);
   runRules(OVERLAY_RULES, observations?.overlays ?? [], context, findings);
   runRules(NEW_TAB_RULES, observations?.newTabs ?? [], context, findings);
+  runRules(NOTIFICATION_REQUEST_RULES, observations?.notificationRequests ?? [], context, findings);
+  runRules(ALLOW_CONTROL_RULES, observations?.allowControls ?? [], context, findings);
 
   return aggregateFindings(findings);
 }
