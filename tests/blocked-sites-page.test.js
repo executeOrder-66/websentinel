@@ -60,6 +60,14 @@ test("the page loads the case definitions before its own script", () => {
   assert.ok(readFileSync(new URL("warning-frame.html", FIXTURES), "utf8").includes("/warning/warning.html#http://blocked.localhost:8000/"));
 });
 
+// Otherwise the browser's cache can answer a request that got through, and
+// the server's log, the check that nothing left, never sees it.
+test("each load gives the page's and the landing page's addresses a new number", () => {
+  assert.match(html, /const address = fresh\(spec\.address\);/);
+  assert.equal(html.match(/spec\.address/g).length, 1);
+  assert.match(readFileSync(new URL("blocked-landing.html", FIXTURES), "utf8"), /case=again&load=\$\{Date\.now\(\)/);
+});
+
 test("the cases cover the decision's list, each way of opening, and controls", () => {
   const ids = BLOCKED_SITES_CASES.map((c) => c.id);
   assert.equal(new Set(ids).size, ids.length);

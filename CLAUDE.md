@@ -171,8 +171,8 @@ establish.
     It reacts after the tab opens, and its request has already gone out.
     The worker reads a page-opened tab's address for this alone, for at
     most its first page load, and keeps none (decision 0009 §3)
-17. Blocked sites (decision 0010, Lessons 10.15.1–10.15.3) — built
-    2026-10-20, not yet smoke-tested: hostnames the person adds on the
+17. Blocked sites (decision 0010, Lessons 10.15.1–10.15.3) — done,
+    smoke-tested in Brave 2026-10-24: hostnames the person adds on the
     settings page are redirected by the browser to a warning page (Go back,
     Open it once, Stop blocking), and blocked in other sites' frames. The
     list is the only evidence: WebSentinel never adds a site

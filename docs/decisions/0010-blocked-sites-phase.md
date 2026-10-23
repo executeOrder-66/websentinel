@@ -222,7 +222,7 @@ server, which Chromium resolves to this computer (Lesson 10.15.3 §2), with
 | A link to `blocked.localhost`, a typed address, `BLOCKED.localhost`, a trailing dot, `sub.blocked.localhost` | The warning page; no request in the server log |
 | `notblocked.localhost` | Loads |
 | A `_blank` link, and a script's `location.href` | The warning page (in the new tab for the first) |
-| A frame of `blocked.localhost` inside the fixture | Blocked: Chrome's error in the frame, no request |
+| A frame of `blocked.localhost` inside the fixture | Blocked, no request. (Corrected 2026-10-24: Chromium removes the frame rather than showing its error; §7's measurements) |
 | Open it once | The site loads (one request). A link on it to the same site is warned again. Back goes to the page before the warning |
 | Stop blocking | The site loads, and the list no longer has it |
 | Go back | The fixture. From a `_blank` tab, a new tab page |
@@ -247,6 +247,23 @@ server, which Chromium resolves to this computer (Lesson 10.15.3 §2), with
   after the forced rewrite?
 - **Updating:** does reloading the unpacked extension with the new manifest
   keys ask for anything?
+
+**Measured in Brave, 2026-10-23 and 2026-10-24** (`docs/phases.md` has the
+full record):
+- **`*.localhost`** reaches the fixture server.
+- **Open it once** works: the warning page's navigation was allowed, with
+  one request, and the site's own next link was warned again.
+- **No request left** for any warned case or for the frame, by the
+  server's log, once each address was fresh so the cache couldn't answer.
+- **A blocked frame** is removed from the page (Chromium collapses frames
+  and images a rule blocks), not shown with an error.
+- **History** keeps one "WebSentinel: blocked site" entry per warning.
+  Whether it keeps the fragment wasn't checked.
+- **Badge:** it goes up with each redirect, so after a redirect it counts
+  more than the popup's summary does.
+- **Restart:** the rules applied after quitting and reopening Brave. The
+  check didn't separate before and after the forced rewrite.
+- **Updating:** reloading asked for nothing.
 
 ---
 

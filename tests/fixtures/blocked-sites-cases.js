@@ -12,8 +12,8 @@
 // `how`: link (a plain link), new-tab (target="_blank"), script (a button
 // that sets location.href) or frame (an <iframe> on this page).
 // `expect`: warned (the warning page, and no request in the server's log),
-// loads, frame-blocked (Chrome's error inside the frame, and no request),
-// or frame-loads.
+// loads, frame-blocked (no frame: Chromium collapses a frame a
+// declarativeNetRequest rule blocked, and no request), or frame-loads.
 
 const BLOCKED_SITES = ["blocked.localhost"];
 

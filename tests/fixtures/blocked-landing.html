@@ -19,6 +19,8 @@ this link should be stopped again, because "once" means one navigation.</p>
 <script>
   document.getElementById("host").textContent = location.host;
   document.getElementById("case").textContent = new URLSearchParams(location.search).get("case") ?? "none";
+  // A new number each time, as on the fixture page, so the cache can't answer it.
+  document.getElementById("again").href = `blocked-landing.html?case=again&load=${Date.now().toString(36)}`;
 </script>
 </body>
 </html>

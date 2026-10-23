@@ -37,8 +37,10 @@ your computer.</p>
 </table>
 
 <p>For each "Warning page" case, the server's log should show <strong>no request</strong> for
-<code>blocked-landing.html</code> with that case: the browser stopped it before it left. Use the
-browser's Back button to return here after each.</p>
+<code>blocked-landing.html</code> with that case: the browser stopped it before it left. Each load of this page gives the addresses a new number, so the
+browser's cache can't answer in the server's place. Leave each warning page with Go back:
+"Open it once" and "Stop blocking this site", below, load the site, so they make a request of their
+own.</p>
 
 <h2>On the warning page</h2>
 <ol>
@@ -78,14 +80,21 @@ Expected: "This page doesn't work inside another page", with no buttons.</p>
   const EXPECTED = {
     warned: "Warning page",
     loads: "The landing page loads",
-    "frame-blocked": "The frame shows the browser's error, and no request",
+    "frame-blocked": "No frame: the browser removes a frame it blocked. No request",
     "frame-loads": "The frame shows the landing page"
   };
 
+  // Each load gives the addresses their own number, so the browser's cache
+  // can't answer in the server's place: a request that gets through always
+  // shows in the log.
+  const LOAD = Date.now().toString(36);
+  const fresh = (address) => `${address}&load=${LOAD}`;
+
   function control(spec) {
+    const address = fresh(spec.address);
     if (spec.how === "frame") {
       const frame = document.createElement("iframe");
-      frame.src = spec.address;
+      frame.src = address;
       frame.title = spec.title;
       return frame;
     }
@@ -94,12 +103,12 @@ Expected: "This page doesn't work inside another page", with no buttons.</p>
       button.type = "button";
       button.textContent = "Go there by script";
       button.addEventListener("click", () => {
-        location.href = spec.address;
+        location.href = address;
       });
       return button;
     }
     const link = document.createElement("a");
-    link.href = spec.address;
+    link.href = address;
     link.textContent = spec.how === "new-tab" ? "Open in a new tab" : "Open";
     if (spec.how === "new-tab") link.target = "_blank";
     return link;
@@ -132,6 +141,9 @@ Expected: "This page doesn't work inside another page", with no buttons.</p>
   const idInput = document.getElementById("extension-id");
   function warningLinks() {
     const id = idInput.value.trim();
+    // An extension id is 32 letters from a to p. Without one, the links point
+    // at no extension, and Brave shows its own "invalid is blocked" page.
+    const ready = /^[a-p]{32}$/.test(id);
     const base = `chrome-extension://${id}/warning/warning.html`;
     document.getElementById("warning-cases").replaceChildren(
       ...WARNING_PAGE_CASES.map((spec) => {
@@ -139,17 +151,23 @@ Expected: "This page doesn't work inside another page", with no buttons.</p>
         const title = document.createElement("td");
         title.textContent = spec.fragment === "" ? "No address" : spec.fragment;
         const open = document.createElement("td");
-        const link = document.createElement("a");
-        link.href = spec.fragment === "" ? base : `${base}#${spec.fragment}`;
-        link.textContent = "Open";
-        open.appendChild(link);
+        if (ready) {
+          const link = document.createElement("a");
+          link.href = spec.fragment === "" ? base : `${base}#${spec.fragment}`;
+          link.textContent = "Open";
+          open.appendChild(link);
+        } else {
+          open.textContent = "Paste the id first";
+        }
         const expected = document.createElement("td");
         expected.textContent = STATE_TEXT[spec.expect];
         row.append(title, open, expected);
         return row;
       })
     );
-    document.getElementById("framed-link").href = `warning-frame.html?id=${encodeURIComponent(id)}`;
+    const framed = document.getElementById("framed-link");
+    if (ready) framed.href = `warning-frame.html?id=${encodeURIComponent(id)}`;
+    else framed.removeAttribute("href");
   }
   idInput.addEventListener("input", warningLinks);
   warningLinks();

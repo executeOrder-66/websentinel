@@ -613,7 +613,8 @@ async function syncGenericHiding() {
 
 // The toolbar badge shows Chrome's per-tab "action count" for the rules
 // (decision 0005 §2). Chrome's reference doesn't say which rule actions
-// increment it, so that is measured in Brave before the badge is relied on.
+// increment it. Measured in Brave: the lists' blocks do, and so do the
+// blocked-sites redirects (decision 0010 §7).
 // The setting persists, but it's set again on each start in case it didn't
 // take.
 function showBlockedCountOnBadge() {
