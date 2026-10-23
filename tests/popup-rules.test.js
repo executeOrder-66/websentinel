@@ -182,6 +182,9 @@ test("each condition is matched against the new tab's address and its opener", (
   assert.equal(popupListFor(listed, "https://a.b.ads.example/", OPENER), "easylist");
   assert.equal(popupListFor(listed, "https://ads.example.evil/", OPENER), null);
   assert.equal(popupListFor(listed, "about:blank", OPENER), null);
+  // A trailing dot doesn't get past requestDomains, as in Chrome.
+  assert.equal(popupListFor(listed, "https://ads.example./go", OPENER), "easylist");
+  assert.equal(popupListFor(rules([{ urlFilter: "||ads.example^" }]), "https://ads.example./go", OPENER), null);
 
   const fromSite = rules([{ initiatorDomains: ["site.example"], excludedInitiatorDomains: ["safe.site.example"] }]);
   assert.equal(popupListFor(fromSite, "https://anything.example/", OPENER), "easylist");

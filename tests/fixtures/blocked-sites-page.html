@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel blocked-sites fixture</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem 1rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+  h2 { font-size: 1.1rem; margin: 1.5rem 0 .5rem; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+  .note { color: #555; }
+  .small { font-size: .85rem; color: #555; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: .35rem .5rem; text-align: left; vertical-align: top; }
+  iframe { width: 100%; height: 7rem; border: 1px solid #aaa; }
+  ol li { margin: .3rem 0; }
+</style>
+</head>
+<body>
+
+<h1>WebSentinel blocked-sites fixture</h1>
+<p class="note">Serve it like the other fixtures: from the repo root, run
+<code>python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures</code>
+and open <code>http://localhost:8000/blocked-sites-page.html</code>.
+<code>tests/blocked-sites-page.test.js</code> reads this page and <code>blocked-sites-cases.js</code>.
+Every address is on this server, under names that end in <code>.localhost</code>; nothing leaves
+your computer.</p>
+
+<p><strong>First:</strong> open WebSentinel's popup, press "Manage" under "Blocked sites", and add
+<code id="blocked-site"></code>. Keep the setting at "Show a warning". Then reload this page.</p>
+
+<table>
+  <thead><tr><th>Case</th><th>Control</th><th>Expected</th></tr></thead>
+  <tbody id="cases"></tbody>
+</table>
+
+<p>For each "Warning page" case, the server's log should show <strong>no request</strong> for
+<code>blocked-landing.html</code> with that case: the browser stopped it before it left. Each load of this page gives the addresses a new number, so the
+browser's cache can't answer in the server's place. Leave each warning page with Go back:
+"Open it once" and "Stop blocking this site", below, load the site, so they make a request of their
+own.</p>
+
+<h2>On the warning page</h2>
+<ol>
+  <li><strong>Go back</strong> returns here. From the new-tab case, whose tab has nothing to go back to,
+  it opens a new tab page.</li>
+  <li><strong>Open it once</strong> loads the landing page (one request in the log). Its link "The same
+  site again" is stopped again. Back from the landing page skips the warning.</li>
+  <li><strong>Stop blocking this site</strong> loads the landing page, and the settings page no longer
+  lists the site. Add it back afterwards.</li>
+  <li>In settings, choose "Stop it", and open the first case again: Go back is the only choice. Switch
+  back to "Show a warning" afterwards.</li>
+</ol>
+
+<h2>The warning page opened by hand</h2>
+<p>Paste WebSentinel's id from <code>brave://extensions</code> (with Developer mode on):
+<input id="extension-id" size="34" spellcheck="false" autocomplete="off"></p>
+<table>
+  <thead><tr><th>Case</th><th>Open</th><th>Expected</th></tr></thead>
+  <tbody id="warning-cases"></tbody>
+</table>
+<p>And inside a frame on another page: <a id="framed-link" href="#">open the framing page</a>.
+Expected: "This page doesn't work inside another page", with no buttons.</p>
+
+<h2>With ad blocking off, and after a restart</h2>
+<ol>
+  <li>In the popup, turn ad and tracker blocking off for <code>localhost</code>. The first case should
+  still show the warning page: your list is separate from the filter lists. Turn it back on.</li>
+  <li>Quit and restart Brave, open this page again, and try the first case. It should still show the
+  warning page.</li>
+</ol>
+
+<script src="blocked-sites-cases.js"></script>
+<script>
+  // The page's own script: builds a control per case. WebSentinel's rules
+  // act on the requests these make, like any page's.
+  document.getElementById("blocked-site").textContent = BLOCKED_SITES[0];
+  const EXPECTED = {
+    warned: "Warning page",
+    loads: "The landing page loads",
+    "frame-blocked": "No frame: the browser removes a frame it blocked. No request",
+    "frame-loads": "The frame shows the landing page"
+  };
+
+  // Each load gives the addresses their own number, so the browser's cache
+  // can't answer in the server's place: a request that gets through always
+  // shows in the log.
+  const LOAD = Date.now().toString(36);
+  const fresh = (address) => `${address}&load=${LOAD}`;
+
+  function control(spec) {
+    const address = fresh(spec.address);
+    if (spec.how === "frame") {
+      const frame = document.createElement("iframe");
+      frame.src = address;
+      frame.title = spec.title;
+      return frame;
+    }
+    if (spec.how === "script") {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Go there by script";
+      button.addEventListener("click", () => {
+        location.href = address;
+      });
+      return button;
+    }
+    const link = document.createElement("a");
+    link.href = address;
+    link.textContent = spec.how === "new-tab" ? "Open in a new tab" : "Open";
+    if (spec.how === "new-tab") link.target = "_blank";
+    return link;
+  }
+
+  for (const spec of BLOCKED_SITES_CASES) {
+    const row = document.createElement("tr");
+    const title = document.createElement("td");
+    title.textContent = spec.title;
+    if (spec.note) {
+      const note = document.createElement("div");
+      note.className = "small";
+      note.textContent = spec.note;
+      title.appendChild(note);
+    }
+    const where = document.createElement("td");
+    where.appendChild(control(spec));
+    const expected = document.createElement("td");
+    expected.textContent = EXPECTED[spec.expect];
+    row.append(title, where, expected);
+    document.getElementById("cases").appendChild(row);
+  }
+
+  // The warning page opened by hand needs WebSentinel's id.
+  const STATE_TEXT = {
+    invalid: "\"This page was opened without a site to show\", Go back only",
+    "not-listed": "\"This site isn't on your blocked list\", Go back only",
+    warn: "\"This site is on your blocked list\", all three choices"
+  };
+  const idInput = document.getElementById("extension-id");
+  function warningLinks() {
+    const id = idInput.value.trim();
+    // An extension id is 32 letters from a to p. Without one, the links point
+    // at no extension, and Brave shows its own "invalid is blocked" page.
+    const ready = /^[a-p]{32}$/.test(id);
+    const base = `chrome-extension://${id}/warning/warning.html`;
+    document.getElementById("warning-cases").replaceChildren(
+      ...WARNING_PAGE_CASES.map((spec) => {
+        const row = document.createElement("tr");
+        const title = document.createElement("td");
+        title.textContent = spec.fragment === "" ? "No address" : spec.fragment;
+        const open = document.createElement("td");
+        if (ready) {
+          const link = document.createElement("a");
+          link.href = spec.fragment === "" ? base : `${base}#${spec.fragment}`;
+          link.textContent = "Open";
+          open.appendChild(link);
+        } else {
+          open.textContent = "Paste the id first";
+        }
+        const expected = document.createElement("td");
+        expected.textContent = STATE_TEXT[spec.expect];
+        row.append(title, open, expected);
+        return row;
+      })
+    );
+    const framed = document.getElementById("framed-link");
+    if (ready) framed.href = `warning-frame.html?id=${encodeURIComponent(id)}`;
+    else framed.removeAttribute("href");
+  }
+  idInput.addEventListener("input", warningLinks);
+  warningLinks();
+</script>
+</body>
+</html>

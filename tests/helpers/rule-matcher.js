@@ -24,13 +24,15 @@ export { urlFilterRegex };
 // request: { url, type, initiator (a hostname), thirdParty }
 export function ruleApplies(rule, request) {
   const condition = rule.condition;
-  const host = new URL(request.url).hostname;
+  // requestDomains matches a hostname with one trailing dot (Lesson 10.15.2
+  // §6, measured); urlFilter sees the address as written.
+  const host = new URL(request.url).hostname.replace(/\.$/, "");
 
   if (condition.urlFilter && !urlFilterRegex(condition.urlFilter, condition.isUrlFilterCaseSensitive).test(request.url)) {
     return false;
   }
-  if (condition.regexFilter) {
-    throw new Error("regexFilter isn't modelled");
+  if (condition.regexFilter && !new RegExp(condition.regexFilter, condition.isUrlFilterCaseSensitive ? "" : "i").test(request.url)) {
+    return false;
   }
   if (condition.requestDomains && !domainMatches(host, condition.requestDomains)) {
     return false;

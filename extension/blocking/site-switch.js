@@ -18,6 +18,8 @@
 // site's subdomains. Chrome applies it when a page loads, so a page that is
 // already open needs reloading.
 
+import { BLOCKED_SITE_RULE_ID_MIN } from "./blocked-sites.js";
+
 export const SITE_ALLOW_PRIORITY = 100;
 
 // A hostname as location.hostname gives it: lowercase ASCII labels
@@ -57,7 +59,11 @@ export function findSiteAllowRule(rules, host) {
   );
 }
 
-// Dynamic rule ids must be unique; the next one after the highest in use.
+// Dynamic rule ids must be unique; the next one after the highest in use,
+// below the range blocked sites reserve (decision 0010 §3), so a switch
+// rule never takes one of their ids.
 export function nextRuleId(rules) {
-  return rules.reduce((highest, rule) => Math.max(highest, rule.id), 0) + 1;
+  return (
+    rules.reduce((highest, rule) => (rule.id < BLOCKED_SITE_RULE_ID_MIN ? Math.max(highest, rule.id) : highest), 0) + 1
+  );
 }

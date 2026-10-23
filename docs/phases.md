@@ -2922,6 +2922,143 @@ refresh the maintainer runs instead (decision 0005 §6, amended):
   1 ms once. It now uses a fixed clock. 549 tests pass, three runs in a
   row.
 
+## Phase 17 — Blocked sites (decision 0010), 2026-10-20
+
+The user-managed Destination Blocking Ruleset, deferred since decision
+0001, built from Lesson 10.15.3's design with decision 0010 §3's
+simplifications.
+
+### Build, 2026-10-20
+
+- **`blocking/blocked-sites.js`** (pure, an ES module):
+  - **Hostnames:** the lesson's `normaliseHostname()`.
+  - **Rules:** a redirect for the top frame and a block for frames at
+    priority 200, above the switch's `allowAllRequests` (100); open-once at
+    300, only with "warn". Ids 900001–900003. Matched by `requestDomains`,
+    never `urlFilter`.
+  - **The warning page's state:** decided from its address.
+  - **What it shows of the address:** host, protocol and port, and
+    whether there was a query, a fragment or credentials.
+- **`blocking/blocked-sites-store.js`:**
+  - `chrome.storage.local`, locked with `setAccessLevel`;
+  - edits under a Web Lock.
+- **The switch's `nextRuleId()`** allocates below the reserved ids.
+- **Worker:**
+  - **Syncing the rules:** queued, touching only the reserved ids:
+    - at every worker start;
+    - on `storage.onChanged` for the two keys;
+    - forced at browser start and on install.
+  - **Answering the warning page:** only its own top frame, checked by
+    protocol, host and path:
+    - `open` gives the state;
+    - `go-back` uses `tabs.goBack()`, or a new tab page;
+    - `open-once` only with a warning;
+    - `stop-blocking` removes the matched site and rewrites the rules
+      before answering.
+- **`warning/`:** `warning.html`, `warning.js`, `warning-view.js` and
+  `warning.css`. In a frame it renders the framed state and asks nothing.
+  It ignores untrusted clicks, focuses Go back, and uses
+  `location.replace()`. The sentences are decision 0010 §4's.
+- **`settings/`:** the list, add with reasons for a refusal, remove, the
+  setting, and a refresh on outside changes. It's the `options_ui` page.
+- **Popup:** "Blocked sites", with "N sites on your list." and Manage.
+- **Manifest:** `options_ui`, and `web_accessible_resources` for the
+  warning page on every site. No permission added. Both keys are in the
+  ledger.
+- **The extension pages that share code with the worker** load as ES
+  modules (`<script type="module">`), so the worker and pages import the
+  same files. Tests import them under fake globals
+  (`tests/helpers/fake-page.js`).
+- **A trailing dot now matches,** as Chrome's `requestDomains` does
+  (Lesson 10.15.2 §6, measured). It applies in the pop-up matcher and in
+  the test rule matcher, which also gained `regexFilter`. Before, a
+  pop-up to `ads.example.` got past `||ads.example^`-grouped domains.
+- **Fixture:**
+  - `blocked-sites-page.html` with `blocked-sites-cases.js`: nine cases
+    on `*.localhost` names, and the warning page opened by hand with odd
+    fragments;
+  - `warning-frame.html`, which frames the warning page;
+  - `blocked-landing.html`.
+- **Tests.** 603 pass. Mutation checks, each confirmed to fail a test and
+  then restored (23 in all):
+  - **hostnames and rules:** the character test, the numeric last label,
+    the frame exclusion, open-once without "warn", the most specific
+    site, the address length;
+  - **store:** the Web Lock bypassed;
+  - **worker:**
+    - the frame check, the page's path, the state check;
+    - Stop blocking not waiting for the rules;
+    - the forced rewrite, the reserved-id filter, the storage area;
+    - the new-tab fallback;
+  - **warning page:** the frame check, `isTrusted`, replacing on Go back,
+    facts shown for an invalid state;
+  - **settings:** the duplicate and full checks, the refresh;
+  - **switch:** allocating inside the reserved ids.
+
+**For the Brave check** (decision 0010 §7):
+- whether `*.localhost` reaches the fixture server;
+- whether open-once's `initiatorDomains` matches in Brave;
+- whether history records the warning page's address;
+- whether the badge counts redirects;
+- the rules after a restart;
+- whether reloading the extension asks for anything.
+
+### Brave check — blocked sites, 2026-10-23 and 2026-10-24
+
+Shields off, blocking on for `localhost`, `blocked.localhost` on the list,
+on `tests/fixtures/blocked-sites-page.html`. From the second run the
+fixture server logged each request's `Host`, `Sec-Fetch-Site` and
+`Referer` (a scratch script, not committed). "No request" is from the
+final run, when every address was fresh (below).
+
+| Check | Result |
+| --- | --- |
+| Link, capitals, trailing dot, subdomain, `_blank` link, script | The warning page each time; no request |
+| The frame of `blocked.localhost` | No frame: the cell is empty. No request on any of eleven page loads |
+| The controls (`notblocked.localhost`, as a page and as a frame) | Loaded |
+| Open it once | The landing page, with one request: no `Referer` and `Sec-Fetch-Site: cross-site`, so the warning page's own navigation |
+| "The same site again" on the landing page | The warning page; no request |
+| Back to the fixture after Open it once | The frame still blocked. The page came back from the back/forward cache, so the frame wasn't asked for again |
+| Go back (from the new tab, a new tab page), Stop blocking, the "Stop it" setting | As the fixture says (first run) |
+| The warning page opened by hand: no address, `javascript:`, an unlisted site, a listed one | The four states |
+| The warning page framed by another page | "This page doesn't work inside another page", no buttons |
+| Ad blocking switched off for `localhost` | The first case still warned; no request |
+| After quitting and reopening Brave | The first case warned |
+| Reloading the extension with the new manifest keys | Asked for nothing |
+| Badge | Goes up by one with each redirect |
+| History | One "WebSentinel: blocked site" entry for each warning |
+
+**Corrected during the check:**
+- **A blocked frame is removed, not shown with an error.** The fixture
+  and decision 0010 §6 expected Chrome's error page in the frame. That
+  was assumed, not measured. Chromium turns a `declarativeNetRequest`
+  block of a frame or an image into a collapse
+  (`ShouldCollapseResourceType()` in
+  `extensions/browser/api/declarative_net_request/ruleset_matcher_base.cc`,
+  read 2026-10-24). The fixture now says so.
+- **The browser's cache hid requests.** The fixture server doesn't forbid
+  caching. So an address that had loaded once (after Open it once or Stop
+  blocking) came back from Brave's cache with no request: a later Open it
+  once showed none. A request that got past a rule could have been hidden
+  the same way. Each load of the fixture page now gives its addresses a
+  new number, as does the landing page's "same site again" link.
+- **The by-hand links** went to Brave's "invalid is blocked" page when no
+  id had been pasted. They now appear only once the box holds an id (32
+  letters, a to p).
+- **The fixture now says to leave each warning page with Go back,** since
+  Open it once and Stop blocking make requests of their own.
+
+**Not explained.** The first run's plain log (2026-10-23, 23:19:50 to
+23:22:53) has one request for each warned case and for the frame. Open it
+once and Stop blocking load the same addresses, and that log had neither
+host nor referrer, so they can't be told apart from a request that got
+through. The likeliest reading is that Stop blocking had taken the site
+off the list, as the fixture's steps ask, before the cases were opened
+again. The final run, with fresh addresses and the host logged, had none.
+
+**Not checked:** whether Brave's history entry keeps the fragment, which
+holds the blocked address.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0007 in `docs/decisions/`: the

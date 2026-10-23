@@ -44,6 +44,16 @@ import {
 } from "../blocking/hiding.js";
 import { ALLOW_RULES_FILE, summarizeMatches } from "../blocking/summary.js";
 import { POPUP_RULES_FILE, compilePopupRules, popupListFor, countClosures } from "../blocking/popup-rules.js";
+import {
+  BLOCKED_SITES_KEY,
+  BLOCKED_SITE_ACTION_KEY,
+  WARNING_PAGE_PATH,
+  buildBlockedSiteRules,
+  isBlockedSiteRuleId,
+  rulesDiffer,
+  blockedAddressState
+} from "../blocking/blocked-sites.js";
+import { lockBlockedSitesStorage, readBlockedSites, removeBlockedSite } from "../blocking/blocked-sites-store.js";
 
 // Three different failures get three different messages, because they call
 // for different things from the user.
@@ -603,7 +613,8 @@ async function syncGenericHiding() {
 
 // The toolbar badge shows Chrome's per-tab "action count" for the rules
 // (decision 0005 §2). Chrome's reference doesn't say which rule actions
-// increment it, so that is measured in Brave before the badge is relied on.
+// increment it. Measured in Brave: the lists' blocks do, and so do the
+// blocked-sites redirects (decision 0010 §7).
 // The setting persists, but it's set again on each start in case it didn't
 // take.
 function showBlockedCountOnBadge() {
@@ -614,7 +625,7 @@ function showBlockedCountOnBadge() {
 
 function onInstallOrStart() {
   showBlockedCountOnBadge();
-  return syncGenericHiding();
+  return Promise.all([syncGenericHiding(), startBlockedSites(true)]);
 }
 
 chrome.runtime.onInstalled.addListener(onInstallOrStart);
@@ -663,6 +674,144 @@ async function answerHiding(sender) {
   } catch (error) {
     console.warn("WebSentinel couldn't insert this site's element-hiding rules:", error?.message);
   }
+}
+
+// Blocked sites (decision 0010; blocking/blocked-sites.js). The rules are
+// derived from the list and its setting, every time, and kept equal to
+// them:
+//   - when the worker starts: the storage lock, then a sync if they differ;
+//   - when the list or the setting changes, from any extension page
+//     (storage.onChanged, at the top level, so a change wakes a stopped
+//     worker; Lesson 10.15.1 §7);
+//   - when the browser starts or the extension is installed or updated
+//     (onInstallOrStart): a rewrite even if they look right. After an
+//     unclean exit Chromium listed saved rules but didn't apply them until
+//     they were written again (Lesson 10.15.3 §10).
+// Syncs run one at a time, so two can't each write the other's stale
+// answer. Only the reserved ids are touched: the per-site switch's rules
+// are left alone.
+let blockedSiteSyncs = Promise.resolve();
+
+function syncBlockedSiteRules(force = false) {
+  const run = blockedSiteSyncs.then(async () => {
+    const { sites, action } = await readBlockedSites();
+    const wanted = buildBlockedSiteRules({
+      sites,
+      action,
+      warningPageUrl: chrome.runtime.getURL(WARNING_PAGE_PATH),
+      extensionId: chrome.runtime.id
+    });
+    const installed = (await chrome.declarativeNetRequest.getDynamicRules()).filter((rule) => isBlockedSiteRuleId(rule.id));
+
+    if (!rulesDiffer(installed, wanted) && (!force || wanted.length === 0)) {
+      return false;
+    }
+    await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: installed.map((rule) => rule.id), addRules: wanted });
+    return true;
+  });
+  blockedSiteSyncs = run.catch(() => {});
+  return run;
+}
+
+function startBlockedSites(force) {
+  return lockBlockedSitesStorage()
+    .catch((error) => console.warn("WebSentinel couldn't lock its blocked-sites storage:", error?.message))
+    .then(() => syncBlockedSiteRules(force === true))
+    .catch((error) => console.warn("WebSentinel couldn't install its blocked-sites rules:", error?.message));
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && (BLOCKED_SITES_KEY in changes || BLOCKED_SITE_ACTION_KEY in changes)) {
+    syncBlockedSiteRules().catch((error) => console.warn("WebSentinel couldn't update its blocked-sites rules:", error?.message));
+  }
+});
+
+startBlockedSites(false);
+
+// The warning page's questions and buttons (decision 0010 §4). Answered
+// only for the warning page's own top frame: the extension's id alone
+// isn't enough, since a content script carries it too, and a framed
+// warning page reports a non-zero frame (Lesson 10.15.3 §5). The page is
+// compared by protocol, host and path, not by `origin`, which is opaque
+// for chrome-extension: in some URL parsers. The blocked address is read
+// from the page's own address in sender.url, which a web page can't set,
+// and never kept.
+//   { request: "open" }         -> { ok, state }
+//   { request: "go-back" }      -> back one page, or a new tab page
+//   { request: "open-once" }    -> ok only in the "warn" state; the page then
+//                                  navigates, and the open-once rule lets it through
+//   { request: "stop-blocking" }-> the site removed, the rules rewritten, then ok
+const WARNING_PAGE = new URL(chrome.runtime.getURL(WARNING_PAGE_PATH));
+const WARNING_REQUESTS = ["open", "go-back", "open-once", "stop-blocking"];
+
+function warningSender(sender) {
+  if (sender?.id !== chrome.runtime.id || sender.frameId !== 0 || !Number.isInteger(sender.tab?.id) || typeof sender.url !== "string") {
+    return null;
+  }
+
+  let url;
+  try {
+    url = new URL(sender.url);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== WARNING_PAGE.protocol || url.host !== WARNING_PAGE.host || url.pathname !== WARNING_PAGE.pathname) {
+    return null;
+  }
+  return { tabId: sender.tab.id, address: url.hash.slice(1) };
+}
+
+async function leaveWarningPage(tabId) {
+  try {
+    await chrome.tabs.goBack(tabId);
+  } catch {
+    // Nothing to go back to: a tab opened straight onto the warning page.
+    await chrome.tabs.update(tabId, { url: "chrome://newtab/" });
+  }
+}
+
+async function answerWarningRequest(request, sender) {
+  const page = warningSender(sender);
+  if (page === null) {
+    return { ok: false, reason: "sender" };
+  }
+
+  const { state, site } = blockedAddressState(page.address, await readBlockedSites());
+
+  if (request === "open") {
+    return { ok: true, state };
+  }
+  if (request === "go-back") {
+    await leaveWarningPage(page.tabId);
+    return { ok: true };
+  }
+  // Both are offered only with a warning. With "stop it" there is no
+  // open-once rule either, so the page's navigation would be stopped again.
+  if (state !== "warn") {
+    return { ok: false, reason: "state" };
+  }
+  if (request === "open-once") {
+    return { ok: true };
+  }
+  // stop-blocking: the page navigates as soon as it hears back, so the
+  // rules must have changed first.
+  await removeBlockedSite(site);
+  await syncBlockedSiteRules();
+  return { ok: true };
+}
+
+function answerWarning(message, sender, sendResponse) {
+  if (!WARNING_REQUESTS.includes(message.request)) {
+    return false;
+  }
+
+  answerWarningRequest(message.request, sender)
+    .then(sendResponse)
+    .catch((error) => {
+      console.warn("WebSentinel couldn't answer the warning page:", error?.message);
+      sendResponse({ ok: false, reason: "error" });
+    });
+  return true;
 }
 
 // Inspect Mode's analysis of one selected element (decision 0007 §4). The
@@ -740,9 +889,10 @@ async function answerInspectToggle(sendResponse) {
 }
 
 // Every message this worker answers comes from the popup (isFromPopup),
-// except two from the content script, each checked where it's answered: a
-// page's request for its hiding rules (answerHiding) and Inspect Mode's
-// observations of a selected element (answerInspection).
+// except two from the content script and one from the warning page, each
+// checked where it's answered: a page's request for its hiding rules
+// (answerHiding), Inspect Mode's observations of a selected element
+// (answerInspection), and the warning page's buttons (answerWarning).
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message.type !== "string") {
     return;
@@ -756,6 +906,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "inspect-element") {
     answerInspection(message, sender, sendResponse);
     return;
+  }
+
+  if (message.type === "blocked-site-warning") {
+    return answerWarning(message, sender, sendResponse);
   }
 
   if (!isFromPopup(sender)) {

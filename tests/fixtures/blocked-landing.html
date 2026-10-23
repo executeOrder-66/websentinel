@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel blocked-sites fixture: landing page</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 2rem 1rem; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+</style>
+</head>
+<body>
+<h1>Blocked-sites fixture: landing page</h1>
+<p>This page loaded from <code id="host"></code>, case <strong id="case"></strong>. If that host is on
+your blocked list, you should only be here after "Open it once" or "Stop blocking this site".</p>
+<p><a id="again" href="blocked-landing.html?case=again">The same site again</a>: after "Open it once",
+this link should be stopped again, because "once" means one navigation.</p>
+<script>
+  document.getElementById("host").textContent = location.host;
+  document.getElementById("case").textContent = new URLSearchParams(location.search).get("case") ?? "none";
+  // A new number each time, as on the fixture page, so the cache can't answer it.
+  document.getElementById("again").href = `blocked-landing.html?case=again&load=${Date.now().toString(36)}`;
+</script>
+</body>
+</html>
