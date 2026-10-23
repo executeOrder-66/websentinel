@@ -102,7 +102,10 @@ The whole scan result (`scanner/scanner.js`'s `scanPage()`) wraps these:
   buttons: [...], forms: [...], iframes: [...],
   overlays: [ /* overlay observations, below */ ],    // Phase 8
   hitTests: [ /* hit tests, below */ ],               // Phase 8, step 2
-  newTabs: [ /* new-tab log entries, below */ ]       // Phase 9
+  newTabs: [ /* new-tab log entries, below */ ],      // Phase 9
+  notificationRequests: [ /* request log entries, below */ ],  // Phase 18
+  notificationPermission: "default"   // Notification.permission: "granted" | "denied" |
+                                      // "default", or null without the API (Phase 18)
 }
 ```
 
@@ -178,6 +181,50 @@ worker reported them. Kept in the page document's memory, not in storage:
 No text, address, id, class or key value. The worker names the new tab's id
 in its two messages so the observer can pair them; the id isn't reported. `detection/new-tab-after-press-rule.js`
 applies the time window and decides.
+
+**Notification request log entry** (`scanner/notification-request-observer.js`,
+Phase 18, decision 0011 §3). The page called `Notification.requestPermission()`
+or `pushManager.subscribe()`, seen through `scanner/notification-request-hook.js`
+in the page's own world. Calls before any press share one entry; calls after
+the same press share that press's entry. Kept in the page document's memory:
+
+```javascript
+{
+  atMs: 2105,                  // the first call, ms since the page started loading
+  count: 3,                    // calls this entry stands for
+  press: {                     // the last trusted press before it (new-tab-observer.js's
+    kind: "pointer",           // record), or null if none yet
+    tagName: "button",
+    control: "button"
+  },
+  ageMs: 40,                   // press to the first call, whole ms; null without a press
+  allowControl: {              // the pressed button or link, if labelled like Allow, as the
+    tagName: "button",         // Allow-button check saw it when the page asked; else null
+    pretextLabels: ["continue-gate"]
+  }
+}
+```
+
+No text, address or argument of the call. `detection/notification-request-rule.js`
+applies the one-second window and decides.
+
+**Allow-type control** (`scanner/allow-control-scanner.js`, Phase 18,
+decision 0011 §6). Only Inspect Mode makes one, as `allowControls` (empty or
+one entry) beside its other observations, with the site's
+`notificationPermission` (null unless there's an entry):
+
+```javascript
+{
+  tagName: "button",           // "button" | "a": only those can be Allow-type
+  pretextLabels: ["verification"],  // of "download", "verification", "continue-gate",
+                               // from the nearest container of three that matched
+  requestAfterPressMs: 12      // soonest call after a press on this element, or null
+}
+```
+
+The scanner reads the control's and up to three containers' `innerText`,
+matches it and drops it: no page text is in the result (Lesson 10.12.2 §8).
+`detection/allow-pretext-rule.js` decides.
 
 **Form observation, as implemented** (`scanner/form-scanner.js`):
 
@@ -272,7 +319,10 @@ the shape the whole MVP pipeline is built around, so it's pinned here first.
 ### `count` and aggregation
 
 A detection rule examines one element and returns a Finding with `count: 1`
-(`createFinding()`'s default — rules don't pass it). Before Findings reach
+(`createFinding()`'s default — rules don't pass it). The exception is
+`notification-permission-request` (Phase 18): one log entry can stand for
+several calls, and its `count` is the number of calls, so the popup's
+"· 3 requests" counts them. Before Findings reach
 risk/ or popup/, `detection/aggregate-findings.js` collapses them to **one
 Finding per type** for the whole page: `count` sums, `reasons` merge with
 exact-duplicate text removed, and `severity` becomes the highest seen for

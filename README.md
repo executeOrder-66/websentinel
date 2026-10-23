@@ -22,9 +22,9 @@ zero verdicts, per `docs/models.md`'s Observation contract. Link and form
 destinations are parsed, classified (same-origin/cross-origin/special-scheme/
 invalid), and checked against a small set of explainable URL structure
 heuristics (IP-address hostname, explicit port, long/deep hostname,
-punycode, special scheme). Eight detection rules (`extension/detection/`)
-turn link, form, overlay and new-tab observations into explainable
-`Finding`s:
+punycode, special scheme). Ten detection rules (`extension/detection/`)
+turn link, form, overlay, new-tab and notification observations into
+explainable `Finding`s:
 
 - suspicious URL structure
 - link text that names a different host than the link goes to
@@ -43,6 +43,17 @@ turn link, form, overlay and new-tab observations into explainable
   that wasn't on a link or form control (medium), or was on a link that
   opens in the same tab (low). The finding is built from the timing and
   what was pressed, never from the new tab's address
+- the page asking to show notifications (the call behind the browser's
+  "wants to show notifications" prompt), saying when: before any click, or
+  how soon after a click on what. Medium when it was right after a click on
+  an "Allow" button with "to continue", "verify you're human" or "download"
+  wording beside it, low otherwise. It says whether the site already has
+  permission. Seeing the call takes a small script in the page's own world,
+  which the page can detect (decision 0011)
+- in Inspect Mode only, an "Allow" button with that wording beside it
+  (low; medium when the page asked right after it was pressed). The text is
+  read and matched in the page and dropped; only which wording matched is
+  kept
 
 It also blocks network requests that match the EasyList (ads) and
 EasyPrivacy (trackers) filter lists, bundled as converted Chrome rules, and

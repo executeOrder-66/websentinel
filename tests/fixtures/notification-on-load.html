@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel notification fixture: asks as it loads</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 2rem 1rem; }
+</style>
+</head>
+<body>
+<h1>This page asked to show notifications as it loaded</h1>
+<p>Its answer: <strong id="answer">waiting</strong></p>
+<p>Scan it from WebSentinel's popup: see <a href="notification-page.html">the fixture</a> for what to
+expect.</p>
+<script>
+  // Asks at once, before any click, as some sites do. The only call on
+  // this page.
+  const show = (text) => {
+    document.getElementById("answer").textContent = text;
+  };
+  if (typeof Notification === "function") {
+    Notification.requestPermission().then(show, (error) => show(error.name));
+  } else {
+    show("this page has no Notification");
+  }
+</script>
+</body>
+</html>

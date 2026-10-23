@@ -309,7 +309,9 @@ checks. Fixture: `tests/fixtures/inspect-page.html` with its test. Cases:
 - **A history of inspections,** or showing them anywhere but the panel.
 - **The side panel API** (§8).
 - **Activity events, notification-scam rules and the dashboard**
-  (Chapters 10.10, 10.12, 10.16).
+  (Chapters 10.10, 10.12, 10.16). **Amended 2026-10-24** (decision 0011):
+  Chapter 10.12's Allow-button rule is now in scope, in Inspect Mode, with
+  the page's own notification request seen in the page scan.
 
 ---
 

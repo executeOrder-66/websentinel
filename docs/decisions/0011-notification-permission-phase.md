@@ -456,6 +456,33 @@ Mutation checks on each guard, as for every phase.
 
 ---
 
+## Build notes, 2026-10-24
+
+- **"pressed", not "clicked",** in the Allow-button finding's request
+  lines ("When it was pressed earlier, …"), since a key press can activate
+  the control too.
+- **`count` is the number of calls.** "It asked {3} times without a click"
+  isn't a separate reason: the popup's "· 3 requests" says it, and
+  aggregation sums the counts.
+- **A request later than the window** says how long after the last press
+  it came: "This page asked to show you notifications 12.0 seconds after
+  the last click on it."
+- **Straight quotes** in the wording, as in the rest of the extension's
+  copy (`it contains "xn--"`).
+- **The new-tab observer shares its press record** (`lastPressOnThisPage()`):
+  a press id, so a click that ends a pointer press stays the same press,
+  and the innermost pressed element, held until the next press.
+- **`scanner/extension-ui.js` moved into the `document_start` entry,**
+  because the Allow-button check, which uses it, loads there.
+- **The 40-character label cap is kept as an early exit.** No label can
+  pass one check and not the other: collapsed, the Allow pattern matches 27
+  characters at most. Its mutation is the one that survives.
+- **The push fixture** registers its service worker under a scope no page
+  uses, and refuses to subscribe while notifications are allowed, so it
+  never contacts a push service.
+
+---
+
 ## Sources
 
 - **The curriculum:**
