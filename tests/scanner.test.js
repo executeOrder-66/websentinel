@@ -99,6 +99,21 @@ test("scanPage identifies the page by host and protocol only", () => {
   assert.equal(JSON.stringify(result).includes("SECRET-TOKEN"), false);
 });
 
+// Decision 0011 §3, §5: the request log and the site's permission join the
+// scan. Nothing asked yet, and the sandbox has no Notification.
+test("scanPage includes the notification request log and the site's permission", () => {
+  const pageUrl = "https://site.example/";
+  const sandbox = loadScannerScripts({
+    location: new URL(pageUrl),
+    document: { baseURI: pageUrl, URL: pageUrl, querySelectorAll: () => [] }
+  });
+
+  const result = evaluate(sandbox, "scanPage()");
+
+  assert.deepEqual(result.notificationRequests, []);
+  assert.equal(result.notificationPermission, null);
+});
+
 function scanFormsIn(html, pageUrl = PAGE_URL) {
   const { forms, controls } = parseForms(html, { baseURI: pageUrl, documentURL: pageUrl });
   const sandbox = loadScannerScripts({

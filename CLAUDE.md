@@ -176,12 +176,20 @@ establish.
     settings page are redirected by the browser to a warning page (Go back,
     Open it once, Stop blocking), and blocked in other sites' frames. The
     list is the only evidence: WebSentinel never adds a site
+18. Notification requests (decision 0011, Lessons 10.12.1–10.12.2) —
+    done, smoke-tested in Brave 2026-10-24: a script in the page's own
+    world (`"world": "MAIN"`, the only one) signals each
+    `Notification.requestPermission()` or `pushManager.subscribe()` call,
+    and the page scan reports "Asked to show you notifications" with when
+    and the site's permission. Inspect Mode adds Lesson 10.12.2's
+    Allow-button rule, which reads text near the control, matches it and
+    drops it: only fixed labels leave the scanner
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.
 
-Explicitly out of scope for this build pass (see decisions 0002 to 0007,
-0009 and 0010):
+Explicitly out of scope for this build pass (see decisions 0002 to 0007
+and 0009 to 0011):
 blocking from WebSentinel's own findings, credential
 hygiene advisor, same-tab navigation pairing, presses inside iframes,
 fetched list updates, extended and procedural hiding rules, and scriptlets. Overlay detection
@@ -189,7 +197,9 @@ moved into scope with decision 0003, new-tab observation with decision
 0004, filter-list blocking with decision 0005, element hiding with
 decision 0006, Inspect Mode with decision 0007, pop-up blocking with
 decision 0009, the user-managed destination blocking list (blocked sites)
-with decision 0010.
+with decision 0010, notification requests and the Allow-button rule with
+decision 0011. Blocking or answering notification prompts stays out
+(decision 0011 §10).
 
 ## Review workflow
 
@@ -202,7 +212,7 @@ Each phase lands as its own branch and commit(s), reviewed before merging to `ma
 4. Check any new user-facing copy against the calibrated-language rule.
 5. Load unpacked in Brave (the verification browser, per decision 0002 §1)
    and smoke-test before approving — on real sites and on
-   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html`, `tests/fixtures/clobber-page.html`, `tests/fixtures/blocking-page.html`, `tests/fixtures/hiding-benchmark.html`, `tests/fixtures/inspect-page.html`, `tests/fixtures/popup-page.html` and `tests/fixtures/blocked-sites-page.html` (serving instructions are on the pages) — a phase that doesn't
+   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html`, `tests/fixtures/clobber-page.html`, `tests/fixtures/blocking-page.html`, `tests/fixtures/hiding-benchmark.html`, `tests/fixtures/inspect-page.html`, `tests/fixtures/popup-page.html`, `tests/fixtures/blocked-sites-page.html` and `tests/fixtures/notification-page.html` (serving instructions are on the pages) — a phase that doesn't
    load is not done, regardless of how the code reads.
 6. Only then: normal code review (naming, duplication, test coverage, etc).
 
@@ -230,5 +240,6 @@ smoke-test page and the input to its own test (`smoke-page.html` →
 `hiding-benchmark.html` → `tests/hiding-benchmark.test.js`,
 `inspect-page.html` and its `inspect-cases.js` → `tests/inspect-page.test.js`,
 `popup-page.html` and its `popup-cases.js` → `tests/popup-page.test.js`,
-`blocked-sites-page.html` and its `blocked-sites-cases.js` → `tests/blocked-sites-page.test.js`) —
+`blocked-sites-page.html` and its `blocked-sites-cases.js` → `tests/blocked-sites-page.test.js`,
+`notification-page.html` and its `notification-cases.js` → `tests/notification-page.test.js`) —
 change them together.

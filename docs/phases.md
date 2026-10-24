@@ -3059,12 +3059,137 @@ again. The final run, with fresh addresses and the host logged, had none.
 **Not checked:** whether Brave's history entry keeps the fragment, which
 holds the blocked address.
 
+## Phase 18 — Notification requests (decision 0011), 2026-10-24
+
+The notification chapter (Lessons 10.12.1–10.12.2), with the page's own
+request observed, which Lesson 10.12.1 §6 measured and left to the
+maintainer. Asked for after the maintainer's screenshot of a site's
+"wants to show notifications" prompt.
+
+### Build, 2026-10-24
+
+- **`scanner/notification-request-hook.js`,** the extension's only script in
+  the page's world (`"world": "MAIN"`, `document_start`, top frame). It
+  wraps `Notification.requestPermission` and
+  `PushManager.prototype.subscribe`:
+  - a data-free event on `window` first, through references taken before
+    any page script;
+  - then the original, with the same `this` and arguments, and its answer
+    or error unchanged;
+  - names, lengths and property attributes kept, and a failed signal
+    swallowed.
+- **`scanner/notification-request-observer.js`** (isolated world,
+  `document_start`) logs each call:
+  - when, and the last press before it (shared with the new-tab observer,
+    which now records a press id and its innermost element);
+  - for a pressed Allow-type control, the Allow-button check's labels,
+    read when the page asks;
+  - calls before any press share one entry, calls after the same press
+    share that press's;
+  - a `WeakMap` of controls pressed before a request, for Inspect;
+  - the site's `Notification.permission` when asked.
+- **`scanner/allow-control-scanner.js`:** Lesson 10.12.2's check, read
+  through the prototypes. The fold table's 38 letters were checked against
+  Unicode's `confusables.txt` (2026-08-06). It loads at `document_start`,
+  so `scanner/extension-ui.js` moved into that entry too.
+- **Rules:**
+  - `detection/notification-request-rule.js`, "Asked to show you
+    notifications": low; medium within a second of a press on an
+    Allow-type control with pretext wording;
+  - `detection/allow-pretext-rule.js`, Inspect only: low; medium when the
+    page asked within a second of a press on it;
+  - shared wording in `detection/notification-words.js`.
+- **Wiring:**
+  - the scan carries `notificationRequests` and `notificationPermission`;
+  - Inspect carries `allowControls` and the permission, read only for an
+    Allow-type control;
+  - the worker validates both and runs two new rule lists.
+- **Popup:** two names, two context lines, and "requests" as the count
+  noun.
+- **Tests:** 689 pass. The sandbox skips the page-world entry and gained
+  fakes for `innerText`, text nodes and a tree walker.
+- **Mutation checks,** each confirmed to fail a test and then restored (34
+  of 35):
+  - the walk's depth, caps, budgets and nearest-first order;
+  - the fold's order, NFKC and zero-width stripping;
+  - `<body>`;
+  - the tag check, WebSentinel's own elements, text leaving the scanner,
+    and a direct `parentElement` read;
+  - the hook's order, its answer, its swallowed failure and the push
+    wrapper;
+  - the observer's merging, the soonest time, labels only for Allow
+    controls, and the click keeping its press;
+  - each severity condition, the window's edge, the count, the pair and
+    the permission line;
+  - the worker's validation, passing Inspect's list on, and running the
+    request rules;
+  - Inspect's permission read and its Allow-control observation.
+  - **The one that survives is equivalent:** the 40-character label cap.
+    Once whitespace is collapsed, the Allow pattern can't match more than
+    27 characters (`"yes, turn on notifications!"`), so the cap is an
+    early exit; the comment says so.
+- **Fixture:** `notification-page.html` with `notification-cases.js`,
+  `notification-on-load.html` and `notification-sw.js`:
+  - 7 request cases and 24 wording cases, each in a box the three-level
+    walk can't climb out of;
+  - the Node test builds each as fakes and runs the real scanner and
+    rules, skipping the 5 that only rendering decides;
+  - the push case registers its service worker under a scope no page uses,
+    and refuses to run while notifications are allowed.
+
+**Differences from decision 0011's wording, in the build:**
+- **"pressed", not "clicked",** in the Inspect finding's request lines,
+  since a key press can activate the control.
+- **`count` is the number of calls,** so "It asked {3} times without a
+  click" isn't a separate reason. The popup shows "· 3 requests".
+- **A request later than the window** says how long after the last press
+  it came ("12.0 seconds after the last click on it").
+- **Straight quotes** in the wording, as in the rest of the extension's
+  copy.
+
+**For the Brave check** (decision 0011 §9):
+- the hook sees the calls, and the page still gets its answer;
+- whether `pushManager.subscribe()` brings up the same prompt;
+- `innerText` in the isolated world (hidden text, script data, typed
+  text);
+- `Notification.permission` following site settings;
+- a real site that asks as it loads, and some cookie banners;
+- whether reloading the extension asks for anything.
+
+### Brave check — notification requests, 2026-10-24
+
+Notifications for `localhost:8000` set to Block in Brave's site settings,
+except where the table says, on `tests/fixtures/notification-page.html`
+and `notification-on-load.html`.
+
+| Check | Result |
+| --- | --- |
+| The page that asks as it loads | Low, 1 request: "…0.1 seconds after it opened.", "That was before any click or key press on it.", "This site doesn't have permission…" |
+| The 7 request cases, scanned after one press each | As expected: low for the plain button and the click on text ("within 0 ms of a click on some text"), medium for the four Allow buttons with pretext wording, "Seen for 20 requests" for the loop, nothing for the case that asks nothing. Times 0–1 ms |
+| The page's own answer, through the hook | "denied", "callback: denied", "denied (×20)" and "NotAllowedError" while blocked; "granted" when allowed |
+| Inspect after pressing, in the same page load | Medium: "When it was pressed earlier, this page asked to show you notifications within 1 ms." Inspected after a reload instead, the same buttons were low with "WebSentinel didn't see…", which is right for a page where nothing was pressed |
+| The 24 wording cases in Inspect Mode | All as expected |
+| `innerText` in Brave's isolated world | `display:none`, `visibility:hidden` and script data left out; opacity 0 counted; a textarea's typed "download to continue" absent. As the lesson measured in Chromium 141 |
+| A form whose fields replace its properties | The same finding as its clean twin |
+| Notifications set to Ask | Brave's prompt ("http://localhost:8000 is asking you to: Show notifications") came up for `requestPermission()` and for `pushManager.subscribe()` |
+| Notifications set to Allow | The load page's answer "granted", and "This site already has permission to show you notifications." |
+| Reloading the extension with the page-world entry | Asked for nothing |
+
+**Fixture wording, changed afterwards:** the request table's instructions
+now say to inspect "without reloading". The first Inspect pass was done
+after reloads, which the old wording allowed.
+
+**Not checked:** real sites, neither one that asks as it loads nor a cookie
+banner's "Allow" button.
+
 ## Explicitly out of scope for this build pass
 
-See decisions 0002 to 0007 in `docs/decisions/`: the
-user-managed destination blocking ruleset, credential hygiene advisor,
-same-tab navigation pairing, presses inside iframes, fetched list updates,
-extended and procedural hiding rules, and scriptlets. Overlay detection
-moved into scope with decision 0003, new-tab observation with decision
-0004, filter-list blocking with decision 0005, element hiding with decision
-0006.
+See decisions 0002 to 0011 in `docs/decisions/`: credential hygiene
+advisor, same-tab navigation pairing, presses inside iframes, fetched list
+updates, extended and procedural hiding rules, scriptlets, and blocking or
+answering notification prompts. Overlay detection moved into scope with
+decision 0003, new-tab observation with decision 0004, filter-list blocking
+with decision 0005, element hiding with decision 0006, Inspect Mode with
+decision 0007, pop-up blocking with decision 0009, the user-managed
+destination blocking list (blocked sites) with decision 0010, and
+notification requests with decision 0011.

@@ -63,6 +63,8 @@ const FAKE_SELECTORS = {
   "button, input, select, textarea, label, summary, option": (element) =>
     CONTROL_TAGS.includes(readFakeTag(element)),
   "a[href]": (element) => readFakeTag(element) === "A" && readFakeAttribute(element, "href") !== null,
+  // The notification request observer's pressed control.
+  "button, a": (element) => ["BUTTON", "A"].includes(readFakeTag(element)),
   // Inspect Mode's panel finds its buttons by data-action.
   "[data-action]": (element) => element.dataset?.action !== undefined,
   // The overlay scanner's INTERACTIVE_SELECTOR, which Inspect Mode's
@@ -227,6 +229,49 @@ Object.defineProperty(FakeNode.prototype, "childNodes", {
   }
 });
 
+// nodeType, which the Allow-button check reads through Node.prototype: a
+// fake's __nodeType, else an element's 1.
+Object.defineProperty(FakeNode.prototype, "nodeType", {
+  get() {
+    return this.__nodeType ?? 1;
+  }
+});
+
+// A text node, for the Allow-button check's read budget, which counts
+// Text nodes' data through CharacterData.prototype (decision 0011 §6).
+export class FakeCharacterData {}
+
+Object.defineProperty(FakeCharacterData.prototype, "data", {
+  get() {
+    return this.__data;
+  }
+});
+
+export class FakeText extends FakeCharacterData {
+  constructor(data) {
+    super();
+    this.__nodeType = FakeNode.TEXT_NODE;
+    this.__data = data;
+  }
+}
+
+// innerText, which the Allow-button check reads through
+// HTMLElement.prototype (the sandbox's HTMLElement is FakeElement): a
+// fake's __innerText if set, else its __ownText and its children's
+// innerText joined by spaces. A fake with __hidden (display:none) has
+// none; the real rendering rules are the Brave check's.
+Object.defineProperty(FakeElement.prototype, "innerText", {
+  get() {
+    if (this.__hidden) return "";
+    if (this.__innerText !== undefined) return this.__innerText;
+    const parts = [this.__ownText ?? "", ...(this.__children ?? []).map((child) => (child instanceof FakeElement ? child.innerText : ""))];
+    return parts.filter(Boolean).join(" ");
+  }
+});
+
+// NodeFilter's two constants the read budget uses.
+export const FakeNodeFilter = { SHOW_ELEMENT: 0x1, SHOW_TEXT: 0x4 };
+
 // textContent and isConnected, which Inspect Mode reads through
 // Node.prototype: a fake's __text (default "") and __connected (default
 // true).
@@ -257,6 +302,33 @@ Object.defineProperty(FakeNode.prototype, "baseURI", {
 // its answers in __ fields and answers from its prototype: a scanner that
 // calls document.querySelectorAll() directly finds no such method and fails.
 export class FakeDocument extends FakeNode {}
+
+// A TreeWalker over a fake subtree, below `root`, in document order: each
+// element's own text (__ownText) as one FakeText, then its children.
+// Counts what the Allow-button check's read budget counts.
+FakeDocument.prototype.createTreeWalker = function (root, whatToShow) {
+  const nodes = [];
+  const visit = (element) => {
+    if (element.__ownText && whatToShow & FakeNodeFilter.SHOW_TEXT) nodes.push(new FakeText(element.__ownText));
+    for (const child of element.__children ?? []) {
+      if (child instanceof FakeElement) {
+        if (whatToShow & FakeNodeFilter.SHOW_ELEMENT) nodes.push(child);
+        visit(child);
+      }
+    }
+  };
+  visit(root);
+  let index = -1;
+  return {
+    get currentNode() {
+      return index < 0 ? root : nodes[index];
+    },
+    nextNode() {
+      index += 1;
+      return index < nodes.length ? nodes[index] : null;
+    }
+  };
+};
 
 FakeDocument.prototype.querySelectorAll = function (selector) {
   return this.__querySelectorAll(selector);
@@ -365,8 +437,11 @@ export function loadScannerScripts({ window: windowGlobals, prefixes = ["scanner
     URL,
     performance,
     Element: FakeElement,
+    HTMLElement: FakeElement,
     Node: FakeNode,
     Document: FakeDocument,
+    CharacterData: FakeCharacterData,
+    NodeFilter: FakeNodeFilter,
     Event: FakeEvent,
     getComputedStyle: fakeGetComputedStyle,
     chrome: inertChrome(),
@@ -388,7 +463,12 @@ export function loadScannerScripts({ window: windowGlobals, prefixes = ["scanner
     readFileSync(path.join(EXTENSION_ROOT, "manifest.json"), "utf8")
   );
 
-  for (const file of manifest.content_scripts.flatMap((entry) => entry.js)) {
+  // The page-world entry (decision 0011 §3) runs in the page's own world in
+  // the browser, not in this one; tests/notification-request-hook.test.js
+  // loads it on its own.
+  const isolated = manifest.content_scripts.filter((entry) => entry.world !== "MAIN");
+
+  for (const file of isolated.flatMap((entry) => entry.js)) {
     if (!prefixes.some((prefix) => file.startsWith(prefix))) {
       continue;
     }

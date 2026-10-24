@@ -100,9 +100,13 @@ const PLAIN_IMG_PRESS = {
 
 test("it listens for pointerdown, click and keydown on window, in the capture phase", () => {
   const { pressListeners, messageListeners } = observer();
+  // The notification request observer, loaded in the same world, listens on
+  // window too (decision 0011 §3; tests/notification-request-observer.test.js).
+  const { "websentinel-notification-request": requestListener, ...presses } = pressListeners;
 
-  assert.deepEqual(Object.keys(pressListeners).sort(), ["click", "keydown", "pointerdown"]);
-  for (const [type, registered] of Object.entries(pressListeners)) {
+  assert.equal(requestListener.length, 1);
+  assert.deepEqual(Object.keys(presses).sort(), ["click", "keydown", "pointerdown"]);
+  for (const [type, registered] of Object.entries(presses)) {
     assert.equal(registered.length, 1, type);
     assert.equal(registered[0].options?.capture, true, type);
   }

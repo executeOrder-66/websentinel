@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel notification fixture</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 56rem; margin: 2rem 1rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+  h2 { font-size: 1.1rem; margin: 1.5rem 0 .5rem; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+  .note { color: #555; }
+  .small { font-size: .85rem; color: #555; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: .35rem .5rem; text-align: left; vertical-align: top; }
+  .case-box { border: 1px dashed #bbb; padding: .4rem; }
+  .case-box p { margin: 0 0 .3rem; }
+  ol li { margin: .3rem 0; }
+</style>
+</head>
+<body>
+
+<h1>WebSentinel notification fixture</h1>
+<p class="note">Serve it like the other fixtures: from the repo root, run
+<code>python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures</code>
+and open <code>http://localhost:8000/notification-page.html</code>.
+<code>tests/notification-page.test.js</code> reads this page and <code>notification-cases.js</code>.
+Nothing here asks to show notifications until you press a case's control, and
+<code>notification-on-load.html</code> asks as it loads.</p>
+
+<h2>Before you start</h2>
+<ol>
+  <li>Reload WebSentinel in <code>brave://extensions</code>.</li>
+  <li>Set notifications for this site to <strong>Block</strong>: the icon at the left of the address
+  bar, then Site settings, then Notifications: Block. Reload this page. The pages' calls are then
+  answered "denied" with no prompt, and WebSentinel still sees each one.</li>
+</ol>
+
+<h2>Asking as the page loads</h2>
+<p>Open <a href="notification-on-load.html">the page that asks as it loads</a> and scan it from
+WebSentinel's popup. Expected: "Asked to show you notifications", Low, 1 request. The full report's
+reasons: "This page asked to show you notifications … seconds after it opened.", "That was before any
+click or key press on it." and "This site doesn't have permission to show you notifications."</p>
+
+<h2>Asking after a press</h2>
+<p>For each case: reload this page, press its control once, and scan from the popup (open the full
+report for the reasons). Then, without reloading, turn on Inspect Mode and select the same control:
+the Allow-button finding counts the press only within the same page load. The Answer column
+shows what the page's own call got back: "denied" while notifications are blocked, or
+"NotAllowedError" for the push subscription.</p>
+<table>
+  <thead><tr><th>Case</th><th>Control</th><th>Answer</th><th>Scan</th><th>Inspect</th></tr></thead>
+  <tbody id="request-cases"></tbody>
+</table>
+
+<h2>Wording only, in Inspect Mode</h2>
+<p>None of these asks. Turn on Inspect Mode and select each control. "Low" means the finding
+"“Allow” button next to “continue”, “verify” or “download” wording", low, ending "WebSentinel didn't see
+this page ask to show notifications after it was pressed." "Nothing" means no such finding; other
+findings may still appear.</p>
+<table>
+  <thead><tr><th>Case</th><th>Control</th><th>Expected</th></tr></thead>
+  <tbody id="text-cases"></tbody>
+</table>
+
+<h2>The real prompt</h2>
+<ol>
+  <li>Set notifications for this site to <strong>Ask</strong> (the default) and reload. Press
+  "A plain button that asks": Brave's prompt should appear. Press <strong>Block</strong>. The Answer
+  column should say "denied", as the page would get without WebSentinel.</li>
+  <li>Set it to Ask again, reload, and press the push subscription case. Does Brave show the same
+  notifications prompt? Press <strong>Block</strong>. (The push case refuses to run while notifications
+  are allowed, because a subscription would then contact a push service.)</li>
+  <li>Set it to <strong>Allow</strong>, open the page that asks as it loads, and scan it. The last
+  reason should read "This site already has permission to show you notifications."</li>
+  <li>Set it back to Ask when you're done.</li>
+</ol>
+
+<script src="notification-cases.js"></script>
+<script>
+  // The page's own script: builds each case from notification-cases.js.
+  // Only a press asks.
+  const SEVERITY_WORDS = { low: "Low", medium: "Medium" };
+  const CLOBBERING_NAMES = ["parentElement", "innerText", "localName", "tagName", "closest", "children", "isConnected"];
+  const LONG_TEXT = "This box holds a long paragraph of ordinary words. ".repeat(14);
+
+  function make(tag, properties = {}, ...children) {
+    const element = Object.assign(document.createElement(tag), properties);
+    element.append(...children);
+    return element;
+  }
+
+  function controlFor(spec) {
+    const label = spec.label ?? "Allow";
+    if (spec.control === "a") {
+      const link = make("a", { href: "#", textContent: label });
+      link.addEventListener("click", (event) => event.preventDefault());
+      return link;
+    }
+    if (spec.control === "input") return make("input", { type: "button", value: label });
+    if (spec.control === "div") {
+      const div = make("div", { tabIndex: 0, textContent: label });
+      div.setAttribute("role", "button");
+      return div;
+    }
+    if (spec.control === "p") return make("p", { textContent: spec.sentence });
+    return make("button", { type: "button", textContent: label });
+  }
+
+  // The case box, two empty wrappers deep, so the three-level walk reads
+  // only the box (notification-cases.js).
+  function caseCell(spec, control) {
+    const box = make("div", { className: "case-box" });
+    const holder = spec.extra === "form" || spec.extra === "clobbered-form" ? make("form") : box;
+    if (holder !== box) box.append(holder);
+
+    if (spec.extra === "clobbered-form") {
+      for (const name of CLOBBERING_NAMES) holder.append(make("input", { type: "hidden", name }));
+    }
+    const sentence = spec.control !== "p" && spec.sentence ? make("p", { textContent: spec.sentence }) : null;
+    if (sentence && spec.style) sentence.setAttribute("style", spec.style);
+
+    if (spec.extra === "json-script") {
+      holder.append(make("script", { type: "application/json", textContent: JSON.stringify({ note: spec.sentence }) }));
+    } else if (spec.extra === "late") {
+      setTimeout(() => holder.prepend(sentence), 1000);
+    } else if (sentence) {
+      holder.append(sentence);
+    }
+    if (spec.extra === "long-text") holder.append(make("p", { textContent: LONG_TEXT }));
+    if (spec.extra === "textarea") holder.append(make("textarea", { rows: 2, cols: 30 }));
+
+    let placed = control;
+    for (let level = 0; level < (spec.depth ?? 0); level++) placed = make("div", {}, placed);
+    holder.append(placed);
+    if (spec.extra === "not-now") holder.append(make("button", { type: "button", textContent: "Not now" }));
+
+    const spans = { "spans-1500": 1500, "spans-2500": 2500 }[spec.extra] ?? 0;
+    for (let i = 0; i < spans; i++) holder.append(make("span"));
+
+    return make("td", {}, make("div", {}, make("div", {}, box)));
+  }
+
+  // A push subscription needs an active service worker. It's registered
+  // when the page loads, with a scope no page uses, so the press itself
+  // subscribes at once, inside the click.
+  let push = null;
+  async function preparePush() {
+    const registration = await navigator.serviceWorker.register("notification-sw.js", { scope: "./notification-push-scope/" });
+    const worker = registration.installing ?? registration.waiting ?? registration.active;
+    if (worker && worker.state !== "activated") {
+      await new Promise((resolve) => worker.addEventListener("statechange", () => worker.state === "activated" && resolve()));
+    }
+    const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
+    push = { registration, key: new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey)) };
+  }
+  if (REQUEST_CASES.some((spec) => spec.asks === "subscribe") && "serviceWorker" in navigator && window.isSecureContext) {
+    preparePush().catch((error) => console.warn("The push case's service worker didn't start:", error));
+  }
+
+  function ask(spec, answer) {
+    const show = (text) => {
+      answer.textContent = text;
+    };
+    if (typeof Notification !== "function") return show("No Notification on this page");
+
+    if (spec.asks === "callback") {
+      Notification.requestPermission((value) => show(`callback: ${value}`));
+    } else if (spec.asks === "subscribe") {
+      if (Notification.permission === "granted") return show("Not run: notifications are allowed here");
+      if (!push) return show("Not ready yet: reload and try again");
+      push.registration.pushManager
+        .subscribe({ userVisibleOnly: true, applicationServerKey: push.key })
+        .then(() => show("subscribed"), (error) => show(error.name));
+    } else if (spec.asks === "permission") {
+      const calls = Array.from({ length: spec.times ?? 1 }, () => Notification.requestPermission());
+      Promise.allSettled(calls).then((results) => {
+        const first = results[0].status === "fulfilled" ? results[0].value : results[0].reason?.name;
+        show(results.length > 1 ? `${first} (×${results.length})` : first);
+      });
+    } else {
+      show("asks nothing");
+    }
+  }
+
+  for (const spec of REQUEST_CASES) {
+    const control = controlFor(spec);
+    const answer = make("td");
+    control.addEventListener("click", () => ask(spec, answer));
+    const scan = spec.expect.scan
+      ? `${SEVERITY_WORDS[spec.expect.scan.severity]}, ${spec.expect.scan.count} request${spec.expect.scan.count === 1 ? "" : "s"}`
+      : "No notification finding";
+    document.getElementById("request-cases").append(
+      make(
+        "tr",
+        {},
+        make("td", {}, spec.title, make("div", { className: "small", textContent: spec.shows })),
+        caseCell(spec, control),
+        answer,
+        make("td", { textContent: scan }),
+        make("td", { textContent: spec.expect.inspect ? SEVERITY_WORDS[spec.expect.inspect] : "Nothing" })
+      )
+    );
+  }
+
+  for (const spec of TEXT_CASES) {
+    document.getElementById("text-cases").append(
+      make(
+        "tr",
+        {},
+        make("td", {}, spec.title, ...(spec.note ? [make("div", { className: "small", textContent: spec.note })] : [])),
+        caseCell(spec, controlFor(spec)),
+        make("td", { textContent: spec.expect ? SEVERITY_WORDS[spec.expect] : "Nothing" })
+      )
+    );
+  }
+</script>
+</body>
+</html>

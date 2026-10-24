@@ -166,12 +166,13 @@ alone.
 Update this table in the same commit that adds a permission to the manifest.
 
 Manifest keys that aren't permissions but change what the extension exposes
-(Phase 17, decision 0010):
+(Phase 17, decision 0010; Phase 18, decision 0011):
 
 | Key | Added in phase | What it's for, and what it costs |
 |---|---|---|
 | `web_accessible_resources`: `warning/warning.html`, `matches: ["<all_urls>"]` | Phase 17, blocked sites (2026-10-20) | The blocked-sites redirect sends a top-frame navigation to this page. A page-initiated click lands there only if the entry covers the page the click came from, so it covers every site (Lesson 10.15.3 §3, measured). **Cost:** any site can load the page, so any site can tell WebSentinel is installed, and frame the page. The page refuses to work in a frame, and the worker answers only its top frame (decision 0010 §2). Static, not `use_dynamic_url`, which dropped the fragment that carries the address. Remove it and a blocked site's click ends on Chrome's error page. |
 | `options_ui`: `settings/settings.html`, `open_in_tab` | Phase 17, blocked sites (2026-10-20) | The settings page where the person adds and removes blocked sites. Lesson 10.15.3 §3 measured no install-warning line for it. Remove it and the list can't be edited. |
+| `content_scripts` entry with `"world": "MAIN"`: `scanner/notification-request-hook.js`, `<all_urls>`, `document_start`, top frame | Phase 18, notification requests (2026-10-24) | WebSentinel's only script in the page's own JavaScript world. It wraps `Notification.requestPermission()` and `PushManager.prototype.subscribe()` and signals each call with a data-free event, because a wrapper in the isolated world never sees the page's call (Lesson 10.12.1 §6, measured). It reads and records nothing; `scanner/notification-request-observer.js`, in the isolated world, logs when. The reference lists no permission for the key. **Cost** (decision 0011 §3): the page can see the wrapper through `toString()`, which is another way a site can tell WebSentinel is installed, and can dispatch the event itself, which only makes WebSentinel report that page asking. A page calling a fresh copy from a frame, or subscribing from its own service worker, isn't seen. Remove it and the "Asked to show you notifications" finding never appears. |
 
 APIs used without a permission, so they don't appear above:
 `chrome.tabs.query()`, `sendMessage()`, `create()`, `get()`, `remove()`,

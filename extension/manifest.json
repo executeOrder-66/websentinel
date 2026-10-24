@@ -25,14 +25,26 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["inspect/press-guard.js", "scanner/new-tab-observer.js", "content/hiding-request.js"],
+      "js": ["scanner/notification-request-hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["<all_urls>"],
+      "js": [
+        "inspect/press-guard.js",
+        "scanner/extension-ui.js",
+        "scanner/allow-control-scanner.js",
+        "scanner/new-tab-observer.js",
+        "scanner/notification-request-observer.js",
+        "content/hiding-request.js"
+      ],
       "run_at": "document_start"
     },
     {
       "matches": ["<all_urls>"],
       "js": [
         "scanner/document-reads.js",
-        "scanner/extension-ui.js",
         "scanner/url-utils.js",
         "scanner/destination-classifier.js",
         "scanner/url-heuristics.js",

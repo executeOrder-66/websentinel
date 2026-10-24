@@ -181,7 +181,7 @@ beforeEach(() => {
   };
   tabs.sendMessage = async () => ({
     type: "scan-response",
-    observations: { page: { host: "site.example", protocol: "https:" }, elementCount: 1, viewport: { width: 1280, height: 720 }, links: [], buttons: [], forms: [], iframes: [], overlays: [], hitTests: [], newTabs: [] }
+    observations: { page: { host: "site.example", protocol: "https:" }, elementCount: 1, viewport: { width: 1280, height: 720 }, links: [], buttons: [], forms: [], iframes: [], overlays: [], hitTests: [], newTabs: [], notificationRequests: [] }
   });
 });
 
@@ -241,7 +241,8 @@ function observationsWithOneFinding() {
     iframes: [],
     overlays: [],
     hitTests: [],
-    newTabs: []
+    newTabs: [],
+    notificationRequests: []
   };
 }
 
@@ -254,6 +255,29 @@ test("the popup gets each finding's type, severity and count, not its reasons or
   assert.equal(response.score, 25);
   assert.equal("observations" in response, false);
   assert.equal(JSON.stringify(response).includes("evil.example"), false);
+});
+
+// Decision 0011 §4-§5: a page that asked to show notifications, and the
+// site's permission, reach the popup as one finding with the calls counted.
+test("a scan that saw the page ask to show notifications reports it, with the site's permission", async () => {
+  tabs.sendMessage = async () => ({
+    type: "scan-response",
+    observations: {
+      ...observationsWithOneFinding(),
+      links: [],
+      notificationRequests: [
+        { atMs: 2104, count: 2, press: null, ageMs: null, allowControl: null },
+        { atMs: 9040, count: 1, press: { kind: "pointer", tagName: "button", control: "button" }, ageMs: 40, allowControl: { tagName: "button", pretextLabels: ["continue-gate"] } }
+      ],
+      notificationPermission: "granted"
+    }
+  });
+
+  const response = await scan();
+
+  assert.deepEqual(response.findings, [{ type: "notification-permission-request", severity: "medium", count: 3 }]);
+  const kept = stored[`scan:${response.tabId}`];
+  assert.ok(kept.findings[0].reasons.includes("This site already has permission to show you notifications."));
 });
 
 test("the full scan is kept under the tab's key for the report page", async () => {
@@ -337,7 +361,7 @@ test("a detection failure is reported as a WebSentinel bug, not a page problem",
   };
   tabs.sendMessage = async () => ({
     type: "scan-response",
-    observations: { page: { host: "site.example", protocol: "https:" }, elementCount: 1, viewport: { width: 1280, height: 720 }, links: [throwing], buttons: [], forms: [], iframes: [], overlays: [], hitTests: [], newTabs: [] }
+    observations: { page: { host: "site.example", protocol: "https:" }, elementCount: 1, viewport: { width: 1280, height: 720 }, links: [throwing], buttons: [], forms: [], iframes: [], overlays: [], hitTests: [], newTabs: [], notificationRequests: [] }
   });
 
   const response = await scan();
@@ -373,7 +397,8 @@ test("malformed scan replies are not analysed", async () => {
     iframes: [],
     overlays: [],
     hitTests: [],
-    newTabs: []
+    newTabs: [],
+    notificationRequests: []
   };
   const without = (key) => {
     const copy = { ...valid };
@@ -391,6 +416,8 @@ test("malformed scan replies are not analysed", async () => {
     { observations: without("viewport") },
     { observations: without("overlays") },
     { observations: without("hitTests") },
+    { observations: without("notificationRequests") },
+    { observations: { ...valid, notificationRequests: [5] } },
     { observations: { ...valid, overlays: [7] } },
     { observations: { ...valid, hitTests: ["a"] } },
     { observations: without("newTabs") },
@@ -1019,7 +1046,9 @@ const overlayObservation = () => ({
   links: [],
   forms: [],
   overlays: [{ tagName: "div", opacity: "0.02", pointerEvents: "auto", visibility: "visible", rect: { left: 0, top: 0, width: 1280, height: 720 } }],
-  hitTests: [{ tagName: "button", coveredBy: [0] }]
+  hitTests: [{ tagName: "button", coveredBy: [0] }],
+  allowControls: [],
+  notificationPermission: null
 });
 
 function inspect(observation, sender = INSPECTING_TAB) {
@@ -1057,12 +1086,31 @@ test("a malformed or oversized inspection report is refused", () => {
     { ...valid, links: "x" },
     { ...valid, overlays: [valid.overlays[0], valid.overlays[0]] },
     { ...valid, forms: [{}, {}] },
-    { ...valid, hitTests: [5] }
+    { ...valid, hitTests: [5] },
+    { ...valid, allowControls: undefined },
+    { ...valid, allowControls: [{}, {}] },
+    { ...valid, allowControls: ["button"] }
   ];
 
   for (const observation of malformed) {
     assert.deepEqual(inspect(observation).reply, { type: "inspect-error" }, JSON.stringify(observation)?.slice(0, 80));
   }
+});
+
+// Decision 0011 §6: an Allow-type control's labels, from Inspect only.
+test("inspect-element runs the Allow-button rule on an Allow-type control", () => {
+  const observation = {
+    ...overlayObservation(),
+    overlays: [],
+    hitTests: [],
+    allowControls: [{ tagName: "button", pretextLabels: ["verification"], requestAfterPressMs: 15 }],
+    notificationPermission: "default"
+  };
+
+  const { reply } = inspect(observation);
+
+  assert.deepEqual(reply.findings.map(({ type, severity }) => ({ type, severity })), [{ type: "notification-allow-pretext", severity: "medium" }]);
+  assert.ok(reply.findings[0].reasons.includes("This site doesn't have permission to show you notifications."));
 });
 
 // Decision 0008 §5: the reply says what kind of file the destination's path

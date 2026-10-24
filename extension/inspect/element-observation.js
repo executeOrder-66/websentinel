@@ -8,7 +8,12 @@
 //     functions (observeLink, observeForm, observeOverlay, hitTestsAgainst).
 //     The service worker runs the page scan's rule lists on them, so Inspect
 //     Mode and the page scan can't disagree about an element (Lesson 10.7.1
-//     §6).
+//     §6);
+//   - `allowControls`, the one observation only Inspect makes: an Allow-type
+//     control's pretext labels (observeAllowControl) and how soon the page
+//     asked to show notifications after it was pressed, with the site's
+//     notification permission (decision 0011 §5-§6). The page scan doesn't
+//     run that text check on every button (§6, "Inspect Mode only").
 //
 // It reads no field's value (CLAUDE.md hard boundary #1), keeps at most 200
 // characters of text (Lesson 10.8.1 §4), and holds destinations in
@@ -151,6 +156,7 @@ const observeSelection = (() => {
     const carrier = carrierOf(element);
     const form = formOf(element);
     const overlay = observeOverlay(element);
+    const allowControl = observeAllowControl(element);
 
     return {
       page: { host: location.host, protocol: location.protocol },
@@ -162,7 +168,11 @@ const observeSelection = (() => {
       ...(() => {
         const hitTests = overlay ? hitTestsAgainst(element) : [];
         return { overlays: overlay ? withPaint([overlay], [element], hitTests) : [], hitTests };
-      })()
+      })(),
+      allowControls: allowControl
+        ? [{ ...allowControl, requestAfterPressMs: notificationRequestAfterPressOn(element) }]
+        : [],
+      notificationPermission: allowControl ? notificationPermissionHere() : null
     };
   };
 })();

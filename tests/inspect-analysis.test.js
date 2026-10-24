@@ -37,7 +37,7 @@ function element(tagName, attributes = {}, { parent = null, text = "", rect = { 
   return el;
 }
 
-function inspector({ anchors = [], forms = [], controls = [], interactive = [], elementFromPoint, sendMessage } = {}) {
+function inspector({ anchors = [], forms = [], controls = [], interactive = [], elementFromPoint, sendMessage, globals = {} } = {}) {
   const sent = [];
   const listeners = [];
   const sandbox = loadScannerScripts({
@@ -58,7 +58,8 @@ function inspector({ anchors = [], forms = [], controls = [], interactive = [], 
     window: {
       addEventListener: (type, listener) => listeners.push({ type, listener })
     },
-    document: fakeDocument({ url: PAGE_URL, anchors, forms, controls, interactive, elementFromPoint })
+    document: fakeDocument({ url: PAGE_URL, anchors, forms, controls, interactive, elementFromPoint }),
+    ...globals
   });
 
   return {
@@ -300,4 +301,35 @@ test("an element that can't be observed is reported, not thrown", async () => {
   press(page, broken);
   await settle();
   assert.deepEqual(page.value("results"), [{ status: "failed", observation: null }]);
+});
+
+// Decision 0011 §6: the one observation only Inspect makes. An Allow-type
+// control gives its pretext labels and the site's permission; anything else
+// gives neither, and no page text.
+test("an Allow button beside lure wording gives allowControls, and the Allow-button rule's finding", () => {
+  const dialog = element("div", {}, { __ownText: "MARKER Click Allow to continue" });
+  const button = element("button", {}, { parent: dialog, text: "Allow", __ownText: "Allow" });
+  const page = inspector({ controls: [button] });
+  const observation = page.observe(button);
+
+  assert.deepEqual(observation.allowControls, [{ tagName: "button", pretextLabels: ["continue-gate"], requestAfterPressMs: null }]);
+  assert.equal(observation.notificationPermission, null, "no Notification in the sandbox");
+  assert.doesNotMatch(JSON.stringify(observation.allowControls), /MARKER/);
+  assert.deepEqual(
+    collectFindings(observation).map(({ type, severity }) => ({ type, severity })),
+    [{ type: "notification-allow-pretext", severity: "low" }]
+  );
+});
+
+test("anything that isn't an Allow-type control gives no allowControls, and the permission isn't read", () => {
+  const Notification = Object.assign(function () {}, { permission: "granted" });
+  const dialog = element("div", {}, { __ownText: "Click Allow to continue" });
+  const button = element("button", {}, { parent: dialog, text: "Not now", __ownText: "Not now" });
+  const observation = inspector({ controls: [button], globals: { Notification } }).observe(button);
+
+  assert.deepEqual(observation.allowControls, []);
+  assert.equal(observation.notificationPermission, null);
+
+  const allow = element("button", {}, { parent: dialog, text: "Allow", __ownText: "Allow" });
+  assert.equal(inspector({ controls: [allow], globals: { Notification } }).observe(allow).notificationPermission, "granted");
 });
