@@ -291,6 +291,66 @@ full record):
 
 ---
 
+## Amendment, 2026-10-24: "Block this site" in the popup
+
+**Status:** Accepted 2026-10-24 by the maintainer ("approve"), as
+recommended.
+
+§9 left this out as "a small later addition". The maintainer asked for it
+on 2026-10-24. A button in the popup's "Blocked sites" section adds the
+current page's site to the list, the way the settings page would.
+
+**Recommended:**
+1. **The site is the page's hostname, exactly as the blocking panel shows
+   it** (`www.example.com`). The list then covers that host and its
+   subdomains, as every entry does. Cutting it to `example.com` needs the
+   public-suffix knowledge WebSentinel doesn't have, and would block more
+   than the person is looking at. The settings page can change it.
+2. **The page stays as it is.** Reloading it to show the warning page could
+   lose what the person typed. The line says what changed: "Blocked
+   www.example.com. Opening it again, from a link on this page too, shows
+   WebSentinel's warning page first."
+3. **Undo, not a confirmation.** The same line offers Undo, which removes
+   the entry, until the popup closes. A mis-click costs one press, and an
+   intended block doesn't need two.
+4. **When it isn't offered,** the line says why, and Manage still works:
+   - in a private window, as with the blocking switch. An entry would keep
+     the private site's name in storage. The person can still add it on
+     the settings page;
+   - on a page with no site name the list accepts (`chrome://` pages,
+     files, `localhost`, numeric addresses): "This page's address can't be
+     added to the list.";
+   - when it's already listed (after "Open it once"): "This site is on your
+     list.";
+   - when the list is full: the settings page's sentence.
+
+**Alternatives, not recommended:**
+- **Reload the page at once** to show the warning page. It gives clearer
+  feedback, at the cost of the page's state.
+- **Confirm before adding.** Undo covers the mistake with less friction.
+- **Offer the shorter domain.** See 1.
+
+**What it changes:**
+- **No permission is added.** The popup already gets the page's hostname
+  for the blocking switch, through the worker's `blocking-state` reply, and
+  extension pages can write `storage.local` (§5).
+- **The worker's rules follow the list** as they do for the settings page
+  (`storage.onChanged`). Nothing new runs in the worker.
+- **The popup writes the list under the same Web Lock** (`addBlockedSite()`
+  and `removeBlockedSite()`).
+
+**Testing:**
+- popup tests for each state;
+- Undo;
+- the Web Lock;
+- a mutation check on each guard.
+
+**Brave check:** block `notblocked.localhost` from its own landing page;
+follow the landing page's link, which should show the warning page; then
+Undo, and the same link should load.
+
+---
+
 ## Build notes, 2026-10-20
 
 - **The pages are ES modules.** The warning page, the settings page and
