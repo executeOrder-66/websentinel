@@ -831,7 +831,6 @@ function isInspectionReport(observation) {
     isObject(observation) &&
     isObject(observation.page) &&
     isObject(observation.viewport) &&
-    isObject(observation.profile) &&
     (observation.destination === null || isObject(observation.destination)) &&
     isObjectList(observation.links, 1) &&
     isObjectList(observation.forms, 1) &&

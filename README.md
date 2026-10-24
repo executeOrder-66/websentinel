@@ -15,8 +15,9 @@ others.
 
 ## Status
 
-Pre-MVP, Core MVP build pass complete through Phase 7. Popup ↔ service worker
-↔ content script messaging works end to end. The content script runs a full
+Built in 18 reviewed phases, each smoke-tested in Brave before it was merged
+(`CLAUDE.md` lists them; `docs/phases.md` records each check). Popup ↔
+service worker ↔ content script messaging works end to end. The content script runs a full
 observation-only page scanner — links, buttons, forms, and iframes — with
 zero verdicts, per `docs/models.md`'s Observation contract. Link and form
 destinations are parsed, classified (same-origin/cross-origin/special-scheme/
@@ -86,11 +87,10 @@ page counts, and how the score adds up. The report is kept in session memory
 until its tab closes (`storage` permission; never on disk, never for
 incognito tabs).
 
-Smoke-tested in Brave (Chromium-based) on 2026-09-29, on real sites and on a
-local fixture page built to trip every rule. Every rule, all three
-severities, aggregation, the 100-point cap, and the empty state render as
-designed. Brave is the verification browser for this phase; the code itself
-targets Chrome's extension platform (see
+Each phase was smoke-tested in Brave (Chromium-based) on its own fixture
+page, and on real sites where one showed the pattern; the first pass was on
+2026-09-29 and the latest on 2026-10-24. Brave is the verification browser
+for this phase; the code itself targets Chrome's extension platform (see
 `docs/decisions/0002-constraint-envelope.md` §1). Each pass, and what it did
 not cover, is recorded in `docs/phases.md`.
 
@@ -101,10 +101,19 @@ iframe observations the scanners already collect.
 
 ## Scope (current build pass)
 
-Core MVP only: link/button/form scanning → URL and destination analysis →
-explainable detection and risk scoring → popup UI. See
-`docs/decisions/0002-constraint-envelope.md` for what's explicitly deferred
-(overlay/clickjacking detection, destination blocking, credential tools).
+The core MVP (link/button/form scanning → URL and destination analysis →
+explainable detection and risk scoring → popup UI), and what decisions 0003
+to 0011 added to it: click-catching layers, new tabs after a press,
+filter-list blocking and hiding, Inspect Mode, plain-language wording,
+pop-up blocking, blocked sites, and notification requests.
+
+Still deferred (see `docs/decisions/`): the credential hygiene advisor,
+pairing same-tab navigations with presses, presses inside iframes, fetching
+list updates in the extension, extended and procedural hiding rules,
+scriptlets, blocking or answering notification prompts, and the activity
+timeline, which waits for its course lesson. Blocking from WebSentinel's own
+findings stays out: only the lists and the person's own entries block
+anything.
 
 ## Constraints
 
@@ -114,8 +123,9 @@ explainable detection and risk scoring → popup UI. See
 - **Never reads or stores credentials.**
 - **Minimum necessary permissions** — every permission in `manifest.json` is
   justified in `docs/architecture.md`'s permission ledger.
-- Findings use calibrated language ("potentially suspicious", "external
-  destination") — never unqualified "safe" or "malicious" claims.
+- Findings say what was seen, in plain words ("Unusual link address",
+  "Asked to show you notifications"), with the evidence each is based on —
+  never unqualified "safe" or "malicious" claims (decision 0008).
 
 Full reasoning: `docs/decisions/0001-mvp-scope-decisions.md` and
 `docs/decisions/0002-constraint-envelope.md`.
@@ -157,12 +167,18 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures
 # and http://localhost:8000/blocking-page.html (turn Brave Shields off for it first)
 # and http://localhost:8000/hiding-benchmark.html (run with blocking on, then off)
 # and http://localhost:8000/inspect-page.html (Inspect Mode; ?overlay for the overlay case)
+# and http://localhost:8000/popup-page.html (pop-up blocking; Shields off)
+# and http://localhost:8000/blocked-sites-page.html (blocked sites, on *.localhost names)
+# and http://localhost:8000/notification-page.html (notification requests)
 ```
 
-Each page lists the popup output to expect, and `tests/smoke-page.test.js`,
-`tests/base-page.test.js`, `tests/overlay-page.test.js`,
-`tests/new-tab-page.test.js`, `tests/clobber-page.test.js` and
-`tests/blocking-page.test.js` assert the same output under Node.
+Each page lists the output to expect, and its own test asserts the same
+under Node: `tests/smoke-page.test.js`, `tests/base-page.test.js`,
+`tests/overlay-page.test.js`, `tests/new-tab-page.test.js`,
+`tests/clobber-page.test.js`, `tests/blocking-page.test.js`,
+`tests/hiding-benchmark.test.js`, `tests/inspect-page.test.js`,
+`tests/popup-page.test.js`, `tests/blocked-sites-page.test.js` and
+`tests/notification-page.test.js`.
 
 ## Project structure
 

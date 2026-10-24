@@ -1,7 +1,8 @@
 // Inspect Mode's analysis step (decision 0007 §4). When an element is
 // selected it's observed (inspect/element-observation.js), and the
-// observations go to the service worker, which runs the page scan's rule
-// lists on them and replies with the findings. Nothing is stored.
+// observations the rules need go to the service worker, which runs the page
+// scan's rule lists on them and replies with the findings. Nothing is
+// stored.
 //
 // Results, in order, for each selection:
 //   { status: "analysing", observation }
@@ -17,6 +18,25 @@
 // inspect/element-observation.js.
 
 const inspectAnalysis = (() => {
+  // What the worker reads, and nothing more: the rules' inputs and the
+  // destination's path extension, for the panel's file-type note. The
+  // profile, which holds up to 200 characters of the element's text, stays
+  // here for the panel (decision 0011 §7).
+  function forWorker(observation) {
+    const { page, viewport, destination, links, forms, overlays, hitTests, allowControls, notificationPermission } = observation;
+    return {
+      page,
+      viewport,
+      destination: destination && { pathExtension: destination.pathExtension },
+      links,
+      forms,
+      overlays,
+      hitTests,
+      allowControls,
+      notificationPermission
+    };
+  }
+
   let sequence = 0;
   let last = null;
   const listeners = [];
@@ -48,7 +68,7 @@ const inspectAnalysis = (() => {
 
     let reply = null;
     try {
-      reply = await chrome.runtime.sendMessage({ type: "inspect-element", observation });
+      reply = await chrome.runtime.sendMessage({ type: "inspect-element", observation: forWorker(observation) });
     } catch {
       // The extension was reloaded, or the worker failed: reported below.
     }
