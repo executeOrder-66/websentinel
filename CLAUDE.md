@@ -177,7 +177,7 @@ establish.
     Open it once, Stop blocking), and blocked in other sites' frames. The
     list is the only evidence: WebSentinel never adds a site
 18. Notification requests (decision 0011, Lessons 10.12.1–10.12.2) —
-    built 2026-10-24, not yet smoke-tested: a script in the page's own
+    done, smoke-tested in Brave 2026-10-24: a script in the page's own
     world (`"world": "MAIN"`, the only one) signals each
     `Notification.requestPermission()` or `pushManager.subscribe()` call,
     and the page scan reports "Asked to show you notifications" with when

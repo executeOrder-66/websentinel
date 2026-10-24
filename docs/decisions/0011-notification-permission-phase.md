@@ -437,6 +437,20 @@ Mutation checks on each guard, as for every phase.
   "Allow" buttons. Don't go looking for notification-scam sites.
 - **Updating:** does reloading with a main-world script ask for anything?
 
+**Measured in Brave, 2026-10-24** (`docs/phases.md` has the full record):
+- **The hook** saw every call, and the page got the answer it would have:
+  "denied", the callback's "denied" and "NotAllowedError" while blocked,
+  "granted" when allowed.
+- **Push:** `pushManager.subscribe()` brought up the same notifications
+  prompt as `requestPermission()`.
+- **`innerText`** in the isolated world left out `display:none`,
+  `visibility:hidden` and script text, counted opacity 0, and didn't hold a
+  textarea's typed text.
+- **`Notification.permission`** followed the site settings: "This site
+  already has permission…" once notifications were allowed.
+- **Real sites:** not checked.
+- **Updating:** reloading asked for nothing.
+
 ---
 
 ## 10. Still out of scope

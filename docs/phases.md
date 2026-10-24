@@ -3156,6 +3156,32 @@ maintainer. Asked for after the maintainer's screenshot of a site's
 - a real site that asks as it loads, and some cookie banners;
 - whether reloading the extension asks for anything.
 
+### Brave check — notification requests, 2026-10-24
+
+Notifications for `localhost:8000` set to Block in Brave's site settings,
+except where the table says, on `tests/fixtures/notification-page.html`
+and `notification-on-load.html`.
+
+| Check | Result |
+| --- | --- |
+| The page that asks as it loads | Low, 1 request: "…0.1 seconds after it opened.", "That was before any click or key press on it.", "This site doesn't have permission…" |
+| The 7 request cases, scanned after one press each | As expected: low for the plain button and the click on text ("within 0 ms of a click on some text"), medium for the four Allow buttons with pretext wording, "Seen for 20 requests" for the loop, nothing for the case that asks nothing. Times 0–1 ms |
+| The page's own answer, through the hook | "denied", "callback: denied", "denied (×20)" and "NotAllowedError" while blocked; "granted" when allowed |
+| Inspect after pressing, in the same page load | Medium: "When it was pressed earlier, this page asked to show you notifications within 1 ms." Inspected after a reload instead, the same buttons were low with "WebSentinel didn't see…", which is right for a page where nothing was pressed |
+| The 24 wording cases in Inspect Mode | All as expected |
+| `innerText` in Brave's isolated world | `display:none`, `visibility:hidden` and script data left out; opacity 0 counted; a textarea's typed "download to continue" absent. As the lesson measured in Chromium 141 |
+| A form whose fields replace its properties | The same finding as its clean twin |
+| Notifications set to Ask | Brave's prompt ("http://localhost:8000 is asking you to: Show notifications") came up for `requestPermission()` and for `pushManager.subscribe()` |
+| Notifications set to Allow | The load page's answer "granted", and "This site already has permission to show you notifications." |
+| Reloading the extension with the page-world entry | Asked for nothing |
+
+**Fixture wording, changed afterwards:** the request table's instructions
+now say to inspect "without reloading". The first Inspect pass was done
+after reloads, which the old wording allowed.
+
+**Not checked:** real sites, neither one that asks as it loads nor a cookie
+banner's "Allow" button.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0011 in `docs/decisions/`: credential hygiene
