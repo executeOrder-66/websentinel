@@ -3182,6 +3182,26 @@ after reloads, which the old wording allowed.
 **Not checked:** real sites, neither one that asks as it loads nor a cookie
 banner's "Allow" button.
 
+## Housekeeping, 2026-10-24
+
+Three small changes after Phase 18, on one branch:
+- **README:** the status, scope, wording example and fixture lists
+  predated phases 8–18.
+- **Inspect's message to the worker** carries only the rules' inputs and
+  the destination's path extension (`forWorker()`). The profile, with up to
+  200 characters of the element's text, stays in the page for the panel
+  (decision 0011 §7). Tests check a marker in the element's text never
+  reaches the worker; 2 of 2 mutation checks caught.
+- **"Block <site>" in the popup** (decision 0010's 2026-10-24 amendment):
+  - offers the page's hostname, as the blocking panel shows it, with Undo
+    until the popup closes;
+  - not offered, with a reason, in a private window, without a site, for a
+    name the list refuses, for a listed site or a full list;
+  - no permission added.
+
+  Tests: 695 pass. 8 of 8 mutation checks caught. The fixture's steps are
+  on `blocked-sites-page.html`, "Blocking a site from the popup".
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0011 in `docs/decisions/`: credential hygiene

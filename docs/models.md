@@ -505,7 +505,10 @@ locked to extension pages and the worker:
 }
 ```
 
-Nothing else is stored: no address, no count of blocks, no log.
+Nothing else is stored: no address, no count of blocks, no log. Three
+places write it, all under the same Web Lock: the settings page, the
+popup's "Block <site>" and Undo (decision 0010's 2026-10-24 amendment),
+and the worker, when the warning page asks it to stop blocking a site.
 
 **The warning page's messages** to the worker,
 `{ type: "blocked-site-warning", request }`, with `request` one of:

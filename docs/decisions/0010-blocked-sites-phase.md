@@ -349,6 +349,26 @@ current page's site to the list, the way the settings page would.
 follow the landing page's link, which should show the warning page; then
 Undo, and the same link should load.
 
+**Build notes, 2026-10-24:**
+- **The page's site comes from the blocking panel's first reply.**
+  `blockingPanelShown` now resolves to the worker's `blocking-state`
+  reply, and `popup/blocked-sites-line.js` reads it. So opening the popup
+  still asks the worker once, and `getMatchedRules()`, which that reply
+  counts with, isn't called twice.
+- **"Already listed" covers parent entries:** with `example.com` listed,
+  the popup on `www.example.com` says "This site is on your list."
+  (`findListedSite()`, as the warning page uses).
+- **A fifth reason:** when the worker gives no site (a `chrome://` page,
+  no content script, an error), the line says "WebSentinel can't tell
+  which site this page is on." "This page's address can't be added to the
+  list." is kept for a site name the list refuses (`localhost`, numeric
+  addresses).
+- **Undo lasts until the popup closes,** as drafted. So the Brave check
+  presses Undo in the same popup, then blocks again before following the
+  link.
+- **Tests:** the popup line's states, Block, Undo, the Web Lock and a
+  failed save. Mutation checks: 8 of 8 caught.
+
 ---
 
 ## Build notes, 2026-10-20
