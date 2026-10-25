@@ -134,12 +134,28 @@ section p {
   border-top: 1px solid #ddd;
 }
 
-#blocked-sites-button {
+/* "Block <site>", Undo and Manage side by side (the 2026-10-24
+   amendment); a long site name wraps inside its button. */
+.blocked-sites-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-top: 6px;
+}
+
+.blocked-sites-actions button {
+  max-width: 100%;
   padding: 5px 10px;
   border: 1px solid #bbb;
   background: #fff;
   cursor: pointer;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.block-site-note {
+  margin-top: 6px;
   font-size: 12px;
 }
 

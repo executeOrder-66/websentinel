@@ -358,7 +358,10 @@ wording
 **Unchanged, noted:** Inspect's profile already sends the worker up to 200
 characters of the selected element's `textContent`, which the worker
 doesn't use (decision 0007; Lesson 10.12.2 §8). Trimming it is a small
-later change.
+later change. **Done 2026-10-24:** the content script now sends the worker
+only the rules' inputs and the destination's path extension
+(`forWorker()` in `inspect/inspect-analysis.js`). The profile stays in the
+page for the panel.
 
 ---
 

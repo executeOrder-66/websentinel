@@ -108,13 +108,16 @@ function renderBlocking(response, { changed = false } = {}) {
   }
 }
 
+// Resolves to the worker's reply, or null if there was none.
 async function askWorker(message, options) {
+  let response = null;
   try {
-    renderBlocking(await chrome.runtime.sendMessage(message), options);
+    response = await chrome.runtime.sendMessage(message);
   } catch (error) {
     console.error("Blocking request failed:", error);
-    renderBlocking(null);
   }
+  renderBlocking(response, options);
+  return response;
 }
 
 blockingButton.addEventListener("click", () => {
@@ -123,5 +126,7 @@ blockingButton.addEventListener("click", () => {
   }
 });
 
-// The panel's state when the popup opens.
+// The panel's state when the popup opens. The blocked-sites line
+// (blocked-sites-line.js) reads the same reply for the page's site, rather
+// than asking the worker again (decision 0010's 2026-10-24 amendment).
 const blockingPanelShown = askWorker({ type: "blocking-state" });

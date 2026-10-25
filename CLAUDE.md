@@ -175,7 +175,9 @@ establish.
     smoke-tested in Brave 2026-10-24: hostnames the person adds on the
     settings page are redirected by the browser to a warning page (Go back,
     Open it once, Stop blocking), and blocked in other sites' frames. The
-    list is the only evidence: WebSentinel never adds a site
+    list is the only evidence: WebSentinel never adds a site. Amended
+    2026-10-24: the popup offers "Block <site>" for the page in the tab,
+    with Undo; it's the person who presses it
 18. Notification requests (decision 0011, Lessons 10.12.1–10.12.2) —
     done, smoke-tested in Brave 2026-10-24: a script in the page's own
     world (`"world": "MAIN"`, the only one) signals each

@@ -3182,6 +3182,38 @@ after reloads, which the old wording allowed.
 **Not checked:** real sites, neither one that asks as it loads nor a cookie
 banner's "Allow" button.
 
+## Housekeeping, 2026-10-24
+
+Three small changes after Phase 18, on one branch:
+- **README:** the status, scope, wording example and fixture lists
+  predated phases 8–18.
+- **Inspect's message to the worker** carries only the rules' inputs and
+  the destination's path extension (`forWorker()`). The profile, with up to
+  200 characters of the element's text, stays in the page for the panel
+  (decision 0011 §7). Tests check a marker in the element's text never
+  reaches the worker; 2 of 2 mutation checks caught.
+- **"Block <site>" in the popup** (decision 0010's 2026-10-24 amendment):
+  - offers the page's hostname, as the blocking panel shows it, with Undo
+    until the popup closes;
+  - not offered, with a reason, in a private window, without a site, for a
+    name the list refuses, for a listed site or a full list;
+  - no permission added.
+
+  Tests: 695 pass. 8 of 8 mutation checks caught. The fixture's steps are
+  on `blocked-sites-page.html`, "Blocking a site from the popup".
+
+### Brave check — housekeeping, 2026-10-26
+
+| Check | Result |
+| --- | --- |
+| Popup on `notblocked.localhost`'s landing page | "1 site on your list.", with "Block notblocked.localhost" and Manage side by side |
+| Pressing it | "2 sites on your list.", "Blocked notblocked.localhost. Opening it again, from a link on this page too, shows WebSentinel's warning page first.", Undo and Manage. The landing page stayed as it was |
+| "The same site again" afterwards | The warning page for `notblocked.localhost` |
+| Popup on the fixture page (`localhost`) | "This page's address can't be added to the list.", no Block button, Manage shown |
+| Inspect Mode on `inspect-page.html`: the IP link, the `javascript:` link, the password form | The same findings as before. The panel still shows the element's text, and the file note ("The file ends in ".zip" (an archive)"), now from the path extension alone |
+| Undo | "1 site on your list.", "Removed notblocked.localhost from your list.", and "Block notblocked.localhost" offered again |
+| Popup on the landing page with the site listed | "2 sites on your list.", "This site is on your list.", no Block button, Manage shown |
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0011 in `docs/decisions/`: credential hygiene

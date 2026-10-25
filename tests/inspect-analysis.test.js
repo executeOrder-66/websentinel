@@ -249,7 +249,33 @@ test("a selection is observed, sent to the worker, and its findings published", 
   assert.deepEqual(results[1].findings, [finding]);
   assert.equal(page.sent.length, 1);
   assert.equal(page.sent[0].type, "inspect-element");
-  assert.equal(page.sent[0].observation.profile.tagName, "a");
+  assert.equal(results[1].observation.profile.tagName, "a", "the panel keeps the profile");
+});
+
+// Decision 0011 §7: the worker gets the rules' inputs, not the profile and
+// its text.
+test("only what the rules read goes to the worker; the element's text stays in the page", async () => {
+  const button = element("button", {}, { text: "MARKER-TEXT on the button" });
+  const page = analysisPage({ controls: [button] });
+
+  press(page, button);
+  await settle();
+
+  assert.deepEqual(Object.keys(page.sent[0].observation).sort(), [
+    "allowControls", "destination", "forms", "hitTests", "links", "notificationPermission", "overlays", "page", "viewport"
+  ]);
+  assert.doesNotMatch(JSON.stringify(page.sent), /MARKER-TEXT/);
+  assert.match(page.value("results")[1].observation.profile.text, /MARKER-TEXT/);
+});
+
+test("of the destination, only its path extension goes to the worker", async () => {
+  const link = element("a", { href: "https://files.example/report.pdf?token=abc" }, { text: "Report" });
+  const page = analysisPage({ anchors: [link] });
+
+  press(page, link);
+  await settle();
+
+  assert.deepEqual(page.sent[0].observation.destination, { pathExtension: "pdf" });
 });
 
 test("an unusable reply, or a worker that fails, is reported as failed", async () => {

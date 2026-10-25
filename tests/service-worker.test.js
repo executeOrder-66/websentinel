@@ -1041,7 +1041,6 @@ const INSPECTING_TAB = { id: "abcdefghijklmnopabcdefghijklmnop", url: "https://s
 const overlayObservation = () => ({
   page: { host: "site.example", protocol: "https:" },
   viewport: { width: 1280, height: 720 },
-  profile: { tagName: "div" },
   destination: null,
   links: [],
   forms: [],
@@ -1081,7 +1080,6 @@ test("a malformed or oversized inspection report is refused", () => {
     undefined,
     null,
     { ...valid, page: null },
-    { ...valid, profile: "div" },
     { ...valid, destination: "x" },
     { ...valid, links: "x" },
     { ...valid, overlays: [valid.overlays[0], valid.overlays[0]] },

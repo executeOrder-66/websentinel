@@ -55,6 +55,7 @@ async function openPanel(answer) {
   await vm.runInContext("blockingPanelShown", context);
 
   return {
+    context,
     nodes,
     sent,
     click: () => nodes["blocking-button"].handlers.click(),
@@ -219,4 +220,17 @@ test("no summary while blocking is off, without a count, or after a switch", asy
   await switchedOn.click();
   assert.equal(switchedOn.status(), "On for www.youtube.com.");
   assert.equal(switchedOn.summary(), null);
+});
+
+// The blocked-sites line reads this reply for the page's site (decision
+// 0010's 2026-10-24 amendment), so it must resolve to it, or to null.
+test("the first request resolves to the worker's reply, or null when there's none", async () => {
+  const reply = state(true, "www.example.com");
+  const shown = await openPanel(() => reply);
+  assert.deepEqual(JSON.parse(JSON.stringify(await vm.runInContext("blockingPanelShown", shown.context))), reply);
+
+  const failed = await openPanel(() => {
+    throw new Error("no worker");
+  });
+  assert.equal(await vm.runInContext("blockingPanelShown", failed.context), null);
 });

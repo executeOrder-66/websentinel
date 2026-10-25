@@ -72,6 +72,22 @@ Expected: "This page doesn't work inside another page", with no buttons.</p>
   warning page.</li>
 </ol>
 
+<h2>Blocking a site from the popup</h2>
+<p>Decision 0010's 2026-10-24 amendment.</p>
+<ol>
+  <li>Open "A site that isn't on the list (control)". On its landing page, open WebSentinel's popup:
+  under "Blocked sites" it offers <strong>Block notblocked.localhost</strong>. Press it. The line says
+  "Blocked notblocked.localhost. Opening it again, from a link on this page too, shows WebSentinel's
+  warning page first.", the count goes up by one, and the landing page stays as it is.</li>
+  <li>Press <strong>Undo</strong>: "Removed notblocked.localhost from your list.", and the Block
+  button is back. Press it again.</li>
+  <li>Close the popup and click the landing page's "The same site again": the warning page.</li>
+  <li>Go back and open the popup: "This site is on your list.", with no Block button. Remove
+  <code>notblocked.localhost</code> with Manage.</li>
+  <li>On this page, the popup says "This page's address can't be added to the list.":
+  <code>localhost</code> has no dot, so the list doesn't take it.</li>
+</ol>
+
 <script src="blocked-sites-cases.js"></script>
 <script>
   // The page's own script: builds a control per case. WebSentinel's rules
