@@ -3214,14 +3214,81 @@ Three small changes after Phase 18, on one branch:
 | Undo | "1 site on your list.", "Removed notblocked.localhost from your list.", and "Block notblocked.localhost" offered again |
 | Popup on the landing page with the site listed | "2 sites on your list.", "This site is on your list.", no Block button, Manage shown |
 
+## Phase 19 — Download checks (decision 0012), 2026-10-26
+
+Lessons 10.13.1–10.13.2's check of the finished download, with the
+permission made optional, the promise read from the download's own
+address, and the lesson's tab question used only to place a finding on a
+page.
+
+### Build, 2026-10-26
+
+- **Manifest:**
+  - `optional_permissions: ["downloads"]`, in the ledger's new
+    optional-permissions table;
+  - `scanner/download-press-reply.js` in the `document_start` entry.
+- **The worker** (`downloads/download-watch.js`):
+  - listeners at start if the API is there, and on
+    `permissions.onAdded`, registered once each;
+  - asks up to 50 tabs, active first, 500 ms each, no private windows,
+    when a download starts;
+  - keeps the placement until the download completes;
+  - reads the completed item once and reduces it to three table
+    extensions;
+  - counts it, and keeps a finding if there is one, at most 20;
+  - clears everything on `permissions.onRemoved`.
+- **The rule** (`detection/download-type-mismatch-rule.js`): medium, with
+  the address reason or the double-extension reason (or both), a press
+  reason first when placed on a page, and "WebSentinel didn't open the
+  file or check what it does." last.
+- **Popup:** a Downloads section with each state from decision 0012 §5,
+  "Show in folder" when the file exists, and a Settings button when off.
+- **Settings:** "Turn on download checks", which calls
+  `chrome.permissions.request` inside the click, and "Turn off", which
+  calls `remove`.
+- **The page scan** adds the findings placed on that tab's current page,
+  matched by tab and page start time. They count in its score as
+  "· N downloads".
+- **Fixture:** `download-page.html` with `download-cases.js` and
+  `files/`. The saved names come from same-origin `download` attributes,
+  so the repository has no file with a program's extension.
+- **Tests:** 741 pass. Mutation checks, each confirmed to fail a test and
+  then restored (37 of 37):
+  - **the rule's guards:** risky file, promise address, promise inner
+    extension, the window's edge, the last line, table-only extensions;
+  - **reading a download:** table-only extensions, the copy number;
+  - **the tab question:** one tab only, active first, private tabs, the
+    cap, the timeout, the press window, the tag check;
+  - **events:** `complete` only (in the delta and the item), private
+    downloads, private downloads asking tabs, the pending entry dropped,
+    the findings cap, registering once, clearing on removal;
+  - **the popup's reply:** off when not granted, the page-start match,
+    `exists`;
+  - **the page's answer:** its window, its sender check, "a link" for a
+    click inside one;
+  - **the scan and the popup:** the scan adding placed downloads, the rule
+    list, the popup's route, Show in folder, the Settings button, the
+    caveat;
+  - **settings:** on and off, the declined message.
+
+**For the Brave check** (decision 0012 §8):
+- Brave's prompt;
+- the listener after a grant without a restart, and after a restart;
+- `url` and `filename` for the fixture's cases;
+- Brave's handling of `.exe` names;
+- Show in folder, and a deleted file;
+- the time from click to download.
+
 ## Explicitly out of scope for this build pass
 
-See decisions 0002 to 0011 in `docs/decisions/`: credential hygiene
+See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
 advisor, same-tab navigation pairing, presses inside iframes, fetched list
-updates, extended and procedural hiding rules, scriptlets, and blocking or
-answering notification prompts. Overlay detection moved into scope with
+updates, extended and procedural hiding rules, scriptlets, blocking or
+answering notification prompts, and opening, cancelling or blocking a
+download. Overlay detection moved into scope with
 decision 0003, new-tab observation with decision 0004, filter-list blocking
 with decision 0005, element hiding with decision 0006, Inspect Mode with
 decision 0007, pop-up blocking with decision 0009, the user-managed
-destination blocking list (blocked sites) with decision 0010, and
-notification requests with decision 0011.
+destination blocking list (blocked sites) with decision 0010,
+notification requests with decision 0011, and download checks with
+decision 0012.

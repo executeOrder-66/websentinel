@@ -15,7 +15,7 @@ others.
 
 ## Status
 
-Built in 18 reviewed phases, each smoke-tested in Brave before it was merged
+Built in reviewed phases, each smoke-tested in Brave before it was merged
 (`CLAUDE.md` lists them; `docs/phases.md` records each check). Popup ↔
 service worker ↔ content script messaging works end to end. The content script runs a full
 observation-only page scanner — links, buttons, forms, and iframes — with
@@ -23,9 +23,9 @@ zero verdicts, per `docs/models.md`'s Observation contract. Link and form
 destinations are parsed, classified (same-origin/cross-origin/special-scheme/
 invalid), and checked against a small set of explainable URL structure
 heuristics (IP-address hostname, explicit port, long/deep hostname,
-punycode, special scheme). Ten detection rules (`extension/detection/`)
-turn link, form, overlay, new-tab and notification observations into
-explainable `Finding`s:
+punycode, special scheme). Eleven detection rules (`extension/detection/`)
+turn link, form, overlay, new-tab, notification and download observations
+into explainable `Finding`s:
 
 - suspicious URL structure
 - link text that names a different host than the link goes to
@@ -55,6 +55,10 @@ explainable `Finding`s:
   (low; medium when the page asked right after it was pressed). The text is
   read and matched in the page and dropped; only which wording matched is
   kept
+- with download checks turned on, a finished download that arrived as a
+  program, script, shortcut or disk image where its address or the first
+  extension of its name suggested a document, image, audio/video file or
+  archive (medium)
 
 It also blocks network requests that match the EasyList (ads) and
 EasyPrivacy (trackers) filter lists, bundled as converted Chrome rules, and
@@ -73,6 +77,16 @@ leaves and shows WebSentinel's warning page instead, with Go back, Open it
 once, and Stop blocking this site. A listed site inside another site's frame
 is blocked too. You add every entry yourself; WebSentinel never adds one
 (decision 0010).
+
+**Download checks** are off until you turn them on in settings (the browser
+then asks to let WebSentinel "Manage your downloads"). When a download
+finishes, WebSentinel compares the file that arrived with its address and
+name. A program where a document, image, audio/video file or archive was
+suggested (a link to `video.mp4` that saves `player.exe`, or a file saved as
+`report.pdf.exe`) is listed in the popup's Downloads section, with "Show in
+folder", and in the page's scan when it started right after a click on that
+page. It never opens, cancels or deletes a download, and keeps no file name
+or address (decision 0012).
 
 **Inspect Mode** (popup → "Inspect an element") lets you point at one element
 and see what WebSentinel observes about it: its destination, which of the
@@ -104,9 +118,10 @@ iframe observations the scanners already collect.
 
 The core MVP (link/button/form scanning → URL and destination analysis →
 explainable detection and risk scoring → popup UI), and what decisions 0003
-to 0011 added to it: click-catching layers, new tabs after a press,
+to 0012 added to it: click-catching layers, new tabs after a press,
 filter-list blocking and hiding, Inspect Mode, plain-language wording,
-pop-up blocking, blocked sites, and notification requests.
+pop-up blocking, blocked sites, notification requests, and download
+checks.
 
 Still deferred (see `docs/decisions/`): the credential hygiene advisor,
 pairing same-tab navigations with presses, presses inside iframes, fetching
@@ -171,6 +186,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures
 # and http://localhost:8000/popup-page.html (pop-up blocking; Shields off)
 # and http://localhost:8000/blocked-sites-page.html (blocked sites, on *.localhost names)
 # and http://localhost:8000/notification-page.html (notification requests)
+# and http://localhost:8000/download-page.html (download checks)
 ```
 
 Each page lists the output to expect, and its own test asserts the same
@@ -178,8 +194,8 @@ under Node: `tests/smoke-page.test.js`, `tests/base-page.test.js`,
 `tests/overlay-page.test.js`, `tests/new-tab-page.test.js`,
 `tests/clobber-page.test.js`, `tests/blocking-page.test.js`,
 `tests/hiding-benchmark.test.js`, `tests/inspect-page.test.js`,
-`tests/popup-page.test.js`, `tests/blocked-sites-page.test.js` and
-`tests/notification-page.test.js`.
+`tests/popup-page.test.js`, `tests/blocked-sites-page.test.js`,
+`tests/notification-page.test.js` and `tests/download-page.test.js`.
 
 ## Project structure
 

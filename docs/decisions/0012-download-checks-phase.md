@@ -364,6 +364,36 @@ Mutation checks on each guard, as for every phase.
 
 ---
 
+## Build notes, 2026-10-26
+
+- **The file-type table moved** from `detection/download-indicator-rule.js`
+  to `detection/file-types.js`, shared by both rules. The link rule's
+  behaviour is unchanged, and its tests pass as they were.
+- **Files:**
+  - `downloads/download-watch.js`, the worker's side;
+  - `detection/download-type-mismatch-rule.js`;
+  - `scanner/download-press-reply.js`, the page's answer, in the
+    `document_start` entry after the click recorder;
+  - `popup/downloads-line.js`;
+  - `settings/download-setting.js`.
+- **The scan reply carries the page's start time** (`performance.timeOrigin`)
+  beside its observations, and the worker adds the downloads placed on
+  that page. A reply without it gets none.
+- **What was pressed, in the press reason,** is the link or form control on
+  the press's path if there was one, else the pressed element. So a click
+  on text inside a link reads "a click on a link".
+- **A completed download is checked once.** Later changes to it, such as
+  its file being deleted, don't count it again.
+- **The double-extension fixture case links to the extensionless file.** A
+  `.txt` address is itself a promise, so linking to `sample.txt` raised
+  both signals.
+- **Tests:** 741 pass. 37 of 37 mutation checks caught, after two tests
+  were added for the two that first survived:
+  - a risky inner extension in front of a risky last one;
+  - a later change to a completed download.
+
+---
+
 ## Sources
 
 - **The curriculum:**

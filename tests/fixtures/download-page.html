@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel download-checks fixture</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem 1rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+  h2 { font-size: 1.1rem; margin: 1.5rem 0 .5rem; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+  .note { color: #555; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: .35rem .5rem; text-align: left; vertical-align: top; }
+  ol li { margin: .3rem 0; }
+</style>
+</head>
+<body>
+
+<h1>WebSentinel download-checks fixture</h1>
+<p class="note">Serve it like the other fixtures: from the repo root, run
+<code>python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures</code>
+and open <code>http://localhost:8000/download-page.html</code>.
+<code>tests/download-page.test.js</code> reads this page and <code>download-cases.js</code>.
+Every file is a line of plain text from <code>files/</code>; the saved names come from the links'
+<code>download</code> attributes. Delete the downloaded files afterwards. They're harmless text, but
+don't open them.</p>
+
+<h2>Before you start</h2>
+<ol>
+  <li>Reload WebSentinel in <code>brave://extensions</code>. Note whether Brave asks for anything.</li>
+  <li>Open WebSentinel's settings (the popup's Downloads section has a Settings button). Under
+  "Downloads", press <strong>Turn on download checks</strong>. Note what Brave's prompt says, and
+  allow it. The page should say "On. WebSentinel checks each download when it finishes."</li>
+  <li>Open the popup: Downloads should say "On. No downloads have finished since the browser
+  started."</li>
+</ol>
+
+<h2>The cases</h2>
+<p>Press each case's link once. If Brave holds a <code>.exe</code> download and asks whether to keep it,
+press Keep: the check runs when the download completes. Then open the popup and look at its Downloads
+section, and press Scan Page for this page's own findings.</p>
+<table>
+  <thead><tr><th>Case</th><th>Link</th><th>Downloads section</th><th>Scan Page</th></tr></thead>
+  <tbody id="cases"></tbody>
+</table>
+
+<h2>After the cases</h2>
+<ol>
+  <li><strong>Show in folder:</strong> press it on a finding. Your file manager should open with that
+  file selected.</li>
+  <li><strong>Two tabs:</strong> open this page in a second tab and click the plain text here. Within 5
+  seconds, switch to the first tab and press the first case's link. The finding should be in the
+  Downloads section, and not in either page's scan.</li>
+  <li><strong>A deleted file:</strong> delete <code>player.exe</code> from your Downloads folder, then open the
+  popup twice, a few seconds apart. "Show in folder" should go from that finding (the browser checks a
+  file's existence at most every 10 seconds).</li>
+  <li><strong>A restart:</strong> quit and reopen Brave, open this page, and press the first case's link
+  again. The Downloads section should show it: the permission stays, and the check runs in the new
+  session.</li>
+  <li><strong>Turning it off:</strong> in settings, press Turn off download checks. The popup's Downloads
+  section should say "Off." and list nothing.</li>
+</ol>
+
+<script src="download-cases.js"></script>
+<script>
+  // The page's own script: one same-origin link per case, whose download
+  // attribute names the saved file.
+  const SECTION = {
+    address: "The address line: \".mp4\" … \".exe\"",
+    double: "The double-extension line: \".exe\" … \".pdf\""
+  };
+
+  function expected(spec, onPage) {
+    if (spec.expect.length === 0) return onPage ? "No download finding" : "Counted, no finding";
+    const lines = spec.expect.map((kind) => SECTION[kind]);
+    return onPage
+      ? `"Downloaded file doesn't match its name or address", Medium, starting "It started within … ms of a click on a link on this page.", then ${lines.join(" and ")}`
+      : `"Downloaded file doesn't match its name or address", Medium: ${lines.join(" and ")}; Show in folder`;
+  }
+
+  for (const spec of DOWNLOAD_CASES) {
+    const link = document.createElement("a");
+    link.href = spec.href;
+    link.download = spec.saveAs;
+    link.textContent = `Save as ${spec.saveAs}`;
+
+    const row = document.createElement("tr");
+    const cells = [spec.title, link, expected(spec, false), expected(spec, true)].map((content) => {
+      const cell = document.createElement("td");
+      cell.append(content);
+      return cell;
+    });
+    row.append(...cells);
+    document.getElementById("cases").append(row);
+  }
+</script>
+</body>
+</html>

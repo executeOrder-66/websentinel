@@ -530,6 +530,57 @@ current list. The page renders `"framed"` itself.
 | Block | 200 | `requestDomains`: the list, `excludedInitiatorDomains`: the list; `sub_frame` |
 | Allow (open once, only with `"warn"`) | 300 | `requestDomains`: the list, `initiatorDomains`: the extension's id; `main_frame` |
 
+## Download checks (Phase 19, decision 0012)
+
+**A download observation** (`downloads/download-watch.js`'s `observeDownload()`),
+from a completed `DownloadItem`, read once in the worker. Each value is a
+lowercase extension the file-type table (`detection/file-types.js`) lists,
+or `null`:
+
+```javascript
+{
+  addressExtension: "mp4",   // the last extension of the address's path (DownloadItem.url,
+                             // "before any redirects"); http(s) only
+  fileExtension: "exe",      // the saved file's last extension
+  innerExtension: null,      // the one before it ("report.pdf.exe" -> "pdf"); Chrome's
+                             // " (1)" copy number removed first
+  press: { ageMs: 120, kind: "pointer", tagName: "a" }   // only when placed on a page
+}
+```
+
+**A tab's answer** to `{ type: "download-press-query" }`
+(`scanner/download-press-reply.js`), when the download starts:
+`{ type: "download-press", press: null }`, or, with a trusted press in the
+last 5 seconds, `press: { ageMs, kind: "pointer" | "key", tagName,
+startedAt }`. `tagName` is the link or form control on the press's path, or
+the pressed element; `startedAt` is the page's `performance.timeOrigin`.
+
+**Kept in `chrome.storage.session`:**
+
+```javascript
+{
+  "downloads:checked": 3,                       // completed downloads checked
+  "downloads:pending": [{ id: 12, placement }], // placed downloads still running; at most 20
+  "downloads:findings": [                       // only downloads with a finding; at most 20
+    {
+      id: 12,                                   // the browser's download id, for "Show in folder"
+      at: 1761468720000,                        // when it finished
+      observation: { addressExtension, fileExtension, innerExtension },
+      placement: { tabId: 7, startedAt: 1761468700123.4, press: { ageMs, kind, tagName } }  // or null
+    }
+  ]
+}
+```
+
+No file name, path, address, MIME type, `danger` label, or page address.
+The popup asks `{ type: "download-checks" }` and gets
+`{ type: "download-checks", enabled: false }` or `{ enabled: true, checked,
+findings: [{ id, at, exists, finding }] }`, newest first. A page scan adds
+the findings placed on that tab's current page (same `tabId` and
+`startedAt`) as `downloads` observations; the page itself never sends any.
+
+---
+
 ## Interaction (context model, used only where needed)
 
 **Purpose:** what the user did, when a detection rule needs that context (e.g.

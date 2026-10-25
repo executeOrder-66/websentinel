@@ -46,6 +46,9 @@ WebSentinel/                  (repo root)
 │   ├── models/
 │   ├── storage/
 │   ├── inspect/                (Inspect Mode: press guard, highlights, selection, controller, observation, analysis, panel; since Phases 13–15)
+│   ├── warning/                (the blocked-sites warning page, since Phase 17)
+│   ├── settings/               (the settings page: blocked sites, since Phase 17; download checks, since Phase 19)
+│   ├── downloads/              (the worker's download checks, since Phase 19)
 │   └── blocking/               (filter-list rulesets and the per-site switch, since Phase 10;
 │                                element-hiding stylesheets and data in hiding/, since Phase 11)
 ├── tools/                     (developer scripts, not loaded by Chrome: the filter-list converter)
@@ -163,7 +166,14 @@ alone.
 | `host_permissions: ["<all_urls>"]` | Phase 11, element hiding (decision 0006 §3, 2026-10-16) | `chrome.scripting` needs host access to the pages it styles. Without it, Brave registered the generic hiding stylesheets but applied them to no page, and refused `insertCSS` with "Cannot access contents of the page. Extension manifest must request permission to access the respective host." (Brave check, 2026-10-16). The content scripts' `<all_urls>` match doesn't count. Lesson 10.15.2 §5 measured no added install-warning line alongside that match. **Capability it adds:** tab objects carry `url`, `pendingUrl` and `title` for every tab. **Since Phase 16 (decision 0009 §3, 2026-10-19), pop-up blocking uses it:** the worker reads `pendingUrl` and `url` of a tab opened from another, from when it opens until its first web page loads (at most 30 seconds), and the opener's `url` once. Each is matched against the lists' `$popup` rules in memory and dropped. `tests/service-worker.test.js` fails if a new tab's `title` or `favIconUrl` is read, or if an address reaches storage or the console. Remove it and no element hiding applies, and pop-up blocking can't read the addresses it matches. |
 | `storage` | Summary popup + full report (2026-10-06) | `chrome.storage.session` keeps each tab's latest scan (`storage/scan-store.js`) so the full-report page (`report/report.html`) can show it. Held in memory only; removed when the tab closes, and cleared when the extension reloads or the browser restarts; incognito tabs are never stored. Since Phase 16 (decision 0009 §3) it also keeps, per opening tab, the times of tabs closed as pop-ups and the list that named them, never an address, for the popup's summary. Chrome shows no install warning for `storage` (permissions list, checked 2026-10-06). Remove it and the "Open full report" button has nothing to show. **Since Phase 17 (decision 0010 §5), `chrome.storage.local`** holds the blocked sites and their one setting: hostnames the person typed, nothing else. The worker locks that area to extension pages and itself (`setAccessLevel`, `TRUSTED_CONTEXTS`) at install and every start, so no content script can read or change it. It's never synced. |
 
-Update this table in the same commit that adds a permission to the manifest.
+Optional permissions (`optional_permissions`), asked for at runtime and
+absent until the person grants them:
+
+| Permission | Added in phase | Feature that requires it |
+|---|---|---|
+| `downloads` | Phase 19, download checks (decision 0012, 2026-10-26) | Granted from the settings page's "Turn on download checks", inside the click (`chrome.permissions.request`), and given back by "Turn off" (`remove`). With it, the worker listens to `chrome.downloads.onCreated` and `onChanged`, and reads a completed download once with `search()`: its address and file name are reduced to three extensions from the file-type table and dropped (`downloads/download-watch.js`). The popup's "Show in folder" calls `show()`. Never `onDeterminingFilename`, `open`, `cancel`, `pause`, `erase`, `removeFile` or `download`. Chrome's warning is "Manage your downloads.", and the permission covers the whole API (Lesson 10.13.1 §4), which is why it's optional: off by default, the install asks for nothing new, and an update that adds an optional permission doesn't disable the extension (Chrome's permissions reference). Without it, `chrome.downloads` is undefined and the popup's Downloads section says the checks are off. |
+
+Update these tables in the same commit that adds a permission to the manifest.
 
 Manifest keys that aren't permissions but change what the extension exposes
 (Phase 17, decision 0010; Phase 18, decision 0011):
