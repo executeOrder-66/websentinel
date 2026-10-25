@@ -369,6 +369,12 @@ Undo, and the same link should load.
 - **Tests:** the popup line's states, Block, Undo, the Web Lock and a
   failed save. Mutation checks: 8 of 8 caught.
 
+**Measured in Brave, 2026-10-26** (`docs/phases.md`, "Brave check —
+housekeeping"): the button offered `notblocked.localhost` on its landing
+page, added it with the page left as it was, and the landing page's next
+link showed the warning page. On `localhost` it said the address can't be
+added.
+
 ---
 
 ## Build notes, 2026-10-20

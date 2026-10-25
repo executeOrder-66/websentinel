@@ -3202,6 +3202,20 @@ Three small changes after Phase 18, on one branch:
   Tests: 695 pass. 8 of 8 mutation checks caught. The fixture's steps are
   on `blocked-sites-page.html`, "Blocking a site from the popup".
 
+### Brave check — housekeeping, 2026-10-26
+
+| Check | Result |
+| --- | --- |
+| Popup on `notblocked.localhost`'s landing page | "1 site on your list.", with "Block notblocked.localhost" and Manage side by side |
+| Pressing it | "2 sites on your list.", "Blocked notblocked.localhost. Opening it again, from a link on this page too, shows WebSentinel's warning page first.", Undo and Manage. The landing page stayed as it was |
+| "The same site again" afterwards | The warning page for `notblocked.localhost` |
+| Popup on the fixture page (`localhost`) | "This page's address can't be added to the list.", no Block button, Manage shown |
+| Inspect Mode on `inspect-page.html`: the IP link, the `javascript:` link, the password form | The same findings as before. The panel still shows the element's text, and the file note ("The file ends in ".zip" (an archive)"), now from the path extension alone |
+
+Undo's result and "This site is on your list." after going back aren't in
+the screenshots; the maintainer reported the steps worked as intended.
+Both are covered by `tests/settings-page.test.js`.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0011 in `docs/decisions/`: credential hygiene
