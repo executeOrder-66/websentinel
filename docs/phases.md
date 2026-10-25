@@ -3211,10 +3211,8 @@ Three small changes after Phase 18, on one branch:
 | "The same site again" afterwards | The warning page for `notblocked.localhost` |
 | Popup on the fixture page (`localhost`) | "This page's address can't be added to the list.", no Block button, Manage shown |
 | Inspect Mode on `inspect-page.html`: the IP link, the `javascript:` link, the password form | The same findings as before. The panel still shows the element's text, and the file note ("The file ends in ".zip" (an archive)"), now from the path extension alone |
-
-Undo's result and "This site is on your list." after going back aren't in
-the screenshots; the maintainer reported the steps worked as intended.
-Both are covered by `tests/settings-page.test.js`.
+| Undo | "1 site on your list.", "Removed notblocked.localhost from your list.", and "Block notblocked.localhost" offered again |
+| Popup on the landing page with the site listed | "2 sites on your list.", "This site is on your list.", no Block button, Manage shown |
 
 ## Explicitly out of scope for this build pass
 
