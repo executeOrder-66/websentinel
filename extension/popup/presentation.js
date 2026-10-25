@@ -23,7 +23,8 @@ const FINDING_TYPE_LABELS = {
   "possible-click-interception": "Invisible layer may catch your clicks",
   "new-tab-after-press": "New tab opened right after a click",
   "notification-permission-request": "Asked to show you notifications",
-  "notification-allow-pretext": '"Allow" button next to "continue", "verify" or "download" wording'
+  "notification-allow-pretext": '"Allow" button next to "continue", "verify" or "download" wording',
+  "download-type-mismatch": "Downloaded file doesn't match its name or address"
 };
 
 // One fixed line per kind of finding on why it's worth a look (decision
@@ -45,7 +46,8 @@ const FINDING_CONTEXT = {
   "notification-permission-request":
     "Allowing notifications can let a site send you messages even after its page is closed; you can change this in the browser's settings for the site.",
   "notification-allow-pretext":
-    "Wording like this can be used to get people to allow notifications, which can let a site message them after its page is closed, though cookie banners use the same words."
+    "Wording like this can be used to get people to allow notifications, which can let a site message them after its page is closed, though cookie banners use the same words.",
+  "download-type-mismatch": "A program named or linked like a document is a common way to get one opened by mistake."
 };
 
 function describeFindingContext(type) {
@@ -56,7 +58,8 @@ function describeFindingContext(type) {
 // rule runs per tab opened, so "3 elements" would misdescribe it.
 const FINDING_COUNT_NOUNS = {
   "new-tab-after-press": ["new tab", "new tabs"],
-  "notification-permission-request": ["request", "requests"]
+  "notification-permission-request": ["request", "requests"],
+  "download-type-mismatch": ["download", "downloads"]
 };
 
 // "3 parts of the page", "1 new tab" (decision 0008 §6).

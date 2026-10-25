@@ -17,6 +17,8 @@ export class FakeElement {
     this.value = "";
     this.attributes = {};
     this.listeners = {};
+    // Inline styles, which presentation.js's severity badge sets.
+    this.style = { values: {}, setProperty: (name, value) => (this.style.values[name] = value) };
   }
 
   append(...nodes) {

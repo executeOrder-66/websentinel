@@ -52,7 +52,12 @@ test("page-host answers with the hostname only, no port, path or query, and when
 test("scan-page answers with the scan", () => {
   const ask = loadContentScript("https://www.example.com/");
 
-  assert.deepEqual(ask({ type: "scan-page" }), { type: "scan-response", observations: { page: { host: "stub" } } });
+  // With the page's start time, for downloads placed on it (decision 0012 §4a).
+  assert.deepEqual(ask({ type: "scan-page" }), {
+    type: "scan-response",
+    observations: { page: { host: "stub" } },
+    startedAt: 1760600000123.4
+  });
 });
 
 test("other messages get no answer", () => {

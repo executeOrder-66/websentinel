@@ -25,6 +25,7 @@ import { detectClickInterception } from "./click-interception-rule.js";
 import { detectNewTabAfterPress } from "./new-tab-after-press-rule.js";
 import { detectNotificationRequest } from "./notification-request-rule.js";
 import { detectAllowPretext } from "./allow-pretext-rule.js";
+import { detectDownloadTypeMismatch } from "./download-type-mismatch-rule.js";
 import { aggregateFindings } from "./aggregate-findings.js";
 
 // Every detection rule that takes a single link observation. Adding a rule
@@ -67,6 +68,11 @@ export const NOTIFICATION_REQUEST_RULES = [detectNotificationRequest];
 // only Inspect Mode runs these (decision 0011 §6).
 export const ALLOW_CONTROL_RULES = [detectAllowPretext];
 
+// Every detection rule that takes one finished download placed on this
+// page (downloads/download-watch.js, decision 0012 §4a). The worker adds
+// them to the scan's observations; the page never sends any.
+export const DOWNLOAD_RULES = [detectDownloadTypeMismatch];
+
 function runRules(rules, observations, context, findings) {
   for (const [index, observation] of observations.entries()) {
     for (const rule of rules) {
@@ -94,6 +100,7 @@ export function collectFindings(observations) {
   runRules(NEW_TAB_RULES, observations?.newTabs ?? [], context, findings);
   runRules(NOTIFICATION_REQUEST_RULES, observations?.notificationRequests ?? [], context, findings);
   runRules(ALLOW_CONTROL_RULES, observations?.allowControls ?? [], context, findings);
+  runRules(DOWNLOAD_RULES, observations?.downloads ?? [], context, findings);
 
   return aggregateFindings(findings);
 }

@@ -110,7 +110,9 @@ test("it listens for pointerdown, click and keydown on window, in the capture ph
     assert.equal(registered.length, 1, type);
     assert.equal(registered[0].options?.capture, true, type);
   }
-  assert.equal(messageListeners.length, 1);
+  // Its own, and the download question's (scanner/download-press-reply.js,
+  // decision 0012 §4a; tests/download-watch.test.js).
+  assert.equal(messageListeners.length, 2);
 });
 
 test("a tab opened after a trusted press is logged with the press's facts and age", () => {

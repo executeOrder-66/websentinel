@@ -159,6 +159,52 @@ section p {
   font-size: 12px;
 }
 
+/* Download checks (decision 0012): a status line, the findings since the
+   browser started, and a way to the settings page when they're off. */
+.downloads {
+  margin-top: 12px;
+  margin-bottom: 0;
+  padding-top: 12px;
+  border-top: 1px solid #ddd;
+}
+
+.downloads-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.downloads-list > li {
+  margin-bottom: 10px;
+}
+
+.downloads-list .download-name {
+  display: block;
+  margin: 4px 0 2px;
+  font-weight: 700;
+}
+
+.downloads-list ul {
+  margin: 4px 0;
+  padding-left: 18px;
+  font-size: 12px;
+}
+
+.downloads-list .download-time {
+  font-size: 11px;
+  color: #666;
+}
+
+#downloads-settings,
+.downloads-list button {
+  margin-top: 6px;
+  padding: 5px 10px;
+  border: 1px solid #bbb;
+  background: #fff;
+  cursor: pointer;
+  font-size: 12px;
+}
+
 /* Inspect Mode's start/stop button (decision 0007), below Scan Page. */
 #inspect-button {
   margin-top: 6px;
