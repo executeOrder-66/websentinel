@@ -262,8 +262,10 @@ test("only what the rules read goes to the worker; the element's text stays in t
   await settle();
 
   assert.deepEqual(Object.keys(page.sent[0].observation).sort(), [
-    "allowControls", "destination", "forms", "hitTests", "links", "notificationPermission", "overlays", "page", "viewport"
+    "allowControls", "destination", "element", "forms", "hitTests", "links", "notificationPermission", "overlays", "page", "viewport"
   ]);
+  // Two labels for the activity record (decision 0013 §4), never the text.
+  assert.deepEqual(page.sent[0].observation.element, { tagName: "button", destinationCategory: null });
   assert.doesNotMatch(JSON.stringify(page.sent), /MARKER-TEXT/);
   assert.match(page.value("results")[1].observation.profile.text, /MARKER-TEXT/);
 });

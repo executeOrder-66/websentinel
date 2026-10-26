@@ -19,6 +19,26 @@ export class FakeElement {
     this.listeners = {};
     // Inline styles, which presentation.js's severity badge sets.
     this.style = { values: {}, setProperty: (name, value) => (this.style.values[name] = value) };
+    // What the dashboard uses (decision 0013).
+    this.dataset = {};
+    this.classList = {
+      add: (name) => {
+        this.className = [this.className, name].filter(Boolean).join(" ");
+      }
+    };
+  }
+
+  appendChild(node) {
+    this.append(node);
+    return node;
+  }
+
+  removeAttribute(name) {
+    delete this.attributes[name];
+  }
+
+  contains(node) {
+    return node === this || this.descendants().includes(node);
   }
 
   append(...nodes) {
@@ -67,6 +87,7 @@ export class FakeElement {
 }
 
 function matches(element, selector) {
+  if (selector === "[data-focus-key]") return element.dataset?.focusKey !== undefined;
   const attribute = /^(\w+)\[(\w+)="([^"]*)"\]$/.exec(selector);
   if (attribute) {
     return element.tagName === attribute[1].toUpperCase() && element.attributes[attribute[2]] === attribute[3];
@@ -89,7 +110,10 @@ export function fakePage(ids) {
   page.document = {
     getElementById: (id) => byId[id] ?? root.descendants().find((element) => element.id === id) ?? null,
     createElement: (tagName) => new FakeElement(tagName, page),
-    querySelectorAll: (selector) => root.querySelectorAll(selector)
+    querySelectorAll: (selector) => root.querySelectorAll(selector),
+    get activeElement() {
+      return page.focused;
+    }
   };
   return page;
 }

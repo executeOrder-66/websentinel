@@ -55,6 +55,8 @@ import {
 } from "../blocking/blocked-sites.js";
 import { lockBlockedSitesStorage, readBlockedSites, removeBlockedSite } from "../blocking/blocked-sites-store.js";
 import { startDownloadChecks, answerDownloadChecks, placedOnPage } from "../downloads/download-watch.js";
+import { appendActivity, removeTabActivity, clearAllActivity } from "../storage/activity-store.js";
+import { eventsForScan, eventsForInspection } from "../activity/activity-record.js";
 
 // Three different failures get three different messages, because they call
 // for different things from the user.
@@ -106,6 +108,38 @@ const UNREADABLE_SCAN_MESSAGE =
 // add sender validation "before a feature actually needs it"; this handler
 // returns another tab's data, which is that need.
 const POPUP_PAGE = new URL(chrome.runtime.getURL("popup/popup.html"));
+
+// The dashboard page (decision 0013 §5), open in a tab: its top frame,
+// matched by scheme, host and path like the popup. A content script carries
+// this extension's id too, so the id alone proves nothing (Lesson 10.16.2
+// §8 measured a content script clearing everything past an id-only check).
+const DASHBOARD_PAGE = new URL(chrome.runtime.getURL("dashboard/dashboard.html"));
+
+function isFromDashboard(sender) {
+  if (!sender || sender.id !== chrome.runtime.id || sender.frameId !== 0 || typeof sender.url !== "string") {
+    return false;
+  }
+  try {
+    const url = new URL(sender.url);
+    return url.protocol === DASHBOARD_PAGE.protocol && url.host === DASHBOARD_PAGE.host && url.pathname === DASHBOARD_PAGE.pathname;
+  } catch {
+    return false;
+  }
+}
+
+// Adds a scan's or an inspection's events to its tab's activity record
+// (decision 0013 §4). Never for a private window, and a failure costs only
+// the record: the scan or the inspection is answered either way.
+async function recordActivity(tab, events) {
+  if (!Number.isInteger(tab?.id) || tab.incognito) {
+    return;
+  }
+  try {
+    await appendActivity(tab.id, events);
+  } catch (error) {
+    console.warn("WebSentinel couldn't record activity:", error?.name);
+  }
+}
 
 function isFromPopup(sender) {
   if (!sender || sender.tab !== undefined || typeof sender.url !== "string") {
@@ -198,6 +232,9 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   stopWatching(tabId);
   chrome.storage.session.remove(popupClosuresKey(tabId)).catch((error) => {
     console.warn("WebSentinel couldn't remove a closed tab's pop-up count:", error?.name);
+  });
+  removeTabActivity(tabId).catch((error) => {
+    console.warn("WebSentinel couldn't remove a closed tab's activity:", error?.name);
   });
 });
 
@@ -381,6 +418,14 @@ function recordClosure(openerTabId, closedTabId, list) {
   return closureWrites;
 }
 
+// The download checks, for the popup and the dashboard (decision 0012 §5).
+function answerDownloadChecksTo(sendResponse) {
+  answerDownloadChecks().then(sendResponse, (error) => {
+    console.warn("WebSentinel couldn't read its download checks:", error?.name);
+    sendResponse({ type: "download-checks-error" });
+  });
+}
+
 // Answers the popup's scan request: the active tab's observations, analysed
 // and kept for the report.
 async function answerScan(sendResponse) {
@@ -437,6 +482,7 @@ async function answerScan(sendResponse) {
     return;
   }
 
+  await recordActivity(tab, eventsForScan(record));
   const report = await keepReport(tab, record);
   sendResponse(summaryFor(tab, record, report));
 }
@@ -848,7 +894,8 @@ function isInspectionReport(observation) {
     isObjectList(observation.forms, 1) &&
     isObjectList(observation.overlays, 1) &&
     isObjectList(observation.hitTests, Infinity) &&
-    isObjectList(observation.allowControls, 1)
+    isObjectList(observation.allowControls, 1) &&
+    (observation.element === undefined || isObject(observation.element))
   );
 }
 
@@ -879,6 +926,7 @@ function answerInspection(message, sender, sendResponse) {
     // not page addresses ending in .php or .html (decision 0008 §5).
     const fileKind = describeFileKind(message.observation.destination?.pathExtension);
     sendResponse({ type: "inspect-result", findings, fileKind });
+    recordActivity(sender.tab, eventsForInspection(message.observation.element, { links }, findings));
   } catch (error) {
     console.error("Inspect Mode's analysis failed:", error);
     sendResponse({ type: "inspect-error" });
@@ -933,6 +981,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return answerWarning(message, sender, sendResponse);
   }
 
+  // The dashboard's two requests (decision 0013 §5): its download checks, as
+  // the popup gets them, and clearing the activity record, inside the
+  // store's queue.
+  if (isFromDashboard(sender) && message.type === "download-checks") {
+    answerDownloadChecksTo(sendResponse);
+    return true;
+  }
+  if (message.type === "clear-activity") {
+    if (!isFromDashboard(sender)) {
+      return;
+    }
+    clearAllActivity().then(
+      (cleared) => sendResponse({ type: "activity-cleared", cleared }),
+      (error) => {
+        console.warn("WebSentinel couldn't clear the activity record:", error?.name);
+        sendResponse({ type: "activity-clear-error" });
+      }
+    );
+    return true;
+  }
+
   if (!isFromPopup(sender)) {
     return;
   }
@@ -948,10 +1017,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === "download-checks") {
-    answerDownloadChecks().then(sendResponse, (error) => {
-      console.warn("WebSentinel couldn't read its download checks:", error?.name);
-      sendResponse({ type: "download-checks-error" });
-    });
+    answerDownloadChecksTo(sendResponse);
     return true;
   }
 

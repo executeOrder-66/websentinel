@@ -1,0 +1,128 @@
+/* The dashboard (decision 0013 §5; Lessons 10.16.1 §6 and 10.16.2 §9):
+   a sidebar at 720 pixels or wider and a top row below that, light and
+   dark, tables scrolling in their own region. Lesson 10.16.1 measured its
+   palette's lowest text contrast at 6.11:1. */
+
+:root {
+  --bg: #ffffff;
+  --surface: #f3f5f8;
+  --text: #1b1f24;
+  --muted: #4a5560;
+  --border: #c5ccd4;
+  --accent: #0b5cad;
+  --current-bg: #dce9f7;
+  --current-text: #0a3a70;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14181d;
+    --surface: #1d232a;
+    --text: #e8ecf0;
+    --muted: #b0bac4;
+    --border: #3d4753;
+    --accent: #8ab8ee;
+    --current-bg: #263a52;
+    --current-text: #d6e6fa;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.skip-link {
+  position: absolute;
+  left: 16px;
+  top: -64px;
+  padding: 8px 12px;
+  background: var(--accent);
+  color: var(--bg);
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.skip-link:focus { top: 8px; }
+
+.masthead {
+  padding: 12px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.brand { margin: 0 0 8px; font-weight: 700; }
+
+#nav ul { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+#nav a {
+  display: block;
+  padding: 8px 12px;
+  border-radius: 6px;
+  color: var(--accent);
+  text-decoration: none;
+}
+#nav a:hover { text-decoration: underline; }
+#nav a[aria-current="page"] { background: var(--current-bg); color: var(--current-text); font-weight: 600; }
+
+main { padding: 16px; max-width: 960px; }
+main:focus, h1:focus { outline: none; }
+h1 { margin: 0 0 16px; font-size: 1.5rem; }
+h2 { margin: 24px 0 8px; font-size: 1.125rem; }
+
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible, .table-region:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.table-region { overflow-x: auto; margin: 16px 0; }
+table { width: 100%; border-collapse: collapse; }
+caption { text-align: left; color: var(--muted); padding-bottom: 8px; }
+th, td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+thead th { background: var(--surface); }
+
+.note, .status { color: var(--muted); font-size: 0.875rem; }
+#load-error:empty { display: none; }
+#load-error { border-left: 4px solid var(--accent); padding-left: 12px; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 16px 0; }
+.check { display: inline-flex; gap: 8px; align-items: center; min-height: 32px; }
+.link-list { margin: 8px 0; padding-left: 20px; }
+
+.finding-list { list-style: none; padding: 0; }
+.finding-list > li { margin: 0 0 16px; }
+.finding-list strong { display: block; margin: 4px 0; }
+
+button.action {
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+button.confirm { background: var(--accent); color: var(--bg); }
+
+@media (min-width: 720px) {
+  .layout { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+  .masthead { border-bottom: 0; border-right: 1px solid var(--border); }
+  #nav ul { display: block; }
+  #nav li { margin-bottom: 4px; }
+}
