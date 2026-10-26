@@ -8,9 +8,14 @@
 // `page` is the shell's: { redraw(focusKey) }, to draw again after a
 // control changes, keeping focus on the named element.
 //
-// Uses popup/presentation.js's FINDING_TYPE_LABELS, describeFindingContext()
-// and createSeverityBadge(), loaded before the module as a classic script,
-// so finding names read the same as in the popup and the report.
+// Uses popup/presentation.js's FINDING_TYPE_LABELS, describeFindingContext(),
+// createSeverityBadge() and describeDownloadChecks(), loaded before the
+// module as a classic script, so finding names and the download count read
+// the same as in the popup and the report.
+//
+// The sections describe what the activity record holds, never what
+// happened in the session: Clear activity and a closed tab remove events,
+// so "nothing has been recorded" would be false after either.
 
 import {
   NOT_RECORDED,
@@ -33,7 +38,8 @@ import { requestClearActivity, openSettingsPage, showDownload } from "./dashboar
 
 const NOT_A_VERDICT =
   "A finding event is one rule result: scanning or inspecting the same thing twice records it twice. These counts aren't a count of problems, and no finding doesn't mean a page is safe.";
-const SESSION_NOTE = "The activity record is kept only while the browser is open, and a tab's record goes when the tab closes. Nothing here is sent anywhere.";
+const SESSION_NOTE =
+  "The activity record is kept in memory only. It's emptied when the browser closes or WebSentinel is reloaded, updated or turned off, and a tab's events go when the tab closes. Nothing here is sent anywhere.";
 
 const tabsOf = (snapshot) => readAllActivity(snapshot, FINDING_TYPE_LABELS);
 const count = (value) => (value === null ? NOT_RECORDED : String(value));
@@ -43,9 +49,9 @@ const count = (value) => (value === null ? NOT_RECORDED : String(value));
 function renderOverview(container, snapshot) {
   const totals = summarizeOverview(tabsOf(snapshot));
 
-  appendElement(container, "p", "What WebSentinel did when you asked it to, in this browser session, as counts. A count isn't a verdict about any page.");
+  appendElement(container, "p", "What WebSentinel did when you asked it to, as counts from its activity record. A count isn't a verdict about any page.");
   if (totals.events === 0) {
-    appendElement(container, "p", "Nothing has been recorded yet. Scan a page or inspect an element, and it appears here.");
+    appendElement(container, "p", "The activity record is empty. Scan a page or inspect an element, and it appears here.");
   }
 
   const rows = [
@@ -58,11 +64,11 @@ function renderOverview(container, snapshot) {
     ["Findings: low", String(totals.low)]
   ];
   if (totals.otherLevel > 0) rows.push(["Findings: other level", String(totals.otherLevel)]);
-  appendDataTable(container, "This session at a glance", ["Measure", "Count"], rows);
+  appendDataTable(container, "The activity record at a glance", ["Measure", "Count"], rows);
   appendNote(container, NOT_A_VERDICT);
 
   appendElement(container, "h2", "What's kept");
-  appendDataTable(container, "What WebSentinel keeps for this session", ["Record", "Held", "Limit"], [
+  appendDataTable(container, "What WebSentinel keeps, and its limits", ["Record", "Held", "Limit"], [
     ["Activity record", `${plural(totals.events, "event", "events")} in ${plural(totals.tabs, "tab", "tabs")}`, `${MAX_EVENTS_PER_TAB} per tab`],
     ["Scan reports", plural(snapshot.reports, "tab", "tabs"), "The latest scan per tab"],
     ["Download findings", snapshot.downloads?.enabled ? String(snapshot.downloads.findings.length) : "Download checks are off", `${MAX_DOWNLOAD_FINDINGS} in all`]
@@ -92,7 +98,7 @@ function renderScans(container, snapshot) {
 
   appendElement(container, "p", "Each tab's newest scan, as counts. A scan records how many things it checked, not which ones, and no page address.");
   if (rows.length === 0) {
-    appendElement(container, "p", "No scan has been recorded in this session.");
+    appendElement(container, "p", "The activity record holds no scan.");
     return;
   }
   appendDataTable(
@@ -118,9 +124,9 @@ function renderScans(container, snapshot) {
 function renderFindings(container, snapshot) {
   const groups = summarizeFindings(tabsOf(snapshot));
 
-  appendElement(container, "p", "Findings recorded in this session, by name and level. A finding names a pattern a rule matched. It doesn't say what the page does.");
+  appendElement(container, "p", "Findings in the activity record, by name and level. A finding names a pattern a rule matched. It doesn't say what the page does.");
   if (groups.length === 0) {
-    appendElement(container, "p", "No finding has been recorded in this session. That doesn't mean a page is safe.");
+    appendElement(container, "p", "The activity record holds no finding. That doesn't mean a page is safe.");
   } else {
     appendDataTable(
       container,
@@ -143,9 +149,9 @@ function renderInspections(container, snapshot) {
   const tabs = tabsOf(snapshot);
   const summary = summarizeInspections(tabs);
 
-  appendElement(container, "p", "Elements you inspected in this session: what kind of element, and what kind of destination. No text, address or file name is kept.");
+  appendElement(container, "p", "Elements you inspected, from the activity record: what kind of element, and what kind of destination. No text, address or file name is kept.");
   if (summary.total === 0) {
-    appendElement(container, "p", "No element has been inspected in this session.");
+    appendElement(container, "p", "The activity record holds no inspection.");
     return;
   }
   appendElement(container, "p", `Elements inspected: ${summary.total}.`);
@@ -223,11 +229,11 @@ function renderActivity(container, snapshot, page) {
   const totals = summarizeOverview(tabs);
   const timeline = newestTimeline(tabs, activityView.notableOnly);
 
-  appendElement(container, "p", "What WebSentinel did and found in this session, newest first. \"Finding\" marks a finding; it's a display hint, not a verdict.");
+  appendElement(container, "p", "What WebSentinel did and found, from its activity record, newest first. \"Finding\" marks a finding; it's a display hint, not a verdict.");
   appendActivityControls(container, totals, page);
 
   if (timeline.total === 0) {
-    appendElement(container, "p", activityView.notableOnly ? "No finding has been recorded in this session." : "Nothing has been recorded in this session.");
+    appendElement(container, "p", activityView.notableOnly ? "The activity record holds no finding." : "The activity record is empty.");
   } else {
     appendDataTable(
       container,
@@ -257,7 +263,7 @@ function appendOpenSettings(container, text) {
 function renderDownloads(container, snapshot) {
   const checks = snapshot.downloads;
 
-  appendElement(container, "p", "Finished downloads WebSentinel checked in this session: whether the file that arrived was a different kind of file than its address or name suggested. No file name or address is kept.");
+  appendElement(container, "p", "Finished downloads WebSentinel checked: whether the file that arrived was a different kind of file than its address or name suggested. No file name or address is kept.");
   if (checks === null || checks === undefined) {
     appendElement(container, "p", "WebSentinel couldn't read its download checks.");
     return;
@@ -269,11 +275,8 @@ function renderDownloads(container, snapshot) {
   }
 
   const findings = Array.isArray(checks.findings) ? checks.findings : [];
-  appendElement(container, "p", `Checked ${plural(Number.isSafeInteger(checks.checked) ? checks.checked : 0, "download", "downloads")} since the browser started.`);
-  if (findings.length === 0) {
-    appendElement(container, "p", "None was a different kind of file than its name or address suggested. That doesn't mean they're safe.");
-    return;
-  }
+  appendElement(container, "p", describeDownloadChecks(Number.isSafeInteger(checks.checked) ? checks.checked : 0, findings.length));
+  if (findings.length === 0) return;
 
   const list = appendElement(container, "ul");
   list.className = "finding-list";

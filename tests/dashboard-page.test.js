@@ -81,7 +81,8 @@ async function openDashboard({ session = {}, local = {}, downloads = { type: "do
     FINDING_TYPE_LABELS: vm.runInContext("FINDING_TYPE_LABELS", presentation),
     describeFindingType: presentation.describeFindingType,
     describeFindingContext: presentation.describeFindingContext,
-    createSeverityBadge: presentation.createSeverityBadge
+    createSeverityBadge: presentation.createSeverityBadge,
+    describeDownloadChecks: presentation.describeDownloadChecks
   });
   await module.dashboardShown;
 
@@ -131,7 +132,7 @@ test("it opens on Overview, with seven sections in the navigation", async () => 
   assert.deepEqual(dashboard.navLinks().map((link) => link.textContent), ["Overview", "Scans", "Findings", "Inspections", "Activity", "Downloads", "Settings"]);
   assert.equal(dashboard.heading(), "Overview");
   assert.equal(dashboard.navLinks()[0].attributes["aria-current"], "page");
-  assert.match(dashboard.view(), /Nothing has been recorded yet/);
+  assert.match(dashboard.view(), /The activity record is empty\. Scan a page or inspect an element/);
   assert.match(dashboard.view(), /no finding doesn't mean a page is safe/);
 });
 
@@ -209,6 +210,36 @@ test("clearing takes two steps, starts on Cancel, and goes through the worker", 
   assert.equal(dashboard.announced(), "Cleared the activity record for 1 tab.");
 });
 
+// After a clear (or a closed tab) the session did record things, so every
+// section describes what the record holds now (Brave check, 2026-10-26).
+test("after a clear, each section says the record holds nothing, not that nothing happened", async () => {
+  const dashboard = await openDashboard({ session: structuredClone(ACTIVITY), hash: "#/activity" });
+  await dashboard.button("Clear activity").dispatch("click");
+  await dashboard.button("Yes, clear activity").dispatch("click");
+  dashboard.storageChange({ "activity:12": {} }, "session");
+  await settle(300);
+
+  const expected = {
+    "#/activity": "The activity record is empty.",
+    "#/overview": "The activity record is empty.",
+    "#/scans": "The activity record holds no scan.",
+    "#/findings": "The activity record holds no finding.",
+    "#/inspections": "The activity record holds no inspection."
+  };
+  for (const [hash, sentence] of Object.entries(expected)) {
+    dashboard.route(hash);
+    assert.ok(dashboard.view().includes(sentence), hash);
+    assert.doesNotMatch(dashboard.view(), /has been recorded|has been inspected|in this (browser )?session/, hash);
+  }
+
+  dashboard.route("#/activity");
+  dashboard.checkbox().checked = true;
+  await dashboard.checkbox().dispatch("change");
+  assert.ok(dashboard.view().includes("The activity record holds no finding."));
+  dashboard.checkbox().checked = false;
+  await dashboard.checkbox().dispatch("change");
+});
+
 test("leaving the section cancels a clear waiting for its second step", async () => {
   const dashboard = await openDashboard({ session: structuredClone(ACTIVITY), hash: "#/activity" });
   await dashboard.button("Clear activity").dispatch("click");
@@ -257,13 +288,25 @@ test("Downloads: off, with Open settings; on, with each finding and Show in fold
     hash: "#/downloads",
     downloads: { type: "download-checks", enabled: true, checked: 3, findings: [{ id: 9, at: 1000, exists: true, finding }, { id: 8, at: 900, exists: false, finding }] }
   });
-  assert.match(on.view(), /Checked 3 downloads since the browser started\./);
+  assert.ok(on.view().includes("Checked 3 downloads since the browser or WebSentinel last started, or the checks were turned on."));
+  assert.doesNotMatch(on.view(), /None was/, "not with findings listed");
   assert.match(on.view(), /Severity: Medium/);
   assert.match(on.view(), /Downloaded file doesn't match its name or address/);
   const buttons = on.view().match(/Show in folder/g) ?? [];
   assert.equal(buttons.length, 1, "only where the file is still there");
   await on.button("Show in folder").dispatch("click");
   assert.deepEqual(on.calls.shown, [9]);
+});
+
+// Brave check, 2026-10-26: with nothing checked it said "Checked 0
+// downloads" and then "None was a different kind of file", about nothing.
+test("Downloads: none checked is one sentence, in the popup's words", async () => {
+  const dashboard = await openDashboard({ hash: "#/downloads", downloads: { type: "download-checks", enabled: true, checked: 0, findings: [] } });
+  assert.ok(dashboard.view().includes("No download has been checked since the browser or WebSentinel last started, or the checks were turned on."));
+  assert.doesNotMatch(dashboard.view(), /Checked 0|None was/);
+
+  const three = await openDashboard({ hash: "#/downloads", downloads: { type: "download-checks", enabled: true, checked: 3, findings: [] } });
+  assert.ok(three.view().includes("Checked 3 downloads since the browser or WebSentinel last started, or the checks were turned on. None was a different kind of file"));
 });
 
 test("Settings: counts and states, never a site name", async () => {

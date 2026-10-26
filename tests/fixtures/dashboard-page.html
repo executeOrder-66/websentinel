@@ -45,7 +45,9 @@ pressed for real: the link below isn't followed in any step.</p>
       <li><em>Inspections:</em> one Link (A different site) and one Button (No destination).</li>
       <li><em>Activity:</em> five rows, newest first, ending with "A scan checked … Risk score: 25/100."</li>
       <li><em>Downloads</em> and <em>Settings:</em> what your download checks and blocked sites are now. No site
-      name appears anywhere.</li>
+      name appears anywhere. With the checks on and nothing downloaded since WebSentinel was reloaded, Downloads
+      says, in one sentence, "No download has been checked since the browser or WebSentinel last started, or the
+      checks were turned on."</li>
     </ul>
   </li>
   <li><strong>It follows along.</strong> With the dashboard open on Activity, scan this page again from its tab.
@@ -54,14 +56,16 @@ pressed for real: the link below isn't followed in any step.</p>
   to the front.</li>
   <li><strong>Clearing.</strong> On Activity, press Clear activity. The question appears with focus on Cancel: press
   Enter, and nothing is cleared. Press Clear activity again, then Tab and Enter on "Yes, clear activity": the
-  record is empty, and Overview says so.</li>
+  record is empty, and Overview and Activity both say "The activity record is empty."</li>
   <li><strong>A closed tab.</strong> Scan this page, close its tab, and look at the dashboard: that tab's rows are
   gone.</li>
   <li><strong>The page's policy.</strong> Open the dashboard's DevTools console and run
   <code>fetch("http://localhost:8000/")</code>. It should be refused (the page's Content Security Policy), and the
   server's log should show no request.</li>
-  <li><strong>Narrow and dark.</strong> Make the window narrow (about 320 pixels wide): no section should scroll
-  sideways, only its tables. Then try Brave's dark mode.</li>
+  <li><strong>Narrow and dark.</strong> To get exactly 320 pixels, use DevTools' device toolbar rather than the
+  window's edge: on the dashboard tab press Cmd+Option+I, then Cmd+Shift+M; in the bar above the page,
+  choose "Responsive" and type 320 in the width box. Visit each section: no section should scroll sideways, only
+  its tables. Then try Brave's dark mode.</li>
 </ol>
 </body>
 </html>

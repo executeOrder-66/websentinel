@@ -35,6 +35,7 @@ async function openSection(reply) {
     describeFindingType: presentation.describeFindingType,
     describeFindingContext: presentation.describeFindingContext,
     createSeverityBadge: presentation.createSeverityBadge,
+    describeDownloadChecks: presentation.describeDownloadChecks,
     chrome: {
       runtime: {
         sendMessage: async (message) => {
@@ -75,20 +76,25 @@ test("off: says so, and offers the settings page", async () => {
   assert.equal(section.optionsOpened(), 1);
 });
 
-test("on: nothing yet, or downloads checked with nothing to report", async () => {
+// The count lives in session storage: a browser restart, reloading or
+// turning off WebSentinel, and turning the checks off each empty it. The
+// sentence names all three, not just the browser (Brave check, 2026-10-26).
+const SINCE = "since the browser or WebSentinel last started, or the checks were turned on";
+
+test("on: nothing checked yet, or downloads checked with nothing to report", async () => {
   assert.equal(
     (await openSection({ type: "download-checks", enabled: true, checked: 0, findings: [] })).status(),
-    "On. No downloads have finished since the browser started."
+    `On. No download has been checked ${SINCE}.`
   );
   const checked = await openSection({ type: "download-checks", enabled: true, checked: 3, findings: [] });
   assert.equal(
     checked.status(),
-    "Checked 3 downloads since the browser started. None was a different kind of file than its name or address suggested. That doesn't mean they're safe."
+    `Checked 3 downloads ${SINCE}. None was a different kind of file than its name or address suggested. That doesn't mean they're safe.`
   );
   assert.equal(checked.settingsShown(), false);
   assert.equal(
     (await openSection({ type: "download-checks", enabled: true, checked: 1, findings: [] })).status().split(".")[0],
-    "Checked 1 download since the browser started"
+    `Checked 1 download ${SINCE}`
   );
 });
 
@@ -104,7 +110,7 @@ test("each finding: badge, name, context, reasons, time, and Show in folder only
     ]
   });
 
-  assert.equal(section.status(), "Checked 2 downloads since the browser started.");
+  assert.equal(section.status(), `Checked 2 downloads ${SINCE}.`);
   const [first, second] = section.items();
   assert.match(first.text, /Severity: Medium/);
   assert.match(first.text, /Downloaded file doesn't match its name or address/);
