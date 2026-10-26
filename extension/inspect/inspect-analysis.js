@@ -18,15 +18,19 @@
 // inspect/element-observation.js.
 
 const inspectAnalysis = (() => {
-  // What the worker reads, and nothing more: the rules' inputs and the
-  // destination's path extension, for the panel's file-type note. The
-  // profile, which holds up to 200 characters of the element's text, stays
-  // here for the panel (decision 0011 §7).
+  // What the worker reads, and nothing more: the rules' inputs, the
+  // destination's path extension, for the panel's file-type note, and the
+  // two labels the activity record keeps. The profile, which holds up to 200
+  // characters of the element's text, stays here for the panel (decision
+  // 0011 §7).
   function forWorker(observation) {
-    const { page, viewport, destination, links, forms, overlays, hitTests, allowControls, notificationPermission } = observation;
+    const { page, viewport, profile, destination, links, forms, overlays, hitTests, allowControls, notificationPermission } = observation;
     return {
       page,
       viewport,
+      // Two labels for the activity record (decision 0013 §4): the
+      // element's tag and its destination's category. Never its text.
+      element: { tagName: profile?.tagName ?? null, destinationCategory: destination?.destination?.category ?? null },
       destination: destination && { pathExtension: destination.pathExtension },
       links,
       forms,

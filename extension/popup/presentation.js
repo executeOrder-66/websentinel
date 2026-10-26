@@ -99,6 +99,22 @@ function countOf(n, singular, plural = `${singular}s`) {
   return `${n} ${n === 1 ? singular : plural}`;
 }
 
+// The download checks' count, in the popup and the dashboard (decision 0012
+// §5). It's kept in session storage, which the browser empties when it
+// restarts and when WebSentinel is reloaded, updated or turned off, and
+// turning the checks off empties it too. So it counts from whichever came
+// last, and the sentence names all three. "Checked", not "finished": a
+// download from a private window isn't checked.
+const DOWNLOAD_COUNT_SINCE = "since the browser or WebSentinel last started, or the checks were turned on";
+
+function describeDownloadChecks(checked, findingCount) {
+  if (checked === 0 && findingCount === 0) return `No download has been checked ${DOWNLOAD_COUNT_SINCE}.`;
+  const counted = `Checked ${countOf(checked, "download")} ${DOWNLOAD_COUNT_SINCE}.`;
+  return findingCount === 0
+    ? `${counted} None was a different kind of file than its name or address suggested. That doesn't mean they're safe.`
+    : counted;
+}
+
 // Host for web pages ("youtube.com", "localhost:8000"). Pages with no host
 // fall back to their scheme, so the line is never blank.
 function describePage(page) {

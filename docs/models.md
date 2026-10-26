@@ -581,6 +581,57 @@ the findings placed on that tab's current page (same `tabId` and
 
 ---
 
+## Activity record (Phase 20, decision 0013)
+
+**An activity event** (`models/activity-event.js`, after Lesson 10.10.1),
+built only by `createActivityEvent()`, frozen:
+
+```javascript
+{
+  type: "finding-created",     // "scan-completed" | "element-inspected" | "finding-created"
+  level: "notable",            // from the type: "routine", or "notable" for a finding.
+                               // Never `severity`, so the risk engine scores an event 0
+  timestamp: 1761468720000,    // when it was built; not an order (events tie)
+  details: {                   // only the keys the type allows:
+    findingType: "text-destination-mismatch",   // labels, cut to 64 characters
+    findingSeverity: "medium",
+    source: "scan"                              // "scan" | "inspect"
+  }
+}
+```
+
+| Type | Details |
+| --- | --- |
+| `scan-completed` | counts: `elementCount`, `linkCount`, `buttonCount`, `formCount`, `iframeCount`, `riskScore` |
+| `element-inspected` | labels `tagName`, `destinationCategory` (left out when there's none); counts `urlSignalCount` (a link only), `findingCount` |
+| `finding-created` | labels `findingType`, `findingSeverity`, `source` |
+
+A count the result didn't hold is left out, never 0. No page address,
+element text, id, class, field value or finding reason has a key to go
+in. The worker builds the events from what it computed
+(`activity/activity-record.js`): a scan's record, or an inspection's
+observations and findings. Inspect's message to the worker carries
+`element: { tagName, destinationCategory }` for this, never the text.
+
+**Kept** in `chrome.storage.session` under `activity:<tabId>`, oldest
+first:
+- the newest 200 per tab;
+- removed when the tab closes;
+- cleared by the dashboard's "Clear activity", which the worker does
+  inside the store's queue (`storage/activity-store.js`);
+- nothing for a private window.
+
+**The dashboard** (`dashboard/`) reads it with one
+`chrome.storage.session.get(null)`, through shape gates
+(`dashboard-data.js`). It turns each stored field into a label from a
+fixed table, "Other …" or "Not recorded" (`dashboard-summaries.js`). It
+sends two requests:
+- `{ type: "download-checks" }`, answered as for the popup;
+- `{ type: "clear-activity" }`, answered `{ type: "activity-cleared",
+  cleared }` only for the dashboard page's top frame.
+
+---
+
 ## Interaction (context model, used only where needed)
 
 **Purpose:** what the user did, when a detection rule needs that context (e.g.

@@ -120,7 +120,7 @@ beforeEach(() => {
   local.setAccessLevel = async () => {};
   session.set = async (items) => Object.assign(stored, items);
   session.remove = async (key) => delete stored[key];
-  session.get = async (key) => (key in stored ? { [key]: structuredClone(stored[key]) } : {});
+  session.get = async (key) => (key === null ? structuredClone(stored) : key in stored ? { [key]: structuredClone(stored[key]) } : {});
   tabs.query = async () => [{ id: 7 }];
   events = [];
   tabs.reload = async (tabId) => {
@@ -313,7 +313,8 @@ test("the full scan is kept under the tab's key for the report page", async () =
   await scan();
 
   const record = stored["scan:7"];
-  assert.deepEqual(Object.keys(stored), ["scan:7"]);
+  // The report, and the tab's activity record (decision 0013 §4).
+  assert.deepEqual(Object.keys(stored).sort(), ["activity:7", "scan:7"]);
   assert.deepEqual(Object.keys(record).sort(), ["counts", "findings", "page", "risk", "scannedAt"]);
   assert.equal(typeof record.scannedAt, "number");
   assert.deepEqual(record.findings[0].reasons, [
@@ -1288,4 +1289,82 @@ test("Stop blocking removes the listed site that matched, and answers after the 
   assert.deepEqual(reply, { ok: true });
   assert.deepEqual(localData.blockedSites, ["blocked.localhost", "other.localhost"]);
   assert.deepEqual(ourRules()[0].condition.requestDomains, ["blocked.localhost", "other.localhost"]);
+});
+
+// Decision 0013 §4-§5: the activity record, kept by the worker from what it
+// computed, and cleared only by the dashboard page's top frame.
+const DASHBOARD_SENDER = {
+  id: "abcdefghijklmnopabcdefghijklmnop",
+  url: `${EXTENSION_ORIGIN}/dashboard/dashboard.html#/activity`,
+  tab: { id: 40 },
+  frameId: 0
+};
+const flush = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+test("a scan is recorded in its tab's activity, with its findings, and never for a private window", async () => {
+  tabs.sendMessage = async () => ({ type: "scan-response", observations: observationsWithOneFinding() });
+  await scan();
+  assert.deepEqual(stored["activity:7"].map(({ type, level }) => [type, level]), [
+    ["scan-completed", "routine"],
+    ["finding-created", "notable"]
+  ]);
+  assert.deepEqual(stored["activity:7"][0].details, { elementCount: 3, linkCount: 1, buttonCount: 0, formCount: 0, iframeCount: 0, riskScore: 25 });
+  assert.deepEqual(stored["activity:7"][1].details, { findingType: "text-destination-mismatch", findingSeverity: "medium", source: "scan" });
+  assert.doesNotMatch(JSON.stringify(stored["activity:7"]), /bank\.example|evil\.example|paypal/);
+
+  stored = {};
+  tabs.query = async () => [{ id: 9, incognito: true }];
+  await scan();
+  assert.equal(stored["activity:9"], undefined);
+});
+
+test("an inspection is recorded in the inspecting tab, with the element's two labels", async () => {
+  inspect({ ...overlayObservation(), element: { tagName: "div", destinationCategory: null } });
+  await flush();
+  assert.deepEqual(stored["activity:3"].map(({ type, details }) => [type, details]), [
+    ["element-inspected", { tagName: "div", findingCount: 1 }],
+    ["finding-created", { findingType: "possible-click-interception", findingSeverity: "high", source: "inspect" }]
+  ]);
+  assert.deepEqual(inspect({ ...overlayObservation(), element: "div" }).reply, { type: "inspect-error" }, "element must be an object");
+});
+
+test("a closed tab's activity goes with it", async () => {
+  tabs.sendMessage = async () => ({ type: "scan-response", observations: observationsWithOneFinding() });
+  await scan();
+  onTabRemoved(7);
+  await flush();
+  assert.equal(stored["activity:7"], undefined);
+});
+
+test("only the dashboard page's top frame can clear the activity record", async () => {
+  stored["activity:7"] = [{ type: "scan-completed" }];
+  stored["activity:8"] = [{ type: "scan-completed" }];
+  stored["scan:7"] = { kept: true };
+
+  for (const sender of [
+    CONTENT_SCRIPT_SENDER,
+    POPUP_SENDER,
+    { ...DASHBOARD_SENDER, frameId: 2 },
+    { ...DASHBOARD_SENDER, frameId: undefined },
+    { ...DASHBOARD_SENDER, id: "another-extension" },
+    { ...DASHBOARD_SENDER, url: `${EXTENSION_ORIGIN}/settings/settings.html` },
+    { ...DASHBOARD_SENDER, url: "https://evil.example/dashboard/dashboard.html" }
+  ]) {
+    assert.equal(onMessage({ type: "clear-activity" }, sender, () => assert.fail("no answer")), undefined, JSON.stringify(sender));
+  }
+  await flush();
+  assert.ok(stored["activity:7"] && stored["activity:8"], "nothing cleared");
+
+  const reply = await new Promise((resolve) => {
+    assert.equal(onMessage({ type: "clear-activity" }, DASHBOARD_SENDER, resolve), true);
+  });
+  assert.deepEqual(reply, { type: "activity-cleared", cleared: 2 });
+  assert.deepEqual(Object.keys(stored), ["scan:7"]);
+});
+
+test("the dashboard gets the download checks, as the popup does", async () => {
+  const reply = await new Promise((resolve) => {
+    assert.equal(onMessage({ type: "download-checks" }, DASHBOARD_SENDER, resolve), true);
+  });
+  assert.deepEqual(reply, { type: "download-checks", enabled: false });
 });

@@ -212,6 +212,25 @@ download.
 | On, none matched | "Checked 3 downloads since the browser started. None was a different kind of file than its name or address suggested. That doesn't mean they're safe." |
 | A finding | One entry per finding: the name, the severity badge, the reasons, "Finished at 14:32", and **Show in folder** when the file still exists (`downloads.show`) |
 
+**Amended 2026-10-26, from Phase 20's Brave check:**
+- **"Since the browser started" was wrong in three cases.** The count is
+  kept in session storage, and "The storage is cleared if the extension
+  is disabled, reloaded, updated, and when the browser restarts"
+  (developer.chrome.com, the `chrome.storage` reference). Turning the
+  checks off empties it too (`clearDownloadChecks`). The Brave check
+  showed it: WebSentinel had just been reloaded, and the count was 0.
+- **"Finished" said more than the count.** A download from a private
+  window finishes but isn't checked.
+- **The lines now say:**
+
+  | State | Line |
+  | --- | --- |
+  | On, nothing checked yet | "On. No download has been checked since the browser or WebSentinel last started, or the checks were turned on." |
+  | On, none matched | "Checked 3 downloads since the browser or WebSentinel last started, or the checks were turned on. None was a different kind of file than its name or address suggested. That doesn't mean they're safe." |
+
+- **One sentence for both pages.** `describeDownloadChecks()` in
+  `popup/presentation.js` builds it, for the popup and the dashboard.
+
 **No file name is shown or kept.** The finding names extensions from the
 fixed table only (".mp4", ".exe"), and the time. "Show in folder" lets the
 person find the file in their own file manager. A page can't write

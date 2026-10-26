@@ -1,0 +1,248 @@
+// Turns the stored activity record into counts, rows and sentences for the
+// dashboard's sections (decision 0013 §5; Lesson 10.16.2 §3, "The Label
+// Boundary"). It is the only dashboard file that reads the fields of a
+// stored event. Everything that leaves it is a number, a sentence written
+// here, or a label from a fixed table here: a stored value on no table reads
+// "Other …", and one never stored reads "Not recorded", so nothing a page
+// influenced (a tag name, say) reaches the screen. Pure: no browser call
+// and no page.
+//
+// Tables are arrays searched with find(), and the finding names an object
+// read with Object.hasOwn(): a plain lookup would answer for "constructor"
+// (Lesson 10.16.1 §5). A stored event's level is ignored; the type table
+// decides it (Lesson 10.10.1 §4).
+
+import { ACTIVITY_EVENT_TYPES } from "../models/activity-event.js";
+
+export const MAX_TIMELINE_ROWS = 100;
+export const MAX_RECENT_INSPECTIONS = 25;
+export const NOT_RECORDED = "Not recorded";
+
+// The panel's own words for each (inspect/panel.js).
+const ELEMENT_LABELS = Object.freeze([
+  ["a", "Link"],
+  ["area", "Link"],
+  ["button", "Button"],
+  ["input", "Form field"],
+  ["select", "Form field"],
+  ["textarea", "Form field"],
+  ["form", "Form"],
+  ["iframe", "Embedded frame"],
+  ["img", "Image"],
+  ["svg", "Image"],
+  ["video", "Video or audio player"],
+  ["audio", "Video or audio player"],
+  ["div", "Part of the page"],
+  ["span", "Part of the page"],
+  ["p", "Text"],
+  ["label", "Text"]
+]);
+const OTHER_ELEMENT = "Other element";
+
+const DESTINATION_LABELS = Object.freeze([
+  ["same-origin", "This same site"],
+  ["cross-origin", "A different site"],
+  ["special-scheme", "Not an ordinary web address"],
+  ["invalid", "The address couldn't be read"]
+]);
+const NO_DESTINATION = "No destination";
+const OTHER_DESTINATION = "Other destination";
+
+// Listed from most to least severe, so a position is a sort rank.
+export const SEVERITY_ORDER = Object.freeze(["high", "medium", "low"]);
+const SEVERITY_WORDS = Object.freeze([
+  ["high", "High"],
+  ["medium", "Medium"],
+  ["low", "Low"]
+]);
+const OTHER_SEVERITY = "Other level";
+
+const SOURCE_LABELS = Object.freeze([
+  ["scan", "A scan"],
+  ["inspect", "An inspection"]
+]);
+
+const OTHER_FINDING = "Other finding type";
+
+// The latest time a Date can hold; a later number draws as "Invalid Date"
+// (Lesson 10.16.3 §3).
+const MAX_DATE_MS = 8.64e15;
+
+const isPlainRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
+
+function pick(table, value, fallback) {
+  if (typeof value !== "string") return fallback;
+  const found = table.find(([stored]) => stored === value);
+  return found ? found[1] : fallback;
+}
+
+export function readTime(value) {
+  return Number.isFinite(value) && value > 0 && value <= MAX_DATE_MS ? value : null;
+}
+
+// `findingLabels`: finding type -> plain name (presentation.js's
+// FINDING_TYPE_LABELS), passed in so this file stays pure.
+function readFinding(stored, findingLabels) {
+  const type = stored.findingType;
+  const known = typeof type === "string" && Object.hasOwn(findingLabels, type);
+  return {
+    findingType: known ? type : null,
+    findingName: Object.hasOwn(stored, "findingType") ? (known ? findingLabels[type] : OTHER_FINDING) : NOT_RECORDED,
+    severity: SEVERITY_ORDER.includes(stored.findingSeverity) ? stored.findingSeverity : null,
+    severityWord: Object.hasOwn(stored, "findingSeverity") ? pick(SEVERITY_WORDS, stored.findingSeverity, OTHER_SEVERITY) : NOT_RECORDED,
+    source: pick(SOURCE_LABELS, stored.source, null) === null ? null : stored.source
+  };
+}
+
+// One stored entry to one safe event, or null when it isn't a known kind.
+export function readActivityEvent(raw, findingLabels) {
+  if (!isPlainRecord(raw) || typeof raw.type !== "string" || !Object.hasOwn(ACTIVITY_EVENT_TYPES, raw.type)) {
+    return null;
+  }
+
+  const definition = ACTIVITY_EVENT_TYPES[raw.type];
+  const stored = isPlainRecord(raw.details) ? raw.details : {};
+  const counts = {};
+  for (const [key, kind] of Object.entries(definition.details)) {
+    if (kind === "count") counts[key] = isCount(stored[key]) ? stored[key] : null;
+  }
+
+  const event = { type: raw.type, level: definition.level, time: readTime(raw.timestamp), counts };
+  if (raw.type === "element-inspected") {
+    event.element = Object.hasOwn(stored, "tagName") ? pick(ELEMENT_LABELS, stored.tagName, OTHER_ELEMENT) : NOT_RECORDED;
+    event.destination = Object.hasOwn(stored, "destinationCategory")
+      ? pick(DESTINATION_LABELS, stored.destinationCategory, OTHER_DESTINATION)
+      : NO_DESTINATION;
+  }
+  if (raw.type === "finding-created") {
+    Object.assign(event, readFinding(stored, findingLabels));
+  }
+  return event;
+}
+
+// Every tab's events, read once per draw, in the order the worker stored
+// them. `unreadable` counts entries that were no known kind of event.
+export function readAllActivity(snapshot, findingLabels) {
+  return (snapshot?.activity ?? []).map(({ tabId, items }) => {
+    const events = items.map((raw) => readActivityEvent(raw, findingLabels)).filter(Boolean);
+    return { tabId, events, unreadable: items.length - events.length };
+  });
+}
+
+export function summarizeOverview(tabs) {
+  const totals = { tabs: tabs.length, events: 0, unreadable: 0, scans: 0, inspections: 0, findings: 0, high: 0, medium: 0, low: 0, otherLevel: 0 };
+  for (const tab of tabs) {
+    totals.unreadable += tab.unreadable;
+    for (const event of tab.events) {
+      totals.events += 1;
+      if (event.type === "scan-completed") totals.scans += 1;
+      if (event.type === "element-inspected") totals.inspections += 1;
+      if (event.type === "finding-created") {
+        totals.findings += 1;
+        totals[event.severity ?? "otherLevel"] += 1;
+      }
+    }
+  }
+  return totals;
+}
+
+// Each tab's scan count and its newest scan's counts.
+export function summarizeScans(tabs) {
+  return tabs
+    .map((tab) => {
+      const scans = tab.events.filter((event) => event.type === "scan-completed");
+      return { tabId: tab.tabId, scans: scans.length, latest: scans.at(-1)?.counts ?? null };
+    })
+    .filter((row) => row.scans > 0);
+}
+
+// Finding events by name and severity, most severe first, then most often.
+export function summarizeFindings(tabs) {
+  const groups = new Map();
+  for (const tab of tabs) {
+    for (const event of tab.events) {
+      if (event.type !== "finding-created") continue;
+      const key = `${event.findingName}\u0000${event.severityWord}`;
+      const group = groups.get(key) ?? { name: event.findingName, findingType: event.findingType, severity: event.severity, severityWord: event.severityWord, fromScans: 0, fromInspections: 0, tabs: new Set() };
+      if (event.source === "scan") group.fromScans += 1;
+      if (event.source === "inspect") group.fromInspections += 1;
+      group.tabs.add(tab.tabId);
+      groups.set(key, group);
+    }
+  }
+  const rank = (severity) => (severity === null ? SEVERITY_ORDER.length : SEVERITY_ORDER.indexOf(severity));
+  return [...groups.values()]
+    .map((group) => ({ ...group, total: group.fromScans + group.fromInspections, tabs: group.tabs.size }))
+    .sort((a, b) => rank(a.severity) - rank(b.severity) || b.total - a.total || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+function tallyRows(map) {
+  return [...map.entries()]
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count || (a.label < b.label ? -1 : 1));
+}
+
+export function summarizeInspections(tabs) {
+  const byElement = new Map();
+  const byDestination = new Map();
+  let total = 0;
+  for (const tab of tabs) {
+    for (const event of tab.events) {
+      if (event.type !== "element-inspected") continue;
+      total += 1;
+      byElement.set(event.element, (byElement.get(event.element) ?? 0) + 1);
+      byDestination.set(event.destination, (byDestination.get(event.destination) ?? 0) + 1);
+    }
+  }
+  return { total, byElement: tallyRows(byElement), byDestination: tallyRows(byDestination) };
+}
+
+// All tabs' events, oldest first, without breaking any tab's own order: a
+// time that is missing or goes backwards takes the time of the event before
+// it in that tab, and ties fall back to tab id and position (Lesson 10.16.2
+// §5, "Ordering Events Across Tabs").
+export function orderedTimeline(tabs) {
+  const all = [];
+  for (const tab of tabs) {
+    let floor = -Infinity;
+    tab.events.forEach((event, index) => {
+      if (event.time !== null && event.time > floor) floor = event.time;
+      all.push({ tabId: tab.tabId, event, index, effective: floor });
+    });
+  }
+  return all.sort((a, b) => (a.effective > b.effective) - (a.effective < b.effective) || a.tabId - b.tabId || a.index - b.index);
+}
+
+// The newest `limit` entries first, and how many there were.
+export function newestTimeline(tabs, notableOnly, limit = MAX_TIMELINE_ROWS) {
+  const kept = orderedTimeline(tabs).filter((entry) => !notableOnly || entry.event.level === "notable");
+  return { rows: kept.slice().reverse().slice(0, limit), total: kept.length };
+}
+
+function count(value, one, many) {
+  return value === null ? `${many} not recorded` : `${value} ${value === 1 ? one : many}`;
+}
+
+// One fixed sentence per kind of event, built from counts and table labels.
+export function describeEvent(event) {
+  const c = event.counts;
+  switch (event.type) {
+    case "scan-completed":
+      return `A scan checked ${count(c.elementCount, "part", "parts")} of the page, including ${count(c.linkCount, "link", "links")}, ${count(c.buttonCount, "button", "buttons")}, ${count(c.formCount, "form", "forms")} and ${count(c.iframeCount, "embedded frame", "embedded frames")}. Risk score: ${c.riskScore === null ? "not recorded" : `${c.riskScore}/100`}.`;
+    case "element-inspected":
+      return `An element was inspected (${event.element}). Destination: ${event.destination}. ${count(c.findingCount, "finding", "findings")}.`;
+    case "finding-created":
+      return `${pick(SOURCE_LABELS, event.source, "WebSentinel")} found: ${event.findingName} (${event.severityWord}).`;
+    default:
+      return "An event was recorded.";
+  }
+}
+
+export function formatTime(time) {
+  return time === null ? "No time recorded" : new Date(time).toLocaleTimeString();
+}
+
+export function plural(value, one, many) {
+  return `${value} ${value === 1 ? one : many}`;
+}
