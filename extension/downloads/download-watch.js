@@ -78,6 +78,16 @@ export function observeDownload(item) {
   };
 }
 
+// A report saved from the dashboard (decision 0014 §5), which these checks
+// skip so that saving a report doesn't change the next one. It's saved
+// through a link to a blob: URL, and a blob URL holds "the origin of the
+// creator of this URL" (MDN). Only this extension's pages have this origin,
+// so a web page can't make a download look like ours. An ordinary download
+// link gives no byExtensionId (Lesson 10.17.3 §4).
+export function isOwnReport(item) {
+  return typeof item?.url === "string" && item.url.startsWith(`blob:chrome-extension://${chrome.runtime.id}/`);
+}
+
 // --- Which page started it (decision 0012 §4a) -------------------------------
 
 // A tab's answer, checked and rebuilt: { ageMs, kind, tagName, startedAt },
@@ -207,7 +217,7 @@ export function inDownloadQueue(task) {
 }
 
 export async function handleDownloadCreated(item) {
-  if (!Number.isInteger(item?.id) || item.incognito) return;
+  if (!Number.isInteger(item?.id) || item.incognito || isOwnReport(item)) return;
 
   const placement = choosePlacement(await askTabs());
   if (placement) await savePending(item.id, placement);
@@ -218,7 +228,7 @@ export async function handleDownloadChanged(delta) {
 
   const placement = await takePending(delta.id);
   const [item] = await chrome.downloads.search({ id: delta.id });
-  if (!item || item.incognito || item.state !== "complete") return;
+  if (!item || item.incognito || item.state !== "complete" || isOwnReport(item)) return;
 
   // The address and the file name are read here, once, and only table
   // extensions go further.

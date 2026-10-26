@@ -164,7 +164,8 @@ export function summarizeFindings(tabs) {
     for (const event of tab.events) {
       if (event.type !== "finding-created") continue;
       const key = `${event.findingName}\u0000${event.severityWord}`;
-      const group = groups.get(key) ?? { name: event.findingName, findingType: event.findingType, severity: event.severity, severityWord: event.severityWord, fromScans: 0, fromInspections: 0, tabs: new Set() };
+      const group = groups.get(key) ?? { name: event.findingName, findingType: event.findingType, severity: event.severity, severityWord: event.severityWord, events: 0, fromScans: 0, fromInspections: 0, tabs: new Set() };
+      group.events += 1;
       if (event.source === "scan") group.fromScans += 1;
       if (event.source === "inspect") group.fromInspections += 1;
       group.tabs.add(tab.tabId);
@@ -175,6 +176,30 @@ export function summarizeFindings(tabs) {
   return [...groups.values()]
     .map((group) => ({ ...group, total: group.fromScans + group.fromInspections, tabs: group.tabs.size }))
     .sort((a, b) => rank(a.severity) - rank(b.severity) || b.total - a.total || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+// The worker's download-checks reply (decision 0012 §5) as the reports
+// need it (decision 0014 §4): { enabled, checked, findings, rows }, with
+// the findings by name and severity, most severe first. null when there's
+// no reply to read. Only names from `findingLabels` and words from the
+// severity table leave here, as for the activity record.
+export function summarizeDownloadChecks(reply, findingLabels) {
+  if (!isPlainRecord(reply) || reply.type !== "download-checks") return null;
+  if (reply.enabled !== true) return { enabled: false, checked: 0, findings: 0, rows: [] };
+
+  const entries = Array.isArray(reply.findings) ? reply.findings : [];
+  const groups = new Map();
+  for (const entry of entries) {
+    const finding = isPlainRecord(entry) && isPlainRecord(entry.finding) ? entry.finding : {};
+    const read = readFinding({ findingType: finding.type, findingSeverity: finding.severity }, findingLabels);
+    const key = `${read.findingName}\u0000${read.severityWord}`;
+    const group = groups.get(key) ?? { name: read.findingName, severity: read.severity, severityWord: read.severityWord, count: 0 };
+    group.count += 1;
+    groups.set(key, group);
+  }
+  const rank = (severity) => (severity === null ? SEVERITY_ORDER.length : SEVERITY_ORDER.indexOf(severity));
+  const rows = [...groups.values()].sort((a, b) => rank(a.severity) - rank(b.severity) || b.count - a.count || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return { enabled: true, checked: isCount(reply.checked) ? reply.checked : 0, findings: entries.length, rows };
 }
 
 function tallyRows(map) {

@@ -11,8 +11,10 @@
 //     clear it itself: a remove here can land between the worker's read
 //     and write of a list, and the list comes back (Lesson 10.16.2 §8).
 //
-// It also opens the settings page, and shows a download in its folder.
-// Every function resolves, and never rejects.
+// It also opens the settings page, shows a download in its folder, and
+// copies or saves a report (decision 0014 §5): the only dashboard file that
+// touches the clipboard, makes a blob or starts a download. Every function
+// resolves or returns, and never rejects or throws.
 
 export async function requestDownloadChecks() {
   try {
@@ -50,5 +52,65 @@ export function showDownload(id) {
     chrome.downloads?.show(id);
   } catch {
     // The permission was given back since the page drew.
+  }
+}
+
+// Copies a report's text: the string the preview was drawn from, never a
+// read of the page (a selection of the <pre> is one character short,
+// Lesson 10.17.2 §8). It writes and never reads the clipboard. In Chromium,
+// writing "requires either the clipboard-write permission or transient
+// activation" (MDN, Clipboard API), and a click gives the activation, so no
+// permission is asked for. True when the browser took it.
+export async function copyReportText(text) {
+  if (typeof text !== "string" || text === "") return false;
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Most often the page didn't have focus (Lesson 10.17.3 §3).
+    return false;
+  }
+}
+
+// One save per second: a double click saves once (Lesson 10.17.3 §4).
+export const SAVE_PAUSE_MS = 1000;
+let lastSaveAt = -Infinity;
+
+// The blob URL of the last save. It's revoked at the next save, not at
+// once: the browser may still be reading it, or waiting for the person to
+// choose where to save (Lesson 10.17.3 §4).
+let lastReportUrl = null;
+
+// Hands { content, fileName, mediaType } to the browser through an ordinary
+// download link, which needs no permission ("download" works for "same-origin
+// blob:" URLs, MDN). The browser saves it as it saves other downloads, and
+// may ask where. Returns "started", "failed", or "busy" within a second of
+// the last save. "started" means the browser was asked, not that a file was
+// written.
+export function saveReportFile(file, now = Date.now()) {
+  if (now - lastSaveAt < SAVE_PAUSE_MS) return "busy";
+  let url = null;
+  try {
+    const content = file?.content;
+    const fileName = file?.fileName;
+    const mediaType = file?.mediaType;
+    if (typeof content !== "string" || typeof fileName !== "string" || typeof mediaType !== "string") return "failed";
+
+    if (lastReportUrl !== null) {
+      URL.revokeObjectURL(lastReportUrl);
+      lastReportUrl = null;
+    }
+    url = URL.createObjectURL(new Blob([content], { type: mediaType }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    link.click();
+
+    lastReportUrl = url;
+    lastSaveAt = now;
+    return "started";
+  } catch {
+    if (url !== null) URL.revokeObjectURL(url);
+    return "failed";
   }
 }
