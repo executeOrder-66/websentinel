@@ -423,6 +423,32 @@ inspect, with the expected report text for each step.
 
 ---
 
+## Build notes, 2026-10-27
+
+- **Reports sits before Settings** in the navigation, so Settings stays
+  last.
+- **The limit is 80 facts a section,** not the lesson's 40. The largest
+  Findings section the reader can give is 13 names at 5 levels, plus 3
+  totals: 68 facts. A test builds it.
+- **Findings count every event,** whatever its source. The dashboard's
+  summary counted a finding only when its source was "scan" or "inspect",
+  so a stored event with any other source counted in neither total. The
+  summary now also gives a total of all of them, which the reports use.
+- **The PDF's fonts declare WinAnsiEncoding.** Courier's own encoding draws
+  code 39, the text's `'`, as a curly quote (the specification's Annex D).
+- **One save per second,** not "one at a time": a link's click returns at
+  once, so there's no request to wait on. A double press saves once.
+- **The fixture's "parts of the page" is a count of the page's start
+  tags.** The test sandbox's element query sees only links, forms,
+  controls and frames. Counting start tags gave 55 for
+  `dashboard-page.html`, the number Brave showed for it.
+- **The independent PDF check:** macOS's PDFKit opened the tab report,
+  the session report and a 150-line file. Page counts, "Page n of m",
+  the title and every line matched, parentheses and backslashes included.
+- **Tests:** 845 pass, and 54 of 54 mutation checks were caught.
+
+---
+
 ## Sources
 
 - **The curriculum:** Lessons 10.17.1, 10.17.2 and 10.17.3, each read in

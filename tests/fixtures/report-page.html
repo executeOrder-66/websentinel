@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel reports fixture</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem 1rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+  h2 { font-size: 1.1rem; margin: 1.5rem 0 .5rem; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+  pre { background: #f6f6f6; border: 1px solid #ddd; padding: .75rem; overflow-x: auto; font-size: 13px; }
+  .note { color: #555; }
+  .box { border: 1px solid #ccc; padding: .75rem 1rem; margin: 1rem 0; }
+  ol li { margin: .4rem 0; }
+</style>
+</head>
+<body>
+
+<h1>WebSentinel reports fixture</h1>
+<p class="note">Serve it like the other fixtures: from the repo root, run
+<code>python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures</code>
+and open <code>http://localhost:8000/report-page.html</code>. <code>tests/report-fixture.test.js</code>
+runs the real scanner and rules over this page, builds the reports the steps below make, and checks them
+against the text on this page. Nothing here is pressed for real: the link below isn't followed in any step.</p>
+
+<div class="box">
+  <p>A link whose text names another site: <a id="named-link" href="https://example.org/sign-in">paypal.com</a></p>
+  <p>A plain button: <button id="plain-button" type="button">Save draft</button></p>
+</div>
+
+<h2>Steps</h2>
+<ol>
+  <li><strong>Start empty.</strong> In <code>brave://extensions</code>, press the reload arrow on WebSentinel's
+  card. That empties the activity record and the download count. Then reload this page.</li>
+  <li><strong>Scan.</strong> Open the popup and press Scan Page. The popup shows "Link text names a different
+  site", Medium, risk score 25/100.</li>
+  <li><strong>Inspect.</strong> Press "Inspect an element", select the link above, then the button, then Stop
+  inspecting. Don't scan or inspect anything in another tab until the last step.</li>
+  <li><strong>Open the Reports section.</strong> Press "Open dashboard" in the popup, then Reports in the
+  dashboard's navigation. It sits between Downloads and Settings.</li>
+  <li><strong>The tab report.</strong> Under Report, choose "Tab Activity Report"; under Format, "Plain text". The
+  Tab list shows one tab with 5 events. The text should match <a href="#expected-tab">the tab report below</a>,
+  except two lines: "Data read" shows the time the dashboard read its data, in UTC, and "Tab number" shows this
+  tab's number.</li>
+  <li><strong>Copy.</strong> Press "Copy report text". The page says "Report text copied to the clipboard." Paste
+  into TextEdit (Format, Make Plain Text first): the same text, line for line, ending with a line break.</li>
+  <li><strong>Save as text.</strong> Press "Save report file". The page says "The browser was asked to save the
+  report. It saves it as it saves other downloads, so it may ask you where." Brave saves
+  <code>websentinel-tab-activity.txt</code>, or asks where if its "Ask where to save each file" setting is on.
+  Open the file: the same text as the preview.</li>
+  <li><strong>Save as Markdown.</strong> Choose Format, Markdown. The preview starts
+  <code># Tab Activity Report</code>. Press "Save report file" and open
+  <code>websentinel-tab-activity.md</code> in VS Code's Markdown preview (open the file, then Cmd+Shift+V):
+  a title, section headings, bulleted lines with bold labels, italic notes, and no links.</li>
+  <li><strong>Save as PDF.</strong> Choose Format, PDF. The preview still shows the plain text, with the note "The
+  PDF holds the text shown here, set on A4 pages." Press "Save report file", then open
+  <code>websentinel-tab-activity.pdf</code> in Brave (drag it into a tab) and in Preview. Expected: one A4 page in
+  a fixed-width font, the title and the section headings in bold, "Page 1 of 1" at the foot. Select a line, copy
+  it, and paste it: the same words.</li>
+  <li><strong>One file per press.</strong> Press "Save report file" twice quickly. Brave saves one more file, not
+  two.</li>
+  <li><strong>Not counted.</strong> With download checks on (the dashboard's Settings says so), open Downloads:
+  it still says "No download has been checked since the browser or WebSentinel last started, or the checks were
+  turned on." The reports you saved weren't counted. If download checks are off, skip this step.</li>
+  <li><strong>The session report.</strong> Choose "Session Activity Report" and Plain text. Its first sections
+  should match <a href="#expected-session">the session report below</a>. Its Downloads section says "Download
+  checks: On" or "Off", as your settings are.</li>
+  <li><strong>Nothing sent.</strong> The server's log shows this page's own requests and nothing new during the
+  copies and saves.</li>
+  <li><strong>Narrow.</strong> On the dashboard tab press Cmd+Option+I, then Cmd+Shift+M; in the bar above the
+  page choose "Responsive" and type 320 in the width box. On Reports, the page doesn't scroll sideways; the
+  report text scrolls in its own box.</li>
+</ol>
+
+<h2 id="expected-tab">The tab report, as plain text</h2>
+<pre id="expected-tab-report">Tab Activity Report
+===================
+
+Data read: (the time the dashboard read its data, in UTC)
+The time is when the dashboard last read what WebSentinel keeps, not when
+anything in this report happened.
+
+Scope
+  Tab number: (this tab's number)
+  Events in this report: 5
+  - A tab's events can come from more than one page, and no page address is
+    kept.
+
+Scan
+  Scans: 1
+  Parts of the page in the newest scan: 59
+  Links in the newest scan: 3
+  Buttons in the newest scan: 1
+  Forms in the newest scan: 0
+  Embedded frames in the newest scan: 0
+  Risk score of the newest scan, out of 100: 25
+  - The risk score is the one the popup showed for the newest scan, from that
+    scan's findings. Their reasons are in that scan's full report, which opens
+    from the popup.
+
+Inspections
+  Elements inspected: 2
+  Inspected as: Button: 1
+  Inspected as: Link: 1
+  Destination: A different site: 1
+  Destination: No destination: 1
+
+Findings
+  Finding events: 2
+  From scans: 1
+  From inspections: 1
+  Link text names a different site, Medium: 2
+  - A finding event is one rule result: scanning or inspecting the same thing
+    twice records it twice. These counts aren't a count of problems, and no
+    finding doesn't mean a page is safe.
+
+What this report can't say
+  - WebSentinel keeps no page address, page title, element text, file name or
+    anything typed, so this report has none.
+  - WebSentinel records by tab, not by page, and doesn't record page loads, so
+    this report can't say which pages these came from.
+  - This report gives no advice: nothing it holds says what a page was for.
+</pre>
+
+<h2 id="expected-session">The session report's first sections</h2>
+<pre id="expected-session-start">Session Activity Report
+=======================
+
+Data read: (the time the dashboard read its data, in UTC)
+The time is when the dashboard last read what WebSentinel keeps, not when
+anything in this report happened.
+
+Scope
+  Tabs with recorded activity: 1
+  Events held: 5
+  - This report covers the activity record: what WebSentinel did when it was
+    asked to, since the browser or WebSentinel last started. Clear activity and
+    a closed tab remove events from it.
+
+Scans and inspections
+  Scans: 1
+  Elements inspected: 2
+</pre>
+</body>
+</html>

@@ -3432,6 +3432,87 @@ both through one queue, and `tests/activity-record.test.js` ("clearing
 removes every tab's list and nothing else, inside the queue") checks an
 append queued before the clear and one after.
 
+---
+
+## Phase 21 — Reports and export (decision 0014), 2026-10-27
+
+Lessons 10.17.1 to 10.17.3, adapted to this repository's records, with PDF
+added at the maintainer's request. No lesson covers PDF, so the writer
+follows the PDF 1.7 specification (ISO 32000-1, Adobe's free copy), read
+through macOS's PDFKit.
+
+### Build, 2026-10-27
+
+- **The model** (`models/report.js`): the lesson's report shape, its
+  character list plus `"`, refusing and never repairing, one read per
+  field, deeply frozen.
+- **The builders** (`dashboard/report-builders.js`): the Session Activity
+  and Tab Activity reports from the dashboard's snapshot, through
+  `dashboard-summaries.js` only. That file gained
+  `summarizeDownloadChecks()` and a total of every finding event.
+- **The formats** (`dashboard/report-formats.js`, `report-pdf.js`):
+  - plain text at 80 columns;
+  - Markdown with italic notes, and nothing with `www.`;
+  - a PDF of the plain text's lines: 1.4, A4, Courier in WinAnsiEncoding,
+    uncompressed and all ASCII, with no actions, links or metadata but the
+    title and language.
+- **The preview and the file** (`dashboard/report-preview.js`): the choice
+  with its fallbacks; six fixed names and three media types; the ASCII
+  check before export.
+- **The section** (`dashboard/reports-section.js`): between Downloads and
+  Settings, with radio groups, a tab picker, the text in its own scrolling
+  region, Copy and Save, four fixed sentences and the notice.
+- **Copy and Save** (`dashboard-actions.js`): `navigator.clipboard.writeText`
+  from the click, and a download link to a blob, one save a second, the
+  last blob revoked at the next save.
+- **Download checks** (`downloads/download-watch.js`) skip a download whose
+  address is this extension's `blob:` URL, when it starts and when it
+  finishes. The Downloads section says a saved report isn't counted.
+- **Fixture:** `report-page.html`, with the tab report's full expected
+  text. Its test runs the real scanner and rules and checks the page's
+  text. Writing it settled one count: the page's "parts" are its start
+  tags (59), the same count that gave Brave's 55 for the dashboard
+  fixture.
+- **The independent PDF check:** macOS's PDFKit opened the tab report,
+  the session report and a 150-line, 3-page file. Pages, footers, the
+  title and every line matched.
+- **Tests:** 845 pass. Mutation checks, each confirmed to fail a test and
+  then restored (54 of 54):
+  - **the model:** `<` and `/` allowed, a space first, extra keys,
+    repeated ids, negative counts, any time, not frozen, any prototype, a
+    trailing space, a field read twice, no catch, a 40-fact limit;
+  - **the builders:** no ambiguity check, a missing count as 0, tabs
+    without events offered, a full list one late, findings counted by
+    source, the clock's time, skipped entries not counted, download
+    levels not read;
+  - **the formats:** the version unchecked, no `www.` refusal (Markdown
+    and PDF), a case-sensitive one, local time, a 79-column width, notes
+    as bullets, no final line feed, the time sentence without a time, no
+    year-9999 guard;
+  - **the PDF:** no escaping, 19-byte xref entries, a stream length
+    counting the line feed, 65 lines a page, a blank first line, a
+    heading left last, the standard encoding, any text;
+  - **the preview, the actions and the section:** carriage returns
+    exportable, the gone tab unsaid, any kind id, no pause, revoking at
+    once or never, a failure keeping its blob, an empty copy, Copy
+    reading the page, the sentence kept on a new choice or lost on a
+    refresh, radios without focus keys;
+  - **download checks:** no slash after the id, the skip only when
+    finished, never skipped.
+
+  Of the first run, four survived, all test gaps, each now tested:
+  download levels (every test finding was medium); a 79-column width (no
+  two-word line of exactly 80); a blank first line (only the start of a
+  document reaches that guard); and the sentence across a refresh.
+
+**For the Brave check** (decision 0014 §8):
+- Copy from a click, with no prompt, pasting the same text;
+- Save through the link under the page's policy: the name, the text,
+  and whether Brave asks where;
+- the saved reports not counted by download checks;
+- the Markdown in an editor's preview, and the PDF in Brave and Preview;
+- 320 pixels.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
