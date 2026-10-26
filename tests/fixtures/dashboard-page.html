@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel dashboard fixture</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem 1rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+  h2 { font-size: 1.1rem; margin: 1.5rem 0 .5rem; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+  .note { color: #555; }
+  .box { border: 1px solid #ccc; padding: .75rem 1rem; margin: 1rem 0; }
+  ol li { margin: .3rem 0; }
+</style>
+</head>
+<body>
+
+<h1>WebSentinel dashboard fixture</h1>
+<p class="note">Serve it like the other fixtures: from the repo root, run
+<code>python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures</code>
+and open <code>http://localhost:8000/dashboard-page.html</code>. <code>tests/dashboard-fixture.test.js</code>
+runs the real scanner and rules over this page and checks what the record holds. Nothing here is
+pressed for real: the link below isn't followed in any step.</p>
+
+<div class="box">
+  <p>A link whose text names another site: <a id="named-link" href="https://example.org/sign-in">paypal.com</a></p>
+  <p>A plain button: <button id="plain-button" type="button">Save draft</button></p>
+</div>
+
+<h2>Steps</h2>
+<ol>
+  <li>Reload WebSentinel in <code>brave://extensions</code>, then reload this page.</li>
+  <li><strong>Scan.</strong> Open the popup and press Scan Page. The popup shows "Link text names a different
+  site", Medium, risk score 25/100.</li>
+  <li><strong>Inspect.</strong> Press "Inspect an element", select the link above, then the button, then Stop
+  inspecting.</li>
+  <li><strong>Open the dashboard</strong> from the popup's "Open dashboard". Expected:
+    <ul>
+      <li><em>Overview:</em> 1 tab, 1 scan, 2 elements inspected, 2 findings (both medium), the activity record
+      holding 5 events in 1 tab.</li>
+      <li><em>Scans:</em> this tab's number, 1 scan, 1 link, 1 button, 25/100.</li>
+      <li><em>Findings:</em> "Link text names a different site", Medium, 1 from scans and 1 from inspections.</li>
+      <li><em>Inspections:</em> one Link (A different site) and one Button (No destination).</li>
+      <li><em>Activity:</em> five rows, newest first, ending with "A scan checked … Risk score: 25/100."</li>
+      <li><em>Downloads</em> and <em>Settings:</em> what your download checks and blocked sites are now. No site
+      name appears anywhere.</li>
+    </ul>
+  </li>
+  <li><strong>It follows along.</strong> With the dashboard open on Activity, scan this page again from its tab.
+  The dashboard shows two more rows without being reloaded.</li>
+  <li><strong>One tab.</strong> Press "Open dashboard" twice quickly. There should still be one dashboard tab, brought
+  to the front.</li>
+  <li><strong>Clearing.</strong> On Activity, press Clear activity. The question appears with focus on Cancel: press
+  Enter, and nothing is cleared. Press Clear activity again, then Tab and Enter on "Yes, clear activity": the
+  record is empty, and Overview says so.</li>
+  <li><strong>A closed tab.</strong> Scan this page, close its tab, and look at the dashboard: that tab's rows are
+  gone.</li>
+  <li><strong>The page's policy.</strong> Open the dashboard's DevTools console and run
+  <code>fetch("http://localhost:8000/")</code>. It should be refused (the page's Content Security Policy), and the
+  server's log should show no request.</li>
+  <li><strong>Narrow and dark.</strong> Make the window narrow (about 320 pixels wide): no section should scroll
+  sideways, only its tables. Then try Brave's dark mode.</li>
+</ol>
+</body>
+</html>

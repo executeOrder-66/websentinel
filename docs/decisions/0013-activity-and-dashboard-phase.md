@@ -297,6 +297,23 @@ show.
 
 ---
 
+## Build notes, 2026-10-26
+
+- **"Notable" reads "Finding" on the page.** The Activity table's last
+  column says "Action" or "Finding", and the filter is "Show findings
+  only". The lesson's "Notable"/"Routine" needed a note to explain them.
+- **Inspect's message gained two labels,** `element: { tagName,
+  destinationCategory }`, since the housekeeping change of 2026-10-24 had
+  stopped sending the profile. The text still stays in the page.
+- **The finding names come from `popup/presentation.js`,** loaded as a
+  classic script before the page's module, as the popup does. The reader
+  takes them as an argument, so it stays pure.
+- **Overview's "What's kept" table** counts the activity record, the scan
+  reports and the download findings, each with its limit.
+- **Tests:** 791 pass, and 38 of 38 mutation checks were caught.
+
+---
+
 ## Sources
 
 - **The curriculum:**

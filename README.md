@@ -88,6 +88,12 @@ folder", and in the page's scan when it started right after a click on that
 page. It never opens, cancels or deletes a download, and keeps no file name
 or address (decision 0012).
 
+**The dashboard** (popup → "Open dashboard") answers "what just happened?":
+the scans you ran, the elements you inspected and the findings they
+produced, per tab, in a timeline, with this session's download checks and
+your settings. It keeps counts and fixed labels only, in memory, no
+addresses or page text, and you can clear it (decision 0013).
+
 **Inspect Mode** (popup → "Inspect an element") lets you point at one element
 and see what WebSentinel observes about it: its destination, which of the
 page scan's checks match it, and its layout. Presses don't reach the page
@@ -118,16 +124,16 @@ iframe observations the scanners already collect.
 
 The core MVP (link/button/form scanning → URL and destination analysis →
 explainable detection and risk scoring → popup UI), and what decisions 0003
-to 0012 added to it: click-catching layers, new tabs after a press,
+to 0013 added to it: click-catching layers, new tabs after a press,
 filter-list blocking and hiding, Inspect Mode, plain-language wording,
-pop-up blocking, blocked sites, notification requests, and download
-checks.
+pop-up blocking, blocked sites, notification requests, download checks,
+and the activity record with its dashboard.
 
 Still deferred (see `docs/decisions/`): the credential hygiene advisor,
 pairing same-tab navigations with presses, presses inside iframes, fetching
 list updates in the extension, extended and procedural hiding rules,
-scriptlets, blocking or answering notification prompts, and the activity
-timeline, which waits for its course lesson. Blocking from WebSentinel's own
+scriptlets, blocking or answering notification prompts, and reports
+exported from the dashboard (the next course chapter). Blocking from WebSentinel's own
 findings stays out: only the lists and the person's own entries block
 anything.
 
@@ -187,6 +193,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures
 # and http://localhost:8000/blocked-sites-page.html (blocked sites, on *.localhost names)
 # and http://localhost:8000/notification-page.html (notification requests)
 # and http://localhost:8000/download-page.html (download checks)
+# and http://localhost:8000/dashboard-page.html (the activity record and dashboard)
 ```
 
 Each page lists the output to expect, and its own test asserts the same
@@ -195,7 +202,8 @@ under Node: `tests/smoke-page.test.js`, `tests/base-page.test.js`,
 `tests/clobber-page.test.js`, `tests/blocking-page.test.js`,
 `tests/hiding-benchmark.test.js`, `tests/inspect-page.test.js`,
 `tests/popup-page.test.js`, `tests/blocked-sites-page.test.js`,
-`tests/notification-page.test.js` and `tests/download-page.test.js`.
+`tests/notification-page.test.js`, `tests/download-page.test.js` and
+`tests/dashboard-fixture.test.js`.
 
 ## Project structure
 

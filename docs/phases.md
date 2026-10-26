@@ -3310,6 +3310,76 @@ reported the steps working as intended. Each is covered by the unit tests
 **Not recorded:** the wording of Brave's permission prompt, and the time
 from click to download.
 
+## Phase 20 — Activity record and dashboard (decision 0013), 2026-10-26
+
+The course's activity timeline (Lessons 10.10.1–10.10.3) and dashboard
+(Lessons 10.16.1–10.16.3), which arrived with the curriculum update of
+2026-10-26. The update added 31 lessons (10.16 to 13.6). No correction
+entry changed a lesson already built here.
+
+### Build, 2026-10-26
+
+- **The model** (`models/activity-event.js`): three types, the level
+  stamped from the table, counts and labels only, fail-closed, frozen.
+- **Recording** (`activity/activity-record.js`, and the worker):
+  - the worker records each scan's counts and risk score, each
+    inspection's two labels and counts, and one event per finding, after
+    it has computed them;
+  - Inspect's message to the worker gained `element: { tagName,
+    destinationCategory }`;
+  - nothing for a private window, and a recording failure never stops a
+    scan or an inspection.
+- **The store** (`storage/activity-store.js`):
+  - `activity:<tabId>`, the newest 200;
+  - one queue for appends, the tab-close removal and the clear.
+- **The worker:**
+  - removes a closed tab's record;
+  - clears every tab's record only for the dashboard page's top frame,
+    matched by id, frame 0 and the page's protocol, host and path;
+  - answers `download-checks` for the dashboard as for the popup.
+- **The dashboard** (`dashboard/`):
+  - the page with its own CSP;
+  - the shell (router, navigation, coalesced refresh, focus keys);
+  - the data reader with shape gates;
+  - the label reader;
+  - the view helpers;
+  - the actions, the only file that sends messages;
+  - seven sections;
+  - the popup's "Open dashboard", with the lock and the wait.
+- **Fixture:** `dashboard-page.html`, a link and a button to scan and
+  inspect, and a checklist per section. Its test runs the real scanner and
+  rules over it and checks the record the checklist describes. Writing it
+  caught the checklist's own count errors: one link, not two, and five
+  events, not six.
+- **Tests:** 791 pass. Mutation checks, each confirmed to fail a test and
+  then restored (38 of 38):
+  - **the model:** the type lookup, unknown keys, negative counts, long
+    labels, the level;
+  - **recording:** a missing count recorded as 0, the cap, the clear
+    outside the queue, the clear taking other keys, private windows, the
+    scan and the inspection not recorded, the element's text sent;
+  - **the clear's sender check:** any frame, any page of ours, another
+    extension, anyone; and the closed tab kept;
+  - **the reader:** object lookups, a stored label shown, the stored
+    level, the `Date` bound, raw time order;
+  - **the gates:** any tab id, non-objects, no cap, a debounce;
+  - **the page:** focus not restored, focus on Yes, leaving keeping the
+    question, Show in folder always, hostnames in Settings, the route by
+    object lookup, focus on route change, the error shown as is;
+  - **opening:** no wait, another extension's page matching.
+
+  Of the first run, two survived:
+  - one was equivalent: a caller's `level` is refused by the allow-list
+    before it's read. It was replaced;
+  - one was a test gap: the foreign pages weren't listed first. Fixed.
+
+**For the Brave check** (decision 0013 §8):
+- the `<meta>` CSP;
+- one tab after two quick presses;
+- the dashboard following a scan in another tab;
+- the clear during a scan;
+- 320 pixels and dark mode.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
