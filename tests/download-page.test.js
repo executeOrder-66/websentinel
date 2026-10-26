@@ -1,0 +1,70 @@
+// Regression test over tests/fixtures/download-page.html's cases, which
+// live in tests/fixtures/download-cases.js so the page and this test read
+// the same definitions (decision 0012 §7).
+//
+// Each case becomes the DownloadItem the browser should report for it (the
+// link's address, and the saved name from its download attribute), and runs
+// through the worker's reading of a download and the rule. What Brave
+// really reports is the Brave check's.
+//
+// Run with: node --test "tests/**/*.test.js"
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import vm from "node:vm";
+import { observeDownload } from "../extension/downloads/download-watch.js";
+import { detectDownloadTypeMismatch } from "../extension/detection/download-type-mismatch-rule.js";
+import { categoryOf, RISKY_CATEGORIES } from "../extension/detection/file-types.js";
+
+const FIXTURES = new URL("./fixtures/", import.meta.url);
+const html = readFileSync(new URL("download-page.html", FIXTURES), "utf8");
+const context = vm.createContext({});
+vm.runInContext(readFileSync(new URL("download-cases.js", FIXTURES), "utf8"), context);
+const DOWNLOAD_CASES = JSON.parse(JSON.stringify(vm.runInContext("DOWNLOAD_CASES", context)));
+
+const SIGNALS = {
+  address: /^The download's address ends in /,
+  double: /^The file that arrived ends in .*before it makes it look like/
+};
+
+test("the page loads the cases before its own script, and every served file is plain text", () => {
+  assert.ok(html.indexOf('src="download-cases.js"') < html.indexOf("const SECTION ="));
+  for (const name of readdirSync(new URL("files/", FIXTURES))) {
+    const extension = name.includes(".") ? name.split(".").pop() : null;
+    assert.ok(!RISKY_CATEGORIES.has(categoryOf(extension)), `files/${name} has a program's extension`);
+    assert.match(readFileSync(new URL(`files/${name}`, FIXTURES), "utf8"), /^WebSentinel download fixture: [^\n]*\n$/);
+  }
+});
+
+// The page scan's own link rule (download-indicator-link) reads the
+// double-extension case's download attribute, so the page says to expect it.
+test("the page says its scan also shows the link rule's finding", () => {
+  assert.ok(DOWNLOAD_CASES.some((spec) => spec.saveAs === "report.pdf.exe"));
+  assert.match(html, /"Download with a misleading file name"/);
+});
+
+test("the cases cover each signal, a risky file with no promise, and a control", () => {
+  const ids = DOWNLOAD_CASES.map((spec) => spec.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual(ids, ["address", "double", "no-promise", "kept"]);
+  for (const spec of DOWNLOAD_CASES) {
+    assert.ok(readdirSync(new URL("files/", FIXTURES)).includes(spec.href.replace("files/", "")), spec.href);
+  }
+});
+
+for (const spec of DOWNLOAD_CASES) {
+  test(`case "${spec.id}": ${spec.expect.join(" and ") || "no finding"}`, () => {
+    const item = { url: `http://localhost:8000/${spec.href}`, filename: `/home/someone/Downloads/${spec.saveAs}` };
+    const finding = detectDownloadTypeMismatch(observeDownload(item));
+
+    if (spec.expect.length === 0) {
+      assert.equal(finding, null);
+      return;
+    }
+    assert.equal(finding.severity, "medium");
+    const evidence = finding.reasons.slice(0, -1);
+    assert.equal(evidence.length, spec.expect.length);
+    spec.expect.forEach((kind, index) => assert.match(evidence[index], SIGNALS[kind]));
+  });
+}

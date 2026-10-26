@@ -22,9 +22,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "scan-page") {
     const observations = scanPage();
 
+    // When this page started, so the worker adds only the downloads placed
+    // on this page, not on one it replaced (decision 0012 §4a).
     sendResponse({
       type: "scan-response",
-      observations
+      observations,
+      startedAt: performance.timeOrigin
     });
   }
 

@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "Explainable, privacy-conscious browser interaction security.",
   "permissions": ["storage", "declarativeNetRequest", "scripting", "activeTab"],
+  "optional_permissions": ["downloads"],
   "host_permissions": ["<all_urls>"],
   "action": {
     "default_popup": "popup/popup.html"
@@ -36,6 +37,7 @@
         "scanner/extension-ui.js",
         "scanner/allow-control-scanner.js",
         "scanner/new-tab-observer.js",
+        "scanner/download-press-reply.js",
         "scanner/notification-request-observer.js",
         "content/hiding-request.js"
       ],

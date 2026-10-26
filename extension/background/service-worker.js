@@ -54,6 +54,7 @@ import {
   blockedAddressState
 } from "../blocking/blocked-sites.js";
 import { lockBlockedSitesStorage, readBlockedSites, removeBlockedSite } from "../blocking/blocked-sites-store.js";
+import { startDownloadChecks, answerDownloadChecks, placedOnPage } from "../downloads/download-watch.js";
 
 // Three different failures get three different messages, because they call
 // for different things from the user.
@@ -411,10 +412,17 @@ async function answerScan(sendResponse) {
     return;
   }
 
+  // Downloads placed on this page (decision 0012 §4a). The page's own
+  // reply never carries any; a failure to read them costs only them.
+  const downloads = await placedOnPage(tab.id, response.startedAt).catch((error) => {
+    console.warn("WebSentinel couldn't read this page's download checks:", error?.name);
+    return [];
+  });
+
   let record;
 
   try {
-    const findings = collectFindings(response.observations);
+    const findings = collectFindings({ ...response.observations, downloads });
     const risk = calculateRisk(findings);
 
     record = buildScanRecord({
@@ -728,6 +736,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 startBlockedSites(false);
 
+// Download checks (decision 0012): listeners now if the optional
+// "downloads" permission is granted, and whenever it's granted later.
+startDownloadChecks();
+
 // The warning page's questions and buttons (decision 0010 §4). Answered
 // only for the warning page's own top frame: the extension's id alone
 // isn't enough, since a content script carries it too, and a framed
@@ -932,6 +944,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.type === "inspect-toggle") {
     answerInspectToggle(sendResponse);
+    return true;
+  }
+
+  if (message.type === "download-checks") {
+    answerDownloadChecks().then(sendResponse, (error) => {
+      console.warn("WebSentinel couldn't read its download checks:", error?.name);
+      sendResponse({ type: "download-checks-error" });
+    });
     return true;
   }
 

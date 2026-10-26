@@ -280,6 +280,33 @@ test("a scan that saw the page ask to show notifications reports it, with the si
   assert.ok(kept.findings[0].reasons.includes("This site already has permission to show you notifications."));
 });
 
+// Decision 0012 §4a: a download placed on this page joins its scan, and
+// only on the same page in the same tab.
+test("a scan includes the downloads placed on that page, and counts them in its score", async () => {
+  const placed = (tabId, startedAt) => ({
+    id: 4,
+    at: 1,
+    observation: { addressExtension: "mp4", fileExtension: "exe", innerExtension: null },
+    placement: { tabId, startedAt, press: { ageMs: 120, kind: "pointer", tagName: "a" } }
+  });
+  stored["downloads:findings"] = [placed(7, PAGE_STARTED_AT), placed(7, PAGE_STARTED_AT - 1), placed(8, PAGE_STARTED_AT)];
+  tabs.sendMessage = async () => ({
+    type: "scan-response",
+    observations: { ...observationsWithOneFinding(), links: [] },
+    startedAt: PAGE_STARTED_AT
+  });
+
+  const response = await scan();
+
+  assert.deepEqual(response.findings, [{ type: "download-type-mismatch", severity: "medium", count: 1 }]);
+  assert.equal(response.score, 25);
+  assert.equal(stored[`scan:${response.tabId}`].findings[0].reasons[0], "It started within 120 ms of a click on a link on this page.");
+
+  // A scan reply without the page's start time gets no downloads.
+  tabs.sendMessage = async () => ({ type: "scan-response", observations: { ...observationsWithOneFinding(), links: [] } });
+  assert.deepEqual((await scan()).findings, []);
+});
+
 test("the full scan is kept under the tab's key for the report page", async () => {
   tabs.sendMessage = async () => ({ type: "scan-response", observations: observationsWithOneFinding() });
 
@@ -1093,6 +1120,16 @@ test("a malformed or oversized inspection report is refused", () => {
   for (const observation of malformed) {
     assert.deepEqual(inspect(observation).reply, { type: "inspect-error" }, JSON.stringify(observation)?.slice(0, 80));
   }
+});
+
+// Decision 0012 §5: the popup's Downloads section asks the worker. Without
+// the optional permission (this fake has none), checks are off.
+test("download-checks answers the popup, and nothing else", async () => {
+  const reply = await new Promise((resolve) => {
+    assert.equal(onMessage({ type: "download-checks" }, POPUP_SENDER, resolve), true);
+  });
+  assert.deepEqual(reply, { type: "download-checks", enabled: false });
+  assert.equal(onMessage({ type: "download-checks" }, CONTENT_SCRIPT_SENDER, () => assert.fail("no answer")), undefined);
 });
 
 // Decision 0011 §6: an Allow-type control's labels, from Inspect only.

@@ -33,7 +33,18 @@
       <p><label><input type="radio" name="action" value="stop"> Stop it, with only an option to go
       back</label></p>
     </fieldset>
+
+    <h2>Downloads</h2>
+    <p>When a download finishes, WebSentinel can check whether the file that arrived is a different
+    kind of file than its address or name suggested, such as a program from a link that ended in
+    <code>.mp4</code>. Findings are shown in the popup.</p>
+    <p>Brave will ask to let WebSentinel "Manage your downloads". WebSentinel only reads each finished
+    download's address and file name, once, to compare their file types. It never opens, cancels or
+    deletes a download.</p>
+    <p id="downloads-state" role="status">Checking…</p>
+    <button id="downloads-toggle" type="button" hidden></button>
   </main>
   <script type="module" src="settings.js"></script>
+  <script type="module" src="download-setting.js"></script>
 </body>
 </html>
