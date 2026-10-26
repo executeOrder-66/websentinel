@@ -37,6 +37,13 @@ test("the page loads the cases before its own script, and every served file is p
   }
 });
 
+// The page scan's own link rule (download-indicator-link) reads the
+// double-extension case's download attribute, so the page says to expect it.
+test("the page says its scan also shows the link rule's finding", () => {
+  assert.ok(DOWNLOAD_CASES.some((spec) => spec.saveAs === "report.pdf.exe"));
+  assert.match(html, /"Download with a misleading file name"/);
+});
+
 test("the cases cover each signal, a risky file with no promise, and a control", () => {
   const ids = DOWNLOAD_CASES.map((spec) => spec.id);
   assert.equal(new Set(ids).size, ids.length);

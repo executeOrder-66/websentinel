@@ -186,8 +186,8 @@ establish.
     and the site's permission. Inspect Mode adds Lesson 10.12.2's
     Allow-button rule, which reads text near the control, matches it and
     drops it: only fixed labels leave the scanner
-19. Download checks (decision 0012, Lessons 10.13.1–10.13.2) — built
-    2026-10-26, not yet smoke-tested: with the optional `downloads`
+19. Download checks (decision 0012, Lessons 10.13.1–10.13.2) — done,
+    smoke-tested in Brave 2026-10-26: with the optional `downloads`
     permission, granted from the settings page, a completed download's
     address and file name are reduced to file-type extensions and compared.
     A program where a document, image, media file or archive was suggested

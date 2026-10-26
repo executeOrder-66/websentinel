@@ -334,6 +334,16 @@ Mutation checks on each guard, as for every phase.
 - **Placing it:** how long after the click Brave reports the download
   (the lesson measured 10–32 ms in Chromium for a link).
 
+**Measured in Brave, 2026-10-26** (`docs/phases.md` has the full record):
+- **After a grant:** the check worked at once, with no restart, so
+  `permissions.onAdded` registering the listeners in the running worker
+  works. It still worked after restarting Brave (reported).
+- **The values:** `url` and `filename` gave the expected findings for
+  all four cases, the two findings placed on the fixture page.
+- **`.exe` names:** Brave didn't warn about or hold them.
+- **Not recorded:** the prompt's wording and the click-to-download time.
+  Show in folder and a deleted file were reported working, not shown.
+
 ---
 
 ## 9. Alternatives, not recommended

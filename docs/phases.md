@@ -3279,6 +3279,37 @@ page.
 - Show in folder, and a deleted file;
 - the time from click to download.
 
+### Brave check — download checks, 2026-10-26
+
+On `tests/fixtures/download-page.html`, Shields on, blocking on for
+`localhost`.
+
+| Check | Result |
+| --- | --- |
+| Turning it on in settings | Worked at once, without a browser restart: the popup said "On. No downloads have finished since the browser started." |
+| `player.exe` from `files/sample.mp4` | In the Downloads section: medium, "The download's address ends in ".mp4", which is an audio or video file, but the file that arrived ends in ".exe", which is a program or installer.", "Finished at 02:39 PM", Show in folder |
+| `report.pdf.exe` | Medium, the double-extension line, listed above the first (newest first) |
+| `setup.exe` from a link with no extension, and `photo.jpg` | Counted ("Checked 3 downloads…"), no finding |
+| Scan Page after the first two | "Downloaded file doesn't match its name or address", medium, "· 2 downloads", risk score 50 with the link rule's finding |
+| Brave and the `.exe` names | No warning, no hold |
+| After restarting Brave | Reported working |
+
+**Found during the check:** Scan Page also showed "Download with a
+misleading file name", the page scan's own link check, for the second
+link's `download="report.pdf.exe"` attribute. That's the existing rule
+working, but the fixture didn't say to expect it. It does now, with a
+test.
+
+**Reported, not shown in the screenshots:** the two-tab case, a deleted
+file losing "Show in folder", Show in folder opening the file manager,
+turning the checks off, and the state after the restart. The maintainer
+reported the steps working as intended. Each is covered by the unit tests
+(`tests/download-watch.test.js`, `tests/downloads-line.test.js`,
+`tests/download-setting.test.js`).
+
+**Not recorded:** the wording of Brave's permission prompt, and the time
+from click to download.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
