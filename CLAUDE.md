@@ -195,12 +195,13 @@ establish.
     when exactly one tab had a press in the 5 seconds before it started.
     Nothing opens, cancels or deletes a download
 20. Activity record and dashboard (decision 0013, Lessons 10.10.1–10.10.3
-    and 10.16.1–10.16.3) — built 2026-10-26, not yet smoke-tested: the
+    and 10.16.1–10.16.3) — done, smoke-tested in Brave 2026-10-27: the
     worker records each scan, inspection and finding per tab, as counts
     and fixed labels, in session storage (no page loads, no addresses or
     text). A dashboard page, opened from the popup, shows it in seven
     sections with the download checks and the settings, and clears it in
-    two steps through the worker
+    two steps through the worker. Its sections say what the record holds,
+    not what happened, since a clear or a closed tab removes events
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

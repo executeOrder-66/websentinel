@@ -3380,6 +3380,58 @@ entry changed a lesson already built here.
 - the clear during a scan;
 - 320 pixels and dark mode.
 
+### Brave check — activity record and dashboard, 2026-10-26 and 2026-10-27
+
+On `tests/fixtures/dashboard-page.html`, with download checks on and two
+sites on the blocked list. The first pass was on 2026-10-26; the recheck
+after the wording fixes below was on 2026-10-27.
+
+| Check | Result |
+| --- | --- |
+| Scan, inspect the link and the button, open the dashboard | Overview: 1 tab, 1 scan, 2 elements inspected, 2 findings (both medium), "5 events in 1 tab". Scans: 55 parts of the page, 1 link, 1 button, 0 forms, 0 embedded frames, 25/100. Findings: "Link text names a different site", Medium, 1 from scans and 1 from inspections. Inspections: a Link (A different site, 1 finding) and a Button (No destination, 0 findings). Activity: five rows, newest first, in the order recorded |
+| Downloads and Settings | Counts and states only: "2 sites", "Show a warning", "On". No site name |
+| Following along | A second scan showed on the open dashboard without a reload: "Loaded at" went from 3:43:20 to 3:48:47 PM, with 2 scans and 3 findings |
+| Two quick presses of "Open dashboard" | One dashboard tab (reported) |
+| Clearing in two steps | Enter on the question cleared nothing (reported). After "Yes, clear activity", Overview and Activity showed an empty record |
+| A closed tab | Its rows went (reported, not shown in the screenshots) |
+| `fetch("http://localhost:8000/")` in the dashboard's console | Refused: "violates the following Content Security Policy directive: "connect-src 'none'". The action has been blocked." The server log has no request for `/` |
+| Dark mode | Right at full width and narrow |
+| 320 pixels, through DevTools' device toolbar (Responsive, 320 × 511) | All seven sections shown. Text wraps within the width. The wide tables (Scans, Findings, Activity) stop at their box's edge, and Findings' table shows its own scrollbar |
+
+The first narrow pass resized the window instead, which measured about
+520 pixels in the screenshots. The fixture now gives the device-toolbar
+steps for 320.
+
+**Found during the check, and fixed (commit 04e1c1e):**
+- **"Nothing has been recorded in this session"** showed after Clear
+  activity, though the session had recorded things. A closed tab gives the
+  same state. Every section now says what the record holds: "The activity
+  record is empty", "The activity record holds no scan", and so on.
+- **"Checked 0 downloads since the browser started"** showed right after
+  WebSentinel was reloaded. Session storage is also emptied by a reload,
+  an update or turning WebSentinel off, and turning the checks off empties
+  the count. The popup's line from Phase 19 said the same. Both now say
+  "…since the browser or WebSentinel last started, or the checks were
+  turned on", built once by `describeDownloadChecks()` in
+  `popup/presentation.js`. Decision 0012 §5 is amended to match.
+- **"None was a different kind of file…"** followed "Checked 0
+  downloads". With nothing checked, it's now one sentence, as in the
+  popup.
+- **The recheck** showed the new sentences in the popup (on
+  theguardian.com) and on the dashboard, after reloading WebSentinel.
+- **Tests:** 793 pass. Of 9 mutation checks on the new wording, all 9
+  were caught.
+
+**"Skip to content"** showed in some narrow screenshots. It's the
+dashboard's own skip button, which shows while it has keyboard focus,
+not something Brave added.
+
+**Not checked by hand:** a clear while a scan is being recorded. A scan
+takes milliseconds, so the two can't be timed by hand. The store runs
+both through one queue, and `tests/activity-record.test.js` ("clearing
+removes every tab's list and nothing else, inside the queue") checks an
+append queued before the clear and one after.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

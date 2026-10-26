@@ -271,6 +271,24 @@ show.
 - **The clear:** does it survive a scan running at the same time?
 - **Narrow and dark:** 320 pixels, and Brave's dark mode.
 
+**Measured in Brave, 2026-10-26 and 2026-10-27** (`docs/phases.md` has
+the full record):
+- **The `<meta>` CSP:** Brave enforces it. A `fetch` from the dashboard's
+  console was refused under `connect-src 'none'`, and the server saw no
+  request.
+- **Opening:** two quick presses left one dashboard tab (reported).
+- **Refresh:** a second scan of the fixture showed on the open dashboard
+  without a reload.
+- **The clear:** not timed by hand, since a scan takes milliseconds. The
+  store's queue test covers it.
+- **Narrow and dark:** at 320 pixels, through DevTools' device toolbar,
+  every section's text wraps and the wide tables scroll in their own box.
+  Dark mode is right at both widths.
+- **Wording:** three sentences were corrected after the first pass. They
+  were the empty record after a clear, the download count's "since the
+  browser started", and "None was…" with nothing checked. The count
+  change also amends decision 0012 §5.
+
 ---
 
 ## 9. Alternatives, not recommended
