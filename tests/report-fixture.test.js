@@ -85,6 +85,6 @@ test("the steps name the files, the sentences and the Markdown start the code ma
   assert.match(html, /<code># Tab Activity Report<\/code>/);
   assert.match(html, /"Report text copied to the clipboard\."/);
   assert.match(html, /"The browser was asked to save the\s+report\. It saves it as it saves other downloads, so it may ask you where\."/);
-  assert.match(html, /"The\s+PDF holds the text shown here, set on A4 pages\."/);
+  assert.match(html, /"The\s+PDF holds this same report, laid out on A4 pages\."/);
   assert.match(html, /"No download has been checked since the browser or WebSentinel last started, or the checks were\s+turned on\."/);
 });

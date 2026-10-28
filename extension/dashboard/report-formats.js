@@ -72,21 +72,18 @@ export function wrapReportLine(text, firstIndent, nextIndent) {
   return lines;
 }
 
-// The plain text's lines, each { text, bold }: the title and the section
-// headings are bold. The PDF sets exactly these lines.
+// The plain text's lines.
 function textLines(copy) {
-  const blank = { text: "", bold: false };
-  const plain = (text) => ({ text, bold: false });
-  const lines = [{ text: copy.title, bold: true }, plain("=".repeat(copy.title.length)), blank];
+  const lines = [copy.title, "=".repeat(copy.title.length), ""];
 
   const time = formatReportTime(copy.generatedAt);
-  lines.push(plain(`Data read: ${time.text}`));
-  if (time.hasMeaning) lines.push(...wrapReportLine(REPORT_TIME_MEANING, "", "").map(plain));
+  lines.push(`Data read: ${time.text}`);
+  if (time.hasMeaning) lines.push(...wrapReportLine(REPORT_TIME_MEANING, "", ""));
 
   for (const section of copy.sections) {
-    lines.push(blank, { text: section.heading, bold: true });
-    for (const fact of section.facts) lines.push(...wrapReportLine(`${fact.label}: ${fact.value}`, "  ", "    ").map(plain));
-    for (const note of section.notes) lines.push(...wrapReportLine(note, "  - ", "    ").map(plain));
+    lines.push("", section.heading);
+    for (const fact of section.facts) lines.push(...wrapReportLine(`${fact.label}: ${fact.value}`, "  ", "    "));
+    for (const note of section.notes) lines.push(...wrapReportLine(note, "  - ", "    "));
   }
   return lines;
 }
@@ -96,7 +93,7 @@ function textLines(copy) {
 export function formatReportAsText(report) {
   const copy = readFormattableReport(report);
   if (copy === null) return null;
-  return `${textLines(copy).map((line) => line.text).join("\n")}\n`;
+  return `${textLines(copy).join("\n")}\n`;
 }
 
 // Markdown, not wrapped. Fixed markers only: "#" for the title, "##" for a
@@ -119,17 +116,30 @@ export function formatReportAsMarkdown(report) {
   return LINKABLE.test(text) ? null : text;
 }
 
-// The PDF of the plain text's lines (report-pdf.js), or null.
+// The PDF (report-pdf.js): the same title, time, facts and notes as the
+// plain text, laid out on pages. Null when the model would refuse the
+// report, or when any of it holds "www.".
 export function formatReportAsPdf(report) {
   const copy = readFormattableReport(report);
   if (copy === null) return null;
-  const lines = textLines(copy);
-  if (lines.some((line) => LINKABLE.test(line.text))) return null;
-  return writePdf(lines, copy.title);
+  if (textLines(copy).some((line) => LINKABLE.test(line))) return null;
+
+  const time = formatReportTime(copy.generatedAt);
+  return writePdf({
+    title: copy.title,
+    dataRead: `Data read: ${time.text}`,
+    intro: time.hasMeaning ? REPORT_TIME_MEANING : null,
+    sections: copy.sections.map((section) => ({
+      heading: section.heading,
+      facts: section.facts.map((fact) => ({ label: fact.label, value: String(fact.value) })),
+      notes: section.notes
+    }))
+  });
 }
 
 // What each format shows in the preview and what it saves: { shown,
-// content }, or null. A PDF shows the plain text, which is what it holds.
+// content }, or null. A PDF shows the plain text, which holds the same
+// words.
 function sameText(text) {
   return text === null ? null : { shown: text, content: text };
 }

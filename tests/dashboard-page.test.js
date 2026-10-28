@@ -381,7 +381,7 @@ test("Save hands the browser the file through a link, once a second, and says th
   const dashboard = await openDashboard({ session: structuredClone(ACTIVITY), hash: "#/reports" });
   await chooseReport(dashboard, "tab-activity", "pdf");
 
-  assert.match(dashboard.view(), /The PDF holds the text shown here, set on A4 pages\. Copy copies the text\./);
+  assert.match(dashboard.view(), /The PDF holds this same report, laid out on A4 pages\. Copy copies the text shown here\./);
   assert.ok(dashboard.reportText().startsWith("Tab Activity Report\n"), "a PDF shows its plain text");
   await dashboard.button("Save report file").dispatch("click");
   await dashboard.button("Save report file").dispatch("click");

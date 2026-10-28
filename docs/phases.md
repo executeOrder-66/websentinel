@@ -3513,6 +3513,59 @@ through macOS's PDFKit.
 - the Markdown in an editor's preview, and the PDF in Brave and Preview;
 - 320 pixels.
 
+### Brave check, first pass, 2026-10-28
+
+On `tests/fixtures/report-page.html`, after reloading WebSentinel, with
+download checks on.
+
+| Check | Result |
+| --- | --- |
+| Scan and the two inspections | "Link text names a different site", Medium, 25/100; the link's inspection found it, the button's nothing |
+| The Tab Activity Report | Matched the page's text, with "Parts of the page in the newest scan: 59", "Links: 3" and one tab of 5 events in the picker. The start-tag count matched Brave again |
+| The Session Activity Report | Matched the page's first sections; Downloads "On", with "No download has been checked …" |
+| Copy | Pasted into TextEdit as the same text, for plain text, Markdown and PDF (which copies the plain text) |
+| Save, `.txt` and `.md` | `websentinel-tab-activity.txt` and `.md`, each the preview's text, line for line |
+| Save, `.pdf` | `websentinel-tab-activity.pdf`: one page, the lines in Courier, bold headings, "Page 1 of 1"; its text read back the same |
+| Not counted | After the three saves, Downloads still said "No download has been checked …" with the checks on. So Brave gives a saved report its `blob:chrome-extension://…` address, and the skip works |
+
+**Not shown in this pass:** the Markdown in an editor's preview, two quick
+presses of Save, the server's log, and the Reports section at 320 pixels.
+The Overview was shown narrow.
+
+**The maintainer asked for a designed PDF** ("make the PDF report visually
+attractive"), and for the full scan report to come next (decision 0015).
+
+### The PDF redesigned, 2026-10-28 (decision 0014 §5a, amended)
+
+- **The layout:** a blue band with the title and the time; blue headings
+  over rules; facts as a two-column table with shaded rows and bold,
+  right-aligned values; italic notes beside a bar; a running header after
+  the first page; "Page n of m".
+- **The fonts:** Helvetica, Helvetica-Bold and Helvetica-Oblique, still
+  standard fonts in WinAnsiEncoding.
+- **The widths** come from Adobe's Core 14 AFM files (as Apache PDFBox
+  ships them), read by glyph name, since the files number glyphs in
+  Adobe's own encoding, where code 39 is a curly quote. All 95 printable
+  ASCII widths matched macOS's Helvetica to within 1 unit, in both weights.
+- **Fitting one page:** the first spacing put the tab report on two pages.
+  The band, rows and headings were tightened until it fits one, checked by
+  rendering it.
+- **The independent check:** PDFKit opened the tab report, the session
+  report and a two-page session report. Every title, heading, label,
+  value and note was found, and the footers were right.
+- **The section's note** now says "The PDF holds this same report, laid
+  out on A4 pages. Copy copies the text shown here."
+- **Tests:** 848 pass. The PDF's mutation checks were replaced by 14 for
+  the new writer, and 60 of 60 were caught:
+  - no escaping, 19-byte entries, the stream length, a heading left last,
+    the standard encoding, any text;
+  - the quoteright width at code 39, values left-aligned, a long word not
+    cut, no wrapping, past the bottom, no running header, a wrong page
+    number, a number value accepted.
+
+  One survived first, "past the bottom": the page-break test didn't check
+  where body text landed. It does now.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

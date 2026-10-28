@@ -33,7 +33,7 @@ const NOTICE =
   "A report holds counts and fixed labels, never a page address, a page title, a file name or anything you typed. WebSentinel sends nothing anywhere. Copy puts the text on your clipboard, where other programs can read it. Save hands it to the browser, which saves it as it saves other downloads.";
 const FORMAT_NOTES = Object.freeze([
   ["markdown", "Markdown is shown as text, exactly as it's saved."],
-  ["pdf", "The PDF holds the text shown here, set on A4 pages. Copy copies the text."]
+  ["pdf", "The PDF holds this same report, laid out on A4 pages. Copy copies the text shown here."]
 ]);
 const FORMAT_PHRASES = Object.freeze([
   ["text", "plain text"],

@@ -1,18 +1,29 @@
 // Tests for extension/dashboard/report-pdf.js, the PDF writer (decision
-// 0014 §5a), against the rules of the PDF 1.7 specification it cites. A
-// small reader below checks the file's structure: every byte offset the
-// cross-reference table gives, every stream's length, the page tree. An
-// independent reader (macOS's PDFKit) is run at build time and recorded in
-// docs/phases.md, since it runs only on a Mac.
+// 0014 §5a, amended 2026-10-28), against the rules of the PDF 1.7
+// specification it cites. A small reader below checks the file's
+// structure: every byte offset the cross-reference table gives, every
+// stream's length, the page tree. It also reads every run of text back, to
+// check that each one sits inside the margins. macOS's PDFKit, an
+// independent reader, is run at build time and recorded in docs/phases.md,
+// since it runs only on a Mac.
 //
 // Run with: node --test "tests/**/*.test.js"
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { writePdf, paginate, escapePdfText, LINES_PER_PAGE } from "../extension/dashboard/report-pdf.js";
+import { writePdf, wrapToWidth, textWidth, escapePdfText, PDF_FONTS, BODY_BOTTOM } from "../extension/dashboard/report-pdf.js";
 
-const plain = (text) => ({ text, bold: false });
-const bold = (text) => ({ text, bold: true });
+const LEFT = 56;
+const RIGHT = 539;
+const FOOTER_BASELINE = 36;
+
+const doc = (fields = {}) => ({
+  title: "Session Activity Report",
+  dataRead: "Data read: 2026-10-28 11:46:00 UTC",
+  intro: "The time is when the dashboard last read what WebSentinel keeps.",
+  sections: [{ heading: "Scope", facts: [{ label: "Events held", value: "5" }], notes: ["A plain note."] }],
+  ...fields
+});
 
 // Reads the structure: the objects by number, checked against the xref.
 function readPdf(pdf) {
@@ -37,10 +48,9 @@ function readPdf(pdf) {
     const offset = Number(entries[number].slice(0, 10));
     const header = `${number} 0 obj\n`;
     assert.equal(pdf.slice(offset, offset + header.length), header, `object ${number} is at its offset`);
-    const end = pdf.indexOf("\nendobj\n", offset);
-    objects[number] = pdf.slice(offset + header.length, end);
+    objects[number] = pdf.slice(offset + header.length, pdf.indexOf("\nendobj\n", offset));
   }
-  const trailer = /trailer\n<< \/Size (\d+) \/Root 1 0 R \/Info 5 0 R >>\n/.exec(pdf);
+  const trailer = /trailer\n<< \/Size (\d+) \/Root 1 0 R \/Info 6 0 R >>\n/.exec(pdf);
   assert.ok(trailer, "the trailer");
   assert.equal(Number(trailer[1]), count);
   return objects;
@@ -53,6 +63,9 @@ function streamOf(body) {
   return match[2];
 }
 
+const FONT_BY_NAME = { F1: PDF_FONTS.regular, F2: PDF_FONTS.bold, F3: PDF_FONTS.italic };
+
+// Each page's runs of text: { font, size, x, y, text }.
 function pagesOf(pdf) {
   const objects = readPdf(pdf);
   const kids = /\/Kids \[([^\]]*)\] \/Count (\d+)/.exec(objects[2]);
@@ -61,38 +74,108 @@ function pagesOf(pdf) {
   return pageNumbers.map((number) => {
     const page = objects[number];
     assert.match(page, /^<< \/Type \/Page \/Parent 2 0 R \/MediaBox \[0 0 595 842\] /);
-    const contents = Number(/\/Contents (\d+) 0 R/.exec(page)[1]);
-    return streamOf(objects[contents]);
+    const content = streamOf(objects[Number(/\/Contents (\d+) 0 R/.exec(page)[1])]);
+    return [...content.matchAll(/BT \/(F\d) ([\d.]+) Tf [\d. ]+ rg ([\d.]+) ([\d.]+) Td \(((?:\\.|[^\\)])*)\) Tj ET/g)].map((match) => ({
+      font: match[1],
+      size: Number(match[2]),
+      x: Number(match[3]),
+      y: Number(match[4]),
+      text: match[5].replace(/\\(.)/g, "$1")
+    }));
   });
 }
 
-const shownText = (content) => [...content.matchAll(/\(((?:\\.|[^\\)])*)\) Tj/g)].map((match) => match[1].replace(/\\(.)/g, "$1"));
-
-test("a one-page PDF: the catalog, two standard fonts in WinAnsiEncoding, the title, the lines and the foot", () => {
-  const pdf = writePdf([bold("Session Activity Report"), plain("======="), plain(""), plain("  Scans: 1")], "Session Activity Report");
-  const objects = readPdf(pdf);
+test("the objects: the catalog, three standard fonts in WinAnsiEncoding, the title", () => {
+  const objects = readPdf(writePdf(doc()));
   assert.equal(objects[1], "<< /Type /Catalog /Pages 2 0 R /Lang (en) >>");
-  assert.equal(objects[3], "<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>");
-  assert.equal(objects[4], "<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>");
-  assert.equal(objects[5], "<< /Title (Session Activity Report) >>");
+  assert.equal(objects[3], "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+  assert.equal(objects[4], "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+  assert.equal(objects[5], "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>");
+  assert.equal(objects[6], "<< /Title (Session Activity Report) >>");
+});
 
-  const [content] = pagesOf(pdf);
-  assert.deepEqual(shownText(content), ["Session Activity Report", "=======", "  Scans: 1", "Page 1 of 1"]);
-  assert.match(content, /\/F2 9 Tf\n\(Session Activity Report\) Tj\nT\*\n\/F1 9 Tf\n\(=======\) Tj\nT\*\nT\*\n\(  Scans: 1\) Tj/, "bold, then plain, and a blank line is a line feed");
+// Adobe's AFM files list code 39 as quoteright (222 in Helvetica) in their
+// own encoding; under WinAnsiEncoding it's quotesingle (191, bold 238).
+test("the widths are Adobe's, read by glyph name for WinAnsiEncoding", () => {
+  const width = (text, font) => textWidth(text, font, 1000);
+  assert.equal(width(" ", PDF_FONTS.regular), 278);
+  assert.equal(width("W", PDF_FONTS.regular), 944);
+  assert.equal(width("'", PDF_FONTS.regular), 191);
+  assert.equal(width("'", PDF_FONTS.bold), 238);
+  assert.equal(width("`", PDF_FONTS.regular), 333, "grave, not quoteleft");
+  assert.equal(width("@", PDF_FONTS.bold), 975);
+  assert.deepEqual(PDF_FONTS.italic[2], PDF_FONTS.regular[2]);
+  for (const font of Object.values(PDF_FONTS)) assert.equal(font[2].length, 95);
+});
+
+test("wrapping to a width: every line fits, and a word too long for the line is cut", () => {
+  const text = "A finding event is one rule result: scanning or inspecting the same thing twice records it twice.";
+  for (const width of [80, 200, 483]) {
+    const lines = wrapToWidth(text, PDF_FONTS.italic, 9, width);
+    assert.ok(lines.every((line) => textWidth(line, PDF_FONTS.italic, 9) <= width), String(width));
+    assert.equal(lines.join(" "), text);
+  }
+  const long = "a".repeat(300);
+  const pieces = wrapToWidth(long, PDF_FONTS.regular, 10, 100);
+  assert.ok(pieces.length > 1 && pieces.every((line) => textWidth(line, PDF_FONTS.regular, 10) <= 100));
+  assert.equal(pieces.join(""), long);
+  assert.deepEqual(wrapToWidth("", PDF_FONTS.regular, 10, 100), [""]);
+});
+
+test("every run of text sits inside the margins, values right-aligned, and the band holds the title and time", () => {
+  const facts = [
+    { label: "Tab number", value: "864430463" },
+    { label: '"Allow" button next to "continue", "verify" or "download" wording, Low', value: "1" },
+    { label: `Long ${"label ".repeat(40)}end`, value: "Couldn't be read" }
+  ];
+  const [page] = pagesOf(writePdf(doc({ sections: [{ heading: "Findings", facts, notes: ["A note."] }] })));
+  for (const run of page) {
+    const width = textWidth(run.text, FONT_BY_NAME[run.font], run.size);
+    assert.ok(run.x >= LEFT - 0.01 && run.x + width <= RIGHT + 0.01, `${run.text}: ${run.x} + ${width}`);
+    assert.ok(run.y === FOOTER_BASELINE || run.y >= BODY_BOTTOM, `${run.text} at ${run.y}`);
+  }
+  const value = page.find((run) => run.text === "864430463");
+  assert.equal(value.font, "F2");
+  assert.ok(Math.abs(value.x + textWidth("864430463", PDF_FONTS.bold, 10) - (RIGHT - 8)) < 0.01, "right-aligned");
+  assert.deepEqual(page.slice(0, 3).map((run) => run.text), ["WebSentinel", "Session Activity Report", "Data read: 2026-10-28 11:46:00 UTC"]);
+  assert.deepEqual(page.slice(-2).map((run) => run.text), ["WebSentinel - Session Activity Report", "Page 1 of 1"]);
+});
+
+test("pages: a long report breaks onto more, with a running header, Page n of m, and no heading left last", () => {
+  const sections = Array.from({ length: 6 }, (_, index) => ({
+    heading: `Section ${index}`,
+    facts: Array.from({ length: 14 }, (__, row) => ({ label: `Row ${index}.${row}`, value: String(row) })),
+    notes: ["A note under the table, long enough to wrap onto a second line when the page is narrow enough to need it."]
+  }));
+  const pages = pagesOf(writePdf(doc({ sections })));
+  assert.ok(pages.length >= 3);
+  pages.forEach((runs, index) => {
+    const footer = runs.filter((run) => run.y === FOOTER_BASELINE).map((run) => run.text);
+    assert.deepEqual(footer, ["WebSentinel - Session Activity Report", `Page ${index + 1} of ${pages.length}`]);
+    if (index > 0) assert.deepEqual(runs.slice(0, 2).map((run) => run.text), ["WebSentinel", "Session Activity Report"], "the running header");
+    const body = runs.filter((run) => run.y !== FOOTER_BASELINE);
+    assert.ok(body.every((run) => run.y >= BODY_BOTTOM), `page ${index + 1}: nothing runs into the footer`);
+    const last = body.at(-1);
+    assert.ok(!(last.font === "F2" && last.size === 13), `page ${index + 1} ends with a heading`);
+  });
+  const all = pages.flat().map((run) => run.text);
+  for (const section of sections) {
+    assert.ok(all.includes(section.heading));
+    for (const fact of section.facts) assert.ok(all.includes(fact.label));
+  }
 });
 
 test("printable ASCII and line feeds only, the same bytes twice, and no date, author or producer", () => {
-  const lines = [bold("Title"), plain("Line (with) parens")];
-  const pdf = writePdf(lines, "Title");
+  const pdf = writePdf(doc());
   assert.match(pdf, /^[\n\x20-\x7e]+$/);
-  assert.equal(writePdf(lines, "Title"), pdf);
+  assert.equal(writePdf(doc()), pdf);
   for (const name of ["CreationDate", "ModDate", "Producer", "Author", "Creator"]) assert.ok(!pdf.includes(name), name);
 });
 
 // Decision 0014 §5a: no JavaScript, actions, links, forms, attachments,
 // images or encryption.
 test("none of the active parts a PDF can have", () => {
-  const pdf = writePdf(Array.from({ length: 150 }, (_, index) => (index % 10 === 0 ? bold(`Heading ${index}`) : plain(`Line ${index} (JavaScript) /URI`))), "Title");
+  const pdf = writePdf(doc({ sections: [{ heading: "JavaScript", facts: [{ label: "/URI (Launch)", value: "/JS" }], notes: ["/OpenAction /AA"] }] }));
   const names = pdf.replace(/\((?:\\.|[^\\)])*\)/g, "()");
   for (const name of ["/JavaScript", "/JS", "/OpenAction", "/AA", "/Launch", "/URI", "/SubmitForm", "/AcroForm", "/Annots", "/EmbeddedFile", "/XObject", "/Encrypt", "/Filter"]) {
     assert.ok(!new RegExp(`${name.replace("/", "\\/")}\\b`).test(names), name);
@@ -101,36 +184,24 @@ test("none of the active parts a PDF can have", () => {
 
 test("parentheses and the backslash are escaped in every string", () => {
   assert.equal(escapePdfText("a (b) c \\ d"), "a \\(b\\) c \\\\ d");
-  const pdf = writePdf([plain("Unbalanced ) and ( and (pair)")], "Title (draft)");
-  const objects = readPdf(pdf);
-  assert.equal(objects[5], "<< /Title (Title \\(draft\\)) >>");
-  assert.deepEqual(shownText(pagesOf(pdf)[0]).slice(0, 1), ["Unbalanced ) and ( and (pair)"]);
+  const pdf = writePdf(doc({ title: "Title (draft)", sections: [{ heading: "Unbalanced ) and (", facts: [], notes: [] }] }));
+  assert.equal(readPdf(pdf)[6], "<< /Title (Title \\(draft\\)) >>");
+  assert.ok(pagesOf(pdf)[0].some((run) => run.text === "Unbalanced ) and ("));
 });
 
-test("pages: 64 lines each, no blank line at the top, a heading kept with what follows, and Page n of m", () => {
-  assert.equal(LINES_PER_PAGE, 64);
-  const lines = Array.from({ length: 150 }, (_, index) => plain(`Line ${index}`));
-  const pages = pagesOf(writePdf(lines, "Title"));
-  assert.equal(pages.length, 3);
-  assert.deepEqual(pages.map((content) => shownText(content).at(-1)), ["Page 1 of 3", "Page 2 of 3", "Page 3 of 3"]);
-  assert.deepEqual(pages.map((content) => shownText(content).length - 1), [64, 64, 22]);
-
-  const blankAtBreak = paginate([...Array.from({ length: 64 }, (_, index) => plain(`L${index}`)), plain(""), plain("Next")]);
-  assert.equal(blankAtBreak[1][0].text, "Next");
-  assert.deepEqual(paginate([plain(""), plain(""), plain("First")]), [[plain("First")]], "nor the first page");
-
-  const headingLast = paginate([...Array.from({ length: 63 }, (_, index) => plain(`L${index}`)), bold("Heading"), plain("Its line")]);
-  assert.deepEqual(headingLast.map((page) => page.length), [63, 2]);
-  assert.equal(headingLast[1][0].text, "Heading");
-  assert.deepEqual(paginate([...Array.from({ length: 63 }, () => plain("L")), bold("Last line")]).length, 1, "a heading with nothing after it stays");
-
-  assert.deepEqual(pagesOf(writePdf([], "Empty")).map((content) => shownText(content)), [["Page 1 of 1"]], "no lines still makes one page");
-});
-
-test("anything but printable ASCII, or a line that isn't { text, bold }, gives null", () => {
-  for (const lines of [[plain("Curly ’")], [plain("Tab\t")], [plain("Line\nfeed")], [{ text: "x" }], [{ text: 1, bold: false }], [null], "lines", null]) {
-    assert.equal(writePdf(lines, "Title"), null, JSON.stringify(lines));
-  }
-  assert.equal(writePdf([plain("x")], "Café"), null);
-  assert.equal(writePdf([plain("x")], 5), null);
+test("anything but printable ASCII text, or a malformed document, gives null", () => {
+  const bad = [
+    doc({ title: "Café" }),
+    doc({ dataRead: 5 }),
+    doc({ intro: "Tab\there" }),
+    doc({ sections: [{ heading: "Curly ’", facts: [], notes: [] }] }),
+    doc({ sections: [{ heading: "H", facts: [{ label: "Count", value: 5 }], notes: [] }] }),
+    doc({ sections: [{ heading: "H", facts: [null], notes: [] }] }),
+    doc({ sections: [{ heading: "H", facts: [], notes: ["Line\nfeed"] }] }),
+    doc({ sections: "none" }),
+    null,
+    "document"
+  ];
+  bad.forEach((input, index) => assert.equal(writePdf(input), null, `case ${index}`));
+  assert.notEqual(writePdf(doc({ intro: null })), null, "no intro is fine");
 });

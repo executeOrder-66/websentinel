@@ -29,7 +29,7 @@ The dashboard shows what WebSentinel did when it was asked to (decision
   - **Session Activity,** covering every tab;
   - **Tab Activity,** covering one tab;
 - **three formats:** plain text, Markdown and PDF. The PDF holds the
-  plain text's lines, set on pages (§5a);
+  same words, laid out on designed A4 pages (§5a);
 - **a Reports section** in the dashboard, which shows the text exactly as
   it would be saved;
 - **Copy report text** and **Save report file** buttons.
@@ -235,13 +235,34 @@ saved from the Reports section isn't counted here."
 
 ## 5a. The PDF
 
-**What it is:** the plain-text report's lines, unchanged, set on pages:
-- **the font is Courier,** one of the standard 14 fonts, which every PDF
-  reader must have, so nothing is embedded. The title and section headings
-  are in Courier-Bold. Every Courier letter has the same width, so the
-  plain text's 80-column lines fit the page as they are, at 9 points;
-- **A4 pages,** with 1-inch margins and "Page 1 of 3" at the foot. The
-  text block also fits US Letter;
+**Amended 2026-10-28, at the maintainer's request after the first Brave
+pass ("make the PDF report visually attractive").** As first built, the
+PDF set the plain text's lines in Courier. It now lays the same report out
+as a designed page:
+- **a blue band across the top** of the first page, holding
+  "WebSentinel", the title and the "Data read" time, with the time's
+  sentence in italic under it;
+- **each section's heading** in blue over a thin grey rule;
+- **its facts as a two-column table:** the label on the left, the value
+  right-aligned in bold, and every other row shaded;
+- **its notes** in grey italic beside a thin bar;
+- **later pages** start with "WebSentinel" and the title over a rule;
+- **every page ends with** "WebSentinel - <title>" and "Page n of m";
+- **the colours are the dashboard's** light palette.
+
+**What it is:**
+- **the fonts are Helvetica, Helvetica-Bold and Helvetica-Oblique,**
+  standard 14 fonts, which every PDF reader must have, so nothing is
+  embedded;
+- **text is measured to wrap it and right-align the values,** using
+  Adobe's widths for these fonts. They come from Adobe's Core 14 AFM
+  files, as Apache PDFBox ships them, read by glyph name for
+  WinAnsiEncoding. All 95 printable ASCII widths matched macOS's Helvetica
+  to within 1 unit, in both weights;
+- **a word too long for its column is cut** across lines, rather than
+  running off the page;
+- **a heading is never left last on a page;**
+- **A4 pages,** with margins of about 2 cm;
 - **PDF 1.4,** written by a small module of our own,
   `dashboard/report-pdf.js`, with no library.
 
@@ -257,13 +278,15 @@ saved from the Reports section isn't counted here."
   so the same ASCII check as the other formats applies to it;
 - no `www.`, refused as in Markdown. Some PDF readers make text that looks
   like an address into a link.
+- no images: the band, the rules and the shading are filled rectangles
+  and lines.
 
-**The text going in:** each line is a PDF literal string. `(` and `)` are
-escaped. `\` can't occur, because the character list refuses it.
+**The text going in:** each run of text is a PDF literal string. `(` and
+`)` are escaped. `\` can't occur, because the character list refuses it.
 
 **In the Reports section:**
-- **the preview shows the plain text** for PDF too, since the PDF holds
-  those lines. The page's policy blocks embedding a PDF viewer, and should;
+- **the preview shows the plain text** for PDF too, since it holds the
+  same words. The page's policy blocks embedding a PDF viewer, and should;
 - **Copy copies the plain text,** and a note under the format says so;
 - **Save writes the `.pdf`.**
 
@@ -402,7 +425,7 @@ inspect, with the expected report text for each step.
   to build it from.
 - **G, a PDF library** (jsPDF, for one). It would be a large third-party
   file inside the extension, to review and keep updated, for a job our
-  own small writer can do. The report is ASCII in one fixed-width font.
+  own small writer can do. The report is ASCII in the standard fonts.
 - **H, the browser's print dialog** ("Save as PDF"). It needs no writer,
   but the output is the browser's to decide. It can add the page's address
   and the date in headers and footers, the person must pick the PDF
@@ -434,8 +457,10 @@ inspect, with the expected report text for each step.
   summary counted a finding only when its source was "scan" or "inspect",
   so a stored event with any other source counted in neither total. The
   summary now also gives a total of all of them, which the reports use.
-- **The PDF's fonts declare WinAnsiEncoding.** Courier's own encoding draws
-  code 39, the text's `'`, as a curly quote (the specification's Annex D).
+- **The PDF's fonts declare WinAnsiEncoding.** The fonts' own encoding
+  draws code 39, the text's `'`, as a curly quote (the specification's
+  Annex D). The same trap is in the AFM files, which number glyphs in that
+  encoding, so the widths are read by glyph name.
 - **One save per second,** not "one at a time": a link's click returns at
   once, so there's no request to wait on. A double press saves once.
 - **The fixture's "parts of the page" is a count of the page's start
@@ -445,7 +470,12 @@ inspect, with the expected report text for each step.
 - **The independent PDF check:** macOS's PDFKit opened the tab report,
   the session report and a 150-line file. Page counts, "Page n of m",
   the title and every line matched, parentheses and backslashes included.
-- **Tests:** 845 pass, and 54 of 54 mutation checks were caught.
+  After the 2026-10-28 redesign it opened the tab report, the session
+  report and a two-page session report. Every title, heading, label,
+  value and note was found in its text, the footers were right, and the
+  tab report fits one page.
+- **Tests:** 848 pass, and 60 of 60 mutation checks were caught (54 for
+  the first build, then the PDF's replaced by 14 for the redesign).
 
 ---
 
