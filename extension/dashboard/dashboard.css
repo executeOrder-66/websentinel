@@ -120,6 +120,31 @@ button.action {
 }
 button.confirm { background: var(--accent); color: var(--bg); }
 
+/* Reports (decision 0014 §5; Lesson 10.17.2 §7). A form control's edge uses
+   --muted, not --border: the lesson measured --border under 3:1. The text
+   isn't wrapped to the screen, since it shows what's saved; it scrolls in
+   its own region. */
+.choice { border: 0; margin: 16px 0; padding: 0; min-width: 0; }
+.choice legend { padding: 0; font-weight: 600; }
+.choice label { display: flex; gap: 8px; align-items: center; min-height: 32px; }
+input[type="radio"] { accent-color: var(--accent); }
+
+.field { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 16px 0; font-weight: 600; }
+.field select {
+  max-width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.report-region { max-height: 70vh; overflow: auto; border: 1px solid var(--border); background: var(--surface); }
+.report-text { margin: 0; padding: 12px; color: var(--text); font: 0.875rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }
+
 @media (min-width: 720px) {
   .layout { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
   .masthead { border-bottom: 0; border-right: 1px solid var(--border); }

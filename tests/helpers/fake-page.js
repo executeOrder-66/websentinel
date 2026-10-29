@@ -71,6 +71,12 @@ export class FakeElement {
     this.page.focused = this;
   }
 
+  // What a link's click() would start, recorded on the page: the report
+  // Save in the dashboard (decision 0014 §5).
+  click() {
+    (this.page.clicks ??= []).push({ tagName: this.tagName, href: this.href, download: this.download });
+  }
+
   // Descendants, depth first.
   descendants() {
     return this.children.flatMap((child) => [child, ...child.descendants()]);

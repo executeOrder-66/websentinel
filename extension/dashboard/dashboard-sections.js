@@ -1,5 +1,7 @@
-// The dashboard's seven sections (decision 0013 §5; Lessons 10.16.2 and
-// 10.16.3). A section is { id, title, render(container, snapshot, page) }.
+// The dashboard's sections (decision 0013 §5; Lessons 10.16.2 and 10.16.3):
+// these seven, and Reports from reports-section.js before Settings
+// (decision 0014 §5). A section is { id, title, render(container, snapshot,
+// page) }.
 // Each draws from the snapshot through dashboard-summaries.js, the only
 // file that reads stored fields, and puts on the page only numbers, fixed
 // sentences and table labels. Each says what it can't say: which page or
@@ -35,6 +37,7 @@ import { MAX_EVENTS_PER_TAB } from "../storage/activity-store.js";
 import { MAX_DOWNLOAD_FINDINGS } from "../downloads/download-watch.js";
 import { appendElement, appendDataTable, appendNote, appendSectionLink, appendActionButton, announce } from "./dashboard-view.js";
 import { requestClearActivity, openSettingsPage, showDownload } from "./dashboard-actions.js";
+import { REPORTS_SECTION } from "./reports-section.js";
 
 const NOT_A_VERDICT =
   "A finding event is one rule result: scanning or inspecting the same thing twice records it twice. These counts aren't a count of problems, and no finding doesn't mean a page is safe.";
@@ -276,6 +279,7 @@ function renderDownloads(container, snapshot) {
 
   const findings = Array.isArray(checks.findings) ? checks.findings : [];
   appendElement(container, "p", describeDownloadChecks(Number.isSafeInteger(checks.checked) ? checks.checked : 0, findings.length));
+  appendNote(container, "A report saved from the Reports section isn't counted here.");
   if (findings.length === 0) return;
 
   const list = appendElement(container, "ul");
@@ -315,5 +319,6 @@ export const DASHBOARD_SECTIONS = Object.freeze([
   Object.freeze({ id: "inspections", title: "Inspections", render: renderInspections }),
   Object.freeze({ id: "activity", title: "Activity", render: renderActivity }),
   Object.freeze({ id: "downloads", title: "Downloads", render: renderDownloads }),
+  REPORTS_SECTION,
   Object.freeze({ id: "settings", title: "Settings", render: renderSettings })
 ]);

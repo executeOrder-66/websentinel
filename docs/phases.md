@@ -3432,6 +3432,232 @@ both through one queue, and `tests/activity-record.test.js` ("clearing
 removes every tab's list and nothing else, inside the queue") checks an
 append queued before the clear and one after.
 
+---
+
+## Phase 21 — Reports and export (decision 0014), 2026-10-27
+
+Lessons 10.17.1 to 10.17.3, adapted to this repository's records, with PDF
+added at the maintainer's request. No lesson covers PDF, so the writer
+follows the PDF 1.7 specification (ISO 32000-1, Adobe's free copy), read
+through macOS's PDFKit.
+
+### Build, 2026-10-27
+
+- **The model** (`models/report.js`): the lesson's report shape, its
+  character list plus `"`, refusing and never repairing, one read per
+  field, deeply frozen.
+- **The builders** (`dashboard/report-builders.js`): the Session Activity
+  and Tab Activity reports from the dashboard's snapshot, through
+  `dashboard-summaries.js` only. That file gained
+  `summarizeDownloadChecks()` and a total of every finding event.
+- **The formats** (`dashboard/report-formats.js`, `report-pdf.js`):
+  - plain text at 80 columns;
+  - Markdown with italic notes, and nothing with `www.`;
+  - a PDF of the plain text's lines: 1.4, A4, Courier in WinAnsiEncoding,
+    uncompressed and all ASCII, with no actions, links or metadata but the
+    title and language.
+- **The preview and the file** (`dashboard/report-preview.js`): the choice
+  with its fallbacks; six fixed names and three media types; the ASCII
+  check before export.
+- **The section** (`dashboard/reports-section.js`): between Downloads and
+  Settings, with radio groups, a tab picker, the text in its own scrolling
+  region, Copy and Save, four fixed sentences and the notice.
+- **Copy and Save** (`dashboard-actions.js`): `navigator.clipboard.writeText`
+  from the click, and a download link to a blob, one save a second, the
+  last blob revoked at the next save.
+- **Download checks** (`downloads/download-watch.js`) skip a download whose
+  address is this extension's `blob:` URL, when it starts and when it
+  finishes. The Downloads section says a saved report isn't counted.
+- **Fixture:** `report-page.html`, with the tab report's full expected
+  text. Its test runs the real scanner and rules and checks the page's
+  text. Writing it settled one count: the page's "parts" are its start
+  tags (59), the same count that gave Brave's 55 for the dashboard
+  fixture.
+- **The independent PDF check:** macOS's PDFKit opened the tab report,
+  the session report and a 150-line, 3-page file. Pages, footers, the
+  title and every line matched.
+- **Tests:** 845 pass. Mutation checks, each confirmed to fail a test and
+  then restored (54 of 54):
+  - **the model:** `<` and `/` allowed, a space first, extra keys,
+    repeated ids, negative counts, any time, not frozen, any prototype, a
+    trailing space, a field read twice, no catch, a 40-fact limit;
+  - **the builders:** no ambiguity check, a missing count as 0, tabs
+    without events offered, a full list one late, findings counted by
+    source, the clock's time, skipped entries not counted, download
+    levels not read;
+  - **the formats:** the version unchecked, no `www.` refusal (Markdown
+    and PDF), a case-sensitive one, local time, a 79-column width, notes
+    as bullets, no final line feed, the time sentence without a time, no
+    year-9999 guard;
+  - **the PDF:** no escaping, 19-byte xref entries, a stream length
+    counting the line feed, 65 lines a page, a blank first line, a
+    heading left last, the standard encoding, any text;
+  - **the preview, the actions and the section:** carriage returns
+    exportable, the gone tab unsaid, any kind id, no pause, revoking at
+    once or never, a failure keeping its blob, an empty copy, Copy
+    reading the page, the sentence kept on a new choice or lost on a
+    refresh, radios without focus keys;
+  - **download checks:** no slash after the id, the skip only when
+    finished, never skipped.
+
+  Of the first run, four survived, all test gaps, each now tested:
+  download levels (every test finding was medium); a 79-column width (no
+  two-word line of exactly 80); a blank first line (only the start of a
+  document reaches that guard); and the sentence across a refresh.
+
+**For the Brave check** (decision 0014 §8):
+- Copy from a click, with no prompt, pasting the same text;
+- Save through the link under the page's policy: the name, the text,
+  and whether Brave asks where;
+- the saved reports not counted by download checks;
+- the Markdown in an editor's preview, and the PDF in Brave and Preview;
+- 320 pixels.
+
+### Brave check, first pass, 2026-10-28
+
+On `tests/fixtures/report-page.html`, after reloading WebSentinel, with
+download checks on.
+
+| Check | Result |
+| --- | --- |
+| Scan and the two inspections | "Link text names a different site", Medium, 25/100; the link's inspection found it, the button's nothing |
+| The Tab Activity Report | Matched the page's text, with "Parts of the page in the newest scan: 59", "Links: 3" and one tab of 5 events in the picker. The start-tag count matched Brave again |
+| The Session Activity Report | Matched the page's first sections; Downloads "On", with "No download has been checked …" |
+| Copy | Pasted into TextEdit as the same text, for plain text, Markdown and PDF (which copies the plain text) |
+| Save, `.txt` and `.md` | `websentinel-tab-activity.txt` and `.md`, each the preview's text, line for line |
+| Save, `.pdf` | `websentinel-tab-activity.pdf`: one page, the lines in Courier, bold headings, "Page 1 of 1"; its text read back the same |
+| Not counted | After the three saves, Downloads still said "No download has been checked …" with the checks on. So Brave gives a saved report its `blob:chrome-extension://…` address, and the skip works |
+
+**Not shown in this pass:** the Markdown in an editor's preview, two quick
+presses of Save, the server's log, and the Reports section at 320 pixels.
+The Overview was shown narrow.
+
+**The maintainer asked for a designed PDF** ("make the PDF report visually
+attractive"), and for the full scan report to come next (decision 0015).
+
+### The PDF redesigned, 2026-10-28 (decision 0014 §5a, amended)
+
+- **The layout:** a blue band with the title and the time; blue headings
+  over rules; facts as a two-column table with shaded rows and bold,
+  right-aligned values; italic notes beside a bar; a running header after
+  the first page; "Page n of m".
+- **The fonts:** Helvetica, Helvetica-Bold and Helvetica-Oblique, still
+  standard fonts in WinAnsiEncoding.
+- **The widths** come from Adobe's Core 14 AFM files (as Apache PDFBox
+  ships them), read by glyph name, since the files number glyphs in
+  Adobe's own encoding, where code 39 is a curly quote. All 95 printable
+  ASCII widths matched macOS's Helvetica to within 1 unit, in both weights.
+- **Fitting one page:** the first spacing put the tab report on two pages.
+  The band, rows and headings were tightened until it fits one, checked by
+  rendering it.
+- **The independent check:** PDFKit opened the tab report, the session
+  report and a two-page session report. Every title, heading, label,
+  value and note was found, and the footers were right.
+- **The section's note** now says "The PDF holds this same report, laid
+  out on A4 pages. Copy copies the text shown here."
+- **Tests:** 848 pass. The PDF's mutation checks were replaced by 14 for
+  the new writer, and 60 of 60 were caught:
+  - no escaping, 19-byte entries, the stream length, a heading left last,
+    the standard encoding, any text;
+  - the quoteright width at code 39, values left-aligned, a long word not
+    cut, no wrapping, past the bottom, no running header, a wrong page
+    number, a number value accepted.
+
+  One survived first, "past the bottom": the page-break test didn't check
+  where body text landed. It does now.
+
+### Brave check, second pass, 2026-10-29
+
+| Check | Result |
+| --- | --- |
+| The designed PDF | The session and tab reports opened with the band, the tables and "Page n of m"; their text read back the same |
+| Two quick presses of Save | One new file |
+| The Markdown in VS Code's preview | A title, section headings, bulleted lines with bold labels, italic notes, no links |
+| 320 pixels, Reports | The page didn't scroll sideways; the report text scrolled in its own box |
+| Nothing sent | Not checked by hand: the step's "server's log" was read as a DevTools console. Covered instead by Phase 20's Brave check of the dashboard's `connect-src 'none'` and by the static test forbidding network code in the dashboard. Copy writes the clipboard and Save hands the browser a blob made in the page |
+
+**Found:** the tab report's last note, "This report gives no advice …",
+sat alone on page 2.
+
+**The maintainer asked for reader-friendly reports:** "Make the reports
+and findings more reader-friendly. The findings seem too technical. If
+possible, retain the technical language while adding user-friendly
+summaries for each section of the report." A sample was approved.
+
+### Summaries and page breaks, 2026-10-29 (decision 0014 §4a)
+
+- **"In short"** opens each report: three or four sentences built from the
+  counts, ending "These are things worth a closer look, not proof of harm."
+  when something was found.
+- **A summary sentence under each heading,** and for each kind of finding
+  the popup's own explanation as a note.
+- **The model:** sections gained `summary` (schema version 2); no summary
+  may start with a digit; `;` joins the character list for the two
+  explanations that use it.
+- **The PDF:** "In short" as a light-blue box with square bullets; a
+  summary as a line of text above its table; a section that fits on a page
+  is never split, and a longer one repeats its heading with "(continued)".
+- **Changed from the approved sample in the build:**
+  - "WebSentinel found none of the patterns …" became "The activity record
+    holds no finding …", which stays true after a clear;
+  - "1 kind of pattern was found …" became "WebSentinel found 1 kind of
+    pattern …", since a summary can't start with a digit;
+  - the Inspections sentence counts what goes to a different site and
+    never says "none", since an address WebSentinel couldn't read may be
+    one.
+- **Expected texts** were written by hand; Python's `textwrap` checked their
+  wrapping independently. Both matched on the first run.
+- **Raw special characters** (zero-width, lookalike letters, curly quotes)
+  had crept into three test files' strings. They're `\u` escapes now, as
+  after Phase 18.
+- **The independent check:** PDFKit found every title, heading, summary,
+  label, value and note in the tab report, the session report and a
+  three-page session report.
+- **Tests:** 854 pass, and 72 of 72 mutation checks were caught. New ones:
+  - a summary starting with a digit, the semicolon refused;
+  - "worth a closer look" when nothing was found, an unknown level said,
+    explanations repeated, "none" to a different site, one element as
+    "One of them", all of them as a count;
+  - one summary as a list;
+  - a section split rather than moved, no "(continued)" heading, the box
+    ignored.
+
+  One survived first, "heading left last": keeping sections together hid
+  it. A section longer than a page, after varying amounts of space, now
+  tests it.
+
+### Brave check, third pass, and the list markers, 2026-10-29
+
+- **The saved `.txt` matched the fixture page,** compared by script: 63
+  lines, identical but for the three that hold the time and the tab's
+  number.
+- **The PDF** showed "In short" in its box, a summary over each table, and
+  Findings and the last section whole on page 2.
+- **The Markdown preview in VS Code** showed the 2026-10-28 file twice,
+  after the file on disk had been replaced by the 2026-10-29 one, with
+  "In short". The preview was stale, not the file.
+- **The maintainer asked why many lines had no "-".** In plain text the
+  notes had it and the facts didn't, the reverse of Markdown. Approved fix:
+  facts are "- " items in plain text, and notes start "Note:" in plain
+  text and Markdown. The PDF, with table rows and a bar, is unchanged.
+- **Tests:** 854 pass; 74 of 74 mutation checks caught, with two new ones
+  (text notes unmarked, text facts unmarked).
+
+### Brave check, fourth pass, 2026-10-29: Phase 21 done
+
+- **Scan and inspections** as before: Medium, 25/100; the link's finding,
+  the button's none; one tab of 5 events in the picker.
+- **The plain text** in the Reports section, and the saved
+  `websentinel-tab-activity.txt`, have facts as "- " items and notes
+  starting "Note:". The saved file matched the fixture page by script,
+  all 63 lines, apart from the time and the tab number.
+- **The Markdown,** reopened in VS Code, shows "In short" as a list, the
+  facts as bullets, and each italic note starting "Note:".
+
+With the first three passes, every open question of decision 0014 §8 is
+settled. The one not checked by hand, that nothing is sent, is covered by
+Phase 20's check of the page's policy and by the static test.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

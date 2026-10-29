@@ -10,6 +10,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import vm from "node:vm";
+import { resolveObjectURL } from "node:buffer";
 import { fakePage, loadPage } from "./helpers/fake-page.js";
 import { createActivityEvent } from "../extension/models/activity-event.js";
 
@@ -31,7 +32,7 @@ const sharedWindow = {
   }
 };
 
-async function openDashboard({ session = {}, local = {}, downloads = { type: "download-checks", enabled: false }, granted = false, hash = "", failingRead = false } = {}) {
+async function openDashboard({ session = {}, local = {}, downloads = { type: "download-checks", enabled: false }, granted = false, hash = "", failingRead = false, clipboard = { writes: [], fail: false } } = {}) {
   const page = fakePage({ nav: "nav", main: "main", view: "div", status: "p", "load-error": "p", announce: "p", "skip-link": "button" });
   Object.assign(page.document, { addEventListener() {}, hidden: false, title: "" });
   const presentation = vm.createContext({ document: page.document });
@@ -82,7 +83,15 @@ async function openDashboard({ session = {}, local = {}, downloads = { type: "do
     describeFindingType: presentation.describeFindingType,
     describeFindingContext: presentation.describeFindingContext,
     createSeverityBadge: presentation.createSeverityBadge,
-    describeDownloadChecks: presentation.describeDownloadChecks
+    describeDownloadChecks: presentation.describeDownloadChecks,
+    navigator: {
+      clipboard: {
+        writeText: async (text) => {
+          if (clipboard.fail) throw new DOMException("MARKER Document is not focused.", "NotAllowedError");
+          clipboard.writes.push(text);
+        }
+      }
+    }
   });
   await module.dashboardShown;
 
@@ -99,6 +108,9 @@ async function openDashboard({ session = {}, local = {}, downloads = { type: "do
     navLinks: () => page.byId.nav.descendants().filter((node) => node.tagName === "A"),
     button: (text) => find((node) => node.tagName === "BUTTON" && node.textContent === text),
     checkbox: () => find((node) => node.tagName === "INPUT"),
+    radio: (name, value) => find((node) => node.tagName === "INPUT" && node.name === name && node.value === value),
+    select: () => find((node) => node.tagName === "SELECT"),
+    reportText: () => find((node) => node.tagName === "PRE")?.textContent ?? null,
     focused: () => page.focused,
     announced: () => page.byId.announce.textContent,
     route: (next) => {
@@ -127,9 +139,9 @@ test("the page: its own policy, no inline script, and the section scripts it nee
   assert.ok(html.indexOf("../popup/presentation.js") < html.indexOf('type="module" src="dashboard.js"'));
 });
 
-test("it opens on Overview, with seven sections in the navigation", async () => {
+test("it opens on Overview, with eight sections in the navigation", async () => {
   const dashboard = await openDashboard();
-  assert.deepEqual(dashboard.navLinks().map((link) => link.textContent), ["Overview", "Scans", "Findings", "Inspections", "Activity", "Downloads", "Settings"]);
+  assert.deepEqual(dashboard.navLinks().map((link) => link.textContent), ["Overview", "Scans", "Findings", "Inspections", "Activity", "Downloads", "Reports", "Settings"]);
   assert.equal(dashboard.heading(), "Overview");
   assert.equal(dashboard.navLinks()[0].attributes["aria-current"], "page");
   assert.match(dashboard.view(), /The activity record is empty\. Scan a page or inspect an element/);
@@ -309,6 +321,123 @@ test("Downloads: none checked is one sentence, in the popup's words", async () =
   assert.ok(three.view().includes("Checked 3 downloads since the browser or WebSentinel last started, or the checks were turned on. None was a different kind of file"));
 });
 
+test("Downloads says a saved report isn't counted there", async () => {
+  const dashboard = await openDashboard({ hash: "#/downloads", downloads: { type: "download-checks", enabled: true, checked: 0, findings: [] } });
+  assert.match(dashboard.view(), /A report saved from the Reports section isn't counted here\./);
+});
+
+// --- Reports (decision 0014 §5) ------------------------------------------------
+// The section keeps its choice between draws, and the module is loaded once
+// for the whole file, so each test sets the choice it needs first.
+
+async function chooseReport(dashboard, kind, format) {
+  for (const [name, value] of [["report-kind", kind], ["report-format", format]]) {
+    const input = dashboard.radio(name, value);
+    if (!input.checked) {
+      input.checked = true;
+      await input.dispatch("change");
+    }
+  }
+}
+
+test("Reports: the chosen report as text in its own region, with Copy, Save and the notice", async () => {
+  const dashboard = await openDashboard({ session: structuredClone(ACTIVITY), hash: "#/reports" });
+  await chooseReport(dashboard, "session-activity", "text");
+
+  const text = dashboard.reportText();
+  assert.ok(text.startsWith("Session Activity Report\n=======================\n\nData read: "));
+  assert.match(text, /\n  - Events held: 3\n/);
+  assert.match(text, /\n  - Link text names a different site, Medium: 1\n/);
+  assert.ok(dashboard.button("Copy report text") && dashboard.button("Save report file"));
+  assert.match(dashboard.view(), /A report holds counts and fixed labels, never a page address, a page title, a file name or anything you typed\. WebSentinel sends nothing anywhere\./);
+
+  const region = dashboard.page.byId.view.descendants().find((node) => node.dataset?.focusKey === "report-text");
+  assert.equal(region.attributes.role, "region");
+  assert.equal(region.attributes["aria-label"], "Report text, plain text");
+  assert.equal(region.children[0].tagName, "PRE");
+  assert.equal(region.children[0].children.length, 0, "text only, never parsed");
+});
+
+test("Copy writes the string the preview was drawn from and says so; a failure says a fixed sentence", async () => {
+  const clipboard = { writes: [], fail: false };
+  const dashboard = await openDashboard({ session: structuredClone(ACTIVITY), hash: "#/reports", clipboard });
+  await chooseReport(dashboard, "session-activity", "markdown");
+
+  const drawn = dashboard.reportText();
+  dashboard.page.byId.view.descendants().find((node) => node.tagName === "PRE").textContent = "X";
+  await dashboard.button("Copy report text").dispatch("click");
+  assert.deepEqual(clipboard.writes, [drawn], "the drawn string, not the page");
+  assert.equal(dashboard.announced(), "Report text copied to the clipboard.");
+  assert.match(dashboard.view(), /Report text copied to the clipboard\./);
+
+  clipboard.fail = true;
+  await dashboard.button("Copy report text").dispatch("click");
+  assert.equal(dashboard.announced(), "The report text couldn't be copied. Click in this page and try again, or save it as a file.");
+  assert.doesNotMatch(dashboard.view(), /MARKER|NotAllowed/);
+});
+
+// The only test in this file that saves through the page (see above).
+test("Save hands the browser the file through a link, once a second, and says the browser was asked", async () => {
+  const dashboard = await openDashboard({ session: structuredClone(ACTIVITY), hash: "#/reports" });
+  await chooseReport(dashboard, "tab-activity", "pdf");
+
+  assert.match(dashboard.view(), /The PDF holds this same report, laid out on A4 pages\. Copy copies the text shown here\./);
+  assert.ok(dashboard.reportText().startsWith("Tab Activity Report\n"), "a PDF shows its plain text");
+  await dashboard.button("Save report file").dispatch("click");
+  await dashboard.button("Save report file").dispatch("click");
+
+  const clicks = dashboard.page.clicks ?? [];
+  assert.equal(clicks.length, 1, "a double press saves once");
+  assert.deepEqual([clicks[0].tagName, clicks[0].download], ["A", "websentinel-tab-activity.pdf"]);
+  assert.ok(clicks[0].href.startsWith("blob:"));
+  const saved = await resolveObjectURL(clicks[0].href).text();
+  assert.ok(saved.startsWith("%PDF-1.4\n") && saved.includes("(Tab Activity Report) Tj"));
+  assert.equal(dashboard.announced(), "The browser was asked to save the report. It saves it as it saves other downloads, so it may ask you where.");
+});
+
+test("a new choice clears the sentence and says what's shown; the choice and focus survive a refresh", async () => {
+  const dashboard = await openDashboard({ session: structuredClone(ACTIVITY), hash: "#/reports" });
+  await chooseReport(dashboard, "session-activity", "text");
+  await dashboard.button("Copy report text").dispatch("click");
+  assert.match(dashboard.view(), /Report text copied to the clipboard\./);
+  dashboard.storageChange({ "activity:12": {} }, "session");
+  await settle(300);
+  assert.match(dashboard.view(), /Report text copied to the clipboard\./, "kept across a refresh");
+
+  await chooseReport(dashboard, "session-activity", "markdown");
+  assert.doesNotMatch(dashboard.view(), /copied to the clipboard/);
+  assert.equal(dashboard.announced(), "Showing the Session Activity Report as Markdown.");
+  assert.equal(dashboard.focused()?.dataset.focusKey, "report-format:markdown");
+
+  dashboard.storageChange({ "activity:12": {} }, "session");
+  await settle(300);
+  assert.equal(dashboard.radio("report-format", "markdown").checked, true);
+  assert.equal(dashboard.focused()?.dataset.focusKey, "report-format:markdown");
+  assert.ok(dashboard.reportText().startsWith("# Session Activity Report\n"));
+});
+
+test("Tab report: the picker lists tabs with events; with none, a sentence and no buttons", async () => {
+  const session = { ...structuredClone(ACTIVITY), "activity:30": [ev("scan-completed", {}, 4000)] };
+  const dashboard = await openDashboard({ session, hash: "#/reports" });
+  await chooseReport(dashboard, "tab-activity", "text");
+  const select = dashboard.select();
+  assert.deepEqual(select.children.map((option) => option.textContent), ["Tab 12, 3 events", "Tab 30, 1 event"]);
+  assert.match(dashboard.reportText(), /Tab number: 12/);
+
+  select.value = "30";
+  await select.dispatch("change");
+  assert.match(dashboard.reportText(), /Tab number: 30/);
+  assert.equal(dashboard.announced(), "Showing the Tab Activity Report for tab 30 as plain text.");
+  assert.equal(dashboard.focused()?.dataset.focusKey, "report-tab");
+
+  const empty = await openDashboard({ hash: "#/reports" });
+  assert.match(empty.view(), /No tab has anything in the activity record yet\./);
+  assert.equal(empty.button("Copy report text"), undefined);
+  assert.equal(empty.button("Save report file"), undefined);
+  assert.equal(empty.reportText(), null);
+  await chooseReport(empty, "session-activity", "text");
+});
+
 test("Settings: counts and states, never a site name", async () => {
   const dashboard = await openDashboard({ hash: "#/settings", local: { blockedSites: ["secret-site.example", "other.example"], blockedSiteAction: "stop" }, granted: true });
   const text = dashboard.view();
@@ -365,6 +494,64 @@ test("only dashboard-actions.js sends messages or opens anything, and open-dashb
     for (const call of calls) {
       assert.ok(allowed.includes(call), `${name} calls ${call}`);
     }
+  }
+});
+
+// Decision 0014 §7: the clipboard, a blob and a download link only in the
+// actions file, and nothing anywhere reads the clipboard.
+test("only dashboard-actions.js touches the clipboard, makes a blob or starts a download, and nothing reads the clipboard", () => {
+  for (const [name, source] of Object.entries(SOURCES)) {
+    assert.doesNotMatch(source, /readText|execCommand|clipboard\.read\b/, name);
+    if (name === "dashboard-actions.js") continue;
+    assert.doesNotMatch(source, /navigator\.clipboard|createObjectURL|new Blob|\.download\s*=|\.click\(\)/, name);
+  }
+  assert.match(SOURCES["dashboard-actions.js"], /navigator\.clipboard\.writeText\(text\)/);
+});
+
+test("Copy and Save on their own: refusals, the pause, and revoking the last blob at the next save", async () => {
+  const page = fakePage({});
+  const writes = [];
+  const actions = await loadPage(new URL("dashboard/dashboard-actions.js", ROOT).href, {
+    document: page.document,
+    navigator: { clipboard: { writeText: async (text) => writes.push(text) } }
+  });
+  for (const text of ["", null, 5, {}]) assert.equal(await actions.copyReportText(text), false);
+  assert.deepEqual(writes, [], "nothing written for those");
+  assert.equal(await actions.copyReportText("Report\n"), true);
+
+  const file = (content) => ({ content, fileName: "websentinel-session-activity.txt", mediaType: "text/plain;charset=utf-8" });
+  for (const bad of [null, "x", { content: 1, fileName: "a", mediaType: "b" }, { content: "x", fileName: null, mediaType: "b" }]) {
+    assert.equal(actions.saveReportFile(bad, 1_000_000), "failed");
+  }
+  assert.equal(page.clicks, undefined, "no link clicked for those");
+
+  assert.equal(actions.saveReportFile(file("First\n"), 1_000_000), "started");
+  const first = page.clicks[0].href;
+  assert.equal(await resolveObjectURL(first).text(), "First\n");
+  assert.equal(actions.saveReportFile(file("Second\n"), 1_000_000 + actions.SAVE_PAUSE_MS - 1), "busy");
+  assert.ok(resolveObjectURL(first), "not revoked by a refused save");
+  assert.equal(actions.saveReportFile(file("Second\n"), 1_000_000 + actions.SAVE_PAUSE_MS), "started");
+  assert.equal(resolveObjectURL(first), undefined, "the last one revoked at the next save");
+  assert.equal(await resolveObjectURL(page.clicks[1].href).text(), "Second\n");
+
+  // A link that fails to click: its own blob is revoked, and the pause isn't taken.
+  const failing = fakePage({});
+  failing.document.createElement = () => ({ click() { throw new Error("MARKER"); } });
+  const created = [];
+  const realCreate = URL.createObjectURL;
+  URL.createObjectURL = (blob) => {
+    const url = realCreate(blob);
+    created.push(url);
+    return url;
+  };
+  try {
+    const again = await loadPage(new URL("dashboard/dashboard-actions.js", ROOT).href, { document: failing.document });
+    assert.equal(again.saveReportFile(file("Third\n"), 5_000_000), "failed");
+    assert.equal(resolveObjectURL(created[0]), undefined);
+    failing.document.createElement = (tag) => fakePage({}).document.createElement(tag);
+    assert.equal(again.saveReportFile(file("Third\n"), 5_000_001), "started", "a failure doesn't start the pause");
+  } finally {
+    URL.createObjectURL = realCreate;
   }
 });
 

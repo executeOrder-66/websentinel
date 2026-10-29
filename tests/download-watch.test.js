@@ -32,6 +32,7 @@ let logged;
 function fakeChrome() {
   listeners = { created: [], changed: [], added: [], removed: [] };
   globalThis.chrome = {
+    runtime: { id: FAKE_EXTENSION_ID },
     storage: {
       session: {
         get: async (key) => (key in stored ? { [key]: structuredClone(stored[key]) } : {}),
@@ -237,6 +238,30 @@ test("only a completed download is checked, and never one in a private window", 
 
   await watch.inDownloadQueue(() => watch.handleDownloadCreated(item({ id: 4, incognito: true })));
   assert.deepEqual(logged, [], "a private download doesn't ask the tabs");
+});
+
+// Decision 0014 §5: saving a report must not change the next report. A
+// blob: address carries its creator's origin, and only this extension's
+// pages have ours.
+test("a report saved from the dashboard isn't checked or counted, and no tab is asked about it", async () => {
+  const watch = await freshModule();
+  const ours = `blob:chrome-extension://${FAKE_EXTENSION_ID}/0b1c2d3e-0000-4000-8000-000000000001`;
+  await download(watch, { id: 11, url: ours, filename: "/d/websentinel-session-activity.pdf" });
+  assert.equal(stored["downloads:checked"], undefined);
+  assert.equal(stored["downloads:pending"], undefined);
+  assert.deepEqual(logged, [], "no tab asked");
+
+  for (const [id, url] of [
+    [12, "blob:chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba/0b1c2d3e-0000-4000-8000-000000000002"],
+    [13, "blob:http://localhost:8000/0b1c2d3e-0000-4000-8000-000000000003"],
+    [14, `https://example.org/blob:chrome-extension://${FAKE_EXTENSION_ID}/x`],
+    [15, `blob:chrome-extension://${FAKE_EXTENSION_ID}x/0b1c2d3e`]
+  ]) {
+    await download(watch, { id, url, filename: "/d/report.txt" });
+  }
+  assert.equal(stored["downloads:checked"], 4, "another extension's, a page's, and look-alikes are checked");
+  assert.equal(watch.isOwnReport({ url: ours }), true);
+  assert.equal(watch.isOwnReport({}), false);
 });
 
 test("where it started survives a worker restart between the two events", async () => {
