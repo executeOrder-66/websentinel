@@ -59,7 +59,7 @@ const snapshot = {
 const asOnPage = (text) =>
   text
     .replace(/^Data read: .*$/m, "Data read: (the time the dashboard read its data, in UTC)")
-    .replace(/^ {2}Tab number: \d+$/m, "  Tab number: (this tab's number)")
+    .replace(/^ {2}- Tab number: \d+$/m, "  - Tab number: (this tab's number)")
     .replace(/^ {2}This report covers (\d+) events? from tab \d+\.$/m, "  This report covers $1 events from tab (this tab's number).");
 const pageBlock = (id) => new RegExp(`<pre id="${id}">([\\s\\S]*?)</pre>`).exec(html)[1];
 
@@ -80,7 +80,7 @@ test("the Tab Activity Report, as plain text, matches the page", () => {
 test("the Session Activity Report starts as the page says", () => {
   const preview = buildReportPreview(snapshot, { kind: "session-activity", format: "text" }, words);
   assert.ok(asOnPage(preview.text).startsWith(pageBlock("expected-session-start")));
-  assert.match(preview.text, /\nDownloads\n {2}Download checks are on\.\n {2}Download checks: On\n {2}- No download has been checked since the browser or WebSentinel last started,\n/);
+  assert.ok(preview.text.includes("\nDownloads\n  Download checks are on.\n  - Download checks: On\n  Note: No download has been checked since the browser or WebSentinel last\n"));
 });
 
 test("the steps name the files, the sentences and the Markdown start the code makes", () => {

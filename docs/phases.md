@@ -3626,6 +3626,23 @@ summaries for each section of the report." A sample was approved.
   it. A section longer than a page, after varying amounts of space, now
   tests it.
 
+### Brave check, third pass, and the list markers, 2026-10-29
+
+- **The saved `.txt` matched the fixture page,** compared by script: 63
+  lines, identical but for the three that hold the time and the tab's
+  number.
+- **The PDF** showed "In short" in its box, a summary over each table, and
+  Findings and the last section whole on page 2.
+- **The Markdown preview in VS Code** showed the 2026-10-28 file twice,
+  after the file on disk had been replaced by the 2026-10-29 one, with
+  "In short". The preview was stale, not the file.
+- **The maintainer asked why many lines had no "-".** In plain text the
+  notes had it and the facts didn't, the reverse of Markdown. Approved fix:
+  facts are "- " items in plain text, and notes start "Note:" in plain
+  text and Markdown. The PDF, with table rows and a bar, is unchanged.
+- **Tests:** 854 pass; 74 of 74 mutation checks caught, with two new ones
+  (text notes unmarked, text facts unmarked).
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

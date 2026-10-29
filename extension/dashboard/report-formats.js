@@ -76,7 +76,10 @@ export function wrapReportLine(text, firstIndent, nextIndent) {
 // "In short" section) and a paragraph when it has one.
 const isSummaryList = (section) => section.summary.length > 1;
 
-// The plain text's lines.
+// The plain text's lines. A "- " item is a list item: a fact, or an "In
+// short" sentence. A note, a caveat or an explanation, starts "Note:"
+// (decision 0014 §4a, 2026-10-29), and a one-sentence summary is a plain
+// paragraph.
 function textLines(copy) {
   const lines = [copy.title, "=".repeat(copy.title.length), ""];
 
@@ -88,8 +91,8 @@ function textLines(copy) {
     lines.push("", section.heading);
     const [first, rest] = isSummaryList(section) ? ["  - ", "    "] : ["  ", "  "];
     for (const sentence of section.summary) lines.push(...wrapReportLine(sentence, first, rest));
-    for (const fact of section.facts) lines.push(...wrapReportLine(`${fact.label}: ${fact.value}`, "  ", "    "));
-    for (const note of section.notes) lines.push(...wrapReportLine(note, "  - ", "    "));
+    for (const fact of section.facts) lines.push(...wrapReportLine(`${fact.label}: ${fact.value}`, "  - ", "    "));
+    for (const note of section.notes) lines.push(...wrapReportLine(`Note: ${note}`, "  ", "        "));
   }
   return lines;
 }
@@ -103,8 +106,8 @@ export function formatReportAsText(report) {
 }
 
 // Markdown, not wrapped. Fixed markers only: "#" for the title, "##" for a
-// heading, "- **Label:** value" for a fact, and an italic paragraph for a
-// note, so no report text starts a block ("1. text" at the start of a line
+// heading, "- **Label:** value" for a fact, and an italic paragraph
+// starting "Note:" for a note, so no report text starts a block ("1. text" at the start of a line
 // opens a list; Lesson 10.17.2 §5). A summary is a paragraph, or a "- "
 // list for "In short", which is safe because the model refuses a summary
 // that starts with a digit.
@@ -120,7 +123,7 @@ export function formatReportAsMarkdown(report) {
     if (isSummaryList(section)) blocks.push(section.summary.map((sentence) => `- ${sentence}`).join("\n"));
     else blocks.push(...section.summary);
     if (section.facts.length > 0) blocks.push(section.facts.map((fact) => `- **${fact.label}:** ${fact.value}`).join("\n"));
-    for (const note of section.notes) blocks.push(`*${note}*`);
+    for (const note of section.notes) blocks.push(`*Note: ${note}*`);
   }
   const text = `${blocks.join("\n\n")}\n`;
   return LINKABLE.test(text) ? null : text;

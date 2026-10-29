@@ -69,7 +69,8 @@ test("plain text: ASCII, line feeds, one at the end, no trailing spaces, no line
   assert.ok(!text.endsWith("\n\n"));
   const lines = text.split("\n").slice(0, -1);
   assert.ok(lines.every((line) => !line.endsWith(" ")));
-  assert.deepEqual(lines.filter((line) => line.length > REPORT_LINE_WIDTH), [`  - ${"b".repeat(120)}`]);
+  assert.deepEqual(lines.filter((line) => line.length > REPORT_LINE_WIDTH), [`        ${"b".repeat(120)}`], "after \"  Note:\" on a line of its own");
+  assert.equal(lines[lines.indexOf(`        ${"b".repeat(120)}`) - 1], "  Note:");
   assert.ok(text.startsWith("Session Activity Report\n=======================\n\nData read: 2026-10-27 01:08:09 UTC\n"));
 });
 
@@ -84,9 +85,9 @@ test("Markdown: every line starts with a fixed marker, notes are italic, nothing
   for (const line of lines.slice(0, -1)) {
     assert.match(line, /^(|# Session Activity Report|\*\*Data read:\*\* .+|## .+|- \*\*.+:\*\* .+|\*[A-Za-z0-9"].*[^ ]\*|- [A-Za-z"].*|[A-Za-z"].*)$/, line);
   }
-  assert.ok(lines.includes("*1. Starts a list*"));
+  assert.ok(lines.includes("*Note: 1. Starts a list*"));
   assert.ok(lines.includes("- **10) Another:** 007. baz"));
-  assert.ok(lines.includes(`*${LONG_NOTE}*`), "not wrapped");
+  assert.ok(lines.includes(`*Note: ${LONG_NOTE}*`), "not wrapped");
 });
 
 // Decision 0014 §4a: one summary sentence is a paragraph under the
@@ -98,7 +99,7 @@ test("summaries: a paragraph under the heading, or a list for more than one, in 
   ]);
   const text = formatReportAsText(sample);
   assert.ok(text.includes("\nIn short\n  - First point.\n  - Second point, long enough to need a second line when it is wrapped at eighty\n    columns.\n"));
-  assert.ok(text.includes("\nScope\n  One plain sentence about the facts below.\n  Events held: 5\n"));
+  assert.ok(text.includes("\nScope\n  One plain sentence about the facts below.\n  - Events held: 5\n  Note: A plain sentence.\n"));
   const markdown = formatReportAsMarkdown(sample);
   assert.ok(markdown.includes("## In short\n\n- First point.\n- Second point, long enough to need a second line when it is wrapped at eighty columns.\n\n## Scope"));
   assert.ok(markdown.includes("## Scope\n\nOne plain sentence about the facts below.\n\n- **Events held:** 5"));

@@ -245,8 +245,12 @@ user-friendly summaries for each section of the report." Approved
   one.
 - **How each format shows them:**
   - plain text: "In short" as "- " items, and a summary as an indented
-    paragraph;
-  - Markdown: a "- " list, and a paragraph;
+    paragraph. Since the third Brave pass, facts are "- " items too and
+    notes start "Note:", so a "-" always marks a list item. As first
+    built, the notes had the "-" and the facts nothing, which the
+    maintainer found confusing ("approve", 2026-10-29);
+  - Markdown: a "- " list, and a paragraph. Facts were already "- " items,
+    and notes, italic, now start "Note:" as in plain text;
   - PDF: "In short" as a light-blue box with a square bullet before each
     sentence, and a summary as a line of normal text above the table.
 

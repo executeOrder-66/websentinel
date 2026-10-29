@@ -346,8 +346,8 @@ test("Reports: the chosen report as text in its own region, with Copy, Save and 
 
   const text = dashboard.reportText();
   assert.ok(text.startsWith("Session Activity Report\n=======================\n\nData read: "));
-  assert.match(text, /\n  Events held: 3\n/);
-  assert.match(text, /\n  Link text names a different site, Medium: 1\n/);
+  assert.match(text, /\n  - Events held: 3\n/);
+  assert.match(text, /\n  - Link text names a different site, Medium: 1\n/);
   assert.ok(dashboard.button("Copy report text") && dashboard.button("Save report file"));
   assert.match(dashboard.view(), /A report holds counts and fixed labels, never a page address, a page title, a file name or anything you typed\. WebSentinel sends nothing anywhere\./);
 

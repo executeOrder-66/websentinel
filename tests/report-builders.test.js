@@ -60,43 +60,43 @@ In short
 
 Scope
   WebSentinel holds 5 events from 1 tab.
-  Tabs with recorded activity: 1
-  Events held: 5
-  - This report covers the activity record: what WebSentinel did when it was
-    asked to, since the browser or WebSentinel last started. Clear activity and
-    a closed tab remove events from it.
+  - Tabs with recorded activity: 1
+  - Events held: 5
+  Note: This report covers the activity record: what WebSentinel did when it was
+        asked to, since the browser or WebSentinel last started. Clear activity
+        and a closed tab remove events from it.
 
 Scans and inspections
   You ran 1 scan and inspected 2 elements.
-  Scans: 1
-  Elements inspected: 2
+  - Scans: 1
+  - Elements inspected: 2
 
 Findings
   WebSentinel found 1 kind of pattern 2 times: 1 by a scan and 1 by an
   inspection.
-  Finding events: 2
-  From scans: 1
-  From inspections: 1
-  Link text names a different site, Medium: 2
-  - Link text names a different site: Links that show one site and go to another
-    can be used to trick people into trusting the wrong page.
-  - A finding event is one rule result: scanning or inspecting the same thing
-    twice records it twice. These counts aren't a count of problems, and no
-    finding doesn't mean a page is safe.
+  - Finding events: 2
+  - From scans: 1
+  - From inspections: 1
+  - Link text names a different site, Medium: 2
+  Note: Link text names a different site: Links that show one site and go to
+        another can be used to trick people into trusting the wrong page.
+  Note: A finding event is one rule result: scanning or inspecting the same
+        thing twice records it twice. These counts aren't a count of problems,
+        and no finding doesn't mean a page is safe.
 
 Downloads
   Download checks are on.
-  Download checks: On
-  - No download has been checked since the browser or WebSentinel last started,
-    or the checks were turned on.
-  - A report saved from the dashboard isn't counted.
+  - Download checks: On
+  Note: No download has been checked since the browser or WebSentinel last
+        started, or the checks were turned on.
+  Note: A report saved from the dashboard isn't counted.
 
 What this report can't say
-  - WebSentinel keeps no page address, page title, element text, file name or
-    anything typed, so this report has none.
-  - WebSentinel records by tab, not by page, and doesn't record page loads, so
-    this report can't say which pages these came from.
-  - This report gives no advice: nothing it holds says what a page was for.
+  Note: WebSentinel keeps no page address, page title, element text, file name
+        or anything typed, so this report has none.
+  Note: WebSentinel records by tab, not by page, and doesn't record page loads,
+        so this report can't say which pages these came from.
+  Note: This report gives no advice: nothing it holds says what a page was for.
 `;
 
 const EXPECTED_TAB = `Tab Activity Report
@@ -115,53 +115,53 @@ In short
 
 Scope
   This report covers 5 events from tab 7.
-  Tab number: 7
-  Events in this report: 5
-  - A tab's events can come from more than one page, and no page address is
-    kept.
+  - Tab number: 7
+  - Events in this report: 5
+  Note: A tab's events can come from more than one page, and no page address is
+        kept.
 
 Scan
   The newest scan checked 55 parts of the page, including 1 link, 1 button, 0
   forms and 0 embedded frames.
-  Scans: 1
-  Parts of the page in the newest scan: 55
-  Links in the newest scan: 1
-  Buttons in the newest scan: 1
-  Forms in the newest scan: 0
-  Embedded frames in the newest scan: 0
-  Risk score of the newest scan, out of 100: 25
-  - The risk score is the one the popup showed for the newest scan, from that
-    scan's findings. Their reasons are in that scan's full report, which opens
-    from the popup.
+  - Scans: 1
+  - Parts of the page in the newest scan: 55
+  - Links in the newest scan: 1
+  - Buttons in the newest scan: 1
+  - Forms in the newest scan: 0
+  - Embedded frames in the newest scan: 0
+  - Risk score of the newest scan, out of 100: 25
+  Note: The risk score is the one the popup showed for the newest scan, from
+        that scan's findings. Their reasons are in that scan's full report,
+        which opens from the popup.
 
 Inspections
   You inspected 2 elements: 1 button and 1 link. One of them goes to a different
   site.
-  Elements inspected: 2
-  Inspected as: Button: 1
-  Inspected as: Link: 1
-  Destination: A different site: 1
-  Destination: No destination: 1
+  - Elements inspected: 2
+  - Inspected as: Button: 1
+  - Inspected as: Link: 1
+  - Destination: A different site: 1
+  - Destination: No destination: 1
 
 Findings
   WebSentinel found 1 kind of pattern 2 times: 1 by a scan and 1 by an
   inspection.
-  Finding events: 2
-  From scans: 1
-  From inspections: 1
-  Link text names a different site, Medium: 2
-  - Link text names a different site: Links that show one site and go to another
-    can be used to trick people into trusting the wrong page.
-  - A finding event is one rule result: scanning or inspecting the same thing
-    twice records it twice. These counts aren't a count of problems, and no
-    finding doesn't mean a page is safe.
+  - Finding events: 2
+  - From scans: 1
+  - From inspections: 1
+  - Link text names a different site, Medium: 2
+  Note: Link text names a different site: Links that show one site and go to
+        another can be used to trick people into trusting the wrong page.
+  Note: A finding event is one rule result: scanning or inspecting the same
+        thing twice records it twice. These counts aren't a count of problems,
+        and no finding doesn't mean a page is safe.
 
 What this report can't say
-  - WebSentinel keeps no page address, page title, element text, file name or
-    anything typed, so this report has none.
-  - WebSentinel records by tab, not by page, and doesn't record page loads, so
-    this report can't say which pages these came from.
-  - This report gives no advice: nothing it holds says what a page was for.
+  Note: WebSentinel keeps no page address, page title, element text, file name
+        or anything typed, so this report has none.
+  Note: WebSentinel records by tab, not by page, and doesn't record page loads,
+        so this report can't say which pages these came from.
+  Note: This report gives no advice: nothing it holds says what a page was for.
 `;
 
 test("the Session Activity Report, as plain text", () => {
