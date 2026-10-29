@@ -3643,6 +3643,21 @@ summaries for each section of the report." A sample was approved.
 - **Tests:** 854 pass; 74 of 74 mutation checks caught, with two new ones
   (text notes unmarked, text facts unmarked).
 
+### Brave check, fourth pass, 2026-10-29: Phase 21 done
+
+- **Scan and inspections** as before: Medium, 25/100; the link's finding,
+  the button's none; one tab of 5 events in the picker.
+- **The plain text** in the Reports section, and the saved
+  `websentinel-tab-activity.txt`, have facts as "- " items and notes
+  starting "Note:". The saved file matched the fixture page by script,
+  all 63 lines, apart from the time and the tab number.
+- **The Markdown,** reopened in VS Code, shows "In short" as a list, the
+  facts as bullets, and each italic note starting "Note:".
+
+With the first three passes, every open question of decision 0014 §8 is
+settled. The one not checked by hand, that nothing is sent, is covered by
+Phase 20's check of the page's policy and by the static test.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

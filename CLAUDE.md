@@ -202,8 +202,8 @@ establish.
     sections with the download checks and the settings, and clears it in
     two steps through the worker. Its sections say what the record holds,
     not what happened, since a clear or a closed tab removes events
-21. Reports and export (decision 0014, Lessons 10.17.1–10.17.3) — built
-    2026-10-27, not yet smoke-tested: a Reports section in the dashboard
+21. Reports and export (decision 0014, Lessons 10.17.1–10.17.3) — done,
+    smoke-tested in Brave 2026-10-29: a Reports section in the dashboard
     makes a Session Activity or a Tab Activity report from the activity
     record, as plain text, Markdown or PDF (our own writer, no library),
     shows it as text, and copies it to the clipboard or saves it through

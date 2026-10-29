@@ -466,6 +466,29 @@ inspect, with the expected report text for each step.
   selected text copy out as the same text?
 - **320 pixels:** does the text scroll in its own region?
 
+**Measured in Brave, 2026-10-28 and 2026-10-29,** over four passes
+(`docs/phases.md` has the full record):
+- **Copy:** worked from a click with no prompt. The pasted text was the
+  preview's, in every format.
+- **Save:** under the page's policy, the link saved
+  `websentinel-tab-activity.txt`, `.md` and `.pdf`. Brave saved them to
+  Downloads without asking. Two quick presses saved one file. The saved
+  `.txt` matched the fixture page's text line for line, compared by
+  script, apart from the time and the tab number.
+- **Not counted:** after the saves, with download checks on, the Downloads
+  section still said no download had been checked. So Brave gives a saved
+  report its `blob:chrome-extension://…` address, and the skip works.
+- **Markdown:** VS Code's preview showed the headings, the "In short" list,
+  the bulleted facts and the italic notes, and no links.
+- **PDF:** Brave and Preview showed the designed pages: the band, the "In
+  short" box, the tables, and sections whole across the page break. Text
+  copied out as the same words.
+- **320 pixels:** the page didn't scroll sideways; the text scrolled in its
+  own box.
+- **Not checked by hand:** that nothing is sent during a copy or a save.
+  It's covered by Phase 20's Brave check of the page's `connect-src
+  'none'` and by the static test.
+
 ---
 
 ## 9. Alternatives, not recommended
