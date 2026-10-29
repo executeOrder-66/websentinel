@@ -15,7 +15,7 @@
 // from presentation.js, passed in so the reports use the popup's words and
 // this file stays pure: no browser call, no page, no clock.
 
-import { createReport } from "../models/report.js";
+import { createReport, MAX_EVIDENCE_PER_SECTION } from "../models/report.js";
 import { MAX_EVENTS_PER_TAB } from "../storage/activity-store.js";
 import {
   NOT_RECORDED,
@@ -25,7 +25,8 @@ import {
   summarizeScans,
   summarizeFindings,
   summarizeInspections,
-  summarizeDownloadChecks
+  summarizeDownloadChecks,
+  readScanRecord
 } from "./dashboard-summaries.js";
 
 export const REPORT_SENTENCES = Object.freeze({
@@ -88,8 +89,8 @@ function fact(label, value) {
   return { label, value };
 }
 
-function section(id, heading, { summary = [], facts = [], notes = [] }) {
-  return { id, heading, summary, facts, notes };
+function section(id, heading, { summary = [], facts = [], evidence = [], notes = [] }) {
+  return { id, heading, summary, facts, evidence, notes };
 }
 
 // A count the reader couldn't give is "Not recorded", never 0.
@@ -337,4 +338,128 @@ export function listReportTabs(snapshot, words) {
   const lists = new Map();
   for (const tab of tabs) lists.set(tab.tabId, (lists.get(tab.tabId) ?? 0) + 1);
   return tabs.filter((tab) => lists.get(tab.tabId) === 1 && tab.events.length > 0).map((tab) => ({ tabId: tab.tabId, events: tab.events.length }));
+}
+
+// ---- Page Scan Report (decision 0015) ---------------------------------------
+//
+// One tab's newest scan, as the full report page shows it. Its site name
+// and reasons are page text, prepared by readScanRecord(); everything else
+// is counts, table labels and the sentences here.
+
+export const SCAN_SENTENCES = Object.freeze({
+  noFindingScan: "The newest scan of this tab found none of the patterns WebSentinel checks for. That doesn't mean the page is safe.",
+  scoreRule: "Each kind of finding adds points once, by level: Low 10, Medium 25, High 40. The score is the total, capped at 100.",
+  noPoints: "No finding added points.",
+  capped: "The total is more than 100, so the score is capped at 100.",
+  newestOnly: "This report is of the newest scan of this tab only. WebSentinel keeps no older scans.",
+  notProof: "A finding is a reason to look more closely, not proof of harm. No findings doesn't mean the page is safe.",
+  // preparePageText()'s four steps, in two notes (each note is at most 300
+  // characters).
+  pageText:
+    'Text from the page is shown as WebSentinel found it, with four changes. Dots in site names, file names and numeric addresses go in square brackets, as do at signs, and "http" is written "hxxp", so readers and chat apps are unlikely to turn them into links.',
+  pageTextCodes:
+    "Characters outside plain ASCII are written as their Unicode code point, so hidden and lookalike characters show. Runs of spaces and line breaks become one space, and anything longer than 300 characters is cut short, ending in three dots.",
+  noAddress: "WebSentinel keeps no full page address, query or page title, so this report has none."
+});
+
+const SEVERITY_RANK = Object.freeze(["High", "Medium", "Low"]);
+const rankOf = (word) => (SEVERITY_RANK.includes(word) ? SEVERITY_RANK.indexOf(word) : SEVERITY_RANK.length);
+
+function isScanSnapshot(snapshot) {
+  return isPlainRecord(snapshot) && Array.isArray(snapshot.scans);
+}
+
+// The one stored scan for this tab, read, or null (none, or two keys that
+// read as this tab).
+function pickScan(snapshot, tabId, words) {
+  const matches = snapshot.scans.filter((entry) => isPlainRecord(entry) && entry.tabId === tabId);
+  return matches.length === 1 ? readScanRecord(matches[0].record, words.findingLabels) : null;
+}
+
+function pageSection(scan) {
+  const counts = scan.counts;
+  const all = [counts.elements, counts.links, counts.buttons, counts.forms, counts.iframes];
+  const summary = all.some((value) => value === null)
+    ? REPORT_SENTENCES.scanCountsMissing
+    : `The scan checked ${plural(counts.elements, "part")} of the page, including ${listed([
+        plural(counts.links, "link"),
+        plural(counts.buttons, "button"),
+        plural(counts.forms, "form"),
+        plural(counts.iframes, "embedded frame")
+      ])}.`;
+  let connection = NOT_RECORDED;
+  if (scan.connection !== null) connection = scan.connection;
+  else if (scan.otherProtocol !== null) connection = { page: scan.otherProtocol };
+  return section("page", "Page", {
+    summary: [summary],
+    facts: [
+      fact("Site", scan.site === null ? NOT_RECORDED : { page: scan.site }),
+      fact("Connection", connection),
+      fact("Parts of the page", shown(counts.elements)),
+      fact("Links", shown(counts.links)),
+      fact("Buttons", shown(counts.buttons)),
+      fact("Forms", shown(counts.forms)),
+      fact("Embedded frames", shown(counts.iframes))
+    ]
+  });
+}
+
+function findingSection(finding, index, words) {
+  const where = finding.parts === null ? "" : `, on ${plural(finding.parts, "part")} of the page`;
+  const notes = [];
+  const context = finding.findingType === null ? null : words.describeFindingContext(finding.findingType);
+  if (typeof context === "string" && context !== "") notes.push(context);
+  const more = finding.reasons.length - MAX_EVIDENCE_PER_SECTION;
+  if (more > 0) notes.push(`${plural(more, "more reason")} ${more === 1 ? "is" : "are"} shown on the full report page.`);
+  return section(`finding-${index + 1}`, finding.findingName, {
+    summary: [`Level ${finding.severityWord}${where}.`],
+    facts: [fact("Level", finding.severityWord), fact("Parts of the page", shown(finding.parts))],
+    evidence: finding.reasons.slice(0, MAX_EVIDENCE_PER_SECTION),
+    notes
+  });
+}
+
+function scoreSection(scan) {
+  const known = scan.contributions.every((contribution) => contribution.points !== null);
+  const total = known ? scan.contributions.reduce((sum, contribution) => sum + contribution.points, 0) : null;
+  const facts = scan.contributions.map((contribution) => fact(`${contribution.findingName}, ${contribution.severityWord}`, shown(contribution.points)));
+  if (total !== null && scan.contributions.length > 0) facts.push(fact("Total", total));
+  facts.push(fact("Risk score", shown(scan.score)));
+  const notes = [];
+  if (scan.contributions.length === 0) notes.push(SCAN_SENTENCES.noPoints);
+  if (total !== null && scan.score !== null && total > scan.score) notes.push(SCAN_SENTENCES.capped);
+  return section("score", "How the score adds up", { summary: [SCAN_SENTENCES.scoreRule], facts, notes });
+}
+
+export function buildPageScanReport(snapshot, tabId, words) {
+  if (!isScanSnapshot(snapshot) || !isWords(words) || !isCount(tabId)) return null;
+  const scan = pickScan(snapshot, tabId, words);
+  if (scan === null) return null;
+
+  const findings = scan.findings.slice().sort((a, b) => rankOf(a.severityWord) - rankOf(b.severityWord));
+  const kinds = new Set(findings.map((finding) => finding.findingName)).size;
+  const highest = SEVERITY_SHOWN.includes(findings[0]?.severityWord) ? findings[0].severityWord : null;
+
+  const inShort = [];
+  if (findings.length === 0) inShort.push(SCAN_SENTENCES.noFindingScan);
+  else inShort.push(`The newest scan of this tab found ${plural(kinds, "kind")} of pattern worth a closer look.${highest === null ? "" : ` The highest level was ${highest}.`}`);
+  if (scan.score !== null) inShort.push(`Its risk score was ${scan.score} out of 100.`);
+  if (findings.length > 0) inShort.push(REPORT_SENTENCES.closerLook);
+
+  return createReport("page-scan", readTime(snapshot.loadedAt), [
+    section("in-short", "In short", { summary: inShort }),
+    pageSection(scan),
+    ...findings.map((finding, index) => findingSection(finding, index, words)),
+    scoreSection(scan),
+    section("limits", "What this report can't say", {
+      notes: [SCAN_SENTENCES.newestOnly, SCAN_SENTENCES.notProof, SCAN_SENTENCES.pageText, SCAN_SENTENCES.pageTextCodes, SCAN_SENTENCES.noAddress]
+    })
+  ]);
+}
+
+// The tabs a Page Scan Report can be made for: one stored scan each.
+export function listScanTabs(snapshot) {
+  if (!isScanSnapshot(snapshot)) return [];
+  const ids = snapshot.scans.filter(isPlainRecord).map((entry) => entry.tabId).filter(isCount);
+  return [...new Set(ids)].filter((id) => ids.indexOf(id) === ids.lastIndexOf(id)).map((tabId) => ({ tabId }));
 }

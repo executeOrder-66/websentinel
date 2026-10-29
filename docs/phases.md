@@ -3658,6 +3658,77 @@ With the first three passes, every open question of decision 0014 §8 is
 settled. The one not checked by hand, that nothing is sent, is covered by
 Phase 20's check of the page's policy and by the static test.
 
+## Phase 22 — Page Scan Report (decision 0015), 2026-10-30
+
+The maintainer asked for it after Phase 21 ("Full scan report comes
+next"). No lesson covers it: Lesson 10.17.1 §2 ("What a Report May Say")
+keeps reports to counts and fixed labels. It rests on decision 0014's
+model and formats, the CommonMark and GFM specifications, and MITRE ATT&CK
+T1036.002.
+
+### Build, 2026-10-30
+
+- **Page text** (`models/page-text.js`): `preparePageText()` collapses
+  ASCII whitespace, writes every character outside printable ASCII as
+  `[U+XXXX]`, defangs (`hxxp://`, `[.]`, `[@]`) and cuts at 300.
+- **The model** (`models/report.js`, schema 3): a third kind,
+  `page-scan`; an `evidence` list per section; fact values as `{ page }`.
+  Page text is accepted only if preparing it again changes nothing.
+  Up to 20 sections and 10 reasons a section.
+- **The reader** (`dashboard-data.js`, `dashboard-summaries.js`): the
+  dashboard's snapshot gains the stored `scan:` records, with shape gates.
+  `readScanRecord()` prepares the site name and each reason, and maps the
+  protocol to "Encrypted (https)" or "Not encrypted (http)".
+- **The builder** (`report-builders.js`): "In short", Page, one section
+  per finding (High first), How the score adds up, and What this report
+  can't say. Each finding section shows up to 10 reasons, then a note
+  saying how many more are on the full report page.
+- **The formats:** Markdown escapes every ASCII punctuation character in
+  page text, and labels reasons "Reason:". Plain text hangs a reason's
+  later lines under its first word. The PDF draws each reason beside a
+  blue bar.
+- **The full report page** (`report/report-export.js`): the same format
+  choice, Copy and Save, for the scan it shows, built with the dashboard's
+  builder. It gained the dashboard's CSP. The controls moved into
+  `dashboard/export-controls.js`, which both pages share.
+- **Fixture:** `scan-report-page.html` and `scan-report-cases.js`: 15
+  links with hostile names, each written as an escape. Its test runs the
+  real scanner and rules, and checks that no output holds a raw control
+  character, address or `http://`. `beacon-control.md` is the beacon
+  check's control: an unescaped image from the fixture server.
+- **Found while building:**
+  - `trim()` hid characters. It removes U+FEFF, U+00A0 and U+3000 at the
+    ends, so only ASCII whitespace is trimmed now.
+  - The tool layer wrote raw characters for `\u` escapes in five files.
+    Each was rewritten as an escape, and `tests/source-characters.test.js`
+    now fails on any raw hidden character.
+  - The PDF left page 1 half empty when a long section moved whole.
+    Only sections of at most a third of a page move whole now.
+  - The limits note said "with two changes" and named two; the code
+    makes four. It's now two notes naming all four (decision 0015's build
+    notes).
+- **The independent PDF check:** macOS's PDFKit opened the fixture's
+  report: 2 pages, 0 annotations, no raw U+202E, and every heading, fact,
+  reason and note once spaces are ignored.
+- **Tests:** 886 pass. Mutation checks: 27 of 27 new ones caught, and
+  74 of 74 of Phase 21's rerun against the new code (listed in decision
+  0015's build notes). The raw-character test caught one more raw
+  U+202E, written by the tool layer into these docs.
+
+**Open flag:** a reason is cut at 300 as a whole, so a very long file
+name cuts off the reason's own explanation. The fixture's 400-character
+name shows it.
+
+**For the Brave check** (decision 0015 §8, the steps on the fixture
+page):
+- Copy and Save on the full report page, under its new policy;
+- the saved text's names written as codes and with `[.]`;
+- the beacon: VS Code's preview of the saved `.md` sends no request,
+  where the control does;
+- the PDF in Brave and Preview, with nothing to click;
+- the Reports section's Page Scan Report matching the saved text;
+- the saved reports not counted by download checks.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

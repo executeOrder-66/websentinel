@@ -15,11 +15,12 @@ import {
   MAX_FACTS_PER_SECTION,
   MAX_NOTES_PER_SECTION,
   MAX_SUMMARY_PER_SECTION,
+  MAX_EVIDENCE_PER_SECTION,
   MAX_REPORT_HEADING_LENGTH,
   MAX_REPORT_TEXT_LENGTH
 } from "../extension/models/report.js";
 
-const section = (overrides = {}) => ({ id: "scope", heading: "Scope", summary: ["A plain summary."], facts: [{ label: "Events held", value: 5 }], notes: ["A plain sentence."], ...overrides });
+const section = (overrides = {}) => ({ id: "scope", heading: "Scope", summary: ["A plain summary."], evidence: [], facts: [{ label: "Events held", value: 5 }], notes: ["A plain sentence."], ...overrides });
 const build = (sections = [section()], kind = "session-activity", time = 1000) => createReport(kind, time, sections);
 
 test("a valid report comes back rebuilt, frozen all the way down, with its title from the table", () => {
@@ -30,18 +31,18 @@ test("a valid report comes back rebuilt, frozen all the way down, with its title
     kind: "session-activity",
     title: "Session Activity Report",
     generatedAt: 1000,
-    sections: [{ id: "scope", heading: "Scope", summary: ["A plain summary."], facts: [{ label: "Events held", value: 5 }], notes: ["A plain sentence."] }]
+    sections: [{ id: "scope", heading: "Scope", summary: ["A plain summary."], evidence: [], facts: [{ label: "Events held", value: 5 }], notes: ["A plain sentence."] }]
   });
   assert.notEqual(report.sections, input);
   assert.notEqual(report.sections[0].facts[0], input[0].facts[0]);
-  for (const part of [report, report.sections, report.sections[0], report.sections[0].summary, report.sections[0].facts, report.sections[0].facts[0], report.sections[0].notes]) {
+  for (const part of [report, report.sections, report.sections[0], report.sections[0].summary, report.sections[0].facts, report.sections[0].facts[0], report.sections[0].evidence, report.sections[0].notes]) {
     assert.ok(Object.isFrozen(part));
   }
   assert.throws(() => {
     "use strict";
     report.sections[0].facts[0].value = 9;
   }, TypeError);
-  assert.deepEqual(REPORT_KINDS.map(([id]) => id), ["session-activity", "tab-activity"]);
+  assert.deepEqual(REPORT_KINDS.map(([id]) => id), ["session-activity", "tab-activity", "page-scan"]);
   assert.equal(build([section()], "tab-activity").title, "Tab Activity Report");
 });
 
@@ -167,4 +168,29 @@ test("each field is read once: a getter that turns hostile on its second read is
   const report = build([section({ facts: [fact] })]);
   assert.equal(report.sections[0].facts[0].label, "Clean label");
   assert.equal(reads, 1);
+});
+
+// Decision 0015 §3: page text, as a fact's { page } value or a reason in
+// `evidence`, must arrive prepared: preparing it again changes nothing.
+test("page text is accepted only as prepared: defanged, printable ASCII, trimmed, at most 300", () => {
+  const report = build([section({ facts: [{ label: "Site", value: { page: "example[.]org" } }], evidence: ['The link goes to "www[.]evil[.]example".'] })]);
+  assert.notEqual(report, null);
+  assert.deepEqual(report.sections[0].facts[0].value, { page: "example[.]org" });
+  assert.ok(Object.isFrozen(report.sections[0].facts[0].value));
+  assert.ok(Object.isFrozen(report.sections[0].evidence));
+
+  for (const raw of ["example.org", "www.x.y", "http://x", "user@x.y", "a\u202Eb", "caf\u00E9", " spaced", "two  spaces", "x".repeat(301), "", 5, null]) {
+    assert.equal(build([section({ evidence: [raw] })]), null, `evidence ${JSON.stringify(raw)}`);
+    assert.equal(build([section({ facts: [{ label: "Site", value: { page: raw } }] })]), null, `value ${JSON.stringify(raw)}`);
+  }
+  assert.equal(build([section({ facts: [{ label: "Site", value: "example[.]org" }] })]), null, "our own words can't hold brackets");
+  assert.equal(build([section({ facts: [{ label: "Site", value: { page: "a", extra: 1 } }] })]), null, "{ page } and nothing else");
+  assert.equal(build([section({ facts: [{ label: "Site", value: Object.assign(Object.create({ page: "a" }), {}) }] })]), null, "an inherited page");
+});
+
+test("at most ten reasons a section", () => {
+  const reasons = (count) => Array.from({ length: count }, (_, index) => `Reason ${index}`);
+  assert.notEqual(build([section({ evidence: reasons(MAX_EVIDENCE_PER_SECTION) })]), null);
+  assert.equal(build([section({ evidence: reasons(MAX_EVIDENCE_PER_SECTION + 1) })]), null);
+  assert.equal(build([section({ evidence: "Reason" })]), null, "a list, not a string");
 });

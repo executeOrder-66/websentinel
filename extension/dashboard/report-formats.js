@@ -76,6 +76,19 @@ export function wrapReportLine(text, firstIndent, nextIndent) {
 // "In short" section) and a paragraph when it has one.
 const isSummaryList = (section) => section.summary.length > 1;
 
+// A fact's value: a count, our own words, or page text as { page }
+// (decision 0015 §3), which is printable ASCII with addresses defanged.
+const valueText = (value) => (typeof value === "object" ? value.page : String(value));
+
+// Page text in Markdown: every ASCII punctuation character escaped with a
+// backslash. CommonMark: "Any ASCII punctuation character may be
+// backslash-escaped", so the text can't open a link, an image, HTML,
+// emphasis, a heading or a list.
+export function escapeMarkdown(text) {
+  return text.replace(/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/g, "\\$&");
+}
+const markdownValue = (value) => (typeof value === "object" ? escapeMarkdown(value.page) : String(value));
+
 // The plain text's lines. A "- " item is a list item: a fact, or an "In
 // short" sentence. A note, a caveat or an explanation, starts "Note:"
 // (decision 0014 §4a, 2026-10-29), and a one-sentence summary is a plain
@@ -91,7 +104,8 @@ function textLines(copy) {
     lines.push("", section.heading);
     const [first, rest] = isSummaryList(section) ? ["  - ", "    "] : ["  ", "  "];
     for (const sentence of section.summary) lines.push(...wrapReportLine(sentence, first, rest));
-    for (const fact of section.facts) lines.push(...wrapReportLine(`${fact.label}: ${fact.value}`, "  - ", "    "));
+    for (const fact of section.facts) lines.push(...wrapReportLine(`${fact.label}: ${valueText(fact.value)}`, "  - ", "    "));
+    for (const reason of section.evidence) lines.push(...wrapReportLine(`Reason: ${reason}`, "  ", "          "));
     for (const note of section.notes) lines.push(...wrapReportLine(`Note: ${note}`, "  ", "        "));
   }
   return lines;
@@ -122,7 +136,8 @@ export function formatReportAsMarkdown(report) {
     blocks.push(`## ${section.heading}`);
     if (isSummaryList(section)) blocks.push(section.summary.map((sentence) => `- ${sentence}`).join("\n"));
     else blocks.push(...section.summary);
-    if (section.facts.length > 0) blocks.push(section.facts.map((fact) => `- **${fact.label}:** ${fact.value}`).join("\n"));
+    if (section.facts.length > 0) blocks.push(section.facts.map((fact) => `- **${fact.label}:** ${markdownValue(fact.value)}`).join("\n"));
+    for (const reason of section.evidence) blocks.push(`Reason: ${escapeMarkdown(reason)}`);
     for (const note of section.notes) blocks.push(`*Note: ${note}*`);
   }
   const text = `${blocks.join("\n\n")}\n`;
@@ -146,7 +161,8 @@ export function formatReportAsPdf(report) {
       heading: section.heading,
       summary: section.summary,
       boxed: isSummaryList(section),
-      facts: section.facts.map((fact) => ({ label: fact.label, value: String(fact.value) })),
+      facts: section.facts.map((fact) => ({ label: fact.label, value: valueText(fact.value) })),
+      evidence: section.evidence,
       notes: section.notes
     }))
   });

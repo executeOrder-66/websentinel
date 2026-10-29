@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <title>WebSentinel report</title>
@@ -15,7 +16,14 @@
     <p>Loading…</p>
   </main>
 
+  <div class="report report-more">
+    <section id="report-export" class="report-export" aria-labelledby="export-heading" hidden></section>
+  </div>
+
+  <p id="announce" class="visually-hidden" role="status"></p>
+
   <script src="../popup/presentation.js"></script>
   <script src="report.js"></script>
+  <script type="module" src="report-export.js"></script>
 </body>
 </html>

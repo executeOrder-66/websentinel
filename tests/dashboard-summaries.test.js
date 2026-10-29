@@ -145,14 +145,17 @@ test("the shape gates: only per-tab lists of plain objects, the newest 200", () 
     "activity:9": Array.from({ length: 250 }, (_, n) => ({ n })),
     "scan:7": {},
     "scan:8": {},
+    "scan:x": {},
+    "scan:9": "not a record",
     "downloads:checked": 3,
     blockedSites: ["x.example"]
   });
   assert.deepEqual(snapshot.activity.map(({ tabId, items }) => [tabId, items.length]), [[7, 1], [9, 200]]);
   assert.equal(snapshot.activity[1].items[0].n, 50, "the newest kept");
   assert.equal(snapshot.skipped, 4 + 6);
-  assert.equal(snapshot.reports, 2);
-  assert.deepEqual(partitionSessionData(null), { activity: [], skipped: 0, reports: 0 });
+  assert.equal(snapshot.reports, 4);
+  assert.deepEqual(snapshot.scans.map(({ tabId }) => tabId), [7, 8], "kept for the Page Scan Report: a tab id and a plain record");
+  assert.deepEqual(partitionSessionData(null), { activity: [], scans: [], skipped: 0, reports: 0 });
 });
 
 test("the dashboard redraws for its own keys only", () => {

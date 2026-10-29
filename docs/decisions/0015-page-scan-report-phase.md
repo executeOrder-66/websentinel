@@ -250,6 +250,89 @@ server.
 
 ---
 
+## Build notes, 2026-10-30
+
+- **The limits note is two notes, and names four changes, not two.**
+  §3's sentence said "with two changes" and named the `[.]` and the codes.
+  But `preparePageText()` makes four: it also writes `http` as `hxxp` and
+  `@` as `[@]`, collapses whitespace runs, and cuts at 300. A limits
+  section that leaves out half the changes says less than the code does.
+  The built notes:
+  - "Text from the page is shown as WebSentinel found it, with four
+    changes. Dots in site names, file names and numeric addresses go in
+    square brackets, as do at signs, and "http" is written "hxxp", so
+    readers and chat apps are unlikely to turn them into links."
+  - "Characters outside plain ASCII are written as their Unicode code
+    point, so hidden and lookalike characters show. Runs of spaces and
+    line breaks become one space, and anything longer than 300 characters
+    is cut short, ending in three dots."
+
+  They say "square brackets", not "[.]", because our own words can't hold
+  `[` (decision 0014 §3). They say "unlikely to", not "can't": defanging
+  takes the period the GFM autolink rule needs, but no test covers every
+  reader.
+- **The more-reasons note** reads "3 more reasons are shown on the full
+  report page.", a note under the reasons, not §3's "and 490 more
+  reasons, in the full report page".
+- **Reasons are labelled.** In plain text and Markdown each starts
+  "Reason:", as notes start "Note:". In the PDF each reason sits beside a
+  blue bar, and notes beside a grey one.
+- **A long name can cut off its reason's own words.** The cut at 300 is
+  over the whole reason, since a reason is one string from the rule (§9,
+  alternative B). The fixture's 400-character name keeps only
+  `The suggested file name "aaa...` and its cut, with no ".exe"
+  explanation. The
+  finding's level and its plain explanation are still shown beside it.
+- **The PDF moves a section whole only if it's at most a third of a
+  page.** Before that rule, a long finding section moved whole to page 2
+  and left page 1 half empty. A longer section splits, and its next page
+  repeats the heading with "(continued)". A heading is never left last
+  on a page.
+- **The tab picker** reads "Tab 12" for this report. It has no event
+  count, since a scan isn't an event.
+- **The full report page's policy** is the dashboard's, as a `<meta>`:
+  `default-src 'none'; script-src 'self'; style-src 'self'; connect-src
+  'none'; form-action 'none'; base-uri 'none'`.
+- **`trim()` hid characters,** found by a test. `String.prototype.trim()`
+  removes U+FEFF, U+00A0, U+3000 and other Unicode spaces at the ends, so
+  a name ending in one lost it silently. Only ASCII whitespace is trimmed
+  now, and the rest is shown as its code.
+- **The tool layer wrote raw characters into five files.** A `\u202E`
+  typed in an edit reached disk as the character itself. Python rewrote
+  each as an escape, and `tests/source-characters.test.js` now fails on
+  any raw control, no-break, zero-width or direction character in
+  `extension/`, `tests/`, `tools/` and `docs/`, and on any Greek or
+  Cyrillic letter outside `docs/`.
+- **The independent PDF check:** macOS's PDFKit opened the fixture's
+  report. It found 2 pages and 0 annotations on each, no raw U+202E, and
+  every heading, fact, reason and note once spaces are ignored. The long
+  name is split across lines to stay inside the margins, which is why
+  spaces must be ignored. Rendered, both pages show each reason beside
+  its bar, inside the margins.
+- **Tests:** 886 pass. Mutation checks, each confirmed to fail a test
+  and then restored: 27 of 27 new ones caught, and 74 of 74 of Phase
+  21's, rerun against the new code. The new ones:
+  - **page text:** characters kept raw, `trim()`, no `hxxp`, no `[.]`
+    for dots or numeric addresses, no `[@]`, a cut at 400, half a code
+    left before the dots;
+  - **the model:** page text not required to be prepared, any string
+    as evidence, eleven reasons, `{ page }` with more keys;
+  - **the formats:** reasons or page values not escaped in Markdown,
+    brackets left out of the escaped set;
+  - **the builders and reader:** reasons not capped, no more-reasons
+    note, findings unsorted, a tab with two scans listed, http called
+    encrypted, raw reasons, a raw site name, scans not read, the second
+    page-text note dropped;
+  - **the pages:** the export shown with no scan, the PDF without
+    reasons, the activity message for no scans.
+
+  Six of Phase 21's mutants no longer matched once the controls moved
+  into `export-controls.js`; they were pointed at the new file.
+- **The raw-character test caught its own case** while these notes were
+  written: the escape in the note above reached disk as a raw U+202E.
+
+---
+
 ## Sources
 
 - **The curriculum:** Lesson 10.17.1 §2 ("What a Report May Say").

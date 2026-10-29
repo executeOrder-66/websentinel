@@ -438,6 +438,28 @@ test("Tab report: the picker lists tabs with events; with none, a sentence and n
   await chooseReport(empty, "session-activity", "text");
 });
 
+// Decision 0015 §5: the third kind, from each tab's stored scan.
+test("Reports: the Page Scan Report, for tabs with a stored scan, with its own notice", async () => {
+  const scan = {
+    scannedAt: 1,
+    page: { host: "shop.example", protocol: "https:" },
+    counts: { elements: 40, links: 5, buttons: 2, forms: 1, iframes: 0 },
+    findings: [{ type: "text-destination-mismatch", severity: "medium", count: 1, reasons: ['The link text says "paypal.com", but the link goes to www.evil.example.'] }],
+    risk: { score: 25, contributions: [{ type: "text-destination-mismatch", severity: "medium", points: 25 }] }
+  };
+  const dashboard = await openDashboard({ session: { ...structuredClone(ACTIVITY), "scan:12": scan }, hash: "#/reports" });
+  await chooseReport(dashboard, "page-scan", "text");
+  assert.deepEqual(dashboard.select().children.map((option) => option.textContent), ["Tab 12"]);
+  assert.ok(dashboard.reportText().startsWith("Page Scan Report\n"));
+  assert.ok(dashboard.reportText().includes("  - Site: shop[.]example\n"));
+  assert.match(dashboard.view(), /This report holds the site's name, and the names and file names its findings quote from the page/);
+
+  const none = await openDashboard({ hash: "#/reports" });
+  assert.match(none.view(), /No tab has a scan yet\. Scan a page from the popup, and its report appears here\./);
+  assert.equal(none.button("Save report file"), undefined);
+  await chooseReport(none, "session-activity", "text");
+});
+
 test("Settings: counts and states, never a site name", async () => {
   const dashboard = await openDashboard({ hash: "#/settings", local: { blockedSites: ["secret-site.example", "other.example"], blockedSiteAction: "stop" }, granted: true });
   const text = dashboard.view();

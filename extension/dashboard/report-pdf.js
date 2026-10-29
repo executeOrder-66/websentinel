@@ -235,6 +235,22 @@ function boxBlock(heading, sentences) {
   };
 }
 
+// A reason quoted from the page (decision 0015 §3): normal text beside a
+// thin blue bar, so it reads as evidence, not as one of our notes.
+function evidenceBlock(text, spaceBefore) {
+  const size = 9.5;
+  const lines = wrapToWidth(`Reason: ${text}`, PDF_FONTS.regular, size, CONTENT_WIDTH - NOTE_INDENT);
+  const body = lines.length * NOTE_LEADING;
+  return {
+    height: spaceBefore + body + 2,
+    draw(ops, top) {
+      const start = top - spaceBefore;
+      fillRect(ops, COLORS.accent, LEFT + 2, start - body - 1, 2, body);
+      lines.forEach((line, index) => drawText(ops, line, PDF_FONTS.regular, size, COLORS.text, LEFT + NOTE_INDENT, start - (index + 1) * NOTE_LEADING + 3));
+    }
+  };
+}
+
 function introBlock(text) {
   const size = 9;
   const lines = wrapToWidth(text, PDF_FONTS.italic, size, CONTENT_WIDTH);
@@ -253,15 +269,21 @@ function sectionsOf(document) {
     if (section.boxed) return { heading: null, blocks: [boxBlock(section.heading, section.summary)] };
     const blocks = section.summary.map(leadBlock);
     section.facts.forEach((fact, index) => blocks.push(factBlock(fact.label, fact.value, index % 2 === 0)));
+    section.evidence.forEach((reason, index) => blocks.push(evidenceBlock(reason, index === 0 ? 6 : 3)));
     section.notes.forEach((note, index) => blocks.push(noteBlock(note, index === 0 ? 6 : 4)));
     return { heading: section.heading, blocks };
   });
 }
 
-// The blocks placed on pages: [[{ block, top }]]. A section that fits on a
-// page is never split: it moves whole to the next page. A longer one breaks
-// between blocks, and its heading repeats with "(continued)". A heading is
-// never left last on a page.
+// A section this short moves whole to the next page rather than split. A
+// longer one would leave most of a page empty if it moved (a ten-reason
+// finding did), so it starts where it falls.
+const MOVE_WHOLE_MAX = (NEXT_TOP - BODY_BOTTOM) / 3;
+
+// The blocks placed on pages: [[{ block, top }]]. A short section is never
+// split: it moves whole to the next page. A longer one breaks between
+// blocks, and its heading repeats with "(continued)". A heading is never
+// left last on a page.
 export function layOut(intro, sections) {
   const pages = [[]];
   let top = FIRST_TOP;
@@ -280,7 +302,7 @@ export function layOut(intro, sections) {
   for (const section of sections) {
     const heading = section.heading === null ? null : headingBlock(section.heading);
     const total = (heading?.height ?? 0) + section.blocks.reduce((sum, block) => sum + block.height, 0);
-    if (started() && total > room() && total <= NEXT_TOP - BODY_BOTTOM) newPage();
+    if (started() && total > room() && total <= MOVE_WHOLE_MAX) newPage();
     if (heading !== null) {
       if (started() && heading.height + (section.blocks[0]?.height ?? 0) > room()) newPage();
       place(heading);
@@ -339,6 +361,8 @@ function isDocument(document) {
         typeof section.boxed === "boolean" &&
         Array.isArray(section.facts) &&
         section.facts.every((fact) => fact !== null && typeof fact === "object" && isPrintable(fact.label) && isPrintable(fact.value)) &&
+        Array.isArray(section.evidence) &&
+        section.evidence.every(isPrintable) &&
         Array.isArray(section.notes) &&
         section.notes.every(isPrintable)
     )
@@ -350,7 +374,8 @@ function font([, name]) {
 }
 
 // `document`: { title, dataRead, intro (text or null), sections: [{
-// heading, summary, boxed, facts: [{ label, value }], notes }] }, every text
+// heading, summary, boxed, facts: [{ label, value }], evidence, notes }] },
+// every text
 // printable ASCII and every value text. `boxed` sets the summary as the "In
 // short" box. Returns the PDF as a string of printable
 // ASCII and "\n", or null for anything else.

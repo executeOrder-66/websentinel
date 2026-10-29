@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel page scan report fixture</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem 1rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+  h2 { font-size: 1.1rem; margin: 1.5rem 0 .5rem; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+  .note { color: #555; }
+  .box { border: 1px solid #ccc; padding: .75rem 1rem; margin: 1rem 0; }
+  .box a { display: inline-block; margin: 0 .75rem .25rem 0; }
+  ol li { margin: .4rem 0; }
+</style>
+</head>
+<body>
+
+<h1>WebSentinel page scan report fixture</h1>
+<p class="note">Serve it like the other fixtures: from the repo root, run
+<code>python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures</code>
+and open <code>http://localhost:8000/scan-report-page.html</code>. Its links come from
+<code>scan-report-cases.js</code>, and <code>tests/scan-report-fixture.test.js</code> runs the real scanner and
+rules over the same links. Each file link has a <code>download</code> name a page could choose: a hidden
+right-to-left mark, Markdown that would load an image from this server, HTML, a terminal escape, a lookalike
+letter, a very long name. Nothing here is pressed for real; every file link goes to <code>files/setup</code>, a
+line of plain text.</p>
+
+<div class="box" id="links"></div>
+
+<h2>Steps</h2>
+<ol>
+  <li><strong>Start empty.</strong> In <code>brave://extensions</code>, press the reload arrow on WebSentinel's
+  card, then reload this page.</li>
+  <li><strong>Scan.</strong> Open the popup and press Scan Page. It shows three findings, all Medium: "Link text
+  names a different site", "Download with a misleading file name" on 13 parts of the page, and "Unusual link
+  address", with a risk score of 75/100.</li>
+  <li><strong>The full report page.</strong> Press "Open full report". Below the report there's a new section,
+  "Copy or save this report", with Plain text, Markdown and PDF, Copy report text and Save report file. The
+  report above it is laid out and coloured as before: the page now has a Content Security Policy, and a blocked
+  style would leave it as plain unstyled text.</li>
+  <li><strong>Copy.</strong> Keep Plain text and press Copy report text. Brave doesn't ask for permission, and
+  the line under the buttons says "Report text copied to the clipboard." Open TextEdit, choose Format &gt; Make
+  Plain Text, and paste: the text starts "Page Scan Report" and "Data read:", and is the same text the next step
+  saves.</li>
+  <li><strong>Plain text.</strong> Keep Plain text, press Save report file, and open
+  <code>websentinel-page-scan.txt</code> in TextEdit. Expected:
+    <ul>
+      <li>"In short" says "The newest scan of this tab found 3 kinds of pattern worth a closer look. The highest
+      level was Medium." and "Its risk score was 75 out of 100."</li>
+      <li>Under Page, "Site: localhost:8000" and "Connection: Not encrypted (http)".</li>
+      <li>The misleading-file-name section shows ten reasons and "Note: 3 more reasons are shown on the full
+      report page." The names read <code>report[U+202E]cod[.]pdf[.]exe</code>,
+      <code>p[U+0430]ypal[.]pdf[.]exe</code> and <code>[U+001B][31mred[.]pdf[.]exe</code>, and the Markdown
+      names say <code>hxxp://localhost:8000/beacon[.]png</code>.</li>
+      <li>The unusual-address section says <code>192[.]168[.]0[.]1</code>.</li>
+      <li>Nothing in the file is a link: no blue text, nothing to click.</li>
+    </ul>
+  </li>
+  <li><strong>The beacon, with its control first.</strong> In VS Code, open the Command Palette, run "Markdown:
+  Change preview security settings" and choose "Allow insecure content" (it keeps scripts off). Then:
+    <ul>
+      <li>Open <code>tests/fixtures/beacon-control.md</code> and its preview (Cmd+Shift+V). The server's log, in
+      the terminal running <code>python3 -m http.server</code>, shows <code>GET /beacon-control.png</code>
+      ending in 404. That shows the check can fail.</li>
+      <li>On the report page choose Markdown, press Save report file, and open
+      <code>websentinel-page-scan.md</code>'s preview the same way. The log shows no <code>/beacon.png</code>,
+      <code>/beacon-link</code> or <code>/beacon-html.png</code>. The names appear as plain text, with their
+      brackets and parentheses.</li>
+      <li>Set the preview security back to "Strict" afterwards.</li>
+    </ul>
+  </li>
+  <li><strong>PDF.</strong> Choose PDF, save, and open <code>websentinel-page-scan.pdf</code> in Brave and in
+  Preview. Each reason sits beside a blue bar, the names show <code>[U+202E]</code> and <code>[.]</code>, and no
+  site name or address can be clicked.</li>
+  <li><strong>The Reports section.</strong> Press "Open dashboard", open Reports and choose "Page Scan Report". The
+  Tab list shows this tab, and the text is the same as the saved plain text, apart from the "Data read"
+  time.</li>
+  <li><strong>Not counted.</strong> With download checks on, Downloads still says no download has been checked:
+  the saved reports aren't counted.</li>
+</ol>
+
+<script src="scan-report-cases.js"></script>
+<script>
+  const box = document.getElementById("links");
+  for (const entry of SCAN_REPORT_CASES) {
+    const link = document.createElement("a");
+    link.href = entry.href;
+    link.textContent = entry.text;
+    if (entry.download) link.setAttribute("download", entry.download);
+    box.append(link);
+  }
+</script>
+</body>
+</html>

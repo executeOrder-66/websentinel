@@ -451,8 +451,10 @@ smaller message it sends the popup. Added 2026-10-06 with the summary popup
 (`docs/phases.md`).
 **Owner:** `extension/background/service-worker.js`, with
 `extension/storage/scan-store.js` building and storing the record.
-**Consumed by:** `report/report.js` reads the record from
-`chrome.storage.session`; `popup/popup.js` gets the summary.
+**Consumed by:** `report/report.js` and `report/report-export.js` read the
+record from `chrome.storage.session`, and so does the dashboard
+(`dashboard/dashboard-data.js`, for the Page Scan Report, decision 0015);
+`popup/popup.js` gets the summary.
 
 The **scan record**, stored under `scan:<tabId>`, one per tab and replaced by
 each new scan:
@@ -632,48 +634,69 @@ sends two requests:
 
 ---
 
-## Report (Phase 21, decision 0014)
+## Report (Phase 21, decision 0014; Phase 22, decision 0015)
 
 **A report** (`models/report.js`, after Lesson 10.17.1), built only by
 `createReport(kind, generatedAt, sections)`, deeply frozen, or `null`:
 
 ```javascript
 {
-  schemaVersion: 2,                // 2 since sections gained `summary` (2026-10-29)
-  kind: "tab-activity",            // "session-activity" | "tab-activity"
-  title: "Tab Activity Report",    // from the kind's table, never the caller's
-  generatedAt: 1761527289000,      // when the dashboard read its data, or null.
+  schemaVersion: 3,                // 2: sections gained `summary` (2026-10-29);
+                                   // 3: `evidence` and page-text values (2026-10-29)
+  kind: "page-scan",               // "session-activity" | "tab-activity" | "page-scan"
+  title: "Page Scan Report",       // from the kind's table, never the caller's
+  generatedAt: 1761527289000,      // when the data was read, or null.
                                    // The only time in a report
   sections: [
     {
-      id: "scan",                  // [a-z][a-z0-9-]{0,31}, unique
-      heading: "Scan",
-      summary: ["The newest scan checked 59 parts of the page, …"],  // plain-language
+      id: "finding-1",             // [a-z][a-z0-9-]{0,31}, unique
+      heading: "Link text names a different site",
+      summary: ["Level Medium, on 1 part of the page."],  // plain-language
                                    // sentences, none starting with a digit; "In short"
                                    // has several
-      facts: [{ label: "Scans", value: 1 }],   // value: a safe integer >= 0, or text
-      notes: ["The risk score is the one the popup showed for the newest scan, …"]
+      facts: [
+        { label: "Level", value: "Medium" },       // value: a safe integer >= 0,
+        { label: "Site", value: { page: "shop[.]example" } }  // our own words, or
+      ],                                           // page text as { page }
+      evidence: ['The link text says "paypal[.]com", but the link goes to evil[.]example.'],
+                                   // page text: a finding's reasons, at most 10.
+                                   // Empty in the activity reports
+      notes: ["Links that show one site and go to another can be used to …"]
     }
   ]
 }
 ```
 
-Every text matches `^[A-Za-z0-9"][A-Za-z0-9 .,:;'()"-]*$`: letters,
+**Our own words** match `^[A-Za-z0-9"][A-Za-z0-9 .,:;'()"-]*$`: letters,
 digits, space and `. , : ; ' ( ) - "`, with no trailing space. Nothing
 outside that list is escaped; the report is refused. A summary must also
-start with a letter or `"`. Limits: 12 sections, and per section 6
-summaries, 80 facts and 16 notes; headings of 80 characters, texts of
-300.
+start with a letter or `"`.
+
+**Page text** (decision 0015 §3), the only text a page chose, is a fact's
+`{ page }` value or an item of `evidence`. It must arrive already made by
+`preparePageText()` (`models/page-text.js`), and the model checks that by
+preparing it again and requiring nothing to change. Prepared text is:
+- printable ASCII, at most 300 characters, cut with "...";
+- every other character written as its code, `[U+202E]`;
+- whitespace runs as one space;
+- defanged: `hxxp://`, `[.]` and `[@]`.
+
+The Markdown format escapes every ASCII punctuation character in it.
+
+**Limits:** 20 sections, and per section 6 summaries, 80 facts, 10
+evidence items and 16 notes; headings of 80 characters, texts of 300.
 
 **Built** in the dashboard from its snapshot (`dashboard/report-builders.js`),
-through `dashboard-summaries.js`, so a report holds the dashboard's labels
-and counts only. **Written** as plain text, Markdown or PDF
-(`report-formats.js`, `report-pdf.js`): each format rebuilds the report
-with `createReport()` first. **Handed over** as `{ content, fileName,
-mediaType }` (`report-preview.js`), with one of six fixed names
-(`websentinel-session-activity` or `websentinel-tab-activity`, `.txt`,
-`.md` or `.pdf`), printable ASCII and line feeds only. Nothing about a
-report is stored.
+through `dashboard-summaries.js`. The activity reports hold the dashboard's
+labels and counts only. The Page Scan Report holds one tab's stored scan
+record, read by `readScanRecord()`, which prepares the site name and every
+reason. **Written** as plain text, Markdown or PDF (`report-formats.js`,
+`report-pdf.js`): each format rebuilds the report with `createReport()`
+first. **Handed over** as `{ content, fileName, mediaType }`
+(`report-preview.js`), with one of nine fixed names
+(`websentinel-session-activity`, `websentinel-tab-activity` or
+`websentinel-page-scan`, `.txt`, `.md` or `.pdf`). The content is
+printable ASCII and line feeds only. Nothing about a report is stored.
 
 ---
 
