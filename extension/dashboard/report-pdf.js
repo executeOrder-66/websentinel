@@ -5,9 +5,10 @@
 //
 // What the file is:
 //   - PDF 1.4, A4: a blue band with the title and the time the data was
-//     read, each section's heading over a rule, its facts as a two-column
-//     table with shaded rows, its notes in italic beside a thin bar, and
-//     "Page n of m" at the foot. The colours are the dashboard's;
+//     read, "In short" in a light-blue box, each section's heading over a
+//     rule with its summary under it, its facts as a two-column table with
+//     shaded rows, its notes in italic beside a thin bar, and "Page n of m"
+//     at the foot. The colours are the dashboard's;
 //   - Helvetica, Helvetica-Bold and Helvetica-Oblique: standard 14 fonts,
 //     which "shall be available to the conforming reader" (9.6.2.2), so
 //     nothing is embedded. From PDF 1.5 a standard font without a width
@@ -45,6 +46,9 @@ const ROW_LEADING = 12;
 const ROW_PADDING = 3;
 const NOTE_INDENT = 12;
 const NOTE_LEADING = 12;
+const LEAD_LEADING = 13.5;
+const BOX_PADDING = 14;
+const BOX_TEXT_INDENT = 12;
 
 // The dashboard's light palette (dashboard.css), as PDF colours.
 const COLORS = Object.freeze({
@@ -54,6 +58,7 @@ const COLORS = Object.freeze({
   surface: "0.953 0.961 0.973",
   border: "0.773 0.8 0.831",
   bandText: "0.863 0.914 0.969",
+  box: "0.863 0.914 0.969",
   white: "1 1 1"
 });
 
@@ -149,7 +154,6 @@ function rule(ops, color, x1, x2, y, lineWidth = 0.75) {
 function headingBlock(text) {
   const size = 13;
   return {
-    keepWithNext: true,
     height: 12 + size + 9,
     draw(ops, top) {
       const baseline = top - 12 - size + 3;
@@ -192,6 +196,45 @@ function noteBlock(text, spaceBefore) {
   };
 }
 
+// A section's one-sentence summary, above its table.
+function leadBlock(text) {
+  const size = 10;
+  const lines = wrapToWidth(text, PDF_FONTS.regular, size, CONTENT_WIDTH);
+  return {
+    height: lines.length * LEAD_LEADING + 6,
+    draw(ops, top) {
+      lines.forEach((line, index) => drawText(ops, line, PDF_FONTS.regular, size, COLORS.text, LEFT, top - (index + 1) * LEAD_LEADING + 3));
+    }
+  };
+}
+
+// "In short": a light-blue box with a bar down its left edge, its heading
+// and a square bullet for each sentence.
+function boxBlock(heading, sentences) {
+  const size = 10;
+  const items = sentences.map((sentence) => wrapToWidth(sentence, PDF_FONTS.regular, size, CONTENT_WIDTH - BOX_PADDING - BOX_TEXT_INDENT - 12));
+  const lineCount = items.reduce((total, lines) => total + lines.length, 0);
+  const body = 14 + 11 + 8 + lineCount * LEAD_LEADING + (items.length - 1) * 3 + 10;
+  return {
+    height: 10 + body,
+    draw(ops, top) {
+      const boxTop = top - 10;
+      fillRect(ops, COLORS.box, LEFT, boxTop - body, CONTENT_WIDTH, body);
+      fillRect(ops, COLORS.accent, LEFT, boxTop - body, 3, body);
+      drawText(ops, heading, PDF_FONTS.bold, 11, COLORS.accent, LEFT + BOX_PADDING, boxTop - 14 - 11 + 3);
+      let baseline = boxTop - 14 - 11 - 8;
+      for (const lines of items) {
+        lines.forEach((line, index) => {
+          baseline -= LEAD_LEADING;
+          if (index === 0) fillRect(ops, COLORS.accent, LEFT + BOX_PADDING, baseline + 2.5, 3.5, 3.5);
+          drawText(ops, line, PDF_FONTS.regular, size, COLORS.text, LEFT + BOX_PADDING + BOX_TEXT_INDENT, baseline + 3);
+        });
+        baseline -= 3;
+      }
+    }
+  };
+}
+
 function introBlock(text) {
   const size = 9;
   const lines = wrapToWidth(text, PDF_FONTS.italic, size, CONTENT_WIDTH);
@@ -203,32 +246,53 @@ function introBlock(text) {
   };
 }
 
-function blocksOf(document) {
-  const blocks = [];
-  if (document.intro !== null) blocks.push(introBlock(document.intro));
-  for (const section of document.sections) {
-    blocks.push(headingBlock(section.heading));
+// Each section as { heading, blocks }: "In short" is one box with its
+// heading inside, so it has no heading of its own.
+function sectionsOf(document) {
+  return document.sections.map((section) => {
+    if (section.boxed) return { heading: null, blocks: [boxBlock(section.heading, section.summary)] };
+    const blocks = section.summary.map(leadBlock);
     section.facts.forEach((fact, index) => blocks.push(factBlock(fact.label, fact.value, index % 2 === 0)));
     section.notes.forEach((note, index) => blocks.push(noteBlock(note, index === 0 ? 6 : 4)));
-  }
-  return blocks;
+    return { heading: section.heading, blocks };
+  });
 }
 
-// Blocks placed on pages: [[{ block, top }]]. A heading isn't left last on
-// a page when something follows it.
-export function layOut(blocks) {
+// The blocks placed on pages: [[{ block, top }]]. A section that fits on a
+// page is never split: it moves whole to the next page. A longer one breaks
+// between blocks, and its heading repeats with "(continued)". A heading is
+// never left last on a page.
+export function layOut(intro, sections) {
   const pages = [[]];
   let top = FIRST_TOP;
-  blocks.forEach((block, index) => {
-    const next = blocks[index + 1];
-    const needed = block.height + (block.keepWithNext && next ? next.height : 0);
-    if (pages.at(-1).length > 0 && top - needed < BODY_BOTTOM) {
-      pages.push([]);
-      top = NEXT_TOP;
-    }
+  const room = () => top - BODY_BOTTOM;
+  const started = () => pages.at(-1).length > 0;
+  const newPage = () => {
+    pages.push([]);
+    top = NEXT_TOP;
+  };
+  const place = (block) => {
     pages.at(-1).push({ block, top });
     top -= block.height;
-  });
+  };
+
+  if (intro !== null) place(intro);
+  for (const section of sections) {
+    const heading = section.heading === null ? null : headingBlock(section.heading);
+    const total = (heading?.height ?? 0) + section.blocks.reduce((sum, block) => sum + block.height, 0);
+    if (started() && total > room() && total <= NEXT_TOP - BODY_BOTTOM) newPage();
+    if (heading !== null) {
+      if (started() && heading.height + (section.blocks[0]?.height ?? 0) > room()) newPage();
+      place(heading);
+    }
+    for (const block of section.blocks) {
+      if (started() && block.height > room()) {
+        newPage();
+        if (section.heading !== null) place(headingBlock(`${section.heading} (continued)`));
+      }
+      place(block);
+    }
+  }
   return pages;
 }
 
@@ -270,6 +334,9 @@ function isDocument(document) {
         section !== null &&
         typeof section === "object" &&
         isPrintable(section.heading) &&
+        Array.isArray(section.summary) &&
+        section.summary.every(isPrintable) &&
+        typeof section.boxed === "boolean" &&
         Array.isArray(section.facts) &&
         section.facts.every((fact) => fact !== null && typeof fact === "object" && isPrintable(fact.label) && isPrintable(fact.value)) &&
         Array.isArray(section.notes) &&
@@ -283,13 +350,14 @@ function font([, name]) {
 }
 
 // `document`: { title, dataRead, intro (text or null), sections: [{
-// heading, facts: [{ label, value }], notes }] }, every text printable
-// ASCII and every value text. Returns the PDF as a string of printable
+// heading, summary, boxed, facts: [{ label, value }], notes }] }, every text
+// printable ASCII and every value text. `boxed` sets the summary as the "In
+// short" box. Returns the PDF as a string of printable
 // ASCII and "\n", or null for anything else.
 export function writePdf(document) {
   if (!isDocument(document)) return null;
 
-  const pages = layOut(blocksOf(document));
+  const pages = layOut(document.intro === null ? null : introBlock(document.intro), sectionsOf(document));
   // Objects 1 to 6, then a page and its content for each page.
   const pageNumber = (index) => 7 + index * 2;
   const objects = [

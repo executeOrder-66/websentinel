@@ -3566,6 +3566,66 @@ attractive"), and for the full scan report to come next (decision 0015).
   One survived first, "past the bottom": the page-break test didn't check
   where body text landed. It does now.
 
+### Brave check, second pass, 2026-10-29
+
+| Check | Result |
+| --- | --- |
+| The designed PDF | The session and tab reports opened with the band, the tables and "Page n of m"; their text read back the same |
+| Two quick presses of Save | One new file |
+| The Markdown in VS Code's preview | A title, section headings, bulleted lines with bold labels, italic notes, no links |
+| 320 pixels, Reports | The page didn't scroll sideways; the report text scrolled in its own box |
+| Nothing sent | Not checked by hand: the step's "server's log" was read as a DevTools console. Covered instead by Phase 20's Brave check of the dashboard's `connect-src 'none'` and by the static test forbidding network code in the dashboard. Copy writes the clipboard and Save hands the browser a blob made in the page |
+
+**Found:** the tab report's last note, "This report gives no advice …",
+sat alone on page 2.
+
+**The maintainer asked for reader-friendly reports:** "Make the reports
+and findings more reader-friendly. The findings seem too technical. If
+possible, retain the technical language while adding user-friendly
+summaries for each section of the report." A sample was approved.
+
+### Summaries and page breaks, 2026-10-29 (decision 0014 §4a)
+
+- **"In short"** opens each report: three or four sentences built from the
+  counts, ending "These are things worth a closer look, not proof of harm."
+  when something was found.
+- **A summary sentence under each heading,** and for each kind of finding
+  the popup's own explanation as a note.
+- **The model:** sections gained `summary` (schema version 2); no summary
+  may start with a digit; `;` joins the character list for the two
+  explanations that use it.
+- **The PDF:** "In short" as a light-blue box with square bullets; a
+  summary as a line of text above its table; a section that fits on a page
+  is never split, and a longer one repeats its heading with "(continued)".
+- **Changed from the approved sample in the build:**
+  - "WebSentinel found none of the patterns …" became "The activity record
+    holds no finding …", which stays true after a clear;
+  - "1 kind of pattern was found …" became "WebSentinel found 1 kind of
+    pattern …", since a summary can't start with a digit;
+  - the Inspections sentence counts what goes to a different site and
+    never says "none", since an address WebSentinel couldn't read may be
+    one.
+- **Expected texts** were written by hand; Python's `textwrap` checked their
+  wrapping independently. Both matched on the first run.
+- **Raw special characters** (zero-width, lookalike letters, curly quotes)
+  had crept into three test files' strings. They're `\u` escapes now, as
+  after Phase 18.
+- **The independent check:** PDFKit found every title, heading, summary,
+  label, value and note in the tab report, the session report and a
+  three-page session report.
+- **Tests:** 854 pass, and 72 of 72 mutation checks were caught. New ones:
+  - a summary starting with a digit, the semicolon refused;
+  - "worth a closer look" when nothing was found, an unknown level said,
+    explanations repeated, "none" to a different site, one element as
+    "One of them", all of them as a count;
+  - one summary as a list;
+  - a section split rather than moved, no "(continued)" heading, the box
+    ignored.
+
+  One survived first, "heading left last": keeping sections together hid
+  it. A section longer than a page, after varying amounts of space, now
+  tests it.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

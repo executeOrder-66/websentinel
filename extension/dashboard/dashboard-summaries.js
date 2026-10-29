@@ -208,9 +208,12 @@ function tallyRows(map) {
     .sort((a, b) => b.count - a.count || (a.label < b.label ? -1 : 1));
 }
 
+// `differentSite`: how many went to a different site, for the reports'
+// summary (decision 0014 §4a).
 export function summarizeInspections(tabs) {
   const byElement = new Map();
   const byDestination = new Map();
+  const differentSite = pick(DESTINATION_LABELS, "cross-origin", null);
   let total = 0;
   for (const tab of tabs) {
     for (const event of tab.events) {
@@ -220,7 +223,7 @@ export function summarizeInspections(tabs) {
       byDestination.set(event.destination, (byDestination.get(event.destination) ?? 0) + 1);
     }
   }
-  return { total, byElement: tallyRows(byElement), byDestination: tallyRows(byDestination) };
+  return { total, differentSite: byDestination.get(differentSite) ?? 0, byElement: tallyRows(byElement), byDestination: tallyRows(byDestination) };
 }
 
 // All tabs' events, oldest first, without breaking any tab's own order: a

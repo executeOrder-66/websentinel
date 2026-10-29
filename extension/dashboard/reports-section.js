@@ -10,8 +10,8 @@
 // file built in the same draw, so a button hands over only what's shown
 // next to it, and never reads the page.
 //
-// Uses presentation.js's FINDING_TYPE_LABELS and describeDownloadChecks(),
-// loaded before the module as a classic script.
+// Uses presentation.js's FINDING_TYPE_LABELS, describeFindingContext() and
+// describeDownloadChecks(), loaded before the module as a classic script.
 
 import { REPORT_KINDS } from "../models/report.js";
 import { REPORT_FORMATS } from "./report-formats.js";
@@ -139,7 +139,7 @@ function appendReportText(container, preview) {
 }
 
 function renderReports(container, snapshot, page) {
-  const preview = buildReportPreview(snapshot, reportsView, { findingLabels: FINDING_TYPE_LABELS, describeDownloadChecks });
+  const preview = buildReportPreview(snapshot, reportsView, { findingLabels: FINDING_TYPE_LABELS, describeFindingContext, describeDownloadChecks });
   lastPreview = preview;
 
   appendElement(container, "p", INTRO);

@@ -18,7 +18,7 @@ import {
   REPORT_FORMATS
 } from "../extension/dashboard/report-formats.js";
 
-const section = (overrides = {}) => ({ id: "scope", heading: "Scope", facts: [{ label: "Events held", value: 5 }], notes: ["A plain sentence."], ...overrides });
+const section = (overrides = {}) => ({ id: "scope", heading: "Scope", summary: [], facts: [{ label: "Events held", value: 5 }], notes: ["A plain sentence."], ...overrides });
 const report = (sections = [section()], time = Date.UTC(2026, 9, 27, 1, 8, 9)) => createReport("session-activity", time, sections);
 const LONG_NOTE =
   "A finding event is one rule result: scanning or inspecting the same thing twice records it twice. These counts aren't a count of problems, and no finding doesn't mean a page is safe.";
@@ -82,16 +82,31 @@ test("Markdown: every line starts with a fixed marker, notes are italic, nothing
   const lines = text.split("\n");
   assert.equal(lines.at(-1), "", "one final line feed");
   for (const line of lines.slice(0, -1)) {
-    assert.match(line, /^(|# Session Activity Report|\*\*Data read:\*\* .+|## .+|- \*\*.+:\*\* .+|\*[A-Za-z0-9"].*[^ ]\*)$/, line);
+    assert.match(line, /^(|# Session Activity Report|\*\*Data read:\*\* .+|## .+|- \*\*.+:\*\* .+|\*[A-Za-z0-9"].*[^ ]\*|- [A-Za-z"].*|[A-Za-z"].*)$/, line);
   }
   assert.ok(lines.includes("*1. Starts a list*"));
   assert.ok(lines.includes("- **10) Another:** 007. baz"));
   assert.ok(lines.includes(`*${LONG_NOTE}*`), "not wrapped");
 });
 
+// Decision 0014 §4a: one summary sentence is a paragraph under the
+// heading; more than one (the "In short" section) is a list.
+test("summaries: a paragraph under the heading, or a list for more than one, in text and Markdown", () => {
+  const sample = report([
+    section({ id: "in-short", heading: "In short", summary: ["First point.", "Second point, long enough to need a second line when it is wrapped at eighty columns."], facts: [], notes: [] }),
+    section({ summary: ["One plain sentence about the facts below."] })
+  ]);
+  const text = formatReportAsText(sample);
+  assert.ok(text.includes("\nIn short\n  - First point.\n  - Second point, long enough to need a second line when it is wrapped at eighty\n    columns.\n"));
+  assert.ok(text.includes("\nScope\n  One plain sentence about the facts below.\n  Events held: 5\n"));
+  const markdown = formatReportAsMarkdown(sample);
+  assert.ok(markdown.includes("## In short\n\n- First point.\n- Second point, long enough to need a second line when it is wrapped at eighty columns.\n\n## Scope"));
+  assert.ok(markdown.includes("## Scope\n\nOne plain sentence about the facts below.\n\n- **Events held:** 5"));
+});
+
 test("www. gives no Markdown and no PDF, in any case and any place; plain text still prints, and near misses print everywhere", () => {
   for (const text of ["see www.example.com now", "WWW.Example.com", "wwww.example.com"]) {
-    for (const sample of [report([section({ notes: [text] })]), report([section({ facts: [{ label: text, value: 1 }] })]), report([section({ heading: text })])]) {
+    for (const sample of [report([section({ notes: [text] })]), report([section({ facts: [{ label: text, value: 1 }] })]), report([section({ heading: text })]), report([section({ summary: [`See ${text}`] })])]) {
       assert.equal(formatReportAsMarkdown(sample), null, text);
       assert.equal(formatReportAsPdf(sample), null, text);
       assert.ok(formatReportAsText(sample).includes(text));

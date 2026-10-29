@@ -131,6 +131,7 @@ Chromium 141, headless:
 | The session report has navigation records, warning-page choices and a protection mode | **Activity, findings, download checks** | Those other records don't exist here. Blocked-site settings are left out: how many sites someone blocks is theirs to share, which is also why the lesson left out its hostname counts |
 | No risk score | **The newest scan's own score,** as "25 out of 100", with a note | It's the score the popup showed for that scan, built from its own aggregated findings, which decision 0013 §3 also kept. "/" isn't in the character list |
 | The character list without `"` | **The same, plus `"` on purpose, first character included** | A finding name uses it and starts with it: `"Allow" button next to "continue", "verify" or "download" wording`. The lesson removed `"` because nothing it wrote used one, not because it's unsafe. Outside link syntax, which needs `[` or `<`, it means nothing in Markdown |
+| The character list without `;` | **Plus `;`, amended 2026-10-29** | Two of the popup's finding explanations, which the summaries reuse (§4a), contain one. It means nothing in plain text, PDF or Markdown |
 | Save through `chrome.downloads.download()` with `saveAs: true` | **An `<a download>` link to a blob URL** | `downloads` is optional here (decision 0012 §4). Asking for "Manage your downloads" in order to save a text file would be a permission out of proportion to the job. The link needs none, and the browser saves the file as it saves other downloads |
 | The recorder skips its own export by `byExtensionId` | **Download checks skip a blob URL whose origin is this extension's** | An `<a download>` link gives no `byExtensionId`. A blob URL carries its creator's origin, and a web page can't create one with this extension's origin |
 | Five Markdown renderers used as test oracles | **Structural checks in Node, and a look in a Markdown preview during the Brave check** | Tests use Node's built-in runner, with no packages |
@@ -191,6 +192,68 @@ dashboard's reader. An unknown stored value reads "Other …", as on the
 dashboard. **Every label the reports can use was checked** against the
 character list plus `"`: 38 strings, and all pass. They are the finding
 names, the dashboard reader's labels and the download sentences.
+
+---
+
+## 4a. Plain-language summaries (amended 2026-10-29)
+
+**At the maintainer's request after the second Brave pass:** "Make the
+reports and findings more reader-friendly. The findings seem too
+technical. If possible, retain the technical language while adding
+user-friendly summaries for each section of the report." Approved
+2026-10-29 ("approve") from a sample of the tab report.
+
+**Every technical line stays.** Plain text is added in three places:
+1. **"In short"**, a new first section of three or four sentences about the
+   whole report.
+2. **A summary sentence** under each section's heading, from the same
+   counts as its lines.
+3. **For each kind of finding,** the popup's own plain explanation, as a
+   note, for example: "Link text names a different site: Links that show
+   one site and go to another can be used to trick people into trusting
+   the wrong page."
+
+**The sentences,** each built from counts and fixed words only:
+
+| Where | Sentence |
+| --- | --- |
+| In short, session | "WebSentinel holds 1 scan and 2 inspections you asked for, in 1 tab." |
+| In short, tab | "In this tab you ran 2 scans and inspected 3 elements." and "The newest scan's risk score was 25 out of 100." |
+| In short, findings | "It found 1 kind of pattern worth a closer look, 3 times in all. The highest level was Medium." The level is said only when it's high, medium or low |
+| In short, downloads | "Download checks flagged 1 file that didn't match its name or address.", only when one did |
+| In short, last | "These are things worth a closer look, not proof of harm.", the popup's sentence, only when something was found |
+| Scan | "The newest scan checked 59 parts of the page, including 3 links, 1 button, 0 forms and 0 embedded frames.", the dashboard timeline's wording |
+| Inspections | "You inspected 3 elements: 1 button, 1 link and 1 other element. One of them goes to a different site." |
+| Findings | "WebSentinel found 1 kind of pattern 3 times: 2 by scans and 1 by an inspection." |
+| Downloads | "Download checks are on.", "… are off, so no download was checked." or "WebSentinel couldn't read its download checks." |
+| Nothing found | "The activity record holds no finding. That doesn't mean a page is safe." |
+
+**Where the sample changed in the build:**
+- **"WebSentinel found none of the patterns it checks for"** became "The
+  activity record holds no finding", which stays true after Clear
+  activity, as Phase 20's check taught.
+- **"1 kind of pattern was found 3 times"** became "WebSentinel found 1
+  kind of pattern 3 times". A summary can't start with a digit (below).
+- **The Inspections sentence says how many go to a different site, never
+  "none".** A destination WebSentinel couldn't read may be one.
+
+**The rules:**
+- **The report model gains `summary`,** a list of up to six texts for each
+  section. The schema version is now 2.
+- **No summary starts with a digit.** It's set as a paragraph or a Markdown
+  list item, where "1. text" would open a numbered list. The model refuses
+  one.
+- **How each format shows them:**
+  - plain text: "In short" as "- " items, and a summary as an indented
+    paragraph;
+  - Markdown: a "- " list, and a paragraph;
+  - PDF: "In short" as a light-blue box with a square bullet before each
+    sentence, and a summary as a line of normal text above the table.
+
+**Page breaks, amended too:** a section that fits on a page is never
+split; it moves whole to the next page. A longer one breaks between rows,
+and its heading repeats with "(continued)". The second Brave pass had
+shown the last note of a report alone on page 2.
 
 ---
 
@@ -261,7 +324,8 @@ as a designed page:
   to within 1 unit, in both weights;
 - **a word too long for its column is cut** across lines, rather than
   running off the page;
-- **a heading is never left last on a page;**
+- **a heading is never left last on a page,** and a section that fits on
+  a page is never split (§4a);
 - **A4 pages,** with margins of about 2 cm;
 - **PDF 1.4,** written by a small module of our own,
   `dashboard/report-pdf.js`, with no library.
@@ -476,6 +540,13 @@ inspect, with the expected report text for each step.
   tab report fits one page.
 - **Tests:** 848 pass, and 60 of 60 mutation checks were caught (54 for
   the first build, then the PDF's replaced by 14 for the redesign).
+- **The summaries (§4a), 2026-10-29:** 854 tests pass, and 72 of 72
+  mutation checks were caught. The expected report texts were written by
+  hand, and their 80-column wrapping checked with Python's `textwrap`,
+  which shares no code with the product. Both matched on the first run.
+  PDFKit found every title, heading, summary, label, value and note in
+  three test PDFs. With the summaries, the fixture's tab report runs to two
+  pages: Findings and the last section move whole to the second.
 
 ---
 

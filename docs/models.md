@@ -639,7 +639,7 @@ sends two requests:
 
 ```javascript
 {
-  schemaVersion: 1,
+  schemaVersion: 2,                // 2 since sections gained `summary` (2026-10-29)
   kind: "tab-activity",            // "session-activity" | "tab-activity"
   title: "Tab Activity Report",    // from the kind's table, never the caller's
   generatedAt: 1761527289000,      // when the dashboard read its data, or null.
@@ -648,6 +648,9 @@ sends two requests:
     {
       id: "scan",                  // [a-z][a-z0-9-]{0,31}, unique
       heading: "Scan",
+      summary: ["The newest scan checked 59 parts of the page, …"],  // plain-language
+                                   // sentences, none starting with a digit; "In short"
+                                   // has several
       facts: [{ label: "Scans", value: 1 }],   // value: a safe integer >= 0, or text
       notes: ["The risk score is the one the popup showed for the newest scan, …"]
     }
@@ -655,10 +658,12 @@ sends two requests:
 }
 ```
 
-Every text matches `^[A-Za-z0-9"][A-Za-z0-9 .,:'()"-]*$`: letters,
-digits, space and `. , : ' ( ) - "`, with no trailing space. Nothing
-outside that list is escaped; the report is refused. Limits: 12 sections,
-80 facts and 8 notes a section, headings of 80 characters, texts of 300.
+Every text matches `^[A-Za-z0-9"][A-Za-z0-9 .,:;'()"-]*$`: letters,
+digits, space and `. , : ; ' ( ) - "`, with no trailing space. Nothing
+outside that list is escaped; the report is refused. A summary must also
+start with a letter or `"`. Limits: 12 sections, and per section 6
+summaries, 80 facts and 16 notes; headings of 80 characters, texts of
+300.
 
 **Built** in the dashboard from its snapshot (`dashboard/report-builders.js`),
 through `dashboard-summaries.js`, so a report holds the dashboard's labels

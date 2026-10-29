@@ -21,7 +21,7 @@ const doc = (fields = {}) => ({
   title: "Session Activity Report",
   dataRead: "Data read: 2026-10-28 11:46:00 UTC",
   intro: "The time is when the dashboard last read what WebSentinel keeps.",
-  sections: [{ heading: "Scope", facts: [{ label: "Events held", value: "5" }], notes: ["A plain note."] }],
+  sections: [{ heading: "Scope", summary: [], boxed: false, facts: [{ label: "Events held", value: "5" }], notes: ["A plain note."] }],
   ...fields
 });
 
@@ -128,7 +128,7 @@ test("every run of text sits inside the margins, values right-aligned, and the b
     { label: '"Allow" button next to "continue", "verify" or "download" wording, Low', value: "1" },
     { label: `Long ${"label ".repeat(40)}end`, value: "Couldn't be read" }
   ];
-  const [page] = pagesOf(writePdf(doc({ sections: [{ heading: "Findings", facts, notes: ["A note."] }] })));
+  const [page] = pagesOf(writePdf(doc({ sections: [{ heading: "Findings", summary: ["One summary line."], boxed: false, facts, notes: ["A note."] }] })));
   for (const run of page) {
     const width = textWidth(run.text, FONT_BY_NAME[run.font], run.size);
     assert.ok(run.x >= LEFT - 0.01 && run.x + width <= RIGHT + 0.01, `${run.text}: ${run.x} + ${width}`);
@@ -144,6 +144,8 @@ test("every run of text sits inside the margins, values right-aligned, and the b
 test("pages: a long report breaks onto more, with a running header, Page n of m, and no heading left last", () => {
   const sections = Array.from({ length: 6 }, (_, index) => ({
     heading: `Section ${index}`,
+    summary: [],
+    boxed: false,
     facts: Array.from({ length: 14 }, (__, row) => ({ label: `Row ${index}.${row}`, value: String(row) })),
     notes: ["A note under the table, long enough to wrap onto a second line when the page is narrow enough to need it."]
   }));
@@ -165,6 +167,67 @@ test("pages: a long report breaks onto more, with a running header, Page n of m,
   }
 });
 
+const plainSection = (heading, rows, fields = {}) => ({
+  heading,
+  summary: [],
+  boxed: false,
+  facts: Array.from({ length: rows }, (_, row) => ({ label: `${heading} row ${row}`, value: String(row) })),
+  notes: [],
+  ...fields
+});
+
+// Decision 0014 §4a: "In short" is a box, and a one-sentence summary sits
+// between the heading and the table.
+test("In short is a light-blue box with its heading and a bullet per sentence; a summary sits above its table", () => {
+  const pdf = writePdf(doc({
+    sections: [
+      { heading: "In short", summary: ["First point.", "Second point."], boxed: true, facts: [], notes: [] },
+      plainSection("Scope", 2, { summary: ["One summary line."] })
+    ]
+  }));
+  const [page] = pagesOf(pdf);
+  const texts = page.map((run) => run.text);
+  const at = (text) => texts.indexOf(text);
+  assert.ok(at("In short") < at("First point.") && at("First point.") < at("Second point.") && at("Second point.") < at("Scope"));
+  assert.ok(at("Scope") < at("One summary line.") && at("One summary line.") < at("Scope row 0"));
+  const box = page.find((run) => run.text === "In short");
+  assert.deepEqual([box.font, box.size], ["F2", 11]);
+  const lead = page.find((run) => run.text === "One summary line.");
+  assert.deepEqual([lead.font, lead.size, lead.x], ["F1", 10, LEFT]);
+  const content = /stream\n([\s\S]*?)\nendstream/.exec(pdf.slice(pdf.indexOf("8 0 obj")))[1];
+  assert.match(content, /0\.863 0\.914 0\.969 rg 56 \d+(\.\d+)? 483 [\d.]+ re f/, "the box's fill");
+  assert.equal((content.match(/0\.043 0\.361 0\.678 rg [\d.]+ [\d.]+ 3\.5 3\.5 re f/g) ?? []).length, 2, "a square bullet per sentence");
+});
+
+test("a section that fits on a page moves whole rather than split; a longer one breaks with a (continued) heading", () => {
+  const moved = pagesOf(writePdf(doc({ sections: [plainSection("Long", 30), plainSection("Short", 6)] })));
+  const pageOf = (pages, text) => pages.findIndex((runs) => runs.some((run) => run.text === text));
+  assert.equal(pageOf(moved, "Short"), 1, "the short section starts the next page");
+  assert.equal(pageOf(moved, "Short row 5"), 1, "and stays together");
+  assert.ok(!moved.flat().some((run) => run.text.endsWith("(continued)")));
+
+  const split = pagesOf(writePdf(doc({ sections: [plainSection("Huge", 60)] })));
+  assert.equal(split.length, 2);
+  assert.equal(split[1][2].text, "Huge (continued)", "after the running header");
+  assert.match(split[1][3].text, /^Huge row \d+$/);
+  const rows = split.flat().filter((run) => /^Huge row \d+$/.test(run.text)).map((run) => run.text);
+  assert.equal(rows.length, 60, "every row once");
+});
+
+// A section longer than a page can't move whole, so its heading could land
+// at the very bottom of a page. Varying the space before it reaches that
+// edge whatever the exact sizes are.
+test("a heading is never left last on a page, even before a section longer than a page", () => {
+  for (let filler = 20; filler <= 40; filler += 1) {
+    const pages = pagesOf(writePdf(doc({ sections: [plainSection("Filler", filler), plainSection("Huge", 60)] })));
+    pages.forEach((runs, index) => {
+      const body = runs.filter((run) => run.y !== FOOTER_BASELINE);
+      const last = body.at(-1);
+      assert.ok(!(last.font === "F2" && last.size === 13), `filler ${filler}, page ${index + 1} ends with "${last.text}"`);
+    });
+  }
+});
+
 test("printable ASCII and line feeds only, the same bytes twice, and no date, author or producer", () => {
   const pdf = writePdf(doc());
   assert.match(pdf, /^[\n\x20-\x7e]+$/);
@@ -175,7 +238,7 @@ test("printable ASCII and line feeds only, the same bytes twice, and no date, au
 // Decision 0014 §5a: no JavaScript, actions, links, forms, attachments,
 // images or encryption.
 test("none of the active parts a PDF can have", () => {
-  const pdf = writePdf(doc({ sections: [{ heading: "JavaScript", facts: [{ label: "/URI (Launch)", value: "/JS" }], notes: ["/OpenAction /AA"] }] }));
+  const pdf = writePdf(doc({ sections: [{ heading: "JavaScript", summary: ["/Launch here"], boxed: false, facts: [{ label: "/URI (Launch)", value: "/JS" }], notes: ["/OpenAction /AA"] }] }));
   const names = pdf.replace(/\((?:\\.|[^\\)])*\)/g, "()");
   for (const name of ["/JavaScript", "/JS", "/OpenAction", "/AA", "/Launch", "/URI", "/SubmitForm", "/AcroForm", "/Annots", "/EmbeddedFile", "/XObject", "/Encrypt", "/Filter"]) {
     assert.ok(!new RegExp(`${name.replace("/", "\\/")}\\b`).test(names), name);
@@ -184,20 +247,23 @@ test("none of the active parts a PDF can have", () => {
 
 test("parentheses and the backslash are escaped in every string", () => {
   assert.equal(escapePdfText("a (b) c \\ d"), "a \\(b\\) c \\\\ d");
-  const pdf = writePdf(doc({ title: "Title (draft)", sections: [{ heading: "Unbalanced ) and (", facts: [], notes: [] }] }));
+  const pdf = writePdf(doc({ title: "Title (draft)", sections: [{ heading: "Unbalanced ) and (", summary: [], boxed: false, facts: [], notes: [] }] }));
   assert.equal(readPdf(pdf)[6], "<< /Title (Title \\(draft\\)) >>");
   assert.ok(pagesOf(pdf)[0].some((run) => run.text === "Unbalanced ) and ("));
 });
 
 test("anything but printable ASCII text, or a malformed document, gives null", () => {
   const bad = [
-    doc({ title: "Café" }),
+    doc({ title: "Caf\u00e9" }),
     doc({ dataRead: 5 }),
     doc({ intro: "Tab\there" }),
-    doc({ sections: [{ heading: "Curly ’", facts: [], notes: [] }] }),
-    doc({ sections: [{ heading: "H", facts: [{ label: "Count", value: 5 }], notes: [] }] }),
-    doc({ sections: [{ heading: "H", facts: [null], notes: [] }] }),
-    doc({ sections: [{ heading: "H", facts: [], notes: ["Line\nfeed"] }] }),
+    doc({ sections: [{ heading: "Curly \u2019", summary: [], boxed: false, facts: [], notes: [] }] }),
+    doc({ sections: [{ heading: "H", summary: [], boxed: false, facts: [{ label: "Count", value: 5 }], notes: [] }] }),
+    doc({ sections: [{ heading: "H", summary: [], boxed: false, facts: [null], notes: [] }] }),
+    doc({ sections: [{ heading: "H", summary: [], boxed: false, facts: [], notes: ["Line\nfeed"] }] }),
+    doc({ sections: [{ heading: "H", summary: ["Caf\u00e9"], boxed: false, facts: [], notes: [] }] }),
+    doc({ sections: [{ heading: "H", summary: "One.", boxed: false, facts: [], notes: [] }] }),
+    doc({ sections: [{ heading: "H", summary: [], facts: [], notes: [] }] }),
     doc({ sections: "none" }),
     null,
     "document"

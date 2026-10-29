@@ -72,6 +72,10 @@ export function wrapReportLine(text, firstIndent, nextIndent) {
   return lines;
 }
 
+// A section's summary is a list when it has more than one sentence (the
+// "In short" section) and a paragraph when it has one.
+const isSummaryList = (section) => section.summary.length > 1;
+
 // The plain text's lines.
 function textLines(copy) {
   const lines = [copy.title, "=".repeat(copy.title.length), ""];
@@ -82,6 +86,8 @@ function textLines(copy) {
 
   for (const section of copy.sections) {
     lines.push("", section.heading);
+    const [first, rest] = isSummaryList(section) ? ["  - ", "    "] : ["  ", "  "];
+    for (const sentence of section.summary) lines.push(...wrapReportLine(sentence, first, rest));
     for (const fact of section.facts) lines.push(...wrapReportLine(`${fact.label}: ${fact.value}`, "  ", "    "));
     for (const note of section.notes) lines.push(...wrapReportLine(note, "  - ", "    "));
   }
@@ -98,8 +104,10 @@ export function formatReportAsText(report) {
 
 // Markdown, not wrapped. Fixed markers only: "#" for the title, "##" for a
 // heading, "- **Label:** value" for a fact, and an italic paragraph for a
-// note, so no word of a report starts a block ("1. text" at the start of a
-// line opens a list; Lesson 10.17.2 §5).
+// note, so no report text starts a block ("1. text" at the start of a line
+// opens a list; Lesson 10.17.2 §5). A summary is a paragraph, or a "- "
+// list for "In short", which is safe because the model refuses a summary
+// that starts with a digit.
 export function formatReportAsMarkdown(report) {
   const copy = readFormattableReport(report);
   if (copy === null) return null;
@@ -109,6 +117,8 @@ export function formatReportAsMarkdown(report) {
   if (time.hasMeaning) blocks.push(`*${REPORT_TIME_MEANING}*`);
   for (const section of copy.sections) {
     blocks.push(`## ${section.heading}`);
+    if (isSummaryList(section)) blocks.push(section.summary.map((sentence) => `- ${sentence}`).join("\n"));
+    else blocks.push(...section.summary);
     if (section.facts.length > 0) blocks.push(section.facts.map((fact) => `- **${fact.label}:** ${fact.value}`).join("\n"));
     for (const note of section.notes) blocks.push(`*${note}*`);
   }
@@ -116,8 +126,8 @@ export function formatReportAsMarkdown(report) {
   return LINKABLE.test(text) ? null : text;
 }
 
-// The PDF (report-pdf.js): the same title, time, facts and notes as the
-// plain text, laid out on pages. Null when the model would refuse the
+// The PDF (report-pdf.js): the same title, time, summaries, facts and
+// notes as the plain text, laid out on pages, "In short" as a box. Null when the model would refuse the
 // report, or when any of it holds "www.".
 export function formatReportAsPdf(report) {
   const copy = readFormattableReport(report);
@@ -131,6 +141,8 @@ export function formatReportAsPdf(report) {
     intro: time.hasMeaning ? REPORT_TIME_MEANING : null,
     sections: copy.sections.map((section) => ({
       heading: section.heading,
+      summary: section.summary,
+      boxed: isSummaryList(section),
       facts: section.facts.map((fact) => ({ label: fact.label, value: String(fact.value) })),
       notes: section.notes
     }))

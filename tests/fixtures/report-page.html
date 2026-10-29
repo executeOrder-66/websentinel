@@ -42,8 +42,9 @@ against the text on this page. Nothing here is pressed for real: the link below 
   dashboard's navigation. It sits between Downloads and Settings.</li>
   <li><strong>The tab report.</strong> Under Report, choose "Tab Activity Report"; under Format, "Plain text". The
   Tab list shows one tab with 5 events. The text should match <a href="#expected-tab">the tab report below</a>,
-  except two lines: "Data read" shows the time the dashboard read its data, in UTC, and "Tab number" shows this
-  tab's number.</li>
+  except where it shows the time the dashboard read its data, in UTC, and this tab's number (in "Data read",
+  "Tab number" and the Scope sentence). It starts with "In short", a few plain sentences, and each section has
+  a plain sentence above its lines.</li>
   <li><strong>Copy.</strong> Press "Copy report text". The page says "Report text copied to the clipboard." Paste
   into TextEdit (Format, Make Plain Text first): the same text, line for line, ending with a line break.</li>
   <li><strong>Save as text.</strong> Press "Save report file". The page says "The browser was asked to save the
@@ -60,7 +61,9 @@ against the text on this page. Nothing here is pressed for real: the link below 
   a blue band across the top with "WebSentinel", the title and the "Data read" time; blue section headings over a
   thin grey rule; each section's lines as a two-column table, every other row shaded, the numbers on the right in
   bold; the notes in grey italic beside a thin bar; and "WebSentinel - Tab Activity Report" and "Page 1 of 1" at
-  the foot. Select a row, copy it, and paste it: the same words.</li>
+  the foot. Under the band, "In short" sits in a light-blue box with a square bullet before each sentence, and
+  each section's plain sentence sits above its table. No section is split across pages unless it's longer than a
+  page. Select a row, copy it, and paste it: the same words.</li>
   <li><strong>One file per press.</strong> Press "Save report file" twice quickly. Brave saves one more file, not
   two.</li>
   <li><strong>Not counted.</strong> With download checks on (the dashboard's Settings says so), open Downloads:
@@ -84,13 +87,23 @@ Data read: (the time the dashboard read its data, in UTC)
 The time is when the dashboard last read what WebSentinel keeps, not when
 anything in this report happened.
 
+In short
+  - In this tab you ran 1 scan and inspected 2 elements.
+  - The newest scan's risk score was 25 out of 100.
+  - WebSentinel found 1 kind of pattern worth a closer look, 2 times in all. The
+    highest level was Medium.
+  - These are things worth a closer look, not proof of harm.
+
 Scope
+  This report covers 5 events from tab (this tab's number).
   Tab number: (this tab's number)
   Events in this report: 5
   - A tab's events can come from more than one page, and no page address is
     kept.
 
 Scan
+  The newest scan checked 59 parts of the page, including 3 links, 1 button, 0
+  forms and 0 embedded frames.
   Scans: 1
   Parts of the page in the newest scan: 59
   Links in the newest scan: 3
@@ -103,6 +116,8 @@ Scan
     from the popup.
 
 Inspections
+  You inspected 2 elements: 1 button and 1 link. One of them goes to a different
+  site.
   Elements inspected: 2
   Inspected as: Button: 1
   Inspected as: Link: 1
@@ -110,10 +125,14 @@ Inspections
   Destination: No destination: 1
 
 Findings
+  WebSentinel found 1 kind of pattern 2 times: 1 by a scan and 1 by an
+  inspection.
   Finding events: 2
   From scans: 1
   From inspections: 1
   Link text names a different site, Medium: 2
+  - Link text names a different site: Links that show one site and go to another
+    can be used to trick people into trusting the wrong page.
   - A finding event is one rule result: scanning or inspecting the same thing
     twice records it twice. These counts aren't a count of problems, and no
     finding doesn't mean a page is safe.
@@ -134,7 +153,14 @@ Data read: (the time the dashboard read its data, in UTC)
 The time is when the dashboard last read what WebSentinel keeps, not when
 anything in this report happened.
 
+In short
+  - WebSentinel holds 1 scan and 2 inspections you asked for, in 1 tab.
+  - It found 1 kind of pattern worth a closer look, 2 times in all. The highest
+    level was Medium.
+  - These are things worth a closer look, not proof of harm.
+
 Scope
+  WebSentinel holds 5 events from 1 tab.
   Tabs with recorded activity: 1
   Events held: 5
   - This report covers the activity record: what WebSentinel did when it was
@@ -142,8 +168,10 @@ Scope
     a closed tab remove events from it.
 
 Scans and inspections
+  You ran 1 scan and inspected 2 elements.
   Scans: 1
   Elements inspected: 2
+
 </pre>
 </body>
 </html>

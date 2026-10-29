@@ -43,7 +43,11 @@ const events = [
 
 const presentation = vm.createContext({ document: {} });
 vm.runInContext(readFileSync(new URL("../extension/popup/presentation.js", import.meta.url), "utf8"), presentation);
-const words = { findingLabels: vm.runInContext("FINDING_TYPE_LABELS", presentation), describeDownloadChecks: presentation.describeDownloadChecks };
+const words = {
+  findingLabels: vm.runInContext("FINDING_TYPE_LABELS", presentation),
+  describeFindingContext: presentation.describeFindingContext,
+  describeDownloadChecks: presentation.describeDownloadChecks
+};
 const snapshot = {
   activity: [{ tabId: 864430463, items: events.map((event) => ({ ...event })) }],
   skipped: 0,
@@ -51,9 +55,12 @@ const snapshot = {
   downloads: { type: "download-checks", enabled: true, checked: 0, findings: [] }
 };
 
-// The two lines Brave shows differently: the time and the tab's number.
+// What Brave shows differently: the time and the tab's number.
 const asOnPage = (text) =>
-  text.replace(/^Data read: .*$/m, "Data read: (the time the dashboard read its data, in UTC)").replace(/^ {2}Tab number: \d+$/m, "  Tab number: (this tab's number)");
+  text
+    .replace(/^Data read: .*$/m, "Data read: (the time the dashboard read its data, in UTC)")
+    .replace(/^ {2}Tab number: \d+$/m, "  Tab number: (this tab's number)")
+    .replace(/^ {2}This report covers (\d+) events? from tab \d+\.$/m, "  This report covers $1 events from tab (this tab's number).");
 const pageBlock = (id) => new RegExp(`<pre id="${id}">([\\s\\S]*?)</pre>`).exec(html)[1];
 
 test("the scan: one medium finding, 3 links (the named one and the page's two in-page links), 1 button, 25/100", () => {
@@ -73,7 +80,7 @@ test("the Tab Activity Report, as plain text, matches the page", () => {
 test("the Session Activity Report starts as the page says", () => {
   const preview = buildReportPreview(snapshot, { kind: "session-activity", format: "text" }, words);
   assert.ok(asOnPage(preview.text).startsWith(pageBlock("expected-session-start")));
-  assert.match(preview.text, /\nDownloads\n {2}Download checks: On\n {2}- No download has been checked since the browser or WebSentinel last started,\n/);
+  assert.match(preview.text, /\nDownloads\n {2}Download checks are on\.\n {2}Download checks: On\n {2}- No download has been checked since the browser or WebSentinel last started,\n/);
 });
 
 test("the steps name the files, the sentences and the Markdown start the code makes", () => {

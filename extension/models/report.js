@@ -1,7 +1,7 @@
 // What a WebSentinel report is, and the one function that builds one
 // (decision 0014 §3; Lesson 10.17.1 §3, "The Report Model"). A report is
 // plain data: a kind, a title, the time the data was read, and sections of
-// labelled facts and fixed sentences. It holds counts and fixed labels. It
+// plain-language summaries, labelled facts and fixed sentences. It holds counts and fixed labels. It
 // has no field for a page address, a page title, a file name or any text
 // from a page, and the text rule below refuses anything but a plain
 // sentence.
@@ -14,7 +14,8 @@
 //
 // Pure: no page, no storage, no clock.
 
-export const REPORT_SCHEMA_VERSION = 1;
+// 2: sections gained `summary` (decision 0014 §4a, 2026-10-29).
+export const REPORT_SCHEMA_VERSION = 2;
 
 // [id, title]. An array searched with find(): an object lookup would
 // answer for "constructor" (Lesson 10.16.1 §5).
@@ -29,7 +30,10 @@ export const REPORT_KINDS = Object.freeze([
 // 3 totals. The lesson's 40 would refuse such a report.
 export const MAX_REPORT_SECTIONS = 12;
 export const MAX_FACTS_PER_SECTION = 80;
-export const MAX_NOTES_PER_SECTION = 8;
+export const MAX_SUMMARY_PER_SECTION = 6;
+// A finding section's notes: one plain explanation per kind of finding (11)
+// and the note on what a count is.
+export const MAX_NOTES_PER_SECTION = 16;
 export const MAX_REPORT_HEADING_LENGTH = 80;
 export const MAX_REPORT_TEXT_LENGTH = 300;
 
@@ -38,15 +42,21 @@ const LATEST_REPORT_TIME_MS = 8.64e15;
 
 const SECTION_ID = /^[a-z][a-z0-9-]{0,31}$/;
 
-// Letters, digits, space and . , : ' ( ) - " and nothing else, starting
-// with a letter, a digit or ". None of < > ` \ [ ] | * _ # ! & ~ = ; / is
+// Letters, digits, space and . , : ; ' ( ) - " and nothing else, starting
+// with a letter, a digit or ". None of < > ` \ [ ] | * _ # ! & ~ = / is
 // allowed, so a string that passes can't open a tag, a code span, a link,
 // a table cell, emphasis or a heading in Markdown, or reach a terminal as a
-// control character. The lesson's list, plus " on purpose: one finding name
-// starts with it (decision 0014 §3), and outside link syntax, which needs
-// [ or <, it means nothing in Markdown. A sentence that needs another mark
-// must widen this on purpose.
-export const REPORT_TEXT = /^[A-Za-z0-9"][A-Za-z0-9 .,:'()"-]*$/;
+// control character. The lesson's list, plus two marks on purpose: " (one
+// finding name starts with it) and ; (two of the popup's explanations use
+// it), neither of which means anything in plain text, PDF, or Markdown
+// outside link syntax, which needs [ or < (decision 0014 §3 and §4a). A
+// sentence that needs another mark must widen this on purpose.
+export const REPORT_TEXT = /^[A-Za-z0-9"][A-Za-z0-9 .,:;'()"-]*$/;
+
+// A summary is set as a paragraph or a list item, so it must not start with
+// a digit: in Markdown "1. text" at the start of a line opens a numbered
+// list (Lesson 10.17.2 §5).
+const SUMMARY_START = /^[A-Za-z"]/;
 
 export function isReportText(value, maxLength = MAX_REPORT_TEXT_LENGTH) {
   return typeof value === "string" && value.length <= maxLength && !value.endsWith(" ") && REPORT_TEXT.test(value);
@@ -80,6 +90,10 @@ function buildNote(raw) {
   return isReportText(raw) ? raw : null;
 }
 
+function buildSummary(raw) {
+  return isReportText(raw) && SUMMARY_START.test(raw) ? raw : null;
+}
+
 function buildList(raw, maxLength, buildItem) {
   if (!Array.isArray(raw) || raw.length > maxLength) return null;
   const items = [];
@@ -92,16 +106,17 @@ function buildList(raw, maxLength, buildItem) {
 }
 
 function buildSection(raw) {
-  if (!isPlainObject(raw) || !hasExactKeys(raw, ["id", "heading", "facts", "notes"])) return null;
+  if (!isPlainObject(raw) || !hasExactKeys(raw, ["id", "heading", "summary", "facts", "notes"])) return null;
   const id = raw.id;
   const heading = raw.heading;
   if (typeof id !== "string" || !SECTION_ID.test(id)) return null;
   if (!isReportText(heading, MAX_REPORT_HEADING_LENGTH)) return null;
 
+  const summary = buildList(raw.summary, MAX_SUMMARY_PER_SECTION, buildSummary);
   const facts = buildList(raw.facts, MAX_FACTS_PER_SECTION, buildFact);
   const notes = buildList(raw.notes, MAX_NOTES_PER_SECTION, buildNote);
-  if (facts === null || notes === null) return null;
-  return Object.freeze({ id, heading, facts, notes });
+  if (summary === null || facts === null || notes === null) return null;
+  return Object.freeze({ id, heading, summary, facts, notes });
 }
 
 function buildReport(kind, generatedAt, sections) {

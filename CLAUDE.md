@@ -207,8 +207,10 @@ establish.
     makes a Session Activity or a Tab Activity report from the activity
     record, as plain text, Markdown or PDF (our own writer, no library),
     shows it as text, and copies it to the clipboard or saves it through
-    a download link. Counts and fixed labels only, no permission, nothing
-    sent; download checks skip the saved reports
+    a download link. Each report opens "In short" and gives each section
+    a plain-language summary over its technical lines. Counts and fixed
+    labels only, no permission, nothing sent; download checks skip the
+    saved reports
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

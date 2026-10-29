@@ -19,7 +19,11 @@ import { MAX_EVENTS_PER_TAB } from "../extension/storage/activity-store.js";
 
 const presentation = vm.createContext({ document: {} });
 vm.runInContext(readFileSync(new URL("../extension/popup/presentation.js", import.meta.url), "utf8"), presentation);
-const words = { findingLabels: vm.runInContext("FINDING_TYPE_LABELS", presentation), describeDownloadChecks: presentation.describeDownloadChecks };
+const words = {
+  findingLabels: vm.runInContext("FINDING_TYPE_LABELS", presentation),
+  describeFindingContext: presentation.describeFindingContext,
+  describeDownloadChecks: presentation.describeDownloadChecks
+};
 
 // The dashboard fixture's steps: a scan with one finding, then the link
 // (one finding) and the button (none) inspected.
@@ -39,35 +43,23 @@ const snapshotWith = (fields = {}) => ({
   ...fields
 });
 
-const LIMITS = `What this report can't say
-  - WebSentinel keeps no page address, page title, element text, file name or
-    anything typed, so this report has none.
-  - WebSentinel records by tab, not by page, and doesn't record page loads, so
-    this report can't say which pages these came from.
-  - This report gives no advice: nothing it holds says what a page was for.
-`;
-const FINDINGS = `Findings
-  Finding events: 2
-  From scans: 1
-  From inspections: 1
-  Link text names a different site, Medium: 2
-  - A finding event is one rule result: scanning or inspecting the same thing
-    twice records it twice. These counts aren't a count of problems, and no
-    finding doesn't mean a page is safe.
-`;
-const HEADER = (title) => `${title}
-${"=".repeat(title.length)}
+// Written by hand from the events above; the 80-column wrapping was checked
+// with Python's textwrap, which shares no code with the product.
+const EXPECTED_SESSION = `Session Activity Report
+=======================
 
 Data read: 2026-10-27 01:08:09 UTC
 The time is when the dashboard last read what WebSentinel keeps, not when
 anything in this report happened.
-`;
 
-test("the Session Activity Report, as plain text", () => {
-  assert.equal(
-    formatReportAsText(buildSessionActivityReport(snapshotWith(), words)),
-    `${HEADER("Session Activity Report")}
+In short
+  - WebSentinel holds 1 scan and 2 inspections you asked for, in 1 tab.
+  - It found 1 kind of pattern worth a closer look, 2 times in all. The highest
+    level was Medium.
+  - These are things worth a closer look, not proof of harm.
+
 Scope
+  WebSentinel holds 5 events from 1 tab.
   Tabs with recorded activity: 1
   Events held: 5
   - This report covers the activity record: what WebSentinel did when it was
@@ -75,31 +67,62 @@ Scope
     a closed tab remove events from it.
 
 Scans and inspections
+  You ran 1 scan and inspected 2 elements.
   Scans: 1
   Elements inspected: 2
 
-${FINDINGS}
+Findings
+  WebSentinel found 1 kind of pattern 2 times: 1 by a scan and 1 by an
+  inspection.
+  Finding events: 2
+  From scans: 1
+  From inspections: 1
+  Link text names a different site, Medium: 2
+  - Link text names a different site: Links that show one site and go to another
+    can be used to trick people into trusting the wrong page.
+  - A finding event is one rule result: scanning or inspecting the same thing
+    twice records it twice. These counts aren't a count of problems, and no
+    finding doesn't mean a page is safe.
+
 Downloads
+  Download checks are on.
   Download checks: On
   - No download has been checked since the browser or WebSentinel last started,
     or the checks were turned on.
   - A report saved from the dashboard isn't counted.
 
-${LIMITS}`
-  );
-});
+What this report can't say
+  - WebSentinel keeps no page address, page title, element text, file name or
+    anything typed, so this report has none.
+  - WebSentinel records by tab, not by page, and doesn't record page loads, so
+    this report can't say which pages these came from.
+  - This report gives no advice: nothing it holds says what a page was for.
+`;
 
-test("the Tab Activity Report, as plain text", () => {
-  assert.equal(
-    formatReportAsText(buildTabActivityReport(snapshotWith(), 7, words)),
-    `${HEADER("Tab Activity Report")}
+const EXPECTED_TAB = `Tab Activity Report
+===================
+
+Data read: 2026-10-27 01:08:09 UTC
+The time is when the dashboard last read what WebSentinel keeps, not when
+anything in this report happened.
+
+In short
+  - In this tab you ran 1 scan and inspected 2 elements.
+  - The newest scan's risk score was 25 out of 100.
+  - WebSentinel found 1 kind of pattern worth a closer look, 2 times in all. The
+    highest level was Medium.
+  - These are things worth a closer look, not proof of harm.
+
 Scope
+  This report covers 5 events from tab 7.
   Tab number: 7
   Events in this report: 5
   - A tab's events can come from more than one page, and no page address is
     kept.
 
 Scan
+  The newest scan checked 55 parts of the page, including 1 link, 1 button, 0
+  forms and 0 embedded frames.
   Scans: 1
   Parts of the page in the newest scan: 55
   Links in the newest scan: 1
@@ -112,22 +135,49 @@ Scan
     from the popup.
 
 Inspections
+  You inspected 2 elements: 1 button and 1 link. One of them goes to a different
+  site.
   Elements inspected: 2
   Inspected as: Button: 1
   Inspected as: Link: 1
   Destination: A different site: 1
   Destination: No destination: 1
 
-${FINDINGS}
-${LIMITS}`
-  );
+Findings
+  WebSentinel found 1 kind of pattern 2 times: 1 by a scan and 1 by an
+  inspection.
+  Finding events: 2
+  From scans: 1
+  From inspections: 1
+  Link text names a different site, Medium: 2
+  - Link text names a different site: Links that show one site and go to another
+    can be used to trick people into trusting the wrong page.
+  - A finding event is one rule result: scanning or inspecting the same thing
+    twice records it twice. These counts aren't a count of problems, and no
+    finding doesn't mean a page is safe.
+
+What this report can't say
+  - WebSentinel keeps no page address, page title, element text, file name or
+    anything typed, so this report has none.
+  - WebSentinel records by tab, not by page, and doesn't record page loads, so
+    this report can't say which pages these came from.
+  - This report gives no advice: nothing it holds says what a page was for.
+`;
+
+test("the Session Activity Report, as plain text", () => {
+  assert.equal(formatReportAsText(buildSessionActivityReport(snapshotWith(), words)), EXPECTED_SESSION);
+});
+
+test("the Tab Activity Report, as plain text", () => {
+  assert.equal(formatReportAsText(buildTabActivityReport(snapshotWith(), 7, words)), EXPECTED_TAB);
 });
 
 test("Downloads: couldn't be read, off, and on with findings by name and level", () => {
   const downloads = (reply) => buildSessionActivityReport(snapshotWith({ downloads: reply }), words).sections.find((section) => section.id === "downloads");
   assert.deepEqual(downloads(null).facts, [{ label: "Download checks", value: "Couldn't be read" }]);
-  assert.deepEqual(downloads(null).notes, [REPORT_SENTENCES.downloadsUnread]);
+  assert.deepEqual(downloads(null).summary, [REPORT_SENTENCES.downloadsUnread]);
   assert.deepEqual(downloads({ type: "download-checks", enabled: false }).facts, [{ label: "Download checks", value: "Off" }]);
+  assert.deepEqual(downloads({ type: "download-checks", enabled: false }).summary, [REPORT_SENTENCES.downloadsOff]);
 
   const mismatch = { type: "download-type-mismatch", severity: "medium", reasons: ["Anything"], score: 25 };
   const on = downloads({ type: "download-checks", enabled: true, checked: 3, findings: [{ id: 1, finding: mismatch }, { id: 2, finding: mismatch }] });
@@ -136,6 +186,7 @@ test("Downloads: couldn't be read, off, and on with findings by name and level",
     { label: "Downloaded file doesn't match its name or address, Medium", value: 2 }
   ]);
   assert.deepEqual(on.notes, ["Checked 3 downloads since the browser or WebSentinel last started, or the checks were turned on.", REPORT_SENTENCES.exportNotCounted]);
+  assert.deepEqual(on.summary, ["Download checks are on. Download checks flagged 2 files that didn't match their name or address."]);
 
   // The level comes from the severity table, like every stored label.
   const levels = downloads({ type: "download-checks", enabled: true, checked: 2, findings: [{ finding: { ...mismatch, severity: "high" } }, { finding: { type: "x", severity: "<b>" } }] });
@@ -147,7 +198,9 @@ test("Downloads: couldn't be read, off, and on with findings by name and level",
 
 test("an empty record, a missing count, a full tab and unrecognised entries are said as such", () => {
   const empty = buildSessionActivityReport(snapshotWith({ activity: [] }), words);
-  assert.deepEqual(empty.sections.find((section) => section.id === "findings").notes, [REPORT_SENTENCES.noFindingSession]);
+  assert.deepEqual(empty.sections.find((section) => section.id === "findings").summary, [REPORT_SENTENCES.noFinding]);
+  assert.deepEqual(empty.sections.find((section) => section.id === "findings").notes, []);
+  assert.deepEqual(empty.sections[0].summary, [REPORT_SENTENCES.emptyRecord, REPORT_SENTENCES.noFinding], "In short, with nothing to call a closer look");
 
   const missing = [{ type: "scan-completed", level: "routine", timestamp: 5, details: { linkCount: 2 } }, { type: "no-such-type" }];
   const tab = buildTabActivityReport(snapshotWith({ activity: [{ tabId: 3, items: missing }], skipped: 2 }), 3, words);
@@ -155,18 +208,37 @@ test("an empty record, a missing count, a full tab and unrecognised entries are 
   assert.deepEqual(scan.find((fact) => fact.label === "Parts of the page in the newest scan").value, "Not recorded");
   assert.deepEqual(scan.find((fact) => fact.label === "Risk score of the newest scan, out of 100").value, "Not recorded");
   assert.equal(scan.find((fact) => fact.label === "Links in the newest scan").value, 2);
-  assert.deepEqual(tab.sections[0].facts.at(-1), { label: "Stored entries not recognised in this tab", value: 1 });
-  assert.deepEqual(tab.sections.find((section) => section.id === "inspections").notes, [REPORT_SENTENCES.noInspection]);
-  assert.deepEqual(tab.sections.find((section) => section.id === "findings").notes, [REPORT_SENTENCES.noFindingTab]);
+  assert.deepEqual(tab.sections.find((section) => section.id === "scan").summary, [REPORT_SENTENCES.scanCountsMissing]);
+  assert.deepEqual(tab.sections.find((section) => section.id === "scope").facts.at(-1), { label: "Stored entries not recognised in this tab", value: 1 });
+  assert.deepEqual(tab.sections.find((section) => section.id === "inspections").summary, [REPORT_SENTENCES.noInspection]);
+  assert.deepEqual(tab.sections.find((section) => section.id === "findings").summary, [REPORT_SENTENCES.noFindingTab]);
+  assert.deepEqual(tab.sections[0].summary, ["In this tab you ran 1 scan and inspected 0 elements.", REPORT_SENTENCES.noFindingTab], "no score sentence without a score");
 
   const session = buildSessionActivityReport(snapshotWith({ activity: [{ tabId: 3, items: missing }], skipped: 2 }), words);
-  assert.deepEqual(session.sections[0].facts.at(-1), { label: "Stored entries not recognised", value: 3 });
+  assert.deepEqual(session.sections.find((section) => section.id === "scope").facts.at(-1), { label: "Stored entries not recognised", value: 3 });
 
   const full = Array.from({ length: MAX_EVENTS_PER_TAB }, () => steps()[0]);
   const fullTab = buildTabActivityReport(snapshotWith({ activity: [{ tabId: 4, items: full }] }), 4, words);
-  assert.deepEqual(fullTab.sections[0].notes, [REPORT_SENTENCES.tabScope, REPORT_SENTENCES.tabFull]);
+  assert.deepEqual(fullTab.sections.find((section) => section.id === "scope").notes, [REPORT_SENTENCES.tabScope, REPORT_SENTENCES.tabFull]);
   const notFull = buildTabActivityReport(snapshotWith({ activity: [{ tabId: 4, items: full.slice(1) }] }), 4, words);
-  assert.deepEqual(notFull.sections[0].notes, [REPORT_SENTENCES.tabScope]);
+  assert.deepEqual(notFull.sections.find((section) => section.id === "scope").notes, [REPORT_SENTENCES.tabScope]);
+});
+
+// Decision 0014 §4a: the Inspections summary counts only what goes to a
+// different site, and never says "none": a destination WebSentinel
+// couldn't read may be one.
+test("the Inspections summary: one element, all of them, some, and none to a different site", () => {
+  const inspected = (...destinations) =>
+    destinations.flatMap((destinationCategory, index) =>
+      eventsForInspection({ tagName: destinationCategory === null ? "button" : "a", destinationCategory }, { links: [] }, [], 1700000000100 + index)
+    );
+  const summaryOf = (items) =>
+    buildTabActivityReport(snapshotWith({ activity: [{ tabId: 2, items }] }), 2, words).sections.find((section) => section.id === "inspections").summary[0];
+  assert.equal(summaryOf(inspected("cross-origin")), "You inspected 1 element: 1 link. It goes to a different site.");
+  assert.equal(summaryOf(inspected("cross-origin", "cross-origin")), "You inspected 2 elements: 2 links. All of them go to a different site.");
+  assert.equal(summaryOf(inspected("cross-origin", "same-origin", null)), "You inspected 3 elements: 2 links and 1 button. One of them goes to a different site.");
+  assert.equal(summaryOf(inspected(null)), "You inspected 1 element: 1 button.");
+  assert.equal(summaryOf(inspected("invalid", null)), "You inspected 2 elements: 1 button and 1 link.");
 });
 
 test("no event time reaches a report: only when the data was read", () => {
@@ -205,6 +277,7 @@ test("a canary in every stored field never reaches a report, in any format", () 
   assert.match(text, /Inspected as: Other element: 1/);
   assert.match(text, /Destination: Other destination: 1/);
   assert.match(text, /Other finding type, Other level: 2/);
+  assert.deepEqual(reports[1].sections[0].summary.slice(-2), ["WebSentinel found 1 kind of pattern worth a closer look, 2 times in all.", REPORT_SENTENCES.closerLook], "no level said when it isn't a known one");
 });
 
 test("the largest finding section the reader can give still builds", () => {
@@ -233,7 +306,7 @@ test("hostile tab ids, snapshots and words give null; a tab two lists claim isn'
     assert.equal(buildSessionActivityReport(snapshot, words), null);
     assert.deepEqual(listReportTabs(snapshot, words), []);
   }
-  for (const bad of [null, {}, { findingLabels: words.findingLabels }, { ...words, findingLabels: null }]) {
+  for (const bad of [null, {}, { findingLabels: words.findingLabels }, { ...words, findingLabels: null }, { ...words, describeFindingContext: null }]) {
     assert.equal(buildSessionActivityReport(snapshotWith(), bad), null);
   }
 
@@ -243,8 +316,9 @@ test("hostile tab ids, snapshots and words give null; a tab two lists claim isn'
   assert.deepEqual(listReportTabs(twice, words), [{ tabId: 8, events: 5 }], "not 7 (two lists), not 9 (no events)");
 });
 
-test("every sentence the builders write passes the model's text rule", () => {
-  for (const sentence of Object.values(REPORT_SENTENCES)) assert.ok(isReportText(sentence), sentence);
+test("every sentence the builders write passes the model's text rule, and none starts with a digit", () => {
+  for (const sentence of Object.values(REPORT_SENTENCES)) assert.ok(isReportText(sentence) && /^[A-Za-z]/.test(sentence), sentence);
+  for (const type of Object.keys(words.findingLabels)) assert.ok(isReportText(`${words.findingLabels[type]}: ${words.describeFindingContext(type)}`), type);
   for (const [checked, found] of [[0, 0], [1, 0], [3, 0], [3, 2]]) assert.ok(isReportText(words.describeDownloadChecks(checked, found)));
   for (const name of Object.values(words.findingLabels)) assert.ok(isReportText(`${name}, Medium`), name);
 });
@@ -324,7 +398,7 @@ test("six file names and three media types, all from the tables", () => {
 
 test("the file's own check: printable ASCII and line feeds, known kinds and formats only", () => {
   assert.notEqual(buildExportFile("session-activity", "text", "Plain\ntext\n"), null);
-  for (const content of ["", "Carriage\r\nreturn", "Tab\there", "Nul\u0000", "Zero​width", "Curly ’", "Emoji \u{1f600}", null, 5]) {
+  for (const content of ["", "Carriage\r\nreturn", "Tab\there", "Nul\u0000", "Zero\u200bwidth", "Curly \u2019", "Emoji \u{1f600}", null, 5]) {
     assert.equal(buildExportFile("session-activity", "text", content), null, JSON.stringify(content));
   }
   for (const [kind, format] of [["constructor", "text"], ["session-activity", "toString"], ["__proto__", "pdf"], ["page-analysis", "text"]]) {
