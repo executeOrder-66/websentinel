@@ -231,9 +231,9 @@ server.
 - **Links:** none to follow. VS Code's preview showed every name as plain
   text. macOS's PDFKit found no annotations on any page of either saved
   PDF, and the files hold no `/URI`, `/Link`, `/JavaScript`,
-  `/OpenAction` or `/Launch`. The maintainer didn't report on Brave's PDF
-  viewer, Preview or TextEdit, so a viewer's own detection of addresses
-  in text wasn't checked there. No saved text holds `http://` or an
+  `/OpenAction` or `/Launch`. On 2026-10-31 the maintainer confirmed
+  seeing no clickable links in the PDF (the viewer wasn't named).
+  TextEdit wasn't reported on. No saved text holds `http://` or an
   undefanged site name.
 - **Hidden characters:** `[U+202E]`, `[U+0430]` and `[U+001B]` in the
   plain text, the Markdown and the PDF. No saved file holds a byte
