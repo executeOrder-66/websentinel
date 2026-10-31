@@ -117,7 +117,7 @@ incognito tabs). That page can copy or save it as the Page Scan Report.
 
 Each phase was smoke-tested in Brave (Chromium-based) on its own fixture
 page, and on real sites where one showed the pattern; the first pass was on
-2026-09-29 and the latest on 2026-10-29. Brave is the verification browser
+2026-09-29 and the latest on 2026-10-31. Brave is the verification browser
 for this phase; the code itself targets Chrome's extension platform (see
 `docs/decisions/0002-constraint-envelope.md` §1). Each pass, and what it did
 not cover, is recorded in `docs/phases.md`.

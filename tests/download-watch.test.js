@@ -243,7 +243,7 @@ test("only a completed download is checked, and never one in a private window", 
 // Decision 0014 §5: saving a report must not change the next report. A
 // blob: address carries its creator's origin, and only this extension's
 // pages have ours.
-test("a report saved from the dashboard isn't checked or counted, and no tab is asked about it", async () => {
+test("a report saved from the dashboard or the report page isn't checked or counted, and no tab is asked about it", async () => {
   const watch = await freshModule();
   const ours = `blob:chrome-extension://${FAKE_EXTENSION_ID}/0b1c2d3e-0000-4000-8000-000000000001`;
   await download(watch, { id: 11, url: ours, filename: "/d/websentinel-session-activity.pdf" });

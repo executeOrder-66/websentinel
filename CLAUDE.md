@@ -211,8 +211,8 @@ establish.
     a plain-language summary over its technical lines. Counts and fixed
     labels only, no permission, nothing sent; download checks skip the
     saved reports
-22. Page Scan Report (decision 0015; no lesson covers it) — built
-    2026-10-30, not yet smoke-tested: a third report, one tab's newest
+22. Page Scan Report (decision 0015; no lesson covers it) — done,
+    smoke-tested in Brave 2026-10-31: a third report, one tab's newest
     scan with its site name, counts, every finding with up to 10 reasons,
     and how the score adds up, from the dashboard's Reports section and
     from the full report page. Its site name and reasons are page text, a

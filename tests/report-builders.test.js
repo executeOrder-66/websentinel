@@ -89,7 +89,7 @@ Downloads
   - Download checks: On
   Note: No download has been checked since the browser or WebSentinel last
         started, or the checks were turned on.
-  Note: A report saved from the dashboard isn't counted.
+  Note: A report saved from WebSentinel isn't counted.
 
 What this report can't say
   Note: WebSentinel keeps no page address, page title, element text, file name

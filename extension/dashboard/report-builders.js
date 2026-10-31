@@ -38,7 +38,7 @@ export const REPORT_SENTENCES = Object.freeze({
     "The risk score is the one the popup showed for the newest scan, from that scan's findings. Their reasons are in that scan's full report, which opens from the popup.",
   findingsAre:
     "A finding event is one rule result: scanning or inspecting the same thing twice records it twice. These counts aren't a count of problems, and no finding doesn't mean a page is safe.",
-  exportNotCounted: "A report saved from the dashboard isn't counted.",
+  exportNotCounted: "A report saved from WebSentinel isn't counted.",
   notKept: "WebSentinel keeps no page address, page title, element text, file name or anything typed, so this report has none.",
   byTab: "WebSentinel records by tab, not by page, and doesn't record page loads, so this report can't say which pages these came from.",
   noAdvice: "This report gives no advice: nothing it holds says what a page was for.",

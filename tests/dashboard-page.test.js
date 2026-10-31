@@ -323,7 +323,7 @@ test("Downloads: none checked is one sentence, in the popup's words", async () =
 
 test("Downloads says a saved report isn't counted there", async () => {
   const dashboard = await openDashboard({ hash: "#/downloads", downloads: { type: "download-checks", enabled: true, checked: 0, findings: [] } });
-  assert.match(dashboard.view(), /A report saved from the Reports section isn't counted here\./);
+  assert.match(dashboard.view(), /A report saved from WebSentinel isn't counted here\./);
 });
 
 // --- Reports (decision 0014 §5) ------------------------------------------------

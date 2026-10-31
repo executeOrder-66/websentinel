@@ -221,6 +221,31 @@ server.
 - **The report page:** do its Copy and Save behave as the dashboard's,
   under its new policy?
 
+**Results, 2026-10-31** (Brave, on `tests/fixtures/scan-report-page.html`):
+- **The beacon: no request.** With VS Code's preview set to "Allow
+  insecure content", the control file's preview requested
+  `/beacon-control.png` twice (404 in the server's log). The saved
+  report's preview, opened next, added no line: no `/beacon.png`,
+  `/beacon-link` or `/beacon-html.png`. Its names showed as plain text,
+  brackets and parentheses included.
+- **Links:** none to follow. VS Code's preview showed every name as plain
+  text. macOS's PDFKit found no annotations on any page of either saved
+  PDF, and the files hold no `/URI`, `/Link`, `/JavaScript`,
+  `/OpenAction` or `/Launch`. The maintainer didn't report on Brave's PDF
+  viewer, Preview or TextEdit, so a viewer's own detection of addresses
+  in text wasn't checked there. No saved text holds `http://` or an
+  undefanged site name.
+- **Hidden characters:** `[U+202E]`, `[U+0430]` and `[U+001B]` in the
+  plain text, the Markdown and the PDF. No saved file holds a byte
+  outside printable ASCII and line feeds, and the PDF's text holds no
+  raw U+202E.
+- **The report page:** Copy and Save worked under its new policy, and
+  the page kept its styles. The pasted text matched the saved file in
+  plain text and in Markdown. With PDF chosen, Copy gives the plain text,
+  as the dashboard does. The files saved from the page and from the
+  dashboard's Reports section are the same apart from the "Data read"
+  time. The two PDFs differ in 4 bytes, the time's changed digits.
+
 ---
 
 ## 9. Alternatives, not recommended

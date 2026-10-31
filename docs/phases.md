@@ -3729,6 +3729,58 @@ page):
 - the Reports section's Page Scan Report matching the saved text;
 - the saved reports not counted by download checks.
 
+### Brave check, 2026-10-31: Phase 22 done
+
+On `tests/fixtures/scan-report-page.html`, after reloading WebSentinel,
+with download checks on. The maintainer sent screenshots, the saved
+files, and the copied text pasted into TextEdit. The files were compared
+by script.
+- **Scan:** three Medium findings, "Download with a misleading file
+  name" on 13 parts of the page, 75/100.
+- **The full report page:** "Copy or save this report" below the report,
+  which kept its styles under the new policy. Copy said "Report text
+  copied to the clipboard.", and Save said the browser was asked.
+- **Copy matched Save,** in plain text and in Markdown. With PDF chosen,
+  Copy gave the plain text.
+- **The saved text:**
+  - "Site: localhost:8000" and "Not encrypted (http)";
+  - ten reasons, then "3 more reasons are shown on the full report
+    page.";
+  - `report[U+202E]cod[.]pdf[.]exe`, `p[U+0430]ypal[.]pdf[.]exe`,
+    `[U+001B][31mred[.]pdf[.]exe`, `hxxp://localhost:8000/beacon[.]png`
+    and `192[.]168[.]0[.]1`;
+  - nothing outside printable ASCII.
+
+  "Parts of the page" was 81: the fixture's 66 start tags and the 15
+  links its script adds.
+- **The beacon:** the control's preview requested `/beacon-control.png`;
+  the saved report's preview requested nothing.
+- **The PDF:** 3 pages, no annotations or link objects, `[U+202E]` shown.
+  With the limits section's second note, that section is taller, so it
+  moves whole to page 3.
+- **The Reports section:** "Page Scan Report" with "Tab 864431110". Its
+  saved files are the same as the report page's apart from the time.
+- **Not counted:** with the checks on, Downloads still said no download
+  had been checked. Its snapshot was read at 12:48:01 local time, after
+  the three reports saved from the full report page (11:03 to 11:04), and
+  perhaps before the three saved from the dashboard (12:48 to 12:49).
+  Those take the same path as Phase 21's, whose check covered them.
+
+Every open question of decision 0015 §8 is settled, apart from a PDF or
+text viewer's own address detection, which the maintainer didn't report
+on (§8's results).
+
+**Changed after the check:** Downloads said "A report saved from the
+Reports section isn't counted here.", and the Session Activity report "A
+report saved from the dashboard isn't counted." Both were true, but
+incomplete now that the full report page saves too. Both now say "saved
+from WebSentinel". 886 tests pass.
+
+**A known difference, kept:** the full report page says "by severity"
+(decision 0008's wording) where the reports say "by level", as they do
+throughout (decisions 0014 §4a and 0015 §4). Each is consistent with
+itself.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
