@@ -3766,9 +3766,10 @@ by script.
   perhaps before the three saved from the dashboard (12:48 to 12:49).
   Those take the same path as Phase 21's, whose check covered them.
 
-Every open question of decision 0015 §8 is settled, apart from a PDF or
-text viewer's own address detection, which the maintainer didn't report
-on (§8's results).
+Every open question of decision 0015 §8 is settled. The maintainer then
+confirmed seeing no clickable links in the PDF (2026-10-31, the viewer
+not named). TextEdit's own address detection wasn't reported on (§8's
+results).
 
 **Changed after the check:** Downloads said "A report saved from the
 Reports section isn't counted here.", and the Session Activity report "A
