@@ -1,11 +1,13 @@
 // Turns the stored activity record into counts, rows and sentences for the
 // dashboard's sections (decision 0013 §5; Lesson 10.16.2 §3, "The Label
 // Boundary"). It is the only dashboard file that reads the fields of a
-// stored event. Everything that leaves it is a number, a sentence written
-// here, or a label from a fixed table here: a stored value on no table reads
-// "Other …", and one never stored reads "Not recorded", so nothing a page
-// influenced (a tag name, say) reaches the screen. Pure: no browser call
-// and no page.
+// stored event or a stored scan. Everything that leaves it is a number, a
+// sentence written here, or a label from a fixed table here: a stored value
+// on no table reads "Other …", and one never stored reads "Not recorded",
+// so nothing a page influenced (a tag name, say) reaches the screen. The
+// one exception is a scan's site name and reasons, for the Page Scan Report,
+// and they leave only as prepared page text (decision 0015 §3). Pure: no
+// browser call and no page.
 //
 // Tables are arrays searched with find(), and the finding names an object
 // read with Object.hasOwn(): a plain lookup would answer for "constructor"
@@ -13,6 +15,7 @@
 // decides it (Lesson 10.10.1 §4).
 
 import { ACTIVITY_EVENT_TYPES } from "../models/activity-event.js";
+import { preparePageText } from "../models/page-text.js";
 
 export const MAX_TIMELINE_ROWS = 100;
 export const MAX_RECENT_INSPECTIONS = 25;
@@ -200,6 +203,51 @@ export function summarizeDownloadChecks(reply, findingLabels) {
   const rank = (severity) => (severity === null ? SEVERITY_ORDER.length : SEVERITY_ORDER.indexOf(severity));
   const rows = [...groups.values()].sort((a, b) => rank(a.severity) - rank(b.severity) || b.count - a.count || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   return { enabled: true, checked: isCount(reply.checked) ? reply.checked : 0, findings: entries.length, rows };
+}
+
+// ---- A stored scan, for the Page Scan Report (decision 0015 §5) ----------
+//
+// One tab's newest scan (storage/scan-store.js), read through the same gates
+// as the activity record: a count is a safe integer or null, a finding's
+// name and level come from the tables. The reasons and the site's name are
+// text the page chose, so they leave here only as page text, prepared by
+// preparePageText() (decision 0015 §3); nothing raw does.
+
+const CONNECTIONS = Object.freeze([
+  ["https:", "Encrypted (https)"],
+  ["http:", "Not encrypted (http)"]
+]);
+
+const countOrNull = (value) => (isCount(value) ? value : null);
+
+export function readScanRecord(raw, findingLabels) {
+  if (!isPlainRecord(raw)) return null;
+  const page = isPlainRecord(raw.page) ? raw.page : {};
+  const counts = isPlainRecord(raw.counts) ? raw.counts : {};
+  const risk = isPlainRecord(raw.risk) ? raw.risk : {};
+  const label = (stored) => readFinding({ findingType: stored.type, findingSeverity: stored.severity }, findingLabels);
+
+  return {
+    site: preparePageText(page.host),
+    // A fixed label for https: and http:, or the protocol as page text.
+    connection: pick(CONNECTIONS, page.protocol, null),
+    otherProtocol: pick(CONNECTIONS, page.protocol, null) === null ? preparePageText(page.protocol) : null,
+    counts: {
+      elements: countOrNull(counts.elements),
+      links: countOrNull(counts.links),
+      buttons: countOrNull(counts.buttons),
+      forms: countOrNull(counts.forms),
+      iframes: countOrNull(counts.iframes)
+    },
+    findings: (Array.isArray(raw.findings) ? raw.findings : []).filter(isPlainRecord).map((finding) => {
+      const reasons = (Array.isArray(finding.reasons) ? finding.reasons : []).map(preparePageText).filter((reason) => reason !== null);
+      return { ...label(finding), parts: countOrNull(finding.count), reasons };
+    }),
+    score: countOrNull(risk.score),
+    contributions: (Array.isArray(risk.contributions) ? risk.contributions : [])
+      .filter(isPlainRecord)
+      .map((contribution) => ({ ...label(contribution), points: countOrNull(contribution.points) }))
+  };
 }
 
 function tallyRows(map) {

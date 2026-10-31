@@ -22,7 +22,7 @@ const isPlainRecord = (value) => value !== null && typeof value === "object" && 
 
 // What session storage holds, sorted. Pure: tested in Node.
 export function partitionSessionData(all) {
-  const snapshot = { activity: [], skipped: 0, reports: 0 };
+  const snapshot = { activity: [], scans: [], skipped: 0, reports: 0 };
   if (!isPlainRecord(all)) return snapshot;
 
   for (const [key, value] of Object.entries(all)) {
@@ -37,9 +37,14 @@ export function partitionSessionData(all) {
       snapshot.activity.push({ tabId: Number(suffix), items: items.slice(-MAX_EVENTS_PER_TAB) });
     } else if (key.startsWith(SCAN_KEY_PREFIX)) {
       snapshot.reports += 1;
+      // Kept for the Page Scan Report (decision 0015 §5), read through
+      // dashboard-summaries.js's readScanRecord().
+      const suffix = key.slice(SCAN_KEY_PREFIX.length);
+      if (TAB_ID.test(suffix) && isPlainRecord(value)) snapshot.scans.push({ tabId: Number(suffix), record: value });
     }
   }
   snapshot.activity.sort((a, b) => a.tabId - b.tabId);
+  snapshot.scans.sort((a, b) => a.tabId - b.tabId);
   return snapshot;
 }
 

@@ -18,7 +18,7 @@ import {
   REPORT_FORMATS
 } from "../extension/dashboard/report-formats.js";
 
-const section = (overrides = {}) => ({ id: "scope", heading: "Scope", summary: [], facts: [{ label: "Events held", value: 5 }], notes: ["A plain sentence."], ...overrides });
+const section = (overrides = {}) => ({ id: "scope", heading: "Scope", summary: [], evidence: [], facts: [{ label: "Events held", value: 5 }], notes: ["A plain sentence."], ...overrides });
 const report = (sections = [section()], time = Date.UTC(2026, 9, 27, 1, 8, 9)) => createReport("session-activity", time, sections);
 const LONG_NOTE =
   "A finding event is one rule result: scanning or inspecting the same thing twice records it twice. These counts aren't a count of problems, and no finding doesn't mean a page is safe.";

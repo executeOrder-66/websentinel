@@ -78,12 +78,13 @@ export function observeDownload(item) {
   };
 }
 
-// A report saved from the dashboard (decision 0014 §5), which these checks
-// skip so that saving a report doesn't change the next one. It's saved
-// through a link to a blob: URL, and a blob URL holds "the origin of the
-// creator of this URL" (MDN). Only this extension's pages have this origin,
-// so a web page can't make a download look like ours. An ordinary download
-// link gives no byExtensionId (Lesson 10.17.3 §4).
+// A report saved from the dashboard or the full report page (decision 0014
+// §5, decision 0015 §5), which these checks skip so that saving a report
+// doesn't change the next one. It's saved through a link to a blob: URL,
+// and a blob URL holds "the origin of the creator of this URL" (MDN). Only
+// this extension's pages have this origin, so a web page can't make a
+// download look like ours. An ordinary download link gives no
+// byExtensionId (Lesson 10.17.3 §4).
 export function isOwnReport(item) {
   return typeof item?.url === "string" && item.url.startsWith(`blob:chrome-extension://${chrome.runtime.id}/`);
 }

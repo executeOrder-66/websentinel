@@ -36,7 +36,7 @@ WebSentinel/                  (repo root)
 ├── extension/                 ← Chrome "Load unpacked" points here
 │   ├── manifest.json
 │   ├── popup/
-│   ├── report/                 (full-report page, opened from the popup)
+│   ├── report/                 (full-report page, opened from the popup; Copy and Save of its Page Scan Report, since Phase 22)
 │   ├── content/
 │   ├── background/
 │   ├── scanner/
@@ -49,9 +49,10 @@ WebSentinel/                  (repo root)
 │   ├── warning/                (the blocked-sites warning page, since Phase 17)
 │   ├── settings/               (the settings page: blocked sites, since Phase 17; download checks, since Phase 19)
 │   ├── downloads/              (the worker's download checks, since Phase 19)
-│   ├── models/                 (the activity event, since Phase 20; the report, since Phase 21)
+│   ├── models/                 (the activity event, since Phase 20; the report, since Phase 21; page text, since Phase 22)
 │   ├── activity/               (what the activity record keeps from a scan or an inspection, since Phase 20)
-│   ├── dashboard/              (the dashboard page, since Phase 20; its Reports section and the report writers, since Phase 21)
+│   ├── dashboard/              (the dashboard page, since Phase 20; its Reports section and the report writers, since Phase 21;
+│                                the Page Scan Report and the export controls both pages share, since Phase 22)
 │   └── blocking/               (filter-list rulesets and the per-site switch, since Phase 10;
 │                                element-hiding stylesheets and data in hiding/, since Phase 11)
 ├── tools/                     (developer scripts, not loaded by Chrome: the filter-list converter)
@@ -95,6 +96,14 @@ Since 2026-10-06 the service worker also keeps each tab's latest scan in
 The popup gets a summary message; the report page reads the record itself.
 Both present, and neither scans, scores, or detects. Shapes are in
 `docs/models.md` ("Scan record and popup summary").
+
+Since Phase 22 (decision 0015) the same record is also read by the
+dashboard, for its Page Scan Report, and by `report/report-export.js`, which
+offers that report from the full-report page. Both build it with
+`dashboard/report-builders.js` and present it as text, Markdown or PDF;
+neither re-scans or re-scores. The report's page text (site names, link
+text, file names) is prepared by `models/page-text.js` before any format
+sees it.
 
 `analyzer/` was listed as optional: Lesson 7.3.1 introduces it conceptually, but the
 MVP's detection rules (Lessons 10.5.1–10.5.3) operate directly on scanner output plus

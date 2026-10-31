@@ -211,12 +211,21 @@ establish.
     a plain-language summary over its technical lines. Counts and fixed
     labels only, no permission, nothing sent; download checks skip the
     saved reports
+22. Page Scan Report (decision 0015; no lesson covers it) — done,
+    smoke-tested in Brave 2026-10-31: a third report, one tab's newest
+    scan with its site name, counts, every finding with up to 10 reasons,
+    and how the score adds up, from the dashboard's Reports section and
+    from the full report page. Its site name and reasons are page text, a
+    kind of its own in the model: prepared once (`models/page-text.js`:
+    codes for anything outside printable ASCII, addresses defanged, cut
+    at 300) and escaped in Markdown. The report page gained the
+    dashboard's CSP. No permission added
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.
 
 Explicitly out of scope for this build pass (see decisions 0002 to 0007
-and 0009 to 0014):
+and 0009 to 0015):
 blocking from WebSentinel's own findings, credential
 hygiene advisor, same-tab navigation pairing, presses inside iframes,
 fetched list updates, extended and procedural hiding rules, and scriptlets. Overlay detection
@@ -226,12 +235,13 @@ decision 0006, Inspect Mode with decision 0007, pop-up blocking with
 decision 0009, the user-managed destination blocking list (blocked sites)
 with decision 0010, notification requests and the Allow-button rule with
 decision 0011, download checks with decision 0012, the activity record and
-dashboard with decision 0013, reports and their export with decision 0014.
+dashboard with decision 0013, reports and their export with decision 0014,
+the Page Scan Report with decision 0015.
 Blocking or answering
 notification prompts stays out (decision 0011 §10), and so does opening,
 cancelling or blocking a download (decision 0012 §10). Sending, uploading
-or printing a report stays out, and so does a report with page addresses
-(decision 0014 §10).
+or printing a report stays out, and so do full page addresses in any
+report (decision 0014 §10, decision 0015 §10).
 
 ## Review workflow
 
@@ -244,7 +254,7 @@ Each phase lands as its own branch and commit(s), reviewed before merging to `ma
 4. Check any new user-facing copy against the calibrated-language rule.
 5. Load unpacked in Brave (the verification browser, per decision 0002 §1)
    and smoke-test before approving — on real sites and on
-   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html`, `tests/fixtures/clobber-page.html`, `tests/fixtures/blocking-page.html`, `tests/fixtures/hiding-benchmark.html`, `tests/fixtures/inspect-page.html`, `tests/fixtures/popup-page.html`, `tests/fixtures/blocked-sites-page.html` and `tests/fixtures/notification-page.html`, `tests/fixtures/download-page.html`, `tests/fixtures/dashboard-page.html` and `tests/fixtures/report-page.html` (serving instructions are on the pages) — a phase that doesn't
+   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html`, `tests/fixtures/clobber-page.html`, `tests/fixtures/blocking-page.html`, `tests/fixtures/hiding-benchmark.html`, `tests/fixtures/inspect-page.html`, `tests/fixtures/popup-page.html`, `tests/fixtures/blocked-sites-page.html` and `tests/fixtures/notification-page.html`, `tests/fixtures/download-page.html`, `tests/fixtures/dashboard-page.html`, `tests/fixtures/report-page.html` and `tests/fixtures/scan-report-page.html` (serving instructions are on the pages) — a phase that doesn't
    load is not done, regardless of how the code reads.
 6. Only then: normal code review (naming, duplication, test coverage, etc).
 
@@ -276,5 +286,6 @@ smoke-test page and the input to its own test (`smoke-page.html` →
 `notification-page.html` and its `notification-cases.js` → `tests/notification-page.test.js`,
 `download-page.html` and its `download-cases.js` → `tests/download-page.test.js`,
 `dashboard-page.html` → `tests/dashboard-fixture.test.js`,
-`report-page.html` → `tests/report-fixture.test.js`) —
+`report-page.html` → `tests/report-fixture.test.js`,
+`scan-report-page.html` and its `scan-report-cases.js` → `tests/scan-report-fixture.test.js`) —
 change them together.

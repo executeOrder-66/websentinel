@@ -279,7 +279,7 @@ function renderDownloads(container, snapshot) {
 
   const findings = Array.isArray(checks.findings) ? checks.findings : [];
   appendElement(container, "p", describeDownloadChecks(Number.isSafeInteger(checks.checked) ? checks.checked : 0, findings.length));
-  appendNote(container, "A report saved from the Reports section isn't counted here.");
+  appendNote(container, "A report saved from WebSentinel isn't counted here.");
   if (findings.length === 0) return;
 
   const list = appendElement(container, "ul");

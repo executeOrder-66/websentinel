@@ -95,7 +95,11 @@ your settings. It keeps counts and fixed labels only, in memory, no
 addresses or page text, and you can clear it (decision 0013). Its Reports
 section turns that record into a short report for the session or one tab,
 as plain text, Markdown or PDF, to copy or save as a file. WebSentinel
-sends it nowhere (decision 0014).
+sends it nowhere (decision 0014). A third report, the Page Scan Report,
+is one tab's newest scan with its site name and reasons. Text from the
+page shows hidden characters as their code and site names as
+`example[.]org`, so readers are unlikely to turn them into links
+(decision 0015).
 
 **Inspect Mode** (popup → "Inspect an element") lets you point at one element
 and see what WebSentinel observes about it: its destination, which of the
@@ -109,11 +113,11 @@ highest severity found, the score, and one line per finding type. Its
 **Open full report** button opens a tab with every finding's reasons, the
 page counts, and how the score adds up. The report is kept in session memory
 until its tab closes (`storage` permission; never on disk, never for
-incognito tabs).
+incognito tabs). That page can copy or save it as the Page Scan Report.
 
 Each phase was smoke-tested in Brave (Chromium-based) on its own fixture
 page, and on real sites where one showed the pattern; the first pass was on
-2026-09-29 and the latest on 2026-10-24. Brave is the verification browser
+2026-09-29 and the latest on 2026-10-31. Brave is the verification browser
 for this phase; the code itself targets Chrome's extension platform (see
 `docs/decisions/0002-constraint-envelope.md` §1). Each pass, and what it did
 not cover, is recorded in `docs/phases.md`.
@@ -127,16 +131,16 @@ iframe observations the scanners already collect.
 
 The core MVP (link/button/form scanning → URL and destination analysis →
 explainable detection and risk scoring → popup UI), and what decisions 0003
-to 0014 added to it: click-catching layers, new tabs after a press,
+to 0015 added to it: click-catching layers, new tabs after a press,
 filter-list blocking and hiding, Inspect Mode, plain-language wording,
 pop-up blocking, blocked sites, notification requests, download checks,
-the activity record with its dashboard, and reports from it.
+the activity record with its dashboard, reports from it, and a report of
+a page's full scan.
 
 Still deferred (see `docs/decisions/`): the credential hygiene advisor,
 pairing same-tab navigations with presses, presses inside iframes, fetching
 list updates in the extension, extended and procedural hiding rules,
-scriptlets, blocking or answering notification prompts, and a report of a
-page's full scan with its site names and reasons. Blocking from WebSentinel's own
+scriptlets, and blocking or answering notification prompts. Blocking from WebSentinel's own
 findings stays out: only the lists and the person's own entries block
 anything.
 
@@ -198,6 +202,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures
 # and http://localhost:8000/download-page.html (download checks)
 # and http://localhost:8000/dashboard-page.html (the activity record and dashboard)
 # and http://localhost:8000/report-page.html (reports: copy and save)
+# and http://localhost:8000/scan-report-page.html (the Page Scan Report)
 ```
 
 Each page lists the output to expect, and its own test asserts the same
@@ -207,7 +212,8 @@ under Node: `tests/smoke-page.test.js`, `tests/base-page.test.js`,
 `tests/hiding-benchmark.test.js`, `tests/inspect-page.test.js`,
 `tests/popup-page.test.js`, `tests/blocked-sites-page.test.js`,
 `tests/notification-page.test.js`, `tests/download-page.test.js`,
-`tests/dashboard-fixture.test.js` and `tests/report-fixture.test.js`.
+`tests/dashboard-fixture.test.js`, `tests/report-fixture.test.js` and
+`tests/scan-report-fixture.test.js`.
 
 ## Project structure
 

@@ -124,3 +124,76 @@ section h2 {
   font-style: italic;
   color: #444;
 }
+
+/* "Copy or save this report" (decision 0015 §5): the shared controls of
+   dashboard/export-controls.js, in this page's look. */
+.report-more {
+  padding-top: 0;
+}
+
+.report-export h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: #444;
+}
+
+.choice {
+  margin: 12px 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.choice legend {
+  padding: 0;
+  font-weight: bold;
+  font-size: 14px;
+}
+
+.choice label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 32px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin: 12px 0;
+}
+
+button.action {
+  padding: 8px 12px;
+  border: 1px solid #0b5cad;
+  border-radius: 6px;
+  background: #f3f5f8;
+  color: #222;
+  font: inherit;
+  cursor: pointer;
+}
+
+button.action:focus-visible,
+.choice input:focus-visible {
+  outline: 3px solid #0b5cad;
+  outline-offset: 2px;
+}
+
+.report-export .note {
+  color: #444;
+  font-size: 14px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

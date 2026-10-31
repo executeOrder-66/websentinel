@@ -7,7 +7,7 @@
 
 import { REPORT_KINDS } from "../models/report.js";
 import { REPORT_FORMATS } from "./report-formats.js";
-import { buildSessionActivityReport, buildTabActivityReport, listReportTabs } from "./report-builders.js";
+import { buildSessionActivityReport, buildTabActivityReport, buildPageScanReport, listReportTabs, listScanTabs } from "./report-builders.js";
 
 export const DEFAULT_REPORT_CHOICE = Object.freeze({ kind: "session-activity", tabId: null, format: "text" });
 
@@ -15,6 +15,7 @@ export const DEFAULT_REPORT_CHOICE = Object.freeze({ kind: "session-activity", t
 // would come from stored data.
 export const PREVIEW_MESSAGES = Object.freeze({
   noTabs: "No tab has anything in the activity record yet.",
+  noScans: "No tab has a scan yet. Scan a page from the popup, and its report appears here.",
   tabGone: "The tab you chose has nothing in the activity record now, so another tab is shown.",
   noReport: "No report can be made from what WebSentinel holds now."
 });
@@ -45,7 +46,7 @@ export function buildExportFile(kindId, formatId, content) {
 
 // An unknown kind or format becomes the default, and a tab that has no
 // events becomes the first tab that has. Returns
-//   { kind, format, needsTab, tabs: [{ tabId, events }], tabId,
+//   { kind, format, needsTab, tabs: [{ tabId, events? }], tabId,
 //     tabWasNotListed, text, file, message }
 // where `text` is what to show and `file` what Save hands over, or `text`
 // and `file` are null and `message` is one of the fixed sentences.
@@ -55,8 +56,10 @@ export function buildReportPreview(snapshot, choice, words) {
   const format = pickId(REPORT_FORMATS, wanted.format, DEFAULT_REPORT_CHOICE.format);
   const wantedTab = Number.isSafeInteger(wanted.tabId) && wanted.tabId >= 0 ? wanted.tabId : null;
 
-  const needsTab = kind === "tab-activity";
-  const tabs = needsTab ? listReportTabs(snapshot, words) : [];
+  const needsTab = kind === "tab-activity" || kind === "page-scan";
+  let tabs = [];
+  if (kind === "tab-activity") tabs = listReportTabs(snapshot, words);
+  if (kind === "page-scan") tabs = listScanTabs(snapshot);
   const listed = wantedTab !== null && tabs.some((tab) => tab.tabId === wantedTab);
   const tabId = !needsTab || tabs.length === 0 ? null : listed ? wantedTab : tabs[0].tabId;
   const result = {
@@ -72,11 +75,13 @@ export function buildReportPreview(snapshot, choice, words) {
   };
 
   if (needsTab && tabId === null) {
-    result.message = PREVIEW_MESSAGES.noTabs;
+    result.message = kind === "page-scan" ? PREVIEW_MESSAGES.noScans : PREVIEW_MESSAGES.noTabs;
     return result;
   }
 
-  const report = needsTab ? buildTabActivityReport(snapshot, tabId, words) : buildSessionActivityReport(snapshot, words);
+  let report = buildSessionActivityReport(snapshot, words);
+  if (kind === "tab-activity") report = buildTabActivityReport(snapshot, tabId, words);
+  if (kind === "page-scan") report = buildPageScanReport(snapshot, tabId, words);
   const written = report === null ? null : REPORT_FORMATS.find(([id]) => id === format)[4](report);
   if (written === null) {
     result.message = PREVIEW_MESSAGES.noReport;
