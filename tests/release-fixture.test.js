@@ -1,0 +1,271 @@
+// Regression test over tests/fixtures/release-page.html, decision 0016's
+// whole-extension check (adapted from Lessons 10.18.2 and 10.18.3). The
+// page's links, forms and fields become fake elements, every field's value
+// is a getter that answers with a marker, and the real scanner, rules,
+// risk engine, stores and reports run over them. Then:
+//   - what the page predicts in its steps is what the code computes;
+//   - no marker reaches what WebSentinel stores (the scan record, the
+//     activity events) or any report, in any format. The one marker the scan
+//     result carries is a javascript: link's code, which scanner/url-utils.js
+//     keeps on purpose for detection, and which is never stored.
+// The search is shown to find a planted marker first. What the browser
+// does with the same page is the Brave pass's to show.
+//
+// Run with: node --test "tests/**/*.test.js"
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import {
+  loadScannerScripts,
+  evaluate,
+  parseElements,
+  parseForms,
+  parseIframes,
+  fakeDocument,
+  FakeHTMLFormElement,
+  FAKE_VIEWPORT
+} from "./helpers/content-script-sandbox.js";
+import { collectFindings } from "../extension/detection/collect-findings.js";
+import { calculateRisk } from "../extension/risk/risk-engine.js";
+import { buildScanRecord } from "../extension/storage/scan-store.js";
+import { eventsForScan, eventsForInspection } from "../extension/activity/activity-record.js";
+import { readAllActivity, summarizeOverview } from "../extension/dashboard/dashboard-summaries.js";
+import { buildReportPreview } from "../extension/dashboard/report-preview.js";
+import { buildPageScanReport } from "../extension/dashboard/report-builders.js";
+import { formatReportAsText, formatReportAsMarkdown, formatReportAsPdf } from "../extension/dashboard/report-formats.js";
+
+const PAGE_URL = "http://localhost:8000/release-page.html";
+const html = readFileSync(new URL("./fixtures/release-page.html", import.meta.url), "utf8");
+const panelSource = readFileSync(new URL("../extension/inspect/panel.js", import.meta.url), "utf8");
+const flat = html.replace(/\s+/g, " ");
+
+const presentation = vm.createContext({ document: {} });
+vm.runInContext(readFileSync(new URL("../extension/popup/presentation.js", import.meta.url), "utf8"), presentation);
+const LABELS = vm.runInContext("FINDING_TYPE_LABELS", presentation);
+const words = {
+  findingLabels: LABELS,
+  describeFindingContext: presentation.describeFindingContext,
+  describeDownloadChecks: presentation.describeDownloadChecks
+};
+
+// Every marker on the page, and the one a field's value answers with.
+const MARKERS = [...new Set(html.match(/MARKER[A-Z]+/g))];
+const TYPED = "MARKERTYPED";
+const SCRIPT_MARKER = "MARKERSCRIPT";
+
+// The markers in `text`. Markdown escapes punctuation with backslashes, and
+// a marker is letters only, so removing them can only reveal one.
+const markersIn = (text) => MARKERS.filter((marker) => text.replaceAll("\\", "").includes(marker));
+
+function scan({ veil = false } = {}) {
+  const anchors = parseElements(html, "a").map((anchor, i) =>
+    Object.assign(anchor, { __tagName: "A", __rect: { left: 20, top: 20 + i * 30, width: 150, height: 20 } })
+  );
+  const { forms, controls } = parseForms(html, { baseURI: PAGE_URL, documentURL: PAGE_URL });
+  // Whatever a field holds, typed or prefilled, is a marker a read would
+  // carry into the result.
+  for (const control of controls) {
+    Object.defineProperty(control, "value", { get: () => TYPED, configurable: true });
+  }
+  const iframes = parseIframes(html, { baseURI: PAGE_URL });
+  // ?veil: Lesson 10.18.2 §6's veil, over the whole viewport, and on top of
+  // every link the overlay scanner hit-tests.
+  const layer = {
+    __tagName: "DIV",
+    __rect: { left: 0, top: 0, width: FAKE_VIEWPORT.innerWidth, height: FAKE_VIEWPORT.innerHeight },
+    __style: { opacity: "0.02", pointerEvents: "auto", visibility: "visible", backgroundColor: "rgb(0, 0, 0)" }
+  };
+  const document = fakeDocument({
+    url: PAGE_URL,
+    anchors,
+    forms,
+    controls,
+    iframes,
+    elements: veil ? [layer] : [],
+    interactive: anchors,
+    elementFromPoint: () => (veil ? layer : null)
+  });
+  const sandbox = loadScannerScripts({ location: new URL(PAGE_URL), HTMLFormElement: FakeHTMLFormElement, document });
+  const observations = evaluate(sandbox, "scanPage()");
+  const findings = collectFindings(observations);
+  const risk = calculateRisk(findings);
+  return { observations, findings, risk, record: buildScanRecord({ observations, findings, risk, scannedAt: 1 }) };
+}
+
+// The page's start tags, as a browser builds its elements: script and style
+// contents and quoted attributes (the iframe's srcdoc holds a <p>) aren't tags.
+function startTags(source) {
+  const body = source.replace(/<!--[\s\S]*?-->/g, "").replace(/(<(script|style)\b[^>]*>)[\s\S]*?(<\/\2>)/gi, "$1$3");
+  return [...body.matchAll(/<([a-zA-Z][\w-]*)(?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*\s*\/?>/g)].map((m) => m[1].toLowerCase());
+}
+
+const plain = scan();
+const veiled = scan({ veil: true });
+
+test("the page's markers are letters only, so Markdown's escaping can't hide one", () => {
+  assert.deepEqual(MARKERS.slice().sort(), ["MARKERDATA", "MARKERFRAGMENT", "MARKERPASSWORD", "MARKERPREFILLED", "MARKERQUERY", "MARKERSCRIPT", "MARKERTEXTAREA", "MARKERTYPED"]);
+});
+
+test("the counts the page predicts are its own elements, by the scanner's definitions", () => {
+  const tags = startTags(html);
+  const howMany = (name) => tags.filter((tag) => tag === name).length;
+  assert.ok(flat.includes(`${tags.length} parts of the page, 11 links, 4 buttons, 2 forms and 1 embedded frame`), `${tags.length} tags`);
+  assert.ok(flat.includes(`"Checked ${tags.length} parts of the page, including 11 links, 4 buttons, 2 forms and 1 embedded frame."`));
+  assert.deepEqual([howMany("a"), howMany("button"), howMany("form"), howMany("iframe")], [11, 4, 2, 1]);
+  assert.equal(howMany("tbody"), 1, "written out, so the count needn't add the one a browser would insert");
+  const { links, buttons, forms, iframes } = plain.observations;
+  assert.deepEqual([links.length, buttons.length, forms.length, iframes.length], [11, 4, 2, 1]);
+});
+
+test("the scan finds what step 4 predicts", () => {
+  const found = plain.findings.map(({ type, severity, count }) => [type, severity, count]);
+  assert.deepEqual(found, [
+    ["suspicious-url-structure", "high", 2],
+    ["sensitive-form-other-host", "medium", 1]
+  ]);
+  assert.equal(plain.risk.score, 65);
+  assert.ok(flat.includes('"Highest severity: High" and "Risk score: 65/100."'));
+  assert.ok(flat.includes(`"${LABELS["suspicious-url-structure"]}" at High, on 2 parts of the page`));
+  assert.ok(flat.includes(`"${LABELS["sensitive-form-other-host"]}" at Medium, on 1 part of the page`));
+  assert.ok(!plain.findings.some((finding) => finding.type === "unencrypted-form-submission"), "127.0.0.1 is a loopback address");
+});
+
+test("the veil adds a high click-catching finding, and the score is capped (step 10)", () => {
+  const layer = veiled.findings.find((finding) => finding.type === "possible-click-interception");
+  assert.equal(layer?.severity, "high");
+  assert.equal(veiled.risk.score, 100);
+  assert.equal(veiled.risk.contributions.reduce((sum, { points }) => sum + points, 0), 105);
+  assert.ok(flat.includes(`"${LABELS["possible-click-interception"]}" at High, and the risk score is 100/100 (the total, 105, capped)`));
+});
+
+test("Sign in's inspection and the Allow buttons are as steps 7 predicts", () => {
+  // Inspecting Sign in observes its form, on this page (element-observation.js).
+  const login = plain.observations.forms.find((form) => form.action === "http://127.0.0.1:8000/collect");
+  const signIn = collectFindings({ page: plain.observations.page, forms: [login] });
+  assert.deepEqual(signIn.map(({ type, severity }) => [type, severity]), [["sensitive-form-other-host", "medium"]]);
+  assert.ok(flat.includes(`Sign in <strong>(screenshot)</strong>: "${LABELS["sensitive-form-other-host"]}", at Medium`));
+  const allow = LABELS["notification-allow-pretext"].replaceAll('"', "&quot;");
+  assert.ok(flat.includes(`"${allow}", at Low`));
+  assert.ok(panelSource.includes('"WebSentinel didn\'t find anything it checks for on this element. That doesn\'t mean it\'s safe."'));
+  assert.ok(flat.includes("WebSentinel didn't find anything it checks for on this element. That doesn't mean it's safe."));
+});
+
+// Steps 4, 7, 8 and 10 as events: two scans, six inspections in step 7 and
+// nine presses on the hostile links. A link or form inspection gets the
+// scan's observation of that element, which is what Inspect Mode sends the
+// worker; the Allow buttons' finding comes from a rule this test doesn't run.
+function inspection(observation, findings = collectFindings({ page: plain.observations.page, ...observation })) {
+  const link = observation.links?.[0];
+  return { element: { tagName: link ? "a" : "button", destinationCategory: link?.destination?.category ?? null }, observation, findings };
+}
+
+function tally() {
+  const { links, forms } = plain.observations;
+  const linkTo = (href) => links.find((link) => link.url?.href === href);
+  // The scanner keeps no fragment, so the three hash links are found by text.
+  const linkNamed = (text) => links.find((link) => link.text === text);
+  const steps = [
+    inspection({}, []),
+    inspection({ forms: [forms.find((form) => form.action === "http://127.0.0.1:8000/collect")] }),
+    inspection({}, [{ type: "notification-allow-pretext", severity: "low" }]),
+    inspection({}, []),
+    inspection({ links: [linkTo("javascript:void('MARKERSCRIPT')")] }),
+    inspection({ links: [linkTo("https://other.example/p")] }),
+    ...["Stops the click", "Behind the window listener", "Leaves on mousedown"].flatMap((text) => Array(3).fill(inspection({ links: [linkNamed(text)] })))
+  ];
+  assert.ok(steps.every(({ observation }) => (observation.links ?? [{}]).every(Boolean)), "every link was found");
+  const first = [
+    ...eventsForScan(plain.record, 1),
+    ...steps.flatMap(({ element, observation, findings }, i) => eventsForInspection(element, observation, findings, 2 + i))
+  ];
+  return {
+    activity: [
+      { tabId: 5, items: first },
+      { tabId: 6, items: eventsForScan(veiled.record, 50) }
+    ],
+    scans: [
+      { tabId: 5, record: plain.record },
+      { tabId: 6, record: veiled.record }
+    ],
+    skipped: 0,
+    reports: 2,
+    loadedAt: Date.UTC(2026, 9, 31),
+    downloads: { type: "download-checks", enabled: false, checked: 0, findings: [] }
+  };
+}
+
+test("the dashboard holds what step 11 predicts", () => {
+  const totals = summarizeOverview(readAllActivity(tally(), LABELS));
+  assert.deepEqual([totals.tabs, totals.scans, totals.inspections, totals.findings, totals.high, totals.medium, totals.low], [2, 2, 15, 8, 4, 3, 1]);
+  assert.ok(flat.includes("Tabs with recorded activity: 2. Scans: 2. Elements inspected: 15"));
+  assert.ok(flat.includes("Findings: 8, of which high 4, medium 3 and low 1."));
+});
+
+// Every report the Reports section can make from the tally, in every format.
+function allReports(snapshot) {
+  const files = [];
+  for (const [kind, tabId] of [["session-activity", null], ["tab-activity", 5], ["page-scan", 5], ["page-scan", 6]]) {
+    for (const format of ["text", "markdown", "pdf"]) {
+      const preview = buildReportPreview(snapshot, { kind, format, tabId }, words);
+      assert.ok(preview.file !== null, `${kind} ${format}`);
+      files.push([`${kind} ${tabId} ${format}`, preview.file.content]);
+    }
+  }
+  return files;
+}
+
+test("the search finds a marker planted in a report, in every format", () => {
+  const planted = structuredClone(plain.record);
+  planted.findings[0].reasons.push("A reason quoting MARKERQUERY.");
+  const report = buildPageScanReport({ scans: [{ tabId: 5, record: planted }], loadedAt: 1 }, 5, words);
+  for (const output of [formatReportAsText(report), formatReportAsMarkdown(report), formatReportAsPdf(report)]) {
+    assert.deepEqual(markersIn(output), ["MARKERQUERY"]);
+  }
+  assert.deepEqual(markersIn(JSON.stringify(planted)), ["MARKERQUERY"]);
+});
+
+test("the scan result carries only the javascript: link's code, and nothing a field holds", () => {
+  // So inspecting "Script link" hands the worker a marker, and the activity
+  // record has something to keep out.
+  assert.deepEqual(markersIn(JSON.stringify(plain.observations.links)), [SCRIPT_MARKER]);
+  assert.deepEqual(markersIn(JSON.stringify(plain.observations)), [SCRIPT_MARKER]);
+  assert.deepEqual(markersIn(JSON.stringify(veiled.observations)), [SCRIPT_MARKER]);
+});
+
+test("no marker reaches the stored scan, the activity record or any report", () => {
+  const snapshot = tally();
+  assert.deepEqual(markersIn(JSON.stringify(plain.record)), [], "scan record");
+  assert.deepEqual(markersIn(JSON.stringify(veiled.record)), [], "scan record, veil");
+  assert.deepEqual(markersIn(JSON.stringify(snapshot.activity)), [], "activity events");
+  const files = allReports(snapshot);
+  assert.equal(files.length, 12);
+  for (const [name, content] of files) assert.deepEqual(markersIn(content), [], name);
+});
+
+test("the hostile links and the readout are as the steps describe", () => {
+  // The capture listener is registered in <head>, before anything in <body>.
+  assert.ok(html.indexOf('window.addEventListener("click", function (event) { event.stopImmediatePropagation(); }, true);') < html.indexOf("<body>"));
+  assert.match(html, /id="hostile-stop" href="#stopped" onclick="event\.stopPropagation\(\)"/);
+  assert.match(html, /id="hostile-mousedown" href="#pressed" onmousedown="location\.hash = 'mousedown'"/);
+  // The readout looks for the panel's title and a section title, joined at
+  // run time so that its own source can't match.
+  assert.ok(panelSource.includes('"WebSentinel Inspection"') && panelSource.includes('section("What WebSentinel found")'));
+  assert.ok(!html.includes("WebSentinel Inspection") && !html.includes("What WebSentinel found"));
+  assert.match(html, /\[\["WebSentinel", "Inspection"\], \["What WebSentinel", "found"\]\]/);
+  assert.match(html, /href="http:\/\/blocked-release\.localhost:8000\/release-page\.html"/);
+});
+
+// Chrome's manifest "version" reference (read 2026-10-31): "One to four
+// dot-separated integers", each "between 0 and 65535, inclusive"; "Non-zero
+// integers can't start with 0"; and "They must not be all zero".
+test("the manifest's version is the one step 2 shows, in a form Chrome accepts", () => {
+  const { version } = JSON.parse(readFileSync(new URL("../extension/manifest.json", import.meta.url), "utf8"));
+  assert.equal(version, "1.0.0");
+  assert.ok(flat.includes(`<strong>WebSentinel ${version}</strong>`));
+  const parts = version.split(".");
+  assert.ok(parts.length >= 1 && parts.length <= 4);
+  assert.ok(parts.every((part) => /^(0|[1-9][0-9]*)$/.test(part) && Number(part) <= 65535));
+  assert.ok(parts.some((part) => part !== "0"));
+});

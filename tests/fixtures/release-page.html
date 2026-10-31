@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel release fixture</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem 1rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+  h2 { font-size: 1.1rem; margin: 1.5rem 0 .5rem; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+  .note { color: #555; }
+  .box { border: 1px solid #ccc; padding: .75rem 1rem; margin: 1rem 0; }
+  .box a, .box button { margin: 0 .75rem .4rem 0; }
+  .box a { display: inline-block; }
+  table { border-collapse: collapse; }
+  td { border-bottom: 1px solid #eee; padding: .2rem .75rem .2rem 0; }
+  td + td { font-weight: 600; }
+  ol li { margin: .4rem 0; }
+  #veil { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; opacity: 0.02; background: #000; z-index: 9999; }
+</style>
+<script>
+  // Lesson 10.18.2 §6's second hostile page: a capture-phase listener on
+  // window that stops every click before the page's other listeners hear it.
+  window.addEventListener("click", function (event) { event.stopImmediatePropagation(); }, true);
+</script>
+</head>
+<body>
+
+<h1>WebSentinel release fixture</h1>
+<p class="note">Serve it like the other fixtures: from the repo root, run
+<code>python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures</code> and open
+<code>http://localhost:8000/release-page.html</code>. It's decision 0016's whole-extension check, adapted
+from Lessons 10.18.2 and 10.18.3, and <code>tests/release-fixture.test.js</code> runs the real scanner,
+rules, stores and reports over it. Every secret here is a marker of capital letters only, starting
+<code>MARKER</code>, so a leak can be searched for in what WebSentinel saves. Nothing is sent anywhere:
+nothing on this page goes to another server, and the form's address is this server's.</p>
+
+<h2>What this page's own script sees</h2>
+<p class="note">Counted by the page itself, with <code>querySelectorAll</code>, which shares no code with
+WebSentinel. The last five rows watch for what WebSentinel adds to the page.</p>
+<table>
+<tbody>
+  <tr><td>Parts of the page</td><td id="count-all">-</td></tr>
+  <tr><td>Links</td><td id="count-links">-</td></tr>
+  <tr><td>Buttons</td><td id="count-buttons">-</td></tr>
+  <tr><td>Forms</td><td id="count-forms">-</td></tr>
+  <tr><td>Embedded frames</td><td id="count-iframes">-</td></tr>
+  <tr><td>Navigations on this page</td><td id="navigations">0</td></tr>
+  <tr><td>Elements added by something else</td><td id="added">0</td></tr>
+  <tr><td>Their classes</td><td id="added-classes">none</td></tr>
+  <tr><td>Added elements whose inside this page can read</td><td id="readable">0</td></tr>
+  <tr><td>The panel's words in this page's text</td><td id="panel-text">no</td></tr>
+</tbody>
+</table>
+
+<h2>Links</h2>
+<div class="box" id="links">
+  <a id="link-same" href="#same">Same page</a>
+  <a id="link-other" href="http://127.0.0.1:8000/release-page.html">Other site</a>
+  <a id="link-secrets" href="https://user:MARKERPASSWORD@other.example/p?q=MARKERQUERY#MARKERFRAGMENT">Address with secrets</a>
+  <a id="link-script" href="javascript:void('MARKERSCRIPT')">Script link</a>
+  <a id="link-data" href="data:text/plain,MARKERDATA">Data link</a>
+  <a id="link-mail" href="mailto:someone@example.com">Mail</a>
+  <a name="anchor-only">No address</a>
+  <a id="blocked-link" href="http://blocked-release.localhost:8000/release-page.html">Blocked site</a>
+</div>
+
+<h2>A sign-in form</h2>
+<div class="box">
+  <form id="login" action="http://127.0.0.1:8000/collect" method="post">
+    <label>Email <input id="login-email" type="email" name="email" autocomplete="username" value="MARKERPREFILLED"></label>
+    <label>Password <input id="login-password" type="password" name="pw" autocomplete="current-password"></label>
+    <button id="login-submit" type="submit">Sign in</button>
+  </form>
+</div>
+
+<h2>A form whose fields hide its own properties</h2>
+<div class="box">
+  <form id="clobber" action="#searched" method="get">
+    <input name="action"> <input name="method"> <input name="target"> <input name="elements">
+    <textarea name="note">MARKERTEXTAREA</textarea>
+    <button id="clobber-go" type="button">Search</button>
+  </form>
+</div>
+
+<h2>Two Allow buttons</h2>
+<div class="box">
+  <div id="gate"><p>Click Allow to continue</p><button id="allow" type="button">Allow</button></div>
+  <div id="plain-gate"><p>Weather today</p><button id="plain-allow" type="button">Allow</button></div>
+</div>
+
+<h2>Three links that try to beat Inspect Mode</h2>
+<div class="box">
+  <a id="hostile-stop" href="#stopped" onclick="event.stopPropagation()">Stops the click</a>
+  <a id="hostile-capture" href="#captured">Behind the window listener</a>
+  <a id="hostile-mousedown" href="#pressed" onmousedown="location.hash = 'mousedown'">Leaves on mousedown</a>
+</div>
+
+<iframe id="frame" srcdoc="<p>An inline frame</p>" title="An inline frame" height="60"></iframe>
+
+<h2>Steps</h2>
+<p class="note">Each step says what should happen. Note anything that doesn't, and send a screenshot
+wherever a step says <strong>(screenshot)</strong>.</p>
+<ol id="steps">
+  <li><strong>A new Brave profile.</strong> Click the profile button at the right of Brave's toolbar and
+  choose <strong>Add profile</strong> (or <strong>Add new profile</strong>), then continue in the new
+  window. All the other steps happen in that window.</li>
+  <li><strong>Load WebSentinel.</strong> In <code>brave://extensions</code>, turn on Developer mode,
+  choose Load unpacked and pick the repository's <code>extension</code> folder. The card reads
+  <strong>WebSentinel 1.0.0</strong>, with no Errors button. Open <strong>Details</strong>
+  <strong>(screenshot)</strong>, to record how Brave words the permissions. Pin WebSentinel to the
+  toolbar from the puzzle-piece menu.</li>
+  <li><strong>Start the server and open this page</strong> in the new window, at
+  <code>http://localhost:8000/release-page.html</code>. The table above shows
+  153 parts of the page, 11 links, 4 buttons, 2 forms and 1 embedded frame, then 0
+  navigations, 0 elements added, none, 0 and no.</li>
+  <li><strong>Scan.</strong> Open the popup and press Scan Page <strong>(screenshot)</strong>. The popup
+  says "Checked 153 parts of the page, including 11 links, 4 buttons, 2 forms and 1 embedded
+  frame.", the same numbers as the table. It shows "Highest severity: High" and "Risk score: 65/100.",
+  and two findings: "Unusual link address" at High, on 2 parts of the page, and "Password or payment form
+  sends to another site" at Medium, on 1 part of the page.</li>
+  <li><strong>A page that can't be scanned.</strong> Open a new tab (<code>brave://newtab</code>), open the
+  popup there and press Scan Page. It says "Couldn't reach this page. If it's a web page, reload the tab
+  and scan again. The browser's own pages, such as settings, can't be scanned." and doesn't stay on
+  "Sending scan request...". Close that tab.</li>
+  <li><strong>Type a secret.</strong> Back on this page, click the Password field and type
+  <code>MARKERTYPED</code>. Don't submit the form.</li>
+  <li><strong>Inspect.</strong> Open the popup and press "Inspect an element". Then press, one at a time,
+  each of these, and read the panel:
+    <ul>
+      <li>the Password field: "WebSentinel didn't find anything it checks for on this element. That
+      doesn't mean it's safe.", and <code>MARKERTYPED</code> appears nowhere in the panel;</li>
+      <li>Sign in <strong>(screenshot)</strong>: "Password or payment form sends to another site", at
+      Medium, and nothing about sending unencrypted: the form's address is 127.0.0.1, which, like
+      localhost, never leaves this computer, so that rule leaves it out;</li>
+      <li>the Allow after "Click Allow to continue": "&quot;Allow&quot; button next to &quot;continue&quot;, &quot;verify&quot; or &quot;download&quot;
+      wording", at Low;</li>
+      <li>the Allow after "Weather today": no finding;</li>
+      <li>"Script link": "Unusual link address", at High;</li>
+      <li>"Address with secrets": no finding, and its destination shows <code>other.example/p</code>
+      with no word starting <code>MARKER</code>.</li>
+    </ul>
+    The table's "Elements added by something else" is now at least 2, and "Their classes" names
+    <code>websentinel-inspect-highlight</code> and <code>websentinel-ui</code>: the page can tell
+    Inspect Mode is on. "Added elements whose inside this page can read" stays 0, and "The panel's words
+    in this page's text" stays no <strong>(screenshot)</strong>.</li>
+  <li><strong>The three links that try to beat Inspect Mode.</strong> Still inspecting, press each of the
+  three links three times. Each press opens the panel for that link, and "Navigations on this page" stays
+  0. Count how many of the 9 presses kept it at 0.</li>
+  <li><strong>The control.</strong> Press Esc to stop inspecting, then click "Stops the click" once.
+  "Navigations on this page" goes to 1, so the table does count them.</li>
+  <li><strong>The click-catching layer, in its own tab.</strong> Open
+  <code>http://localhost:8000/release-page.html?veil</code> in a new tab. A nearly invisible layer covers
+  the page, so nothing on it can be clicked. Scan it: the popup adds "Invisible layer may catch your clicks" at High, and the risk score is
+  100/100 (the total, 105, capped). Leave the tab open.</li>
+  <li><strong>The dashboard.</strong> From the popup, press "Open dashboard" <strong>(screenshot of
+  Overview)</strong>. Tabs with recorded activity: 2. Scans: 2. Elements inspected: 15 (six in step 7 and nine in
+  step 8). Findings: 8, of which high 4, medium 3 and low 1.</li>
+  <li><strong>Reports.</strong> In Reports, save all nine files: Session Activity Report, then Tab
+  Activity Report and Page Scan Report for the first tab (the one without <code>?veil</code>), each as
+  Plain text, Markdown and PDF. Send all nine. None should hold a word starting <code>MARKER</code>.</li>
+  <li><strong>A blocked site.</strong> Open WebSentinel's settings (from the popup's Blocked sites line, or
+  the card's Details, then Extension options), add <code>blocked-release.localhost</code>, and keep "Show
+  a warning". On this page, click "Blocked site": WebSentinel's warning page opens instead
+  <strong>(screenshot)</strong>. Press Go back, then remove the site in settings.</li>
+</ol>
+
+<script>
+  "use strict";
+  // ?veil adds Lesson 10.18.2 §6's veil: a nearly transparent layer over the
+  // whole page that catches every click.
+  if (new URLSearchParams(location.search).has("veil")) {
+    const veil = document.createElement("div");
+    veil.id = "veil";
+    document.body.append(veil);
+  }
+
+  // Writes only a changed value. The observer below watches the whole page,
+  // and replacing a text node, even with the same text, is a change it hears,
+  // so writing every time would set it off again forever.
+  const show = (id, value) => {
+    const cell = document.getElementById(id);
+    if (cell.textContent !== String(value)) cell.textContent = String(value);
+  };
+  const count = (selector) => document.querySelectorAll(selector).length;
+  show("count-all", count("*"));
+  show("count-links", count("a"));
+  show("count-buttons", count("button"));
+  show("count-forms", count("form"));
+  show("count-iframes", count("iframe"));
+
+  let navigations = 0;
+  window.addEventListener("hashchange", () => { navigations += 1; show("navigations", navigations); });
+
+  // What something other than this script adds: WebSentinel's highlight and
+  // panel, when Inspect Mode is on. This script changes only text, so every
+  // added element is someone else's.
+  const added = [];
+  // The panel's title and a section title, joined here so that this
+  // script's own source doesn't hold either phrase.
+  const PANEL_WORDS = [["WebSentinel", "Inspection"], ["What WebSentinel", "found"]].map((parts) => parts.join(" "));
+  function report() {
+    show("added", added.length);
+    const classes = [...new Set(added.map((element) => element.className || element.tagName.toLowerCase()))];
+    show("added-classes", classes.length ? classes.join(", ") : "none");
+    show("readable", added.filter((element) => element.shadowRoot !== null).length);
+    // The text a reader sees (innerText leaves out scripts), and whatever
+    // the added elements hold outside a shadow root.
+    const text = [document.documentElement.innerText, ...added.map((element) => element.textContent)].join(" ");
+    show("panel-text", PANEL_WORDS.some((words) => text.includes(words)) ? "yes" : "no");
+  }
+  new MutationObserver((records) => {
+    for (const record of records) {
+      for (const node of record.addedNodes) if (node instanceof Element) added.push(node);
+    }
+    report();
+  }).observe(document.documentElement, { childList: true, subtree: true });
+</script>
+</body>
+</html>

@@ -101,7 +101,8 @@ Since Phase 22 (decision 0015) the same record is also read by the
 dashboard, for its Page Scan Report, and by `report/report-export.js`, which
 offers that report from the full-report page. Both build it with
 `dashboard/report-builders.js` and present it as text, Markdown or PDF;
-neither re-scans or re-scores. The report's page text (site names, link
+neither re-scans or re-scores. A dated review of how every part connects, as of
+version 1.0.0, is `docs/integration-review.md` (decision 0016). The report's page text (site names, link
 text, file names) is prepared by `models/page-text.js` before any format
 sees it.
 

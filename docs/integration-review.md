@@ -1,0 +1,266 @@
+# WebSentinel — Integration Review, 2026-10-31
+
+Decision 0016 §3, after Lesson 10.18.1 ("Integrating Modules"). A static
+review of this repository at version 1.0.0. It records:
+- where each file runs;
+- how messages and stored data move between files;
+- which code uses each permission;
+- what doesn't connect.
+
+**Nothing found here is fixed in this review.** Each finding is a flag in §7,
+with the decision it would need. It's a dated snapshot: `docs/architecture.md`
+and `docs/models.md` stay the living descriptions.
+
+---
+
+## 1. Method
+
+The checks were scripts run from the scratchpad and not committed, as
+Lesson 10.18.1's were. Each was first run against a copy of `extension/`
+with a seeded defect, to show it can fail (§7 of that lesson).
+
+| Check | Seeded defect | Caught | Result on the extension |
+| --- | --- | --- | --- |
+| Every file parses (classic scripts as scripts, modules as modules) | a syntax error in `risk/risk-engine.js` | yes | 88 of 88: 30 classic, 58 modules |
+| Repeated top-level names in each classic-script world | a second `scanPage` in `content/content.js` | yes | none (§2) |
+| Message types made and never read, or read and never made | a `seeded-orphan` sent by the popup | yes | none, after triage (§3) |
+| Functions nothing else in `extension/` mentions | a `seededUncalled()` | yes | 1: `describeHeadline()` (§7, F2) |
+| Modules no entry point imports | none seeded | n/a | none: the 9 module entry points reach all 58 modules |
+
+**What these don't show:**
+- **A name check isn't a load-order check** (Lesson 10.18.1 §8). The test
+  sandbox loads the scanner files by directory, not in the manifest's
+  order, so the order is proven only by the Brave passes.
+- **The message check matches `type: "x"` against comparisons with
+  `.type`.** It also reported event types, field types and rule actions,
+  which were set aside by hand. Types held in constants (the warning page's,
+  the new-tab observer's) were matched by reading the code.
+- **Nothing here ran in a browser.** Decision 0016's Brave pass does that.
+
+---
+
+## 2. Where code runs
+
+| Place | What loads it | Files |
+| --- | --- | --- |
+| The page's own world | `content_scripts`, `"world": "MAIN"`, `document_start`, top frame | `scanner/notification-request-hook.js`, wrapped in a function: 0 top-level names, so none can collide with the page's |
+| The extension's isolated world in each top frame | two `content_scripts` entries: 7 files at `document_start`, then 18 at `document_idle` | 25 classic scripts sharing one scope: 97 top-level names, none repeated |
+| The service worker | `background/service-worker.js`, `"type": "module"` | 35 modules through its imports |
+| The popup | `popup/popup.html` | 4 classic scripts (57 top-level names, none repeated), then 3 modules (6 files) |
+| The full report page | `report/report.html`, with a `<meta>` CSP (`connect-src 'none'`) | 2 classic scripts, then 1 module (14 files) |
+| The dashboard | `dashboard/dashboard.html`, with the same CSP | `popup/presentation.js`, then 1 module (25 files) |
+| The settings page | `settings/settings.html` | 2 modules (4 files) |
+| The warning page | `warning/warning.html` | 1 module (3 files) |
+
+**Consequences:**
+- **The isolated world is one scope per frame,** so a repeated `const`
+  would stop the second file (Lesson 10.18.1 §2). None is repeated.
+- **The worker is a module.** A broken import fails the whole worker, which
+  was never tried in a browser (§7, F7).
+- **No page loads a file that registers listeners at its top level.** The
+  dashboard imports `downloads/download-watch.js` for one constant
+  (`MAX_DOWNLOAD_FINDINGS`). That module registers its listeners only
+  inside `startDownloadChecks()`, which only the worker calls. So the
+  dashboard hears no broadcast, but it does evaluate the worker's download
+  module for one number.
+
+**WebSentinel's own elements are left out of a scan.** Inspect Mode's
+highlight and panel host are kept in a `WeakSet` the page can't reach
+(`scanner/extension-ui.js`). So, unlike in the course's tree (Lesson
+10.18.1 §6, item 9), the element count doesn't grow when Inspect Mode is
+on.
+
+---
+
+## 3. Messages
+
+Every `onMessage` listener returns nothing for a type that isn't its own. A
+listener that answers later returns `true`, for its own types only.
+
+| Type | From → to | Reply | Handler | Who it answers |
+| --- | --- | --- | --- | --- |
+| `scan-page` | popup → worker → the active tab's top frame | worker: `scan-response` (a summary) or `scan-error` with a fixed sentence; content script: `scan-response` (observations) | `answerScan`, then `content/content.js` | the popup (`isFromPopup`: no `tab`, popup URL by scheme, host and path) |
+| `inspect-toggle` | popup → worker → tab | `inspect-state`, `inspect-unavailable` or `inspect-error` | `answerInspectToggle`, then `content.js` | the popup |
+| `inspect-element` | content script → worker | `inspect-result` or `inspect-error` | `answerInspection` | this extension, top frame, a real tab |
+| `hiding-request` | content script → worker | none; the worker inserts the site's hiding rules | `answerHiding` | this extension, top frame, a real tab |
+| `page-host` | worker → tab | `page-host` (hostname, page start time) | `content.js` | the extension's own contexts |
+| `blocking-state`, `set-blocking` | popup → worker | `blocking-state`, `blocking-unavailable` or `blocking-error` | `answerBlocking` | the popup |
+| `download-checks` | popup or dashboard → worker | `download-checks` or `download-checks-error` | `answerDownloadChecksTo` | the popup, or the dashboard (`isFromDashboard`: this extension, frame 0, dashboard URL) |
+| `clear-activity` | dashboard → worker | `activity-cleared` or `activity-clear-error` | the worker's listener | the dashboard only |
+| `blocked-site-warning` | warning page → worker | the request's result | `answerWarning` | this extension, top frame, the warning page's URL |
+| `tab-opened-from-here`, `opened-tab-closed` | worker → the opener tab's top frame | none | `scanner/new-tab-observer.js` | the extension's own contexts |
+| `download-press` | worker → up to 50 tabs | `download-press` (the last press, or none) | `scanner/download-press-reply.js` | `sender.id` is this extension's |
+
+There are 4 `onMessage` registration sites: 1 in the worker and 3 in the
+isolated world. The worker also registers:
+- `tabs.onRemoved`, `onCreated` and `onUpdated`;
+- `runtime.onInstalled` and `onStartup`;
+- `storage.onChanged`;
+- through `startDownloadChecks()`, `downloads.onCreated`, `onChanged`, and
+  `permissions.onAdded` and `onRemoved`.
+
+**Every scan answers the popup.** Each path of `answerScan` calls
+`sendResponse`: no tab, an unreachable page, an unreadable reply, a failed
+analysis, and success. The two awaited calls after analysis
+(`recordActivity`, `keepReport`) catch their own errors. So the popup,
+which has no timeout of its own (Lesson 10.18.2 §4 flags that in the
+course's tree), gets an answer or a rejected request, and both are worded.
+A worker that never answers was not tried (§7, F7).
+
+---
+
+## 4. Stored data
+
+| Key | Area | Written by | Read by | Limit | Cleared when |
+| --- | --- | --- | --- | --- | --- |
+| `scan:<tabId>` | session | the worker (`storage/scan-store.js`) | report page (`report.js`, `report-export.js`), dashboard | one per tab; its size isn't capped (§7, F3) | the tab closes; the browser restarts or the extension reloads |
+| `activity:<tabId>` | session | the worker (`storage/activity-store.js`, one queue) | dashboard | 200 events per tab | the tab closes; the dashboard's Clear, carried out by the worker |
+| `popups:<tabId>` | session | the worker | the worker, for the popup's summary | 100 closures per tab | the tab closes |
+| `downloads:checked`, `downloads:pending`, `downloads:findings` | session | the worker (`downloads/download-watch.js`, one queue) | the worker, for the popup and dashboard | a count; 20; 20 | the `downloads` permission is removed |
+| `blockedSites`, `blockedSiteAction` | local, locked to extension pages and the worker (`setAccessLevel`, `TRUSTED_CONTEXTS`) | the settings page; the popup's Block button; the worker, for the warning page's "Stop blocking" | the same, and the dashboard (a count) | 50 sites | by the person |
+
+The browser holds the rest of the state:
+- **the two bundled rulesets** (EasyList, EasyPrivacy);
+- **dynamic rules,** for the per-site switch and the blocked sites;
+- **the registered hiding stylesheets.**
+
+The worker keeps two things in memory only:
+- the tabs a page opened, for at most 30 seconds, to close pop-ups
+  (decision 0009 §3);
+- the compiled pop-up rules.
+
+**No store caps the number of tabs** (§7, F3). A write that fails is
+caught: the popup says the report wasn't saved, and an activity write is
+dropped.
+
+---
+
+## 5. Permissions
+
+Each permission is used where `docs/architecture.md`'s ledger says:
+
+| Permission | Used by |
+| --- | --- |
+| `storage` | the five session keys and the local list above |
+| `declarativeNetRequest` | the rulesets, the switch's and blocked sites' dynamic rules, the badge count (worker, `blocking/summary.js`) |
+| `activeTab` | `getMatchedRules()` for the popup's blocking summary |
+| `scripting` | the hiding stylesheets (`blocking/hiding.js`) |
+| `host_permissions: <all_urls>` | `scripting` on the pages it styles; the blocked-sites redirects; reading a page-opened tab's address for pop-up blocking |
+| `downloads` (optional) | the download checks, and "Show in folder" in the popup and dashboard |
+
+The ledger needed no change.
+
+---
+
+## 6. The paths data takes
+
+1. **A scan:**
+   - the popup asks the worker;
+   - the worker asks the top frame;
+   - `scanPage()` returns observations;
+   - the worker runs every rule, scores the findings and builds a record
+     with counts, findings and reasons only;
+   - it stores the record and the activity events, and answers the popup
+     with a summary.
+
+   A `javascript:` link's code, up to 100 characters, travels in the
+   observations, because detection needs it (decided 2026-10-03). It isn't
+   stored. `tests/release-fixture.test.js` checks both.
+2. **An inspection:** a press, then the observation of the pressed element,
+   then the worker's rules. The panel shows the result; the activity record
+   keeps labels and counts.
+3. **A new tab:**
+   - the worker's `tabs.onCreated` tells the opener's observer;
+   - the opener logs its last press;
+   - the next scan reports it.
+4. **A notification request:** the page-world hook signals the call, the
+   observer keeps it, and the next scan reports it.
+5. **A download:**
+   - with the optional permission, the worker reduces a finished download
+     to file-type extensions;
+   - it asks tabs for a recent press;
+   - it keeps a finding.
+6. **Blocking:** the browser applies the rulesets, the dynamic rules and
+   the hiding stylesheets, and the worker closes pop-ups that match
+   EasyList's `$popup` rules. A block itself writes no event.
+7. **Reports:** the dashboard and the report page read storage and build
+   text. They run no rule.
+
+---
+
+## 7. The register
+
+Each flag gives its evidence and the decision it would need. **None is
+fixed.**
+
+**New in this review:**
+
+- **F1. Browser output is tracked in git.**
+  `extension/_metadata/generated_indexed_rulesets/_ruleset1` and
+  `_ruleset2` (about 4.6 MB, binary) were committed on 2026-10-13 and
+  2026-10-20 with Brave-check records. Brave rewrites them when it loads
+  the extension: on disk they were rewritten at 09:43 on 2026-10-31, when
+  the extension was reloaded, while the rule files hadn't changed since
+  2026-10-20, and the folder has the browser's private permissions. No
+  document says they were meant to be kept. *Decision:* untrack them and
+  add `extension/_metadata/` to `.gitignore`.
+- **F2. `describeHeadline()`** in `popup/presentation.js` has had no
+  caller since 2026-10-18, when the popup's headline became a badge. Its
+  comment says it "stays the plain-text form", but nothing uses it, not
+  even a test. *Decision:* remove it, or use it.
+- **F3. No cap on tabs or on a scan record.** A record keeps every
+  distinct reason (decision 0015 §2), and nothing caps the number of tabs.
+  The session quota's use was never measured here. A failed write is
+  handled (§4). *Decision:* measure the worst case, then choose whether to
+  cap.
+- **F4. A link's embedded credentials give no finding.** The scanner
+  records only whether a link's address holds a user name or password
+  (`hasUrlCredentials`), and Inspect Mode's panel shows a note about it.
+  No scan rule reports it, although `https://trusted.example@other.example/`
+  is a known way to put a trusted name before the real host.
+  *Decision:* a rule, through the detection process.
+- **F5. Three pages have no page-level CSP.** The dashboard and the
+  report page add a `<meta>` policy with `connect-src 'none'`. The popup,
+  the settings page and the warning page have only the MV3 default for
+  extension pages. *Decision:* add the same policy to all three, with a
+  Brave check.
+- **F6. A page can tell Inspect Mode is on.** The panel's host and the
+  highlights are elements in the page's own DOM, with `websentinel-`
+  classes. The closed shadow root hides only the panel's contents.
+  Measured in decision 0016's Brave pass (the fixture's readout).
+  *Decision:* accept it as the cost of an on-page panel, or move the panel
+  out of the page.
+- **F7. Never tried in a browser:**
+  - a broken worker import;
+  - a worker that never answers.
+
+  The code paths answer (§3). *Decision:* a seeded-defect check in Brave,
+  if wanted.
+- **F8. `content/content.js` logs "WebSentinel content script loaded."**
+  into every page's console. Page scripts can't read it, but anyone with
+  DevTools open learns the extension is installed, and it's noise.
+  *Decision:* remove the log.
+
+**Already on record, carried here:**
+
+- **F9. No rule reads the button or iframe observations** (`CLAUDE.md`,
+  Phase 6). It's behind two MVP lines (`docs/release-1.0.0.md`).
+- **F10. A long reason cut at 300 loses its own words** (decision 0015's
+  build notes).
+- **F11. "by severity" on the full report page, "by level" in reports**
+  (`docs/phases.md`, Phase 22).
+- **F12. Pop-up blocking reacts after the tab opens,** and its request
+  has already gone out (decision 0009).
+- **F13. Same-tab navigations aren't paired with presses, and presses
+  inside iframes aren't seen** (decision 0004).
+- **F14. Tested in Brave only, never in Chrome** (decision 0002 §1).
+
+**Not flags, checked and as designed:**
+- the report page keeps its own `"scan:"` prefix, because a classic script
+  can't import (decision 0015 §5);
+- the content-side listeners answer only the extension's own contexts;
+- the warning, Inspect Mode and hiding requests check `sender.id`,
+  `frameId` 0 and a real tab;
+- no scanner or Inspect Mode file reads a field's `.value`. They read link
+  and button text, and a selected element's `textContent`, which for a
+  `<textarea>` is the text the page wrote, not what was typed.

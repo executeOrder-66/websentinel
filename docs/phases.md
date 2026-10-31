@@ -3782,6 +3782,81 @@ from WebSentinel". 886 tests pass.
 throughout (decisions 0014 §4a and 0015 §4). Each is consistent with
 itself.
 
+## Phase 23 — v1.0 integration and release (decision 0016), 2026-10-31
+
+Lessons 10.18.1 to 10.18.3, adapted. The lessons review, test and release
+the course's own tree, rebuilt from its code blocks, and most of what they
+found doesn't apply here. Their method does: predictions first, a control
+that can fail for every check, and nothing fixed inside the review.
+
+### Build, 2026-10-31
+
+- **The review** (`docs/integration-review.md`):
+  - where each of the 88 script files runs;
+  - 13 message types with their handlers and sender checks;
+  - the stored keys, with who writes and clears each;
+  - the permissions against the ledger, which needed no change;
+  - a register of 14 flags, 8 of them new.
+
+  The scratch checks behind it (a parse, repeated names per world, unpaired
+  message types, uncalled functions) each caught a seeded defect first.
+- **New flags,** none fixed:
+  - Brave's indexed rulesets tracked in git (F1);
+  - an unused `describeHeadline()` (F2);
+  - no cap on tabs or on a scan record (F3);
+  - no finding for a link's embedded credentials (F4);
+  - three pages without a page-level CSP (F5);
+  - a page can tell Inspect Mode is on (F6);
+  - a broken or silent worker never tried (F7);
+  - a console log on every page (F8).
+- **The fixture** (`tests/fixtures/release-page.html`), adapted from
+  Lesson 10.18.2 §5:
+  - marker secrets in a link's credentials, query and fragment, in
+    `javascript:` and `data:` addresses, a prefilled value and a
+    `<textarea>`;
+  - the lesson's three hostile links;
+  - a `?veil` layer;
+  - a readout from the page's own script: its counts, its navigations,
+    and what WebSentinel adds to it;
+  - steps with their predictions written in.
+- **Its test** (`tests/release-fixture.test.js`) runs the real scanner,
+  rules, stores and report builders, with every field's value a getter
+  that answers with a marker:
+  - each prediction on the page is what the code computes;
+  - the scan result carries only the `javascript:` code, by design;
+  - no marker reaches the scan record, the activity events or any of the
+    12 reports (4 reports in 3 formats).
+
+  A planted marker is found in every format first.
+- **The version** is `1.0.0`, checked against Chrome's manifest reference
+  (read 2026-10-31) by the same test.
+- **The release** (`docs/release-1.0.0.md`):
+  - the generated tree, 111 files: 100 by hand, 9 from the converter and 2
+    from Brave;
+  - 14 known limitations;
+  - the MVP checklist: 15 met, 6 in part, 2 not met (shortened URLs and
+    iframe analysis).
+
+  The README has the short list. Lesson 10.19.1 ("Inspect Mode Entry
+  Point") was read and mapped to Phase 13's button.
+- **Found while building:**
+  - "Form sends information unencrypted" doesn't fire for the fixture's
+    form, because 127.0.0.1 is loopback, which that rule exempts after
+    MDN's Secure Contexts page. The first draft of step 7 predicted it.
+  - Decision 0016 §5 said 6 of the 111 files were generated; the count was
+    of two folders only. It's 9, and corrected there.
+  - A browser inserts a `<tbody>` the page doesn't write, so the fixture
+    writes it, and its element count matches the DOM's.
+  - My first marker set had hyphens, which Markdown escapes; markers are
+    letters only.
+- **Tests:** 897 pass. Mutation checks on the leak test: 7 of 7 caught.
+  They were a field's value read, the query kept, the password kept, a
+  `data:` address kept whole, the observations stored, a reason quoting the
+  script, and an inspection event labelled with the link's address. A
+  first mutant that couldn't leak (the record has no links) was replaced.
+
+**For the Brave pass:** the fixture's 13 steps, on a new Brave profile.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

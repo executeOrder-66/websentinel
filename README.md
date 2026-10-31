@@ -127,6 +127,32 @@ plain "opens a new tab" finding. Both describe ordinary links rather than
 evidence; see `docs/models.md`. Not yet done: no rule consumes the button or
 iframe observations the scanners already collect.
 
+**Version 1.0.0** (decision 0016) is the extension as built, with its limits
+named. It's checked in Brave, not in Chrome, and installed unpacked. Of the
+proposal's 23 essential MVP lines, 15 are met, 6 in part and 2 not built
+(`docs/release-1.0.0.md`).
+
+## Known limitations
+
+The full list, with sources, is in `docs/release-1.0.0.md`. In short:
+
+- **No finding doesn't mean a page is safe.** A finding means one of
+  WebSentinel's checks matched, nothing more.
+- **Not checked:**
+  - shortened links;
+  - what happens inside embedded frames;
+  - same-tab navigations;
+  - buttons other than "Allow"-style ones (in Inspect Mode).
+- **Blocking uses lists bundled with the extension,** updated only by a
+  maintainer. A pop-up is closed after it opens.
+- **A page can tell you're inspecting it,** though the panel's contents are
+  kept from the page's scripts.
+- **Download checks are off until you turn them on,** and look only at
+  finished downloads.
+- **Records last one browser session.** Only your blocked sites and
+  settings are kept on disk.
+- **Tested in Brave only,** never in Chrome.
+
 ## Scope (current build pass)
 
 The core MVP (link/button/form scanning → URL and destination analysis →
@@ -203,6 +229,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures
 # and http://localhost:8000/dashboard-page.html (the activity record and dashboard)
 # and http://localhost:8000/report-page.html (reports: copy and save)
 # and http://localhost:8000/scan-report-page.html (the Page Scan Report)
+# and http://localhost:8000/release-page.html (the whole extension, decision 0016)
 ```
 
 Each page lists the output to expect, and its own test asserts the same
@@ -212,8 +239,8 @@ under Node: `tests/smoke-page.test.js`, `tests/base-page.test.js`,
 `tests/hiding-benchmark.test.js`, `tests/inspect-page.test.js`,
 `tests/popup-page.test.js`, `tests/blocked-sites-page.test.js`,
 `tests/notification-page.test.js`, `tests/download-page.test.js`,
-`tests/dashboard-fixture.test.js`, `tests/report-fixture.test.js` and
-`tests/scan-report-fixture.test.js`.
+`tests/dashboard-fixture.test.js`, `tests/report-fixture.test.js`,
+`tests/scan-report-fixture.test.js` and `tests/release-fixture.test.js`.
 
 ## Project structure
 

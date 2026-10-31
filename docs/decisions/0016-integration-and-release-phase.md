@@ -187,8 +187,9 @@ This repository has no remote, so nothing is pushed. Later changes get a
 new tag, and `v1.0.0` is never moved (Lesson 10.18.3 §4, "The Git Tag").
 
 **The tree.** It's printed in `docs/release-1.0.0.md` from `git ls-files
-extension` at the tagged commit, with counts: 111 files today, 6 of them
-the generated filter-list data. It's a dated snapshot, not kept up to date
+extension` at the tagged commit, with counts: 111 files today (corrected
+in the build: 100 written by hand, 9 by the filter-list converter, and 2
+by Brave, which the review flags). It's a dated snapshot, not kept up to date
 afterwards; `docs/architecture.md` keeps the living layout.
 
 **Known limitations** are written for a person who installs the extension.
@@ -319,6 +320,29 @@ failed step if one fails.
 - Lesson 10.19.1 ("Inspect Mode Entry Point"), beyond mapping it in
   `docs/lesson-map.md` to the popup button that already exists. It's read
   in full first.
+
+---
+
+## Build notes, 2026-10-31
+
+- **The review found 8 new flags,** fixed in none
+  (`docs/integration-review.md` §7). The first is Brave's own indexed
+  rulesets, tracked in git since 2026-10-13.
+- **The fixture's steps carry their predictions,** taken from the real
+  rules by `tests/release-fixture.test.js`. That test fails if the page and
+  the code disagree. One draft prediction was wrong before any run: step 7
+  first said Sign in would also show "Form sends information unencrypted".
+  The rule exempts loopback addresses such as the fixture's 127.0.0.1.
+- **§5's file count was wrong in the draft:** "6 of them the generated
+  filter-list data" counted two folders. The converter writes 9 files, and
+  Brave 2 more. Corrected in §5.
+- **Lesson 10.19.1** ("Inspect Mode Entry Point") was read in full. Its
+  button, closed root and capture-phase listener exist here since Phase 13.
+  Its §7 measured that a page's earlier `window` listener and a
+  `mousedown` navigation beat its listener, and named registering at
+  `document_start` as the remedy, which is our press guard. The fixture's
+  step 8 measures whether it holds.
+- **Tests:** 897 pass, and the leak test caught 7 of 7 mutants.
 
 ---
 
