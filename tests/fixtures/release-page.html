@@ -86,10 +86,10 @@ WebSentinel. The last five rows watch for what WebSentinel adds to the page.</p>
 </div>
 
 <h2>Two Allow buttons</h2>
-<div class="box">
-  <div id="gate"><p>Click Allow to continue</p><button id="allow" type="button">Allow</button></div>
-  <div id="plain-gate"><p>Weather today</p><button id="plain-allow" type="button">Allow</button></div>
-</div>
+<p class="note">Each in its own box: the Allow rule reads the button's container and up to two more,
+nearest first, so a shared box would let the first one's words reach the second.</p>
+<div class="box" id="gate"><p>Click Allow to continue</p><button id="allow" type="button">Allow</button></div>
+<div class="box" id="plain-gate"><p>Weather today</p><button id="plain-allow" type="button">Allow</button></div>
 
 <h2>Three links that try to beat Inspect Mode</h2>
 <div class="box">
@@ -153,8 +153,10 @@ wherever a step says <strong>(screenshot)</strong>.</p>
   "Navigations on this page" goes to 1, so the table does count them.</li>
   <li><strong>The click-catching layer, in its own tab.</strong> Open
   <code>http://localhost:8000/release-page.html?veil</code> in a new tab. A nearly invisible layer covers
-  the page, so nothing on it can be clicked. Scan it: the popup adds "Invisible layer may catch your clicks" at High, and the risk score is
-  100/100 (the total, 105, capped). Leave the tab open.</li>
+  the page, so nothing on it can be clicked, and "A link under the layer" sits at the top, under it. The
+  table shows 156 parts of the page and 12 links. Scan it once: the popup adds "Invisible layer may
+  catch your clicks" at High, because the browser says a click on that link would land on the layer, and
+  the risk score is 100/100 (the total, 105, capped). Leave the tab open.</li>
   <li><strong>The dashboard.</strong> From the popup, press "Open dashboard" <strong>(screenshot of
   Overview)</strong>. Tabs with recorded activity: 2. Scans: 2. Elements inspected: 15 (six in step 7 and nine in
   step 8). Findings: 8, of which high 4, medium 3 and low 1.</li>
@@ -169,9 +171,20 @@ wherever a step says <strong>(screenshot)</strong>.</p>
 
 <script>
   "use strict";
-  // ?veil adds Lesson 10.18.2 §6's veil: a nearly transparent layer over the
-  // whole page that catches every click.
+  // ?veil adds Lesson 10.18.2 §6's veil, a nearly transparent layer over the
+  // whole page that catches every click, and a link at the top, under it.
+  // The overlay check asks the browser what a click at a control's centre
+  // would hit only for controls inside the window, and the page's own come
+  // below the first screen, so without this link nothing under the layer
+  // could be tested (Brave, 2026-11-01).
   if (new URLSearchParams(location.search).has("veil")) {
+    const under = document.createElement("p");
+    const link = document.createElement("a");
+    link.id = "under-veil";
+    link.href = "#under";
+    link.textContent = "A link under the layer";
+    under.append(link);
+    document.body.prepend(under);
     const veil = document.createElement("div");
     veil.id = "veil";
     document.body.append(veil);

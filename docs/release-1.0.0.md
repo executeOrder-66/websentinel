@@ -208,9 +208,10 @@ notice, then where it's recorded.
 **What Inspect Mode can and can't hide:**
 
 8. **A page can tell you're inspecting it.** The panel and the highlight
-   are placed in the page. What the panel says is inside a closed shadow
-   root, which the page's own scripts aren't given. Decision 0016's Brave
-   pass measures both (integration review F6).
+   are placed in the page, where its scripts can find them by their
+   classes. What the panel says is inside a closed shadow root: in the
+   Brave pass, the page could read neither its inside nor its words
+   (integration review F6).
 9. **Inspect Mode stops the page from receiving your presses** while it's
    on. Press Esc or "Stop inspecting" to give the page its presses back
    (decision 0007).

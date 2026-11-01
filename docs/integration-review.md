@@ -241,6 +241,30 @@ fixed.**
   DevTools open learns the extension is installed, and it's noise.
   *Decision:* remove the log.
 
+**Found in decision 0016's Brave pass, 2026-11-01:**
+
+- **F15. The Overview's "Findings" counts events.** Each scan or
+  inspection records its findings again. So a page scanned 5 times counts
+  each of its findings 5 times, and the row reads like a count of
+  problems. A note under the table says it isn't, and the reports already
+  call these "Finding events". *Decision:* rename the Overview's rows, and
+  perhaps add the kinds of finding in each tab's newest scan.
+- **F16. Tabs are picked by number** ("Tab 864431367, 40 events"), which
+  doesn't tell a person which tab it is. The activity record keeps no
+  address by design (decision 0013), but a tab's stored scan holds its
+  site's name. *Decision:* label a tab by the site of its newest scan
+  where there is one, or by order.
+- **F17. The settings page is plain:** the blocked list and the other
+  options aren't visually set apart. *Decision:* a styling pass, in a
+  later phase.
+- **F18. The Allow rule reads up to three containers,** so a neighbour's
+  "to continue" wording in a small shared box counts for a plain Allow
+  button. That's Lesson 10.12.2's walk, measured on the fixture's first
+  layout. *Decision:* none needed now; it bears on false positives in
+  Part 12's evaluation.
+- **F6 is now measured.** The page saw WebSentinel's elements and their
+  classes, and could read neither the panel's inside nor its words.
+
 **Already on record, carried here:**
 
 - **F9. No rule reads the button or iframe observations** (`CLAUDE.md`,

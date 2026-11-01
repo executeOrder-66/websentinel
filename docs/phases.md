@@ -3857,6 +3857,99 @@ that can fail for every check, and nothing fixed inside the review.
 
 **For the Brave pass:** the fixture's 13 steps, on a new Brave profile.
 
+### Brave check, first pass, 2026-11-01
+
+On `tests/fixtures/release-page.html`, in a Brave profile where
+WebSentinel had never been loaded and no other extension was on. The
+maintainer sent screenshots and the 9 saved reports.
+
+- **Loading:**
+  - the card read **WebSentinel 1.0.0**, with no Errors button;
+  - Details listed one permission, "Block content on any page";
+  - under Site access: "Allow this extension to read and change all your
+    data on websites you visit: On all sites";
+  - "Allow access to file URLs" was on, "Allow in Private" off.
+
+  `storage`, `scripting` and `activeTab` showed no line. The optional
+  `downloads` isn't listed until granted.
+- **Scan:** the page's own count and the scan agreed: 153 parts, 11 links,
+  4 buttons, 2 forms, 1 embedded frame. "Highest severity: High", 65/100,
+  "Unusual link address" at High on 2 parts, and "Password or payment form
+  sends to another site" at Medium. As predicted.
+- **A browser page:** scanning `brave://newtab` gave "Couldn't reach this
+  page...", with no wait.
+- **Inspect Mode:**
+  - the Password field: no finding, and no marker in the panel;
+  - Sign in: the form finding at Medium only, sending to
+    `127.0.0.1:8000/collect`;
+  - the Allow after "Click Allow to continue": Low;
+  - "Script link": "Unusual link address" at High;
+  - "Address with secrets": no finding, destination `other.example/p`,
+    and the note that the address held a username or password, with no
+    marker shown.
+- **Wrong prediction, the Allow after "Weather today":** it gave the same
+  Low finding, where no finding was predicted. Both Allow blocks were in
+  one box. The rule reads the button's container and up to two more,
+  nearest first, so its second container held "Click Allow to continue".
+  It's the fixture's layout, not a defect: Lesson 10.18.2's page puts the
+  two blocks directly in `<body>`, where the walk stops.
+- **What the page saw (integration review F6, now measured):**
+  - throughout, the page saw elements with the classes `websentinel-ui`
+    and `websentinel-inspect-highlight`, 3 to 22 of them;
+  - "Added elements whose inside this page can read" stayed 0;
+  - "The panel's words in this page's text" stayed no.
+
+  So a page can tell Inspect Mode is on, and can't read the panel.
+- **The hostile links:** 9 presses, 3 on each, and "Navigations on this
+  page" stayed 0. This covers a link that stops the click, a capture-phase
+  listener on `window` registered by the page's `<head>`, and a link that
+  navigates on `mousedown`. Lesson 10.19.1 §7 measured the last two beating
+  its listener, 5 of 5 each.
+- **The control:** after Esc, one click on "Stops the click" made the count
+  1.
+- **Wrong prediction, the veil:**
+  - the page counted 154 parts, as predicted for that version;
+  - but the layer was Medium and the score 90/100, where High and 100 were
+    predicted.
+
+  The overlay check hit-tests only controls whose centre is inside the
+  window. Every control on the page was below the first screen, so nothing
+  under the layer could be tested, and decision 0003 keeps such a layer
+  Medium. The Node test had put every link inside the window.
+- **The dashboard:** 2 tabs, 6 scans, 29 elements inspected and 25
+  findings (high 7, medium 13, low 5), where 2, 15 and 8 were predicted
+  for one press per step. The saved reports reconcile it exactly:
+  - the first tab holds 1 scan and 29 inspections, with 8 findings from
+    inspections;
+  - the veil tab's 20 events are 5 scans of 4 events each.
+
+  The popup never scans unless Scan Page is pressed.
+- **Reports:** all 9 files had no marker, even with Markdown's backslashes
+  removed, no `http://`, and only printable ASCII. The 3 PDFs have 2 pages
+  each and no annotations.
+- **Blocked site:** "Blocked site" opened WebSentinel's warning page for
+  `blocked-release.localhost`.
+- **The maintainer's notes:**
+  - repeated scans multiplying the findings;
+  - tab numbers in the Reports picker;
+  - a plain settings page.
+
+  These are integration review F15 to F17, and the Allow rule's reach is
+  F18.
+
+**Changed after the pass:**
+- each Allow block has its own box, which keeps the page at 153 parts;
+- `?veil` adds "A link under the layer" at the top, under the layer, so
+  156 parts and 12 links;
+- the test now puts the page's own controls below the first screen, as
+  Brave did, and checks both outcomes: Medium without the covered link,
+  High with it.
+
+899 tests pass. Headless Brave, with a throwaway profile and no
+extension, counted 153 and 156 on the two versions.
+
+**To re-run:** step 7's two Allow buttons, and step 10 in a new tab.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

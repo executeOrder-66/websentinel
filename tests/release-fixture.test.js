@@ -59,10 +59,19 @@ const SCRIPT_MARKER = "MARKERSCRIPT";
 // a marker is letters only, so removing them can only reveal one.
 const markersIn = (text) => MARKERS.filter((marker) => text.replaceAll("\\", "").includes(marker));
 
-function scan({ veil = false } = {}) {
+// The page's own controls come below the first screen, as Brave showed on
+// 2026-11-01: the intro and the table fill it. ?veil's script adds one link
+// at the top (`coveredLink`), the only control inside the window.
+const COVERED_LINK = '<a id="under-veil" href="#under">A link under the layer</a>';
+
+function scan({ veil = false, coveredLink = veil } = {}) {
+  const below = FAKE_VIEWPORT.innerHeight + 100;
   const anchors = parseElements(html, "a").map((anchor, i) =>
-    Object.assign(anchor, { __tagName: "A", __rect: { left: 20, top: 20 + i * 30, width: 150, height: 20 } })
+    Object.assign(anchor, { __tagName: "A", __rect: { left: 20, top: below + i * 30, width: 150, height: 20 } })
   );
+  if (coveredLink) {
+    anchors.unshift(Object.assign(parseElements(COVERED_LINK, "a")[0], { __tagName: "A", __rect: { left: 20, top: 20, width: 150, height: 20 } }));
+  }
   const { forms, controls } = parseForms(html, { baseURI: PAGE_URL, documentURL: PAGE_URL });
   // Whatever a field holds, typed or prefilled, is a marker a read would
   // carry into the result.
@@ -70,8 +79,8 @@ function scan({ veil = false } = {}) {
     Object.defineProperty(control, "value", { get: () => TYPED, configurable: true });
   }
   const iframes = parseIframes(html, { baseURI: PAGE_URL });
-  // ?veil: Lesson 10.18.2 §6's veil, over the whole viewport, and on top of
-  // every link the overlay scanner hit-tests.
+  // ?veil: Lesson 10.18.2 §6's veil, over the whole viewport, on top of
+  // whatever a click inside the window would hit.
   const layer = {
     __tagName: "DIV",
     __rect: { left: 0, top: 0, width: FAKE_VIEWPORT.innerWidth, height: FAKE_VIEWPORT.innerHeight },
@@ -132,12 +141,27 @@ test("the scan finds what step 4 predicts", () => {
   assert.ok(!plain.findings.some((finding) => finding.type === "unencrypted-form-submission"), "127.0.0.1 is a loopback address");
 });
 
+test("the veil's script adds the covered link at the top, and step 10 gives its counts", () => {
+  assert.match(html, /link\.id = "under-veil";\s*link\.href = "#under";\s*link\.textContent = "A link under the layer";/);
+  assert.match(html, /document\.body\.prepend\(under\);/);
+  assert.ok(flat.includes(`The table shows ${startTags(html).length + 3} parts of the page and 12 links.`), "the page, a <p>, its link and the veil");
+  assert.equal(veiled.observations.links.length, 12);
+});
+
+// What Brave showed on 2026-11-01, before the covered link: with nothing
+// under the layer inside the window, the hit test has nothing to ask about.
+test("with no control inside the window, the layer stays medium (decision 0003)", () => {
+  const unconfirmed = scan({ veil: true, coveredLink: false });
+  assert.equal(unconfirmed.findings.find((finding) => finding.type === "possible-click-interception")?.severity, "medium");
+  assert.equal(unconfirmed.risk.score, 90);
+});
+
 test("the veil adds a high click-catching finding, and the score is capped (step 10)", () => {
   const layer = veiled.findings.find((finding) => finding.type === "possible-click-interception");
   assert.equal(layer?.severity, "high");
   assert.equal(veiled.risk.score, 100);
   assert.equal(veiled.risk.contributions.reduce((sum, { points }) => sum + points, 0), 105);
-  assert.ok(flat.includes(`"${LABELS["possible-click-interception"]}" at High, and the risk score is 100/100 (the total, 105, capped)`));
+  assert.ok(flat.includes(`"${LABELS["possible-click-interception"]}" at High, because the browser says a click on that link would land on the layer, and the risk score is 100/100 (the total, 105, capped)`));
 });
 
 test("Sign in's inspection and the Allow buttons are as steps 7 predicts", () => {
