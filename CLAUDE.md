@@ -221,7 +221,7 @@ establish.
     at 300) and escaped in Markdown. The report page gained the
     dashboard's CSP. No permission added
 23. v1.0 integration and release (decision 0016, Lessons 10.18.1–10.18.3)
-    — built 2026-10-31, not yet smoke-tested: an integration review
+    — done, smoke-tested in Brave 2026-11-01: an integration review
     (`docs/integration-review.md`) whose flags are fixed in none; a
     whole-extension fixture with marker secrets and a leak test over every
     store and report; the version `1.0.0`; and `docs/release-1.0.0.md`

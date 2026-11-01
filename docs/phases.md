@@ -3950,6 +3950,27 @@ extension, counted 153 and 156 on the two versions.
 
 **To re-run:** step 7's two Allow buttons, and step 10 in a new tab.
 
+### Brave check, second pass, 2026-11-01: Phase 23 done
+
+The fixture reloaded with Cmd+Shift+R, and WebSentinel unchanged.
+- **The Allow after "Weather today",** now in its own box: "WebSentinel
+  didn't find anything it checks for on this element." The Allow after
+  "Click Allow to continue" was still Low.
+- **The veil:**
+  - "A link under the layer" sat at the top;
+  - the table counted 156 parts and 12 links;
+  - one scan gave "Invisible layer may catch your clicks" at High, with
+    "Unusual link address" at High and the form finding at Medium;
+  - "Highest severity: High" and 100/100.
+
+With the first pass, every open question of decision 0016 §8 is settled
+(its results). Not asked again: whether the veil tab's five scans in the
+first pass were five presses. The popup scans only when Scan Page is
+pressed (`popup/popup.js`), and the reports reconcile with five.
+
+Brave rewrote `extension/_metadata/` again at 20:12 when the extension was
+loaded in the test profile, with the same content (integration review F1).
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

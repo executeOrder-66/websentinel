@@ -2,7 +2,7 @@
 
 Decision 0016 §5, after Lesson 10.18.3 ("MVP Release").
 
-**Release date:** pending the Brave pass. The tag is made only after the
+**Release date:** 2026-11-01. The tag is made on the merge commit, after the
 maintainer approves the merge.
 
 **What 1.0.0 means:**
@@ -309,8 +309,24 @@ Brave pass on `tests/fixtures/release-page.html`:
 The fixture's own steps add a page that can't be scanned, the three hostile
 links, the veil and the panel's readability.
 
-**Results:** pending the Brave pass. They are recorded here and in
-`docs/phases.md` once it's run.
+**Results, 2026-11-01,** in Brave on macOS, in a profile where
+WebSentinel had never been loaded (two passes, `docs/phases.md`):
+
+| Step | Result |
+| --- | --- |
+| Load | "WebSentinel 1.0.0", no errors. Brave lists "Block content on any page" and site access "On all sites" |
+| Open and scan | 153 parts, 11 links, 4 buttons, 2 forms, 1 frame, the same in the page's own count and the scan; two findings, 65/100 |
+| Inspect a form | Sign in: "Password or payment form sends to another site", at Medium. The typed `MARKERTYPED` appeared nowhere |
+| Dashboard | 2 tabs, and counts matching what was pressed |
+| Export | 9 reports: no marker, no `http://`, printable ASCII only, and no links in the PDFs |
+| A blocked site | WebSentinel's warning page for `blocked-release.localhost` |
+
+**Also measured:**
+- **the hostile links:** 0 navigations in 9 presses;
+- **the panel:** the page could tell Inspect Mode was on, and couldn't
+  read the panel;
+- **the veil:** High and 100/100 with a link under it inside the window,
+  and Medium without one, as decision 0003 has it.
 
 ---
 

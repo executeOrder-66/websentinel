@@ -290,6 +290,26 @@ failed step if one fails.
 - **Exports:** do the saved files hold any marker?
 - **The version:** does the extensions page show `1.0.0`?
 
+**Results, 2026-11-01** (two passes, `docs/phases.md`):
+- **Hostile pages:** none beat the selection. In 9 presses, 3 on each
+  link, "Navigations on this page" stayed 0.
+- **The closed panel:** the page saw WebSentinel's elements and their
+  classes. It could read neither the panel's inside nor its words.
+- **No hang:** scanning `brave://newtab` gave "Couldn't reach this
+  page..." at once. A worker that never answers wasn't tried (review F7).
+- **Counts:** the dashboard's 6 scans, 29 inspections and 25 findings
+  match what was pressed, once the saved reports are broken down. The
+  prediction assumed one press per step.
+- **Exports:** none of the 9 saved reports holds a marker, and the PDFs
+  hold no annotations.
+- **The version:** the card read "WebSentinel 1.0.0".
+
+Two predictions were wrong, both from the fixture or its test, and were
+fixed and re-run:
+- the second Allow button shared a box with the first one's wording;
+- the veil had no control inside the window, so it stayed Medium, as
+  decision 0003 has it.
+
 ---
 
 ## 9. Alternatives
