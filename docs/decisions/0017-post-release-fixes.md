@@ -135,6 +135,24 @@ way, and it would need checking against Chrome's rules for that key.
 
 ---
 
+## Build notes, 2026-11-03
+
+- **B's hostname check:**
+  - lowercase labels of letters, digits and inner hyphens, at most 63
+    characters each;
+  - or an IPv4 address, or a bracketed IPv6 one;
+  - then an optional port of up to 5 digits;
+  - 260 characters in all.
+
+  A tab that two stored records claim names no site, as the Page Scan
+  Report lists it nowhere.
+- **C needed no change to any page's code:** the three pages already
+  loaded only their own files.
+- **Tests:** 905 pass, and 16 of 16 mutation checks were caught after one
+  test gap was closed (`docs/phases.md`).
+
+---
+
 ## Still out of scope
 
 The review's other flags (F2–F4, F6–F14, F17, F18), each for its own

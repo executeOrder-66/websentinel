@@ -322,3 +322,40 @@ export function formatTime(time) {
 export function plural(value, one, many) {
   return `${value} ${value === 1 ? one : many}`;
 }
+
+// ---- Tab names for the Reports pickers (decision 0017 B) -----------------
+
+// A site as the browser's address parser writes a host: lowercase ASCII
+// labels, an IPv4 or bracketed IPv6 address, and an optional port. Shown on
+// the screen as the popup shows it, so it's checked rather than prepared:
+// anything else isn't shown at all.
+const SITE_NAME = /^(?:(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?|\[[0-9a-f:.]{2,45}\])(?::[0-9]{1,5})?$/;
+const MAX_SITE_NAME = 260;
+
+const isSiteName = (value) => typeof value === "string" && value.length <= MAX_SITE_NAME && SITE_NAME.test(value);
+
+// tabId -> the site of that tab's stored scan. A tab claimed by two
+// records names no site, as listScanTabs() lists it nowhere.
+export function scanSitesByTab(snapshot) {
+  const counts = new Map();
+  const sites = new Map();
+  for (const entry of Array.isArray(snapshot?.scans) ? snapshot.scans : []) {
+    if (!Number.isSafeInteger(entry?.tabId)) continue;
+    counts.set(entry.tabId, (counts.get(entry.tabId) ?? 0) + 1);
+    const host = entry.record?.page?.host;
+    if (isSiteName(host)) sites.set(entry.tabId, host);
+  }
+  for (const [tabId, count] of counts) if (count > 1) sites.delete(tabId);
+  return sites;
+}
+
+// A picker's label: { tabId, events } for the Tab Activity Report, { tabId }
+// for the Page Scan Report. "(newest scan)" says where the name comes from,
+// since a tab's events can come from more than one page, and the number
+// stays last, as the report's text names the tab by it.
+export function describeReportTab(tab, site) {
+  const named = isSiteName(site) ? site : null;
+  if (tab.events === undefined) return named === null ? `Tab ${tab.tabId}` : `${named}, tab ${tab.tabId}`;
+  const events = plural(tab.events, "event", "events");
+  return named === null ? `A tab with no scan, ${events}, tab ${tab.tabId}` : `${named} (newest scan), ${events}, tab ${tab.tabId}`;
+}

@@ -3971,6 +3971,46 @@ pressed (`popup/popup.js`), and the reports reconcile with five.
 Brave rewrote `extension/_metadata/` again at 20:12 when the extension was
 loaded in the test profile, with the same content (integration review F1).
 
+## Post-release fixes (decision 0017), 2026-11-03
+
+Four of the integration review's flags, on one branch, as the
+housekeeping of 2026-10-24 was.
+
+### Build, 2026-11-03
+
+- **F1, housekeeping:** Brave's indexed rulesets are untracked, and
+  `extension/_metadata/` is ignored. They stay on disk, Brave keeps
+  rewriting them, and git history keeps the old copies.
+- **A (F15), wording:** the dashboard's Overview counts "Finding events",
+  as the reports do. The Findings section's first sentence and its table
+  caption say "Finding events" too. The section's name stays "Findings".
+- **B (F16), tab names:** both Reports pickers name a tab by the site of
+  its newest stored scan:
+  - "localhost:8000 (newest scan), 40 events, tab 864431367";
+  - "A tab with no scan, 12 events, tab 864431368";
+  - "localhost:8000, tab 864431367" for the Page Scan Report.
+
+  The site is shown only if it's a lowercase ASCII hostname, IPv4 or
+  bracketed IPv6 address with an optional port, as the address parser
+  writes one (`scanSitesByTab()`, `describeReportTab()`). A tab claimed by
+  two records names none. The reports' text is unchanged.
+- **C (F5), page policy:** the popup, the settings page and the warning
+  page carry the dashboard's `<meta>` policy. `tests/page-policy.test.js`
+  checks all five pages:
+  - the exact policy, once, before any script or stylesheet;
+  - no inline script, style or handler.
+- **Tests:** 905 pass. Mutation checks: 16 of 16 caught (4 for A, 7 for
+  B, 5 for C). The first run's survivor, an uppercase first letter allowed
+  in a hostname's non-final parts, was a test gap: the only uppercase case
+  had an uppercase final part too. Two single-letter cases were added.
+
+**For the Brave check:**
+- the popup's buttons;
+- the settings page's list, action and download switch;
+- the warning page's buttons;
+- the dashboard's Overview, Findings and pickers;
+- no Errors button on WebSentinel's card afterwards.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

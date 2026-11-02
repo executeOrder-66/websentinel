@@ -17,7 +17,9 @@ import {
   orderedTimeline,
   newestTimeline,
   describeEvent,
-  readTime
+  readTime,
+  scanSitesByTab,
+  describeReportTab
 } from "../extension/dashboard/dashboard-summaries.js";
 import { partitionSessionData, isDashboardChange, createRefreshScheduler } from "../extension/dashboard/dashboard-data.js";
 import { createActivityEvent } from "../extension/models/activity-event.js";
@@ -192,4 +194,34 @@ test("the refresh coalesces: one run per window, and a request during a run gets
   await running;
   assert.equal(runs, 1);
   assert.equal(timers.length, 1, "one more scheduled");
+});
+
+// Decision 0017 B: a tab is named by the site of its newest stored scan.
+const scanOn = (host) => ({ page: { host, protocol: "https:" } });
+
+test("a tab's site comes from its stored scan, only as the address parser writes a host", () => {
+  const kept = ["localhost:8000", "shop.example", "127.0.0.1:8000", "[::1]:8000", "xn--pypal-4ve.com", "a-b.c-d.example:65535"];
+  const refused = ["Shop.Example", "Shop.example", "shop.Example", "a b", "evil.example/path", "javascript:alert(1)", "<img src=x>", "", "user@host.example", "foo..bar", "-bad.example", "bad-.example", "a".repeat(300), "shop.example:123456", 5, null, undefined, {}];
+  const scans = [...kept, ...refused].map((host, tabId) => ({ tabId, record: scanOn(host) }));
+  const sites = scanSitesByTab({ scans });
+  assert.deepEqual([...sites.values()], kept);
+  for (const [tabId, host] of sites) assert.equal(host, kept[tabId]);
+});
+
+test("a tab claimed by two scans, or no scans at all, names no site", () => {
+  const sites = scanSitesByTab({ scans: [{ tabId: 7, record: scanOn("a.example") }, { tabId: 7, record: scanOn("b.example") }, { tabId: 8, record: scanOn("c.example") }] });
+  assert.deepEqual([...sites], [[8, "c.example"]]);
+  for (const snapshot of [{}, { scans: null }, null, { scans: [null, { tabId: "9", record: scanOn("d.example") }] }]) {
+    assert.equal(scanSitesByTab(snapshot).size, 0, JSON.stringify(snapshot));
+  }
+});
+
+test("the pickers' labels: the site first when there is one, and the tab number last", () => {
+  assert.equal(describeReportTab({ tabId: 12, events: 40 }, "localhost:8000"), "localhost:8000 (newest scan), 40 events, tab 12");
+  assert.equal(describeReportTab({ tabId: 13, events: 1 }, undefined), "A tab with no scan, 1 event, tab 13");
+  assert.equal(describeReportTab({ tabId: 12 }, "localhost:8000"), "localhost:8000, tab 12");
+  assert.equal(describeReportTab({ tabId: 14 }, undefined), "Tab 14");
+  // A site that isn't a plain host is never shown, whoever passes it.
+  assert.equal(describeReportTab({ tabId: 15, events: 2 }, "<b>x</b>"), "A tab with no scan, 2 events, tab 15");
+  assert.equal(describeReportTab({ tabId: 15 }, "evil.example/x"), "Tab 15");
 });

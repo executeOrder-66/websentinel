@@ -195,7 +195,8 @@ fixed.**
 
 **New in this review:**
 
-- **F1. Browser output is tracked in git.**
+- **F1. Browser output is tracked in git.** *Resolved 2026-11-03: untracked
+  and ignored (`docs/phases.md`, post-release fixes).*
   `extension/_metadata/generated_indexed_rulesets/_ruleset1` and
   `_ruleset2` (about 4.6 MB, binary) were committed on 2026-10-13 and
   2026-10-20 with Brave-check records. Brave rewrites them when it loads
@@ -219,7 +220,8 @@ fixed.**
   No scan rule reports it, although `https://trusted.example@other.example/`
   is a known way to put a trusted name before the real host.
   *Decision:* a rule, through the detection process.
-- **F5. Three pages have no page-level CSP.** The dashboard and the
+- **F5. Three pages have no page-level CSP.** *Resolved 2026-11-03
+  (decision 0017 C).* The dashboard and the
   report page add a `<meta>` policy with `connect-src 'none'`. The popup,
   the settings page and the warning page have only the MV3 default for
   extension pages. *Decision:* add the same policy to all three, with a
@@ -243,13 +245,14 @@ fixed.**
 
 **Found in decision 0016's Brave pass, 2026-11-01:**
 
-- **F15. The Overview's "Findings" counts events.** Each scan or
+- **F15. The Overview's "Findings" counts events.** *Resolved 2026-11-03
+  (decision 0017 A).* Each scan or
   inspection records its findings again. So a page scanned 5 times counts
   each of its findings 5 times, and the row reads like a count of
   problems. A note under the table says it isn't, and the reports already
   call these "Finding events". *Decision:* rename the Overview's rows, and
   perhaps add the kinds of finding in each tab's newest scan.
-- **F16. Tabs are picked by number** ("Tab 864431367, 40 events"), which
+- **F16. Tabs are picked by number** *(resolved 2026-11-03, decision 0017 B)* ("Tab 864431367, 40 events"), which
   doesn't tell a person which tab it is. The activity record keeps no
   address by design (decision 0013), but a tab's stored scan holds its
   site's name. *Decision:* label a tab by the site of its newest scan
