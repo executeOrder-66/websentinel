@@ -150,6 +150,11 @@ way, and it would need checking against Chrome's rules for that key.
   loaded only their own files.
 - **Tests:** 905 pass, and 16 of 16 mutation checks were caught after one
   test gap was closed (`docs/phases.md`).
+- **The Brave check, 2026-11-03,** confirmed A, B and C. It found one
+  sentence that was false for the Page Scan Report and wasn't covered by
+  this decision. After a tab without a scan was picked, the report said
+  "has nothing in the activity record now". It now says "The tab you chose
+  has no stored scan, so another tab's scan is shown." (906 tests).
 
 ---
 

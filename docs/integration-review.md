@@ -265,6 +265,12 @@ fixed.**
   button. That's Lesson 10.12.2's walk, measured on the fixture's first
   layout. *Decision:* none needed now; it bears on false positives in
   Part 12's evaluation.
+- **F19. A page that can't be scanned is logged as an error.**
+  `answerScan` calls `console.error` when the tab has no content script,
+  as on the browser's own pages. With Developer mode on, Brave shows it as
+  an Errors entry on the card, which reads as a fault. The popup already
+  says why in a fixed sentence. *Decision:* log it as a warning, or not at
+  all (found in decision 0017's Brave check, 2026-11-03).
 - **F6 is now measured.** The page saw WebSentinel's elements and their
   classes, and could read neither the panel's inside nor its words.
 

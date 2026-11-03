@@ -227,8 +227,8 @@ establish.
     store and report; the version `1.0.0`; and `docs/release-1.0.0.md`
     (the tree, known limitations, the MVP checklist). The annotated tag
     `v1.0.0` is made on the merge commit, after approval, and never moved
-24. Post-release fixes (decision 0017) — built 2026-11-03, not yet
-    smoke-tested: the review's F1 (Brave's `_metadata/` untracked), F15
+24. Post-release fixes (decision 0017) — done, smoke-tested in Brave
+    2026-11-03: the review's F1 (Brave's `_metadata/` untracked), F15
     ("Finding events" on the dashboard), F16 (tabs named by their newest
     scan's site in the Reports pickers) and F5 (the dashboard's CSP on the
     popup, settings and warning pages, checked by `tests/page-policy.test.js`)
