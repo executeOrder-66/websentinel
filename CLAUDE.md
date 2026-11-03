@@ -231,7 +231,9 @@ establish.
     2026-11-03: the review's F1 (Brave's `_metadata/` untracked), F15
     ("Finding events" on the dashboard), F16 (tabs named by their newest
     scan's site in the Reports pickers) and F5 (the dashboard's CSP on the
-    popup, settings and warning pages, checked by `tests/page-policy.test.js`)
+    popup, settings and warning pages, checked by `tests/page-policy.test.js`).
+    Released as 1.0.1, the annotated tag `v1.0.1` on its merge commit
+    (`docs/release-1.0.1.md`)
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

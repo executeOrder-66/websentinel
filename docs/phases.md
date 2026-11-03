@@ -4044,6 +4044,18 @@ In the release test profile, after reloading WebSentinel.
   none. So no error came from the new policy. It's flag F19: an expected
   case logged as an error.
 
+## Release 1.0.1, 2026-11-03
+
+At the maintainer's request ("tag 1.0.1 now"), after decision 0017's Brave
+check:
+- the manifest's `version` moves from `1.0.0` to `1.0.1`;
+- the release fixture's step 2 and its test follow it;
+- `docs/release-1.0.1.md` says what changed since 1.0.0.
+
+The annotated tag `v1.0.1` is on the merge commit, and `v1.0.0` isn't moved.
+No extension code changed, so no Brave pass beyond 2026-11-03's. The card
+will read 1.0.1 after WebSentinel is reloaded.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
