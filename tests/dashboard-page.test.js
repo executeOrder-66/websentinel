@@ -473,6 +473,32 @@ test("Reports: the Page Scan Report, for tabs with a stored scan, with its own n
   await chooseReport(none, "session-activity", "text");
 });
 
+// Found in decision 0017's Brave check: a tab chosen for the Tab Activity
+// Report, with no stored scan, isn't in the Page Scan Report's list.
+test("Reports: a chosen tab that isn't listed is named for what it lacks", async () => {
+  const session = {
+    ...structuredClone(ACTIVITY),
+    "activity:30": [ev("scan-completed", {}, 4000)],
+    "scan:12": { scannedAt: 1, page: { host: "shop.example", protocol: "https:" }, counts: {}, findings: [], risk: { score: 0, contributions: [] } }
+  };
+  const dashboard = await openDashboard({ session, hash: "#/reports" });
+  await chooseReport(dashboard, "tab-activity", "text");
+  const select = dashboard.select();
+  select.value = "30";
+  await select.dispatch("change");
+  await chooseReport(dashboard, "page-scan", "text");
+  assert.match(dashboard.view(), /The tab you chose has no stored scan, so another tab's scan is shown\./);
+  assert.doesNotMatch(dashboard.view(), /nothing in the activity record now/);
+  assert.deepEqual(dashboard.select().children.map((option) => option.textContent), ["shop.example, tab 12"]);
+
+  // A tab chosen and then gone from the activity record: the activity sentence.
+  const gone = await openDashboard({ session: structuredClone(ACTIVITY), hash: "#/reports" });
+  await chooseReport(gone, "tab-activity", "text");
+  gone.select().value = "99";
+  await gone.select().dispatch("change");
+  assert.match(gone.view(), /The tab you chose has nothing in the activity record now, so another tab is shown\./);
+});
+
 test("Settings: counts and states, never a site name", async () => {
   const dashboard = await openDashboard({ hash: "#/settings", local: { blockedSites: ["secret-site.example", "other.example"], blockedSiteAction: "stop" }, granted: true });
   const text = dashboard.view();

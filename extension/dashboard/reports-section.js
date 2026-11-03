@@ -110,7 +110,7 @@ function renderReports(container, snapshot, page) {
     }, key)
   );
 
-  if (preview.tabWasNotListed) appendNote(container, PREVIEW_MESSAGES.tabGone);
+  if (preview.tabWasNotListed) appendNote(container, preview.kind === "page-scan" ? PREVIEW_MESSAGES.scanGone : PREVIEW_MESSAGES.tabGone);
   const formatNote = labelOf(FORMAT_NOTES, preview.format);
   if (formatNote) appendNote(container, formatNote);
 

@@ -17,6 +17,9 @@ export const PREVIEW_MESSAGES = Object.freeze({
   noTabs: "No tab has anything in the activity record yet.",
   noScans: "No tab has a scan yet. Scan a page from the popup, and its report appears here.",
   tabGone: "The tab you chose has nothing in the activity record now, so another tab is shown.",
+  // The Page Scan Report lists tabs with a stored scan, so a tab chosen for
+  // another report can be left out with events still in the record.
+  scanGone: "The tab you chose has no stored scan, so another tab's scan is shown.",
   noReport: "No report can be made from what WebSentinel holds now."
 });
 
