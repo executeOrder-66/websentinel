@@ -151,10 +151,12 @@ test("it opens on Overview, with eight sections in the navigation", async () => 
 test("Overview counts what was recorded, and what's kept", async () => {
   const dashboard = await openDashboard({ session: structuredClone(ACTIVITY) });
   const text = dashboard.view();
-  for (const fragment of ["Tabs with recorded activity 1", "Scans 1", "Elements inspected 1", "Findings 1", "Findings: medium 1", "3 events in 1 tab", "Scan reports 1 tab"]) {
+  for (const fragment of ["Tabs with recorded activity 1", "Scans 1", "Elements inspected 1", "Finding events 1", "Finding events: medium 1", "3 events in 1 tab", "Scan reports 1 tab"]) {
     assert.ok(text.includes(fragment), fragment);
   }
   assert.doesNotMatch(text, /risk word|Risky|Safe\b/);
+  // They count events, as the reports say (decision 0017 A).
+  assert.doesNotMatch(text, /Findings 1|Findings: medium/);
 });
 
 test("each section draws from the same record", async () => {
@@ -163,6 +165,8 @@ test("each section draws from the same record", async () => {
 
   dashboard.route("#/findings");
   assert.match(dashboard.view(), /Link text names a different site Medium 1 0 1/);
+  assert.match(dashboard.view(), /Finding events in the activity record, by name and level\./);
+  assert.match(dashboard.view(), /Finding events by name and level/);
   assert.match(dashboard.view(), /Links that show one site and go to another/);
 
   dashboard.route("#/inspections");
@@ -417,11 +421,20 @@ test("a new choice clears the sentence and says what's shown; the choice and foc
 });
 
 test("Tab report: the picker lists tabs with events; with none, a sentence and no buttons", async () => {
-  const session = { ...structuredClone(ACTIVITY), "activity:30": [ev("scan-completed", {}, 4000)] };
+  // Tab 12 has a stored scan, so it's named by its site (decision 0017 B).
+  const session = {
+    ...structuredClone(ACTIVITY),
+    "activity:30": [ev("scan-completed", {}, 4000)],
+    "scan:12": { scannedAt: 1, page: { host: "shop.example", protocol: "https:" }, counts: {}, findings: [], risk: { score: 0, contributions: [] } }
+  };
   const dashboard = await openDashboard({ session, hash: "#/reports" });
   await chooseReport(dashboard, "tab-activity", "text");
   const select = dashboard.select();
-  assert.deepEqual(select.children.map((option) => option.textContent), ["Tab 12, 3 events", "Tab 30, 1 event"]);
+  assert.deepEqual(select.children.map((option) => option.textContent), [
+    "shop.example (newest scan), 3 events, tab 12",
+    "A tab with no scan, 1 event, tab 30"
+  ]);
+  assert.doesNotMatch(dashboard.reportText(), /shop/, "the report itself holds no site (decision 0014)");
   assert.match(dashboard.reportText(), /Tab number: 12/);
 
   select.value = "30";
@@ -449,7 +462,7 @@ test("Reports: the Page Scan Report, for tabs with a stored scan, with its own n
   };
   const dashboard = await openDashboard({ session: { ...structuredClone(ACTIVITY), "scan:12": scan }, hash: "#/reports" });
   await chooseReport(dashboard, "page-scan", "text");
-  assert.deepEqual(dashboard.select().children.map((option) => option.textContent), ["Tab 12"]);
+  assert.deepEqual(dashboard.select().children.map((option) => option.textContent), ["shop.example, tab 12"]);
   assert.ok(dashboard.reportText().startsWith("Page Scan Report\n"));
   assert.ok(dashboard.reportText().includes("  - Site: shop[.]example\n"));
   assert.match(dashboard.view(), /This report holds the site's name, and the names and file names its findings quote from the page/);
@@ -458,6 +471,32 @@ test("Reports: the Page Scan Report, for tabs with a stored scan, with its own n
   assert.match(none.view(), /No tab has a scan yet\. Scan a page from the popup, and its report appears here\./);
   assert.equal(none.button("Save report file"), undefined);
   await chooseReport(none, "session-activity", "text");
+});
+
+// Found in decision 0017's Brave check: a tab chosen for the Tab Activity
+// Report, with no stored scan, isn't in the Page Scan Report's list.
+test("Reports: a chosen tab that isn't listed is named for what it lacks", async () => {
+  const session = {
+    ...structuredClone(ACTIVITY),
+    "activity:30": [ev("scan-completed", {}, 4000)],
+    "scan:12": { scannedAt: 1, page: { host: "shop.example", protocol: "https:" }, counts: {}, findings: [], risk: { score: 0, contributions: [] } }
+  };
+  const dashboard = await openDashboard({ session, hash: "#/reports" });
+  await chooseReport(dashboard, "tab-activity", "text");
+  const select = dashboard.select();
+  select.value = "30";
+  await select.dispatch("change");
+  await chooseReport(dashboard, "page-scan", "text");
+  assert.match(dashboard.view(), /The tab you chose has no stored scan, so another tab's scan is shown\./);
+  assert.doesNotMatch(dashboard.view(), /nothing in the activity record now/);
+  assert.deepEqual(dashboard.select().children.map((option) => option.textContent), ["shop.example, tab 12"]);
+
+  // A tab chosen and then gone from the activity record: the activity sentence.
+  const gone = await openDashboard({ session: structuredClone(ACTIVITY), hash: "#/reports" });
+  await chooseReport(gone, "tab-activity", "text");
+  gone.select().value = "99";
+  await gone.select().dispatch("change");
+  assert.match(gone.view(), /The tab you chose has nothing in the activity record now, so another tab is shown\./);
 });
 
 test("Settings: counts and states, never a site name", async () => {

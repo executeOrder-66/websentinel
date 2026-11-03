@@ -224,7 +224,7 @@ test("the dashboard holds what step 11 predicts", () => {
   const totals = summarizeOverview(readAllActivity(tally(), LABELS));
   assert.deepEqual([totals.tabs, totals.scans, totals.inspections, totals.findings, totals.high, totals.medium, totals.low], [2, 2, 15, 8, 4, 3, 1]);
   assert.ok(flat.includes("Tabs with recorded activity: 2. Scans: 2. Elements inspected: 15"));
-  assert.ok(flat.includes("Findings: 8, of which high 4, medium 3 and low 1."));
+  assert.ok(flat.includes("Finding events: 8, of which high 4, medium 3 and low 1."));
 });
 
 // Every report the Reports section can make from the tally, in every format.

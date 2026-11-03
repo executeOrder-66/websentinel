@@ -3971,6 +3971,79 @@ pressed (`popup/popup.js`), and the reports reconcile with five.
 Brave rewrote `extension/_metadata/` again at 20:12 when the extension was
 loaded in the test profile, with the same content (integration review F1).
 
+## Post-release fixes (decision 0017), 2026-11-03
+
+Four of the integration review's flags, on one branch, as the
+housekeeping of 2026-10-24 was.
+
+### Build, 2026-11-03
+
+- **F1, housekeeping:** Brave's indexed rulesets are untracked, and
+  `extension/_metadata/` is ignored. They stay on disk, Brave keeps
+  rewriting them, and git history keeps the old copies.
+- **A (F15), wording:** the dashboard's Overview counts "Finding events",
+  as the reports do. The Findings section's first sentence and its table
+  caption say "Finding events" too. The section's name stays "Findings".
+- **B (F16), tab names:** both Reports pickers name a tab by the site of
+  its newest stored scan:
+  - "localhost:8000 (newest scan), 40 events, tab 864431367";
+  - "A tab with no scan, 12 events, tab 864431368";
+  - "localhost:8000, tab 864431367" for the Page Scan Report.
+
+  The site is shown only if it's a lowercase ASCII hostname, IPv4 or
+  bracketed IPv6 address with an optional port, as the address parser
+  writes one (`scanSitesByTab()`, `describeReportTab()`). A tab claimed by
+  two records names none. The reports' text is unchanged.
+- **C (F5), page policy:** the popup, the settings page and the warning
+  page carry the dashboard's `<meta>` policy. `tests/page-policy.test.js`
+  checks all five pages:
+  - the exact policy, once, before any script or stylesheet;
+  - no inline script, style or handler.
+- **Tests:** 905 pass. Mutation checks: 16 of 16 caught (4 for A, 7 for
+  B, 5 for C). The first run's survivor, an uppercase first letter allowed
+  in a hostname's non-final parts, was a test gap: the only uppercase case
+  had an uppercase final part too. Two single-letter cases were added.
+
+**For the Brave check:**
+- the popup's buttons;
+- the settings page's list, action and download switch;
+- the warning page's buttons;
+- the dashboard's Overview, Findings and pickers;
+- no Errors button on WebSentinel's card afterwards.
+
+### Brave check, 2026-11-03: done
+
+In the release test profile, after reloading WebSentinel.
+- **Popup:** styled as before. The scan gave "Highest severity: High" and
+  65/100, and Inspect Mode showed "Other site" as before.
+- **A:** the Overview read "Finding events", with "high", "medium" and
+  "low" rows. The Findings section's first sentence and caption read
+  "Finding events".
+- **B:** the pickers read:
+  - "localhost:8000 (newest scan), 5 events, tab 864431367";
+  - "A tab with no scan, 1 event, tab 864431533";
+  - "localhost:8000, tab 864431367" for the Page Scan Report.
+- **C:** the settings and warning pages were styled as before, with their
+  buttons all working:
+  - Settings: adding a site ("Added."), changing the action ("Saved."),
+    and the download switch, which opened Brave's permission prompt
+    ("Manage your downloads");
+  - the warning page: "Open it once" opened the fixture at
+    `blocked-release.localhost`, and "Stop blocking this site" worked.
+- **Found, and fixed on the branch:** after picking the tab with no scan,
+  the Page Scan Report said "The tab you chose has nothing in the activity
+  record now". That's the activity reports' sentence, false for a tab with
+  events and no scan. It now says "The tab you chose has no stored scan,
+  so another tab's scan is shown." 906 tests pass, and a mutation check
+  restoring the old line was caught.
+- **The card's Errors button** held one entry: "Failed to contact content
+  script: Error: Could not establish connection. Receiving end does not
+  exist." It was logged by `service-worker.js:450` when the previous
+  pass scanned `brave://newtab`, and kept until cleared. After Clear all,
+  the warning page's steps, "Stop blocking this site" included, raised
+  none. So no error came from the new policy. It's flag F19: an expected
+  case logged as an error.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

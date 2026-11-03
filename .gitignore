@@ -7,6 +7,11 @@ Thumbs.db
 !.vscode/extensions.json
 *.swp
 
+# Written into the unpacked extension by the browser when it loads it: the
+# indexed declarativeNetRequest rulesets. Regenerated on every load, so never
+# tracked (docs/integration-review.md, F1).
+extension/_metadata/
+
 # Packaged extension output (built from extension/, never hand-edited)
 *.zip
 *.crx

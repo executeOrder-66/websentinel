@@ -61,12 +61,12 @@ function renderOverview(container, snapshot) {
     ["Tabs with recorded activity", String(totals.tabs)],
     ["Scans", String(totals.scans)],
     ["Elements inspected", String(totals.inspections)],
-    ["Findings", String(totals.findings)],
-    ["Findings: high", String(totals.high)],
-    ["Findings: medium", String(totals.medium)],
-    ["Findings: low", String(totals.low)]
+    ["Finding events", String(totals.findings)],
+    ["Finding events: high", String(totals.high)],
+    ["Finding events: medium", String(totals.medium)],
+    ["Finding events: low", String(totals.low)]
   ];
-  if (totals.otherLevel > 0) rows.push(["Findings: other level", String(totals.otherLevel)]);
+  if (totals.otherLevel > 0) rows.push(["Finding events: other level", String(totals.otherLevel)]);
   appendDataTable(container, "The activity record at a glance", ["Measure", "Count"], rows);
   appendNote(container, NOT_A_VERDICT);
 
@@ -127,13 +127,13 @@ function renderScans(container, snapshot) {
 function renderFindings(container, snapshot) {
   const groups = summarizeFindings(tabsOf(snapshot));
 
-  appendElement(container, "p", "Findings in the activity record, by name and level. A finding names a pattern a rule matched. It doesn't say what the page does.");
+  appendElement(container, "p", "Finding events in the activity record, by name and level. A finding names a pattern a rule matched. It doesn't say what the page does.");
   if (groups.length === 0) {
     appendElement(container, "p", "The activity record holds no finding. That doesn't mean a page is safe.");
   } else {
     appendDataTable(
       container,
-      "Findings by name and level",
+      "Finding events by name and level",
       ["Finding", "Level", "From scans", "From inspections", "Tabs"],
       groups.map((group) => [group.name, group.severityWord, String(group.fromScans), String(group.fromInspections), String(group.tabs)])
     );

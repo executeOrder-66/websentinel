@@ -19,7 +19,7 @@ import { REPORT_FORMATS } from "./report-formats.js";
 import { buildReportPreview, DEFAULT_REPORT_CHOICE, PREVIEW_MESSAGES } from "./report-preview.js";
 import { appendElement, appendNote, announce } from "./dashboard-view.js";
 import { appendChoiceGroup, appendExportControls, createExportState, EXPORT_NOTICE, SCAN_EXPORT_NOTICE } from "./export-controls.js";
-import { plural } from "./dashboard-summaries.js";
+import { describeReportTab, scanSitesByTab } from "./dashboard-summaries.js";
 
 export { EXPORT_MESSAGES } from "./export-controls.js";
 
@@ -57,14 +57,16 @@ function choose(page, apply, focusKey) {
   announce(describePreview(lastPreview));
 }
 
-function appendTabPicker(container, page, preview) {
+// Each tab is named by the site of its newest stored scan, where it has one
+// (decision 0017 B).
+function appendTabPicker(container, page, preview, sites) {
   const field = appendElement(container, "label");
   field.className = "field";
   appendElement(field, "span", "Tab");
   const select = appendElement(field, "select");
   select.dataset.focusKey = "report-tab";
   for (const tab of preview.tabs) {
-    const option = appendElement(select, "option", tab.events === undefined ? `Tab ${tab.tabId}` : `Tab ${tab.tabId}, ${plural(tab.events, "event", "events")}`);
+    const option = appendElement(select, "option", describeReportTab(tab, sites.get(tab.tabId)));
     option.value = String(tab.tabId);
     option.selected = tab.tabId === preview.tabId;
   }
@@ -101,14 +103,14 @@ function renderReports(container, snapshot, page) {
       reportsView.kind = id;
     }, key)
   );
-  if (preview.needsTab && preview.tabs.length > 0) appendTabPicker(container, page, preview);
+  if (preview.needsTab && preview.tabs.length > 0) appendTabPicker(container, page, preview, scanSitesByTab(snapshot));
   appendChoiceGroup(container, "Format", "report-format", REPORT_FORMATS, preview.format, (id, key) =>
     choose(page, () => {
       reportsView.format = id;
     }, key)
   );
 
-  if (preview.tabWasNotListed) appendNote(container, PREVIEW_MESSAGES.tabGone);
+  if (preview.tabWasNotListed) appendNote(container, preview.kind === "page-scan" ? PREVIEW_MESSAGES.scanGone : PREVIEW_MESSAGES.tabGone);
   const formatNote = labelOf(FORMAT_NOTES, preview.format);
   if (formatNote) appendNote(container, formatNote);
 
