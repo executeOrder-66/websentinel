@@ -127,10 +127,11 @@ plain "opens a new tab" finding. Both describe ordinary links rather than
 evidence; see `docs/models.md`. Not yet done: no rule consumes the button or
 iframe observations the scanners already collect.
 
-**Version 1.0.0** (decision 0016) is the extension as built, with its limits
-named. It's checked in Brave, not in Chrome, and installed unpacked. Of the
-proposal's 23 essential MVP lines, 15 are met, 6 in part and 2 not built
-(`docs/release-1.0.0.md`).
+**Version 1.0.1** is 1.0.0 (decision 0016), the extension as built with its
+limits named, plus the post-release fixes of decision 0017
+(`docs/release-1.0.1.md`). It's checked in Brave, not in Chrome, and
+installed unpacked. Of the proposal's 23 essential MVP lines, 15 are met, 6
+in part and 2 not built (`docs/release-1.0.0.md`).
 
 ## Known limitations
 

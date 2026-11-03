@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "WebSentinel",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Explainable, privacy-conscious browser interaction security.",
   "permissions": ["storage", "declarativeNetRequest", "scripting", "activeTab"],
   "optional_permissions": ["downloads"],
