@@ -63,7 +63,7 @@ test("the saved plain text: In short, the page, the ten reasons and what's left,
   assert.ok(text.includes("Its risk score was 75 out of 100."));
   assert.ok(text.includes("  - Site: localhost:8000\n  - Connection: Not encrypted (http)\n"));
   assert.ok(text.includes("Note: 3 more reasons are shown on the full report page."));
-  for (const shown of ["report[U+202E]cod[.]pdf[.]exe", "p[U+0430]ypal[.]pdf[.]exe", "[U+001B][31mred[.]pdf[.]exe", "hxxp://localhost:8000/beacon[.]png", "192[.]168[.]0[.]1"]) {
+  for (const shown of ["report[U+202E]cod[.]pdf[.]exe", "p[U+0430]ypal[.]pdf[.]exe", "[U+001B][31mred[.]pdf[.]exe", "hxxp://localhost:8000/beacon[.]png", "127[.]0[.]0[.]1"]) {
     assert.ok(text.includes(shown), shown);
     assert.ok(html.includes(`<code>${shown}</code>`), `the page names ${shown}`);
   }
@@ -73,7 +73,7 @@ test("the saved plain text: In short, the page, the ten reasons and what's left,
 test("no format holds a link, an image, HTML, a hidden character or an address", () => {
   for (const output of [text, formatReportAsMarkdown(report), formatReportAsPdf(report)]) {
     assert.match(output, /^[\n\x20-\x7e]+$/);
-    for (const raw of ["http://", "\u202E", "\u001b", "\u0430", "192.168.", "evil.example", "beacon.png"]) assert.ok(!output.includes(raw), JSON.stringify(raw));
+    for (const raw of ["http://", "\u202E", "\u001b", "\u0430", "127.0.0.1", "evil.example", "beacon.png"]) assert.ok(!output.includes(raw), JSON.stringify(raw));
   }
   const markdown = formatReportAsMarkdown(report).replace(/\\./g, "");
   for (const pattern of [/!\[/, /\]\(/, /<img/]) assert.doesNotMatch(markdown, pattern);

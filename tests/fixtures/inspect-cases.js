@@ -29,7 +29,7 @@ const INSPECT_CASES = [
   {
     id: "ip-link",
     title: "A link to an IP address and port",
-    nodes: [{ tag: "a", attrs: { href: "https://192.0.2.10:8443/setup.zip?token=abc", download: "" }, text: "Download the setup" }],
+    nodes: [{ tag: "a", attrs: { href: "https://127.0.0.1:8443/setup.zip?token=abc", download: "" }, text: "Download the setup" }],
     select: [],
     expect: { findings: ["suspicious-url-structure"], destination: "cross-origin", relation: "self" },
     mustNotShow: ["token=abc", "abc"]
@@ -37,7 +37,7 @@ const INSPECT_CASES = [
   {
     id: "button-in-link",
     title: "A button inside a link",
-    nodes: [{ tag: "a", attrs: { href: "https://example.net/offer" }, children: [{ tag: "button", attrs: { type: "button" }, text: "Continue" }] }],
+    nodes: [{ tag: "a", attrs: { href: "https://partner.example/offer" }, children: [{ tag: "button", attrs: { type: "button" }, text: "Continue" }] }],
     select: [0],
     expect: { findings: [], destination: "cross-origin", relation: "ancestor" }
   },

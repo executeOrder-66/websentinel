@@ -247,6 +247,63 @@ leaves it.
 
 ---
 
+## Build notes, Stage 1 (§2 and §3), 2026-11-03
+
+- **§2's moves, as built:**
+  - `example.com`, `.org` and `.net` became `other.example`,
+    `partner.example`, `shop.example` and `evil.example`;
+  - the punycode case is `xn--80ak6aa92e.test`;
+  - the three numeric cases (`192.168.1.5`, `192.0.2.10`, `192.168.0.1`)
+    are `127.0.0.1` with ports 8080 and 8443, where nothing listens;
+  - the deep hostname is `a.b.c.d.e.f.g.example` (8 labels, as before);
+    the long one keeps its first label under `.example`, 63 characters
+    where the signal needs over 50.
+
+  Each still trips exactly its one signal, checked by a new test in
+  `tests/smoke-page.test.js`.
+- **Two smoke-page controls moved out, not renamed:** "www.example.com" and
+  "google.com" (to `mail.google.com`). Each needs a real site name on both
+  sides, as link text and as the address, and no reserved name passes the
+  text-mismatch rule's IANA list. `tests/text-destination-mismatch-rule.test.js`
+  already covers both, and the page now says so. The page has 40 links,
+  not 42; every other fixture test passed unchanged.
+- **The guard,** `tests/fixture-destinations.test.js`:
+  - it parses each host as the browser would (WHATWG `URL`), so
+    `user@host` is judged by the host after the `@`;
+  - `mailto:` and `about:` need no entry: neither has `//` after the
+    scheme, so the guard never reads them;
+  - its two exceptions are the `chase.com` link text, checked to be the
+    text of a link to `evil.example`, and `blocked-sites-cases.js`'s
+    template, checked to be given only reserved names. A test shows each
+    check failing on a broken copy, and the guard fails if either goes
+    unused;
+  - seeded defects: 20 refused, 10 clean twins pass, and the split string
+    passes, as the lesson says.
+- **The server,** `tests/serve.js`:
+  - the `Host` check, then the method, then the file;
+  - 405 for any method but GET and HEAD, with `Allow: GET, HEAD`;
+  - 500 on a read error, and the server keeps serving;
+  - the content types `python3 -m http.server` sent for these files, with
+    a UTF-8 charset added to text types.
+
+  A request with no `Host` gets 400 from Node's HTTP server itself, before
+  the handler sees it.
+- **`localhost-server.md`,** the restart guide, now starts `node
+  tests/serve.js` and checks ports 8000 and 8001.
+- **Tests:** 918 pass. Mutation checks: 16 of 17 caught.
+  - **Three survivors from the first run were test gaps**, now closed:
+    - an exception whose check was never run;
+    - an allowed suffix matched without its dot (`notlocalhost`,
+      `contest`, `myexample`);
+    - a deep-hostname mutant too small to change the signal. It now cuts
+      the name to 3 labels.
+  - **The fourth is equivalent:** a HEAD answer sent with its body.
+    Node's HTTP server drops the body of a HEAD answer itself, so no
+    test can tell them apart. Checked on a raw socket, Node 22.16: 0
+    bytes after the headers, with and without the mutation.
+
+---
+
 ## Sources
 
 - **The curriculum:**

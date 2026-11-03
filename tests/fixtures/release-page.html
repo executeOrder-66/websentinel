@@ -30,7 +30,7 @@
 
 <h1>WebSentinel release fixture</h1>
 <p class="note">Serve it like the other fixtures: from the repo root, run
-<code>python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures</code> and open
+<code>node tests/serve.js</code> and open
 <code>http://localhost:8000/release-page.html</code>. It's decision 0016's whole-extension check, adapted
 from Lessons 10.18.2 and 10.18.3, and <code>tests/release-fixture.test.js</code> runs the real scanner,
 rules, stores and reports over it. Every secret here is a marker of capital letters only, starting
@@ -62,7 +62,7 @@ WebSentinel. The last five rows watch for what WebSentinel adds to the page.</p>
   <a id="link-secrets" href="https://user:MARKERPASSWORD@other.example/p?q=MARKERQUERY#MARKERFRAGMENT">Address with secrets</a>
   <a id="link-script" href="javascript:void('MARKERSCRIPT')">Script link</a>
   <a id="link-data" href="data:text/plain,MARKERDATA">Data link</a>
-  <a id="link-mail" href="mailto:someone@example.com">Mail</a>
+  <a id="link-mail" href="mailto:someone@partner.example">Mail</a>
   <a name="anchor-only">No address</a>
   <a id="blocked-link" href="http://blocked-release.localhost:8000/release-page.html">Blocked site</a>
 </div>

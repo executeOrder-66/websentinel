@@ -214,7 +214,7 @@ For the browser smoke test, serve the fixture page and scan it with the
 extension loaded:
 
 ```text
-python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures
+node tests/serve.js   # serves tests/fixtures/ on localhost:8000 and :8001, to this machine only
 # then open http://localhost:8000/smoke-page.html and press Scan Page
 # and http://localhost:8000/base-page.html, a page with a <base href>
 # and http://localhost:8000/overlay-page.html?case=transparent (one overlay case per address)
