@@ -4202,6 +4202,43 @@ After reloading WebSentinel:
 
 F20 is resolved.
 
+## Phase 25, step 1 — Link scenario pages (decision 0018 §4, Lesson 11.2.1), 2026-11-05
+
+The first of Chapter 11's scenario steps. No extension file changes.
+
+### Build, 2026-11-05
+
+- **`links-page.html` with `links-cases.js`:** the lesson's 45 links and its
+  one button, in six groups chosen by address (`?group=`), with four
+  cross-origin opener cases added (n12 to n14, m3). Every link lands on
+  `links-landing.html`, which writes how it was reached: opener, the
+  sender's relation, window name, navigation type and redirect count.
+- **`tests/links-page.test.js`** runs the real scanner, link rules and
+  risk engine over each group. Every predicted record held on the first
+  run, and each group's findings and score:
+  - external: "Unusual link address" (Medium), from `127.0.0.1` with this
+    lab's port, so the lab's own;
+  - new-tab: "Link lets the new tab redirect this page" (Low), from n12;
+  - the other four: none.
+- **`tests/serve.js`:** a fixed table of five short-looking routes, on
+  `go.localhost` or any name it answers. It refuses to start if a target
+  leaves this machine.
+- **The new-tab fixture:** two press cases, a named target and `_BLANK`,
+  each predicted to report nothing.
+- **`docs/test-cases.md`,** the registry: 50 rows, the Brave column
+  pending, the label column empty, and the step's gaps.
+- **Tests:** 951 pass. Mutation checks: 14 of 14 caught (decision 0018's
+  step 1 notes).
+
+**For the Brave check (no reload needed: no extension file changed):**
+- a scan of each group, against its "Expected popup" line;
+- no request for an `/s/` route in the server's log after the short
+  group's scan;
+- 13 clicks, each landing line against its prediction: b1, n05, n08, n11,
+  n12, n13, n14, m1, m3, s1, s3, s4 and s5;
+- the new-tab group scanned again after its clicks: still only the opener
+  finding.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

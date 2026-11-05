@@ -314,6 +314,69 @@ leaves it.
 
 ---
 
+## Build notes, step 1 (Lesson 11.2.1, links), 2026-11-05
+
+- **The fixture:**
+  - `links-page.html` with `links-cases.js`, one group per address:
+    internal, base-href, external, new-tab, base-target and short;
+  - the lesson's 45 links and its one button, as written, with
+    `leaf.html` renamed `links-landing.html`;
+  - every link lands on `links-landing.html`, which writes the lesson's
+    arrival line: the opener, the sender's relation, the window name, and
+    the navigation's type and redirect count. It reads no address.
+- **Four cases added,** n12 to n14 and m3. The lesson's opener cases are
+  all same-origin, where our opener rule never fires (a same-origin page
+  can already reach this one). The added cases are the cross-origin ones:
+  - `_blank` with `rel="opener"`;
+  - `_BLANK` with `rel="opener"`;
+  - a named target;
+  - `rel="opener"` under `<base target="_blank">`.
+- **How it differs from the lesson's pages:**
+  - the two base groups add their `<base>` with a script, before any link
+    is built, as the new-tab fixture's `base-blank` case does. The lesson's
+    pages wrote it in the markup;
+  - the page's own `?group=` query shows in i06 to i08, which keep a query
+    the lesson's page didn't have;
+  - our scanner keeps a label whole (i15), records `rel` and runs the URL
+    heuristics on every link. The lesson's did none of these.
+- **The routes,** `ROUTES` in `tests/serve.js`: the lesson's five, on any
+  name the server answers.
+  - Four redirect (302) to fixed addresses, and `/s/a5` serves the landing
+    page directly, so s4's arrival line shows too. The lesson's answered a
+    page with no script.
+  - The table is literal text. A query such as `?next=` changes nothing,
+    and routes come after the Host and method checks.
+  - **Stricter than the lesson:** a target must be this machine. That's a
+    path on this server, or an `http:` address, written as the browser
+    writes it, on a name and port the server answers. The lesson allowed
+    any name on the guard's list, `.test` included. `startServer()`
+    refuses a table with any other target, so `node tests/serve.js` exits
+    1 with the route named.
+- **The new-tab fixture** gained two press cases, `named-target` and
+  `upper-blank`, the lesson's n05 and n08. A press on either reports
+  nothing: the press observer already matches keywords in any case, and a
+  named target opens a tab.
+- **`docs/test-cases.md`,** the registry: 50 rows and the step's gaps.
+  The rows were generated from `links-cases.js` and the real scan, and the
+  label column is empty.
+- **Predictions:** every record of the 49 links and each group's findings
+  and score held on the first run. One count was wrong: my test asked for
+  45 cases where the lesson has 45 links and a button.
+- **Tests:** 951 pass. Mutation checks: 14 of 14 caught.
+  - for the code: keyword case, named targets, a host-only classifier,
+    resolving against the page instead of the base, a query kept, and
+    `_BLANK` matched by the opener rule;
+  - for the routes: a Location from the request, routes before the Host
+    check, the direct route ignored, a target not as the browser writes
+    it, any port, `//` taken as a path, a user name allowed, and the table
+    never checked.
+
+  With the table never checked, the suite hung: the test's server started
+  and was never closed. The test now closes a server that starts by
+  mistake, so it fails instead.
+
+---
+
 ## Sources
 
 - **The curriculum:**

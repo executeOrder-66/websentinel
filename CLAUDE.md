@@ -240,7 +240,13 @@ establish.
     `.localhost`), kept so by `tests/fixture-destinations.test.js`; and
     `node tests/serve.js` serves them to this machine only, on ports 8000
     and 8001, checking the `Host` first. The scenario pages follow one
-    lesson per step, with `docs/test-cases.md`. No extension file changes
+    lesson per step, with `docs/test-cases.md`. No extension file changes.
+    Step 1 (Lesson 11.2.1, links) built 2026-11-05, Brave check pending:
+    `links-page.html`, the lesson's 45 links and a button in six groups,
+    with four cross-origin opener cases added; a fixed route table of
+    short-looking addresses in `tests/serve.js`, refused at start-up if a
+    target leaves this machine; and the cases' rows and gaps in
+    `docs/test-cases.md`
 26. Page text on WebSentinel's own pages (decision 0019, flag F20; no
     lesson covers it) — done, smoke-tested in Brave 2026-11-05: reasons on
     the full report page and in the Inspect panel write every character
@@ -285,7 +291,7 @@ Each phase lands as its own branch and commit(s), reviewed before merging to `ma
 4. Check any new user-facing copy against the calibrated-language rule.
 5. Load unpacked in Brave (the verification browser, per decision 0002 §1)
    and smoke-test before approving — on real sites and on
-   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html`, `tests/fixtures/clobber-page.html`, `tests/fixtures/blocking-page.html`, `tests/fixtures/hiding-benchmark.html`, `tests/fixtures/inspect-page.html`, `tests/fixtures/popup-page.html`, `tests/fixtures/blocked-sites-page.html` and `tests/fixtures/notification-page.html`, `tests/fixtures/download-page.html`, `tests/fixtures/dashboard-page.html`, `tests/fixtures/report-page.html`, `tests/fixtures/scan-report-page.html` and `tests/fixtures/release-page.html` (serving instructions are on the pages) — a phase that doesn't
+   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html`, `tests/fixtures/clobber-page.html`, `tests/fixtures/blocking-page.html`, `tests/fixtures/hiding-benchmark.html`, `tests/fixtures/inspect-page.html`, `tests/fixtures/popup-page.html`, `tests/fixtures/blocked-sites-page.html` and `tests/fixtures/notification-page.html`, `tests/fixtures/download-page.html`, `tests/fixtures/dashboard-page.html`, `tests/fixtures/report-page.html`, `tests/fixtures/scan-report-page.html`, `tests/fixtures/release-page.html` and `tests/fixtures/links-page.html` (serving instructions are on the pages) — a phase that doesn't
    load is not done, regardless of how the code reads.
 6. Only then: normal code review (naming, duplication, test coverage, etc).
 
@@ -319,7 +325,8 @@ smoke-test page and the input to its own test (`smoke-page.html` →
 `dashboard-page.html` → `tests/dashboard-fixture.test.js`,
 `report-page.html` → `tests/report-fixture.test.js`,
 `scan-report-page.html` and its `scan-report-cases.js` → `tests/scan-report-fixture.test.js`,
-`release-page.html` → `tests/release-fixture.test.js`) —
+`release-page.html` → `tests/release-fixture.test.js`,
+`links-page.html` and its `links-cases.js` → `tests/links-page.test.js`) —
 change them together. Every fixture file must name only this machine or a
 reserved name; `tests/fixture-destinations.test.js` checks each address
 (decision 0018 §3). The fixtures are served by `node tests/serve.js`

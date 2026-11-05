@@ -231,6 +231,7 @@ node tests/serve.js   # serves tests/fixtures/ on localhost:8000 and :8001, to t
 # and http://localhost:8000/report-page.html (reports: copy and save)
 # and http://localhost:8000/scan-report-page.html (the Page Scan Report)
 # and http://localhost:8000/release-page.html (the whole extension, decision 0016)
+# and http://localhost:8000/links-page.html?group=internal (Lesson 11.2.1's link cases, one group per address)
 ```
 
 Each page lists the output to expect, and its own test asserts the same

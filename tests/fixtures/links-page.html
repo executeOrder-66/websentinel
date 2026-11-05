@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel link fixture</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 56rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 2rem; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+  .note { color: #555; }
+  .expect { background: #eef6ee; border: 1px solid #b9d9b9; padding: .5rem .75rem; }
+  ol.cases > li { margin: .6rem 0; }
+  .prediction { font-size: .9rem; color: #333; }
+</style>
+</head>
+<body>
+
+<h1>WebSentinel link fixture</h1>
+<p>Lesson 11.2.1's link cases (decision 0018 §4, step 1), one group per address. Every address is on this machine
+or a name that can't be registered, and every link lands on <code>links-landing.html</code> or on a route of the
+fixture server. Nothing here imitates a real site or shortening service.</p>
+
+<p class="note">From the repo root, run <code>node tests/serve.js</code>, then open one group at a time:
+<code>http://localhost:8000/links-page.html?group=internal</code>, and the same with <code>group=base-href</code>,
+<code>external</code>, <code>new-tab</code>, <code>base-target</code> or <code>short</code>. Scan first, then click
+only the cases the check names. This page and <code>links-cases.js</code> are the input to
+<code>tests/links-page.test.js</code>, which runs the real scanner and rules over the same cases, so the
+predictions below and that test change together.</p>
+
+<div id="group"><p>No group chosen: add <code>?group=internal</code> (or another group) to this page's address.</p></div>
+
+<script src="links-cases.js"></script>
+<script>
+(function () {
+  const chosen = new URLSearchParams(location.search).get("group");
+  const group = LINK_GROUPS.find((entry) => entry.id === chosen);
+  if (!group) return;
+
+  // A <base> moves every relative address on the page, so it's added only
+  // for its own group, before any link is built.
+  if (group.base) {
+    const base = document.createElement("base");
+    for (const [name, value] of Object.entries(group.base)) base.setAttribute(name, value);
+    document.head.appendChild(base);
+  }
+
+  const area = document.getElementById("group");
+  area.replaceChildren();
+  const title = document.createElement("h2");
+  title.textContent = group.title;
+  const note = document.createElement("p");
+  note.textContent = group.note;
+  area.append(title, note);
+
+  const links = group.cases.filter((c) => (c.tag ?? "a") === "a").length;
+  const buttons = group.cases.length - links;
+  const findings = group.findings.length
+    ? group.findings.map((f) => `"${LINK_FINDING_LABELS[f.type]}" (${f.severity[0].toUpperCase()}${f.severity.slice(1)}, ${f.count} part${f.count === 1 ? "" : "s"} of the page)`).join(" and ")
+    : "no findings";
+  const expect = document.createElement("p");
+  expect.className = "expect";
+  expect.textContent =
+    `Expected popup after Scan Page: ${findings}, and "Risk score: ${group.score}/100.". ` +
+    `The full report says "including ${links} link${links === 1 ? "" : "s"}, ${buttons} button${buttons === 1 ? "" : "s"}, 0 forms and 0 embedded frames."`;
+  area.appendChild(expect);
+
+  const list = document.createElement("ol");
+  list.className = "cases";
+  for (const c of group.cases) {
+    const item = document.createElement("li");
+    const id = document.createElement("strong");
+    id.textContent = `${c.id}${c.added ? " (added here)" : ""} `;
+    const control = document.createElement(c.tag ?? "a");
+    for (const [name, value] of Object.entries(c.attrs)) control.setAttribute(name, value);
+    control.append(c.text);
+    if (c.opens) control.addEventListener("click", () => window.open(c.opens));
+    const prediction = document.createElement("div");
+    prediction.className = "prediction";
+    const record = c.record
+      ? `Record: ${c.record.category}${c.record.target !== undefined ? `, target "${c.record.target}"` : ""}${c.record.rel ? `, rel ${c.record.rel.join(" ")}` : ""}.`
+      : "No record: the scan reads links only.";
+    const click = c.click
+      ? ` Click: ${c.click.newTab ? "opens a new tab" : "stays in this tab"}${c.click.via ? ` (${c.click.via})` : ""}, and the landing page reads ${JSON.stringify(c.click.arrival)}.${c.uncertain ? " No measurement backs this one." : ""}`
+      : "";
+    prediction.textContent = record + click;
+    item.append(id, control, prediction);
+    list.appendChild(item);
+  }
+  area.appendChild(list);
+
+  const section = document.createElement("h2");
+  section.id = "section";
+  section.textContent = "Section";
+  area.appendChild(section);
+})();
+</script>
+</body>
+</html>
