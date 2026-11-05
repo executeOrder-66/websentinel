@@ -234,6 +234,12 @@ sentences. The panel's element and layer text stand alone.
   - reasons coded with the panel's narrower set;
   - no whitespace collapse, no padding, and the element text's flag never
     set.
+- **The Brave check, 2026-11-05,** passed (`docs/phases.md`):
+  - the full report page's three names were shown as codes, each sentence
+    reading forwards, with the note;
+  - the panel showed `Get the re[U+202E]port[U+200B]` and
+    `p[U+0430]ypal.pdf.exe`, each with its note;
+  - ordinary cases showed neither note.
 
 ---
 

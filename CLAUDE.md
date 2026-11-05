@@ -242,7 +242,7 @@ establish.
     and 8001, checking the `Host` first. The scenario pages follow one
     lesson per step, with `docs/test-cases.md`. No extension file changes
 26. Page text on WebSentinel's own pages (decision 0019, flag F20; no
-    lesson covers it) — built 2026-11-05, Brave check pending: reasons on
+    lesson covers it) — done, smoke-tested in Brave 2026-11-05: reasons on
     the full report page and in the Inspect panel write every character
     outside printable ASCII as its code (`[U+202E]`), as the saved reports
     do, so a page's file name can't reverse WebSentinel's sentence. The

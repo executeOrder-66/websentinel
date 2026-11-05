@@ -271,7 +271,11 @@ fixed.**
   an Errors entry on the card, which reads as a fault. The popup already
   says why in a fixed sentence. *Decision:* log it as a warning, or not at
   all (found in decision 0017's Brave check, 2026-11-03).
-- **F20. The full report page shows a reason's page text as it is.** A
+- **F20. The full report page shows a reason's page text as it is.**
+  *Resolved 2026-11-05 (decision 0019): reasons on the full report page
+  and in the panel write every character outside printable ASCII as its
+  code, and the panel's element and layer text code hidden and direction
+  characters. Checked in Brave 2026-11-05.* A
   file name holding a right-to-left override (U+202E) reverses the rest
   of its reason, WebSentinel's own words included: the scan-report
   fixture's "report…cod.pdf.exe" line read "report"fdp. eht hguoht

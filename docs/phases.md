@@ -4175,6 +4175,33 @@ Flag F20, from Phase 25's Brave check. No lesson covers it.
   backwards after "re"; in the panel it reads "Get the re[U+202E]port[U+200B]",
   and the reason names `p[U+0430]ypal.pdf.exe`, each with its note.
 
+### Brave check, 2026-11-05: Phase 26 done
+
+After reloading WebSentinel:
+- **The full report page** (scan-report fixture), under "Download with a
+  misleading file name":
+  - the first reason read forwards to its end: "The suggested file name
+    "report[U+202E]cod.pdf.exe" ends in ".exe", which is a program or
+    installer, though the ".pdf" before it makes it look like a
+    document.";
+  - two other reasons named `[U+001B][31mred.pdf.exe` and
+    `p[U+0430]ypal.pdf.exe`;
+  - the ASCII names, the Markdown and HTML ones included, were unchanged;
+  - the note was the Findings section's last line.
+- **The Inspect panel,** on the "hidden-characters" case. The inspect page
+  was served from `localhost:8001`, so the destination read
+  `localhost:8001/files/setup`. On the page the link read "Get the
+  retrop". In the panel:
+  - Element read `Get the re[U+202E]port[U+200B]`, with its note;
+  - "Download with a misleading file name", Medium, named
+    `p[U+0430]ypal.pdf.exe`, with the reasons' note;
+  - Destination said "This same site" and "The link is marked as a
+    download.".
+- **Two ordinary cases** ("Leave for the landing page" and the page-wide
+  `<p>`) showed neither note. The page's own counters stayed at 0.
+
+F20 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
