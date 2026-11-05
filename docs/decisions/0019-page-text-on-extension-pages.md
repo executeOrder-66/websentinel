@@ -198,6 +198,45 @@ sentences. The panel's element and layer text stand alone.
 
 ---
 
+## Build notes, 2026-11-05
+
+- **`popup/presentation.js`** gained:
+  - `showReason()` and `showElementText()`, each returning `{ text,
+    coded }`;
+  - their shared code writer, and the set as one regular expression;
+  - the two notes.
+
+  ASCII whitespace runs become one space in both, so a line break in an
+  element's text isn't written as `[U+000A]`.
+- **The full report page** puts its note last in the Findings section.
+  **The panel** puts each note at the end of its own section: Element,
+  "Under this spot", or "What WebSentinel found".
+- **No name clashes:** none of the 25 isolated-world files repeats a
+  top-level name, recounted after the change.
+- **The tests' hidden characters are built from code points**
+  (`String.fromCodePoint`). The fixtures write them as `\u` escapes,
+  through a script. A scan of every changed file found none written raw.
+- **The saved reports' codes, for every character:** across all 65,536
+  BMP code points (but `.` and `@`) and three astral ones, `showReason()`
+  writes what `preparePageText()` writes.
+- **Three characters added to the set's test,** each found in only one
+  category: U+FFF9 (Cf), U+2029 (Zp), and U+FDD0, a noncharacter that
+  stays unassigned (Cn). Without them, leaving Cf, Zp or Cn out of the set
+  would have gone unnoticed.
+- **`tests/helpers/report-page.js`:** the report page's vm loader, moved
+  out of `tests/report.test.js` so the scan-report fixture's test renders
+  the page too.
+- **Tests:** 929 pass. Mutation checks: 21 of 21 caught.
+  - for both pages: reasons drawn raw, and each note shown always or never;
+  - for the panel: element or layer text drawn raw;
+  - each category, the bidi controls and Default_Ignorable left out of
+    the set in turn;
+  - reasons coded with the panel's narrower set;
+  - no whitespace collapse, no padding, and the element text's flag never
+    set.
+
+---
+
 ## Sources
 
 - **Unicode Standard Annex #9,** "Unicode Bidirectional Algorithm": §2.2

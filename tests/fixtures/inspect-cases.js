@@ -10,8 +10,9 @@
 //   destination  -- the destination's category, or null for none
 //   relation     -- how the destination was found: "self", "ancestor" (a link
 //                   around the element) or "submits" (a button's form)
-// `mustNotShow` lists text that must appear nowhere in the panel or the
-// observation sent to the worker. `activates` says what would happen if
+// `expect.shows` lists text the panel must show. `mustNotShow` lists text
+// that must appear nowhere in the panel or the observation sent to the
+// worker. `activates` says what would happen if
 // the press reached the page; while inspecting, none of it may.
 //
 // The overlay case is built only with ?overlay in the address: a
@@ -117,6 +118,22 @@ const INSPECT_CASES = [
     select: [],
     expect: { findings: [], destination: "same-origin", relation: "self" },
     activates: "navigates to the landing page"
+  },
+  // Decision 0019: the page's own text with a direction override (U+202E)
+  // and a zero-width space (U+200B), and a download name with a Cyrillic
+  // "a" (U+0430). On this page the text after the override reads backwards;
+  // the panel writes each of the three as its code.
+  {
+    id: "hidden-characters",
+    title: "A download link whose text hides two characters, and whose file name has a lookalike letter",
+    nodes: [{ tag: "a", attrs: { href: "files/setup", download: "p\u0430ypal.pdf.exe" }, text: "Get the re\u202Eport\u200B" }],
+    select: [],
+    expect: {
+      findings: ["download-indicator-link"],
+      destination: "same-origin",
+      relation: "self",
+      shows: ["Get the re[U+202E]port[U+200B]", "p[U+0430]ypal.pdf.exe"]
+    }
   }
 ];
 
@@ -133,6 +150,7 @@ const OVERLAY_CASE = {
 const INSPECT_FINDING_LABELS = {
   "suspicious-url-structure": "Unusual link address",
   "text-destination-mismatch": "Link text names a different site",
+  "download-indicator-link": "Download with a misleading file name",
   "new-tab-opener-access": "Link lets the new tab redirect this page",
   "unencrypted-form-submission": "Form sends information unencrypted",
   "sensitive-form-other-host": "Password or payment form sends to another site",

@@ -81,6 +81,7 @@ Press Esc (or the panel's Stop inspecting) to finish.</p>
     const hidden = [...(c.mustNotShow ?? []), ...(c.mustNotShowInPanel ?? [])];
     expect.textContent =
       `Expected panel: findings ${findings}; destination ${destination}${c.expect.relation === "ancestor" ? ", on the link around the button" : c.expect.relation === "submits" ? ", where the button sends its form" : ""}.` +
+      (c.expect.shows ? ` The panel shows ${c.expect.shows.map((s) => `"${s}"`).join(" and ")}, with a note on each.` : "") +
       (hidden.length ? ` The panel must not show: ${hidden.map((s) => `"${s}"`).join(", ")}.` : "") +
       extra;
     box.appendChild(expect);

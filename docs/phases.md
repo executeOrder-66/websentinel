@@ -4142,6 +4142,39 @@ The Python server was stopped and `node tests/serve.js` started.
   panel renders reasons the same way, but wasn't tried. It needs a
   decision, since it changes extension pages.
 
+## Phase 26 — Page text on WebSentinel's own pages (decision 0019), 2026-11-05
+
+Flag F20, from Phase 25's Brave check. No lesson covers it.
+
+### Build, 2026-11-05
+
+- **Reasons,** on the full report page and in the Inspect panel: every
+  character outside printable ASCII is written as its code, as the saved
+  reports write it. So `report[U+202E]cod.pdf.exe` reads forwards, and
+  `p[U+0430]ypal.pdf.exe` shows its Cyrillic letter.
+- **The panel's element and layer text:** only hidden and direction
+  characters become codes. That's Cc, Cf, Zl, Zp, Co, Cn, Cs and
+  Default_Ignorable. Letters of every script stay.
+- **A note only when a code was written.** Under reasons it's the saved
+  reports' own sentence.
+- **Where:** `popup/presentation.js`, already loaded by both pages. No
+  permission, nothing stored or sent changes.
+- **Fixtures:**
+  - `scan-report-page.html` predicts the full report page's three names
+    and its note;
+  - `inspect-page.html` has a new case, "hidden-characters": a download
+    link whose text holds U+202E and U+200B, with a Cyrillic "a" in its
+    file name.
+- **Tests:** 929 pass. Mutation checks: 21 of 21 caught (decision 0019's
+  build notes).
+
+**For the Brave check (reload WebSentinel first):**
+- the scan-report fixture's full report page: the three names, each
+  sentence reading forwards, and the note;
+- the Inspect page's "hidden-characters" case: on the page the link reads
+  backwards after "re"; in the panel it reads "Get the re[U+202E]port[U+200B]",
+  and the reason names `p[U+0430]ypal.pdf.exe`, each with its note.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

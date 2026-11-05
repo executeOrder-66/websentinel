@@ -30,7 +30,10 @@
 // and the popup show a finding identically. There is no risk
 // score (decision 0007 §6). A destination's address is shown only for
 // http(s), host and path; any other scheme shows only the scheme, so a
-// javascript: or data: payload never appears (Lesson 10.9.2 §5).
+// javascript: or data: payload never appears (Lesson 10.9.2 §5). The
+// page's own text, in reasons and in the element and layer lines, goes
+// through presentation.js's showReason() and showElementText() (decision
+// 0019), so a direction override or a hidden character shows as a code.
 //
 // Classic script; uses popup/presentation.js, scanner/extension-ui.js,
 // inspect/inspect-controller.js and inspect/inspect-analysis.js.
@@ -181,11 +184,15 @@ const inspectPanel = (() => {
     return element;
   }
 
+  // The page's own text, with its hidden and direction characters written
+  // as codes (showElementText(), decision 0019).
   function elementSection(profile) {
     const element = section("Element");
     element.appendChild(node("div", "tag", `<${profile.tagName}>${profile.inputType ? ` type="${profile.inputType}"` : ""}`));
     if (profile.text) {
-      element.appendChild(node("div", null, profile.isTruncated ? `${profile.text}…` : profile.text));
+      const shown = showElementText(profile.text);
+      element.appendChild(node("div", null, profile.isTruncated ? `${shown.text}…` : shown.text));
+      if (shown.coded) element.appendChild(node("div", "note", ELEMENT_CODES_NOTE));
     }
     return element;
   }
@@ -201,9 +208,12 @@ const inspectPanel = (() => {
     const element = section("Under this spot");
     element.appendChild(node("div", "note", TEXT.layers));
     const list = node("ol", "layers");
+    let coded = false;
     layers.forEach((layer, index) => {
       const item = node("li");
-      const button = node("button", "layer", `<${layer.tagName}>${layer.text ? ` ${layer.text}` : ""}`);
+      const shown = layer.text ? showElementText(layer.text) : null;
+      coded ||= shown?.coded === true;
+      const button = node("button", "layer", `<${layer.tagName}>${shown?.text ? ` ${shown.text}` : ""}`);
       button.type = "button";
       button.dataset.action = "layer";
       button.dataset.index = String(index);
@@ -216,6 +226,7 @@ const inspectPanel = (() => {
       list.appendChild(item);
     });
     element.appendChild(list);
+    if (coded) element.appendChild(node("div", "note", ELEMENT_CODES_NOTE));
     return element;
   }
 
@@ -226,6 +237,9 @@ const inspectPanel = (() => {
       return element;
     }
 
+    // A reason can quote the page's own file name: showReason() writes it as
+    // the full report page does (decision 0019).
+    let coded = false;
     for (const finding of bySeverity(findings)) {
       const item = node("div", "finding");
       const badgeLine = node("div", "severity");
@@ -238,11 +252,14 @@ const inspectPanel = (() => {
       }
       const reasons = node("ul");
       for (const reason of finding.reasons ?? []) {
-        reasons.appendChild(node("li", null, reason));
+        const shown = showReason(reason);
+        reasons.appendChild(node("li", null, shown.text));
+        coded ||= shown.coded;
       }
       item.appendChild(reasons);
       element.appendChild(item);
     }
+    if (coded) element.appendChild(node("div", "note", REASON_CODES_NOTE));
     return element;
   }
 

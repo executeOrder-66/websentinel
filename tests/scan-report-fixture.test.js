@@ -16,6 +16,7 @@ import { calculateRisk } from "../extension/risk/risk-engine.js";
 import { buildScanRecord } from "../extension/storage/scan-store.js";
 import { buildPageScanReport } from "../extension/dashboard/report-builders.js";
 import { formatReportAsText, formatReportAsMarkdown, formatReportAsPdf } from "../extension/dashboard/report-formats.js";
+import { openReport, findAll } from "./helpers/report-page.js";
 
 const FIXTURES = new URL("./fixtures/", import.meta.url);
 const PAGE_URL = "http://localhost:8000/scan-report-page.html";
@@ -55,6 +56,21 @@ test("the scan: three medium findings, 13 misleading names, 75/100, as the page 
   assert.equal(record.risk.score, 75);
   assert.match(html, /"Download with a misleading file name" on 13 parts of the page/);
   assert.match(html, /risk score of 75\/100/);
+});
+
+// Decision 0019: the full report page shows the same scan's names with
+// their codes, and its note once.
+test("the full report page: the names as codes, reading forwards, and the note, as the page says", async () => {
+  const { root } = await openReport("?tab=5", { "scan:5": structuredClone(record) });
+  const reasons = findAll(root, "finding-reasons").flatMap((list) => list.children.map((item) => item.textContent));
+  for (const name of ["report[U+202E]cod.pdf.exe", "p[U+0430]ypal.pdf.exe", "[U+001B][31mred.pdf.exe"]) {
+    assert.ok(reasons.some((reason) => reason.startsWith(`The suggested file name "${name}" ends in ".exe"`)), name);
+    assert.ok(html.includes(`<code>${name}</code>`), `the page predicts ${name}`);
+  }
+  assert.ok(reasons.every((reason) => /^[\x20-\x7e]*$/.test(reason)), "no reason holds a raw character outside printable ASCII");
+  const notes = findAll(root, "codes-note").map((node) => node.textContent);
+  assert.equal(notes.length, 1);
+  assert.ok(html.replace(/\s+/g, " ").includes(`one note says "${notes[0]}"`));
 });
 
 test("the saved plain text: In short, the page, the ten reasons and what's left, as the page says", () => {

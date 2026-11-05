@@ -55,7 +55,8 @@ section h2 {
 
 .report-note,
 .score-explanation,
-.report-unavailable {
+.report-unavailable,
+.codes-note {
   color: #444;
   font-size: 14px;
 }
