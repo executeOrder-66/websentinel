@@ -13,6 +13,8 @@ import { describeElement } from "../extension/detection/element-words.js";
 import { describeFileKind } from "../extension/detection/download-indicator-rule.js";
 import { getSeverityWeight } from "../extension/risk/risk-engine.js";
 import { EXTENSION_ROOT } from "./helpers/content-script-sandbox.js";
+import { preparePageText } from "../extension/models/page-text.js";
+import { SCAN_SENTENCES } from "../extension/dashboard/report-builders.js";
 
 const presentation = vm.createContext({});
 vm.runInContext(readFileSync(path.join(EXTENSION_ROOT, "popup/presentation.js"), "utf8"), presentation);
@@ -97,4 +99,61 @@ test("the address heuristics name their evidence", () => {
     'The site name is spelled with a special encoding (it contains "xn--"), which can make it look like a different site.'
   ]);
   assert.deepEqual(reasons("mailto:a@example.com"), ['The link isn\'t an ordinary web address: it starts with "mailto:".']);
+});
+
+// Decision 0019: a page's own text on WebSentinel's pages. Each hidden
+// character is built from its code point, so this file holds none raw.
+const fromCode = (code) => String.fromCodePoint(code);
+const shown = (name, text) => JSON.parse(JSON.stringify(presentation[name](text)));
+
+test("a reason writes every character outside printable ASCII as its code", () => {
+  assert.deepEqual(shown("showReason", `report${fromCode(0x202e)}cod.pdf.exe`), { text: "report[U+202E]cod.pdf.exe", coded: true });
+  assert.deepEqual(shown("showReason", `p${fromCode(0x430)}ypal.pdf.exe`), { text: "p[U+0430]ypal.pdf.exe", coded: true });
+  assert.deepEqual(shown("showReason", `${fromCode(0x1b)}[31mred.pdf.exe`), { text: "[U+001B][31mred.pdf.exe", coded: true });
+  assert.deepEqual(shown("showReason", `a${fromCode(0x1f600)}b`), { text: "a[U+1F600]b", coded: true });
+  assert.deepEqual(shown("showReason", `a${String.fromCharCode(0xd800)}b`), { text: "a[U+D800]b", coded: true });
+  assert.deepEqual(shown("showReason", `a${fromCode(0xa0)}b`), { text: "a[U+00A0]b", coded: true });
+  const plain = 'The link text says "paypal.com", but the link goes to evil.example.';
+  assert.deepEqual(shown("showReason", plain), { text: plain, coded: false });
+  assert.deepEqual(shown("showReason", " a\n\t  b "), { text: "a b", coded: false }, "ASCII whitespace collapses, as in the saved reports");
+});
+
+// The saved reports' preparePageText() also defangs (".", "@", "http") and
+// cuts at 300; with none of those, the two must write the same.
+test("a reason's codes are the saved reports' codes, for every character", () => {
+  const differences = [];
+  const characters = [];
+  for (let code = 0; code <= 0xffff; code += 1) if (code !== 0x2e && code !== 0x40) characters.push(String.fromCharCode(code));
+  for (const code of [0x1f600, 0x10ffff, 0xe0001]) characters.push(fromCode(code));
+  for (const character of characters) {
+    const text = `x${character}y`;
+    if (presentation.showReason(text).text !== preparePageText(text)) differences.push(character.codePointAt(0).toString(16));
+  }
+  assert.deepEqual(differences, []);
+});
+
+test("an element's text codes only hidden and direction characters; letters of every script stay", () => {
+  // The decision's measured list, then one character found in only one
+  // category each: U+FFF9 (Cf), U+2029 (Zp) and U+FDD0, a noncharacter,
+  // which stays unassigned (Cn) in every Unicode version.
+  const hidden = [0x202e, 0x2067, 0x200f, 0x061c, 0x200b, 0x200d, 0x00ad, 0xfeff, 0x2028, 0x001b, 0xfe0f, 0x3164, 0xe000, 0xfff9, 0x2029, 0xfdd0];
+  for (const code of hidden) {
+    const expected = `[U+${code.toString(16).toUpperCase().padStart(4, "0")}]`;
+    assert.deepEqual(shown("showElementText", `a${fromCode(code)}b`), { text: `a${expected}b`, coded: true }, expected);
+  }
+  assert.deepEqual(shown("showElementText", `a${String.fromCharCode(0xd800)}b`), { text: "a[U+D800]b", coded: true });
+  for (const code of [0x0430, 0x8acb, 0x05d0, 0x00e9, 0x00a0, 0x3000]) {
+    const text = `a${fromCode(code)}b`;
+    assert.deepEqual(shown("showElementText", text), { text, coded: false }, code.toString(16));
+  }
+  assert.deepEqual(shown("showElementText", "Title\n   Subtitle"), { text: "Title Subtitle", coded: false }, "a line break isn't a code");
+  assert.deepEqual(shown("showElementText", `Get the re${fromCode(0x202e)}port${fromCode(0x200b)}`), {
+    text: "Get the re[U+202E]port[U+200B]",
+    coded: true
+  });
+});
+
+test("the reasons' note is the saved reports' own sentence", () => {
+  const note = vm.runInContext("REASON_CODES_NOTE", presentation);
+  assert.ok(SCAN_SENTENCES.pageTextCodes.startsWith(`${note} `));
 });

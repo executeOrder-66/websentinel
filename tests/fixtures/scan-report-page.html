@@ -40,7 +40,11 @@ line of plain text.</p>
   <li><strong>The full report page.</strong> Press "Open full report". Below the report there's a new section,
   "Copy or save this report", with Plain text, Markdown and PDF, Copy report text and Save report file. The
   report above it is laid out and coloured as before: the page now has a Content Security Policy, and a blocked
-  style would leave it as plain unstyled text.</li>
+  style would leave it as plain unstyled text. Under "Download with a misleading file name", three names read
+  <code>report[U+202E]cod.pdf.exe</code>, <code>p[U+0430]ypal.pdf.exe</code> and
+  <code>[U+001B][31mred.pdf.exe</code>, and each of those sentences reads forwards to its end. Under the
+  findings, one note says "Characters outside plain ASCII are written as their Unicode code point, so hidden and
+  lookalike characters show." (decision 0019).</li>
   <li><strong>Copy.</strong> Keep Plain text and press Copy report text. Brave doesn't ask for permission, and
   the line under the buttons says "Report text copied to the clipboard." Open TextEdit, choose Format &gt; Make
   Plain Text, and paste: the text starts "Page Scan Report" and "Data read:", and is the same text the next step

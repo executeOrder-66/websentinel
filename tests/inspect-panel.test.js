@@ -342,3 +342,55 @@ test("WebSentinel's own elements are never listed as layers", async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(layerButtons(page).length, 2);
 });
+
+// Decision 0019: the page's own text in the panel. Each hidden character is
+// built from its code point, so this file holds none raw.
+const fromCode = (code) => String.fromCodePoint(code);
+const REASON_NOTE = "Characters outside plain ASCII are written as their Unicode code point, so hidden and lookalike characters show.";
+const ELEMENT_NOTE = "Characters that don't show, or that change the direction of text, are written as their Unicode code point.";
+const count = (text, part) => text.split(part).length - 1;
+
+test("a reason's file name and the element's text are shown with codes, each with its note", async () => {
+  const link = element(
+    "a",
+    { href: "https://site.example/files/report", download: `report${fromCode(0x202e)}cod.pdf.exe` },
+    { text: `Get the ${fromCode(0x43e)}ffer${fromCode(0x200b)} now` }
+  );
+  const page = inspectingPage({ anchors: [link] });
+
+  await page.select(link);
+  const text = page.text();
+  assert.match(text, /Download with a misleading file name/);
+  assert.ok(text.includes('The suggested file name "report[U+202E]cod.pdf.exe" ends in ".exe"'), "the reason reads forwards");
+  assert.ok(text.includes(`Get the ${fromCode(0x43e)}ffer[U+200B] now`), "the element's Cyrillic letter stays; the zero-width space is a code");
+  assert.equal(count(text, REASON_NOTE), 1);
+  assert.equal(count(text, ELEMENT_NOTE), 1);
+  assert.ok(!text.includes(fromCode(0x202e)) && !text.includes(fromCode(0x200b)));
+});
+
+test("plain text and reasons show neither note", async () => {
+  const link = element("a", { href: "https://evil.example/login" }, { text: "paypal.com" });
+  const page = inspectingPage({ anchors: [link] });
+
+  await page.select(link);
+  const text = page.text();
+  assert.match(text, /Link text names a different site/);
+  assert.equal(count(text, REASON_NOTE), 0);
+  assert.equal(count(text, ELEMENT_NOTE), 0);
+});
+
+test("a layer's text is shown with codes, with the note once under the list", async () => {
+  const body = element("body");
+  const link = element("a", { href: "https://site.example/chapter" }, { parent: body, text: `Chapter${fromCode(0x202e)} 185` });
+  const layer = element("div", {}, { parent: body, rect: { left: 0, top: 0, width: 1280, height: 720 } });
+  const page = inspectingPage();
+  page.document.__elementsFromPoint = () => [layer, link, body];
+
+  page.dispatch("pointerdown", layer, { clientX: 300, clientY: 200 });
+  await settle();
+  assert.deepEqual(
+    layerButtons(page).map((button) => button.textContent),
+    ["<div>", "<a> Chapter[U+202E] 185"]
+  );
+  assert.equal(count(page.text(), ELEMENT_NOTE), 1, "the layer has no text of its own, so only the list has the note");
+});

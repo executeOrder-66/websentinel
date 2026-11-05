@@ -193,5 +193,11 @@ for (const testCase of [...INSPECT_CASES, OVERLAY_CASE]) {
     for (const text of testCase.mustNotShowInPanel ?? []) {
       assert.ok(!panel.includes(text), `"${text}" shown in the panel`);
     }
+    for (const text of testCase.expect.shows ?? []) {
+      assert.ok(panel.includes(text), `panel shows "${text}"`);
+    }
+    // Decision 0019: no case's panel holds a raw direction override,
+    // zero-width space or lookalike letter.
+    assert.doesNotMatch(panel, /[\u202E\u200B\u0430]/u);
   });
 }

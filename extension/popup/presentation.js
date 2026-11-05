@@ -1,8 +1,9 @@
 // Presentation helpers shared by the popup (popup.js) and the full-report
 // page (report/report.js), so the two always describe a finding the same
-// way. Labels, wording and ordering only: nothing here detects, scores, or
-// decides severity -- those arrive with the Finding (CLAUDE.md: the popup
-// presents; it does not scan, score, or detect).
+// way. Labels, wording, ordering, and how a page's own text is shown only:
+// nothing here detects, scores, or decides severity -- those arrive with
+// the Finding (CLAUDE.md: the popup presents; it does not scan, score, or
+// detect).
 //
 // A classic script, loaded with a <script> tag before each page's own
 // script; its functions are globals on that page. It's also a content
@@ -209,6 +210,71 @@ function headlineParts(findings, score) {
 }
 
 const HIGHEST_SEVERITY_LABEL = "Highest severity";
+
+// Text a page chose, as WebSentinel's own pages show it (decision 0019).
+// It already goes in with textContent, so it can't become markup; these
+// keep it from changing how the line around it reads. A right-to-left
+// override (U+202E) reverses everything after it to the end of the
+// paragraph (Unicode's bidirectional algorithm, rule X8), so a file name
+// quoted in a reason would reverse the rest of WebSentinel's sentence.
+//
+// The code is models/page-text.js's, "[U+202E]". That file is a module,
+// which the report page and the content scripts can't load, so
+// tests/plain-language.test.js holds the two to the same output.
+function codeOfCharacter(character) {
+  return `[U+${character.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}]`;
+}
+
+// Runs of ASCII whitespace become one space, as in the saved reports, so a
+// line break in a page's text isn't written as a code.
+function collapseAsciiWhitespace(text) {
+  return String(text).replace(/[\t\n\v\f\r ]+/g, " ").replace(/^ | $/g, "");
+}
+
+// A reason, which can quote a page's file name inside WebSentinel's own
+// sentence. Every character outside printable ASCII is written as its code,
+// as the saved reports write it, so a direction override can't reverse the
+// words after it and a lookalike letter shows. { text, coded }.
+function showReason(reason) {
+  let text = "";
+  let coded = false;
+  for (const character of collapseAsciiWhitespace(reason)) {
+    const printable = /^[\x20-\x7e]$/.test(character);
+    text += printable ? character : codeOfCharacter(character);
+    coded ||= !printable;
+  }
+  return { text, coded };
+}
+
+// Characters that don't show as themselves, or that change the direction of
+// the text around them: controls (Cc), format characters (Cf, which hold
+// the direction overrides, marks and isolates), line and paragraph
+// separators (Zl, Zp), private-use (Co), unassigned (Cn) and lone surrogate
+// (Cs) code points, and every default-ignorable one, such as a zero-width
+// space or a variation selector.
+const HIDDEN_CHARACTER = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Co}\p{Cn}\p{Cs}\p{Default_Ignorable_Code_Point}]/u;
+
+// An element's own text, in Inspect Mode's panel. It tells the person which
+// element they picked, so letters of every script stay as they are; only
+// hidden and direction characters are written as codes. { text, coded }.
+function showElementText(raw) {
+  let text = "";
+  let coded = false;
+  for (const character of collapseAsciiWhitespace(raw)) {
+    const hidden = HIDDEN_CHARACTER.test(character);
+    text += hidden ? codeOfCharacter(character) : character;
+    coded ||= hidden;
+  }
+  return { text, coded };
+}
+
+// Shown once below the reasons, or the element's text, when a code was
+// written. The first is the saved reports' own sentence (dashboard/
+// report-builders.js), so the page and the file explain it alike.
+const REASON_CODES_NOTE =
+  "Characters outside plain ASCII are written as their Unicode code point, so hidden and lookalike characters show.";
+const ELEMENT_CODES_NOTE =
+  "Characters that don't show, or that change the direction of text, are written as their Unicode code point.";
 
 function describeCounts(counts) {
   return (

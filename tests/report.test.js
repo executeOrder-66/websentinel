@@ -15,82 +15,10 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import path from "node:path";
 import { EXTENSION_ROOT } from "./helpers/content-script-sandbox.js";
+import { REPORT_SOURCES, texts, findAll, openReport } from "./helpers/report-page.js";
 import { SCAN_KEY_PREFIX, scanKey } from "../extension/storage/scan-store.js";
 
-const REPORT_SOURCES = ["popup/presentation.js", "report/report.js"].map((file) =>
-  readFileSync(path.join(EXTENSION_ROOT, file), "utf8")
-);
 const REPORT_HTML = readFileSync(path.join(EXTENSION_ROOT, "report/report.html"), "utf8");
-
-function fakeElement(tag) {
-  const declarations = {};
-  return {
-    tag,
-    textContent: "",
-    className: "",
-    children: [],
-    style: { declarations, setProperty: (name, value) => (declarations[name] = value) },
-    appendChild(child) { this.children.push(child); },
-    append(...children) { this.children.push(...children); },
-    replaceChildren(...children) { this.children = children; }
-  };
-}
-
-// Every piece of text on the rendered page, in document order. A string
-// child (a text node appended by append()) counts as its own text.
-function texts(node) {
-  if (typeof node === "string") {
-    return node.trim() === "" ? [] : [node.trim()];
-  }
-  return [node.textContent, ...node.children.flatMap(texts)].filter((text) => text !== "");
-}
-
-function findAll(node, className) {
-  if (typeof node === "string") {
-    return [];
-  }
-  return [
-    ...(node.className === className ? [node] : []),
-    ...node.children.flatMap((child) => findAll(child, className))
-  ];
-}
-
-// Loads the report page for `search` ("?tab=7") over a fake session store.
-async function openReport(search, stored = {}, { getFails = false } = {}) {
-  const root = fakeElement("main");
-  const document = {
-    title: "WebSentinel report",
-    getElementById: (id) => (id === "report" ? root : null),
-    createElement: fakeElement
-  };
-  const reads = [];
-  const context = vm.createContext({
-    console: { ...console, error() {} },
-    URLSearchParams,
-    location: { search },
-    document,
-    chrome: {
-      storage: {
-        session: {
-          get: async (key) => {
-            reads.push(key);
-            if (getFails) {
-              throw new Error("storage unavailable");
-            }
-            return key in stored ? { [key]: stored[key] } : {};
-          }
-        }
-      }
-    }
-  });
-
-  for (const source of REPORT_SOURCES) {
-    vm.runInContext(source, context);
-  }
-  await vm.runInContext("reportShown", context);
-
-  return { root, document, reads };
-}
 
 function record(overrides = {}) {
   return {
@@ -304,4 +232,40 @@ test("each finding in the report carries its kind's context line", async () => {
 
   assert.equal(contexts.length, 3);
   assert.ok(contexts.includes("Addresses like this can be used to disguise where a link goes, though some ordinary services use them too."));
+});
+
+// Decision 0019: a reason quoting a file name with a direction override, a
+// lookalike letter and a terminal escape. Each is built from its code
+// point, so this file holds none raw.
+test("a reason's hidden and lookalike characters are drawn as codes, with one note under the findings", async () => {
+  const fromCode = (code) => String.fromCodePoint(code);
+  const names = [`report${fromCode(0x202e)}cod.pdf.exe`, `p${fromCode(0x430)}ypal.pdf.exe`, `${fromCode(0x1b)}[31mred.pdf.exe`];
+  const download = {
+    type: "download-indicator-link",
+    severity: "medium",
+    score: 25,
+    count: 3,
+    reasons: names.map((name) => `The suggested file name "${name}" ends in ".exe".`)
+  };
+  const stored = record({ findings: [...record().findings, download] });
+  const { root } = await openReport("?tab=7", { "scan:7": stored });
+
+  const reasons = findAll(root, "finding-reasons").flatMap((list) => list.children.map((item) => item.textContent));
+  for (const name of ["report[U+202E]cod.pdf.exe", "p[U+0430]ypal.pdf.exe", "[U+001B][31mred.pdf.exe"]) {
+    assert.ok(reasons.includes(`The suggested file name "${name}" ends in ".exe".`), name);
+  }
+  assert.ok(reasons.every((reason) => /^[\x20-\x7e]*$/.test(reason)), "no reason holds a raw character outside printable ASCII");
+  assert.deepEqual(
+    findAll(root, "codes-note").map((node) => node.textContent),
+    ["Characters outside plain ASCII are written as their Unicode code point, so hidden and lookalike characters show."]
+  );
+  const findings = findAll(root, "findings")[0];
+  assert.equal(findings.children.at(-1).className, "codes-note", "the note is the findings section's last line");
+});
+
+test("ASCII reasons are drawn as they are, with no note", async () => {
+  const { root } = await openReport("?tab=7", { "scan:7": record() });
+  const reasons = findAll(root, "finding-reasons").flatMap((list) => list.children.map((item) => item.textContent));
+  assert.deepEqual([...reasons].sort(), record().findings.flatMap((finding) => finding.reasons).sort());
+  assert.deepEqual(findAll(root, "codes-note"), []);
 });

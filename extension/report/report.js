@@ -10,7 +10,8 @@
 //
 // Everything is rendered with textContent. Reasons contain text that came
 // from the page -- link text, host names, file names -- and Lesson 9.4.1 §9
-// says to render untrusted text that way, never as HTML.
+// says to render untrusted text that way, never as HTML. Each reason goes
+// through showReason() first (decision 0019).
 //
 // Depends on ../popup/presentation.js, loaded before it by report.html.
 
@@ -98,13 +99,18 @@ function renderFinding(finding) {
     item.appendChild(element("p", "finding-context", context));
   }
 
+  // A reason can quote the page's own file name; showReason() writes its
+  // hidden and lookalike characters as codes (decision 0019).
+  let coded = false;
   const reasons = element("ul", "finding-reasons");
   for (const reason of finding.reasons ?? []) {
-    reasons.appendChild(element("li", undefined, reason));
+    const shown = showReason(reason);
+    reasons.appendChild(element("li", undefined, shown.text));
+    coded ||= shown.coded;
   }
   item.appendChild(reasons);
 
-  return item;
+  return { item, coded };
 }
 
 function renderFindings(findings) {
@@ -116,11 +122,17 @@ function renderFindings(findings) {
     return section;
   }
 
+  let coded = false;
   const list = element("ul", "findings-list");
   for (const finding of bySeverity(findings)) {
-    list.appendChild(renderFinding(finding));
+    const rendered = renderFinding(finding);
+    list.appendChild(rendered.item);
+    coded ||= rendered.coded;
   }
   section.appendChild(list);
+  if (coded) {
+    section.appendChild(element("p", "codes-note", REASON_CODES_NOTE));
+  }
 
   return section;
 }
