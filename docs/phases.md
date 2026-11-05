@@ -4103,6 +4103,45 @@ follow one lesson per step. No extension file changes.
 - `http://elsewhere.localhost:8001/release-page.html`, the second origin;
 - a refused `Host`, seen in the server's log.
 
+### Brave check, 2026-11-05: Stage 1 done
+
+The Python server was stopped and `node tests/serve.js` started.
+- **Smoke page:** "Highest severity: High", 100/100, the six findings in
+  order. Its saved PDF: "40 links, 7 buttons, 16 forms and 1 embedded
+  frame", `127[.]0[.]0[.]1` and port 8080, the three mismatch reasons
+  (to `account-verify.example`, `evil.example` and
+  `paypal.com.evil.example`), and "Total 165". The server's log has no
+  request for this page, so its tab was loaded before the new server
+  started, or from Brave's cache of the Python server's answer, which
+  sent no `no-store`. Either way it was the changed file.
+- **Dashboard page:** "Link text names a different site", Medium, 1 part,
+  25/100, logged `8000 Host=localhost:8000 "GET /dashboard-page.html
+  HTTP/1.1" 200`.
+- **Scan-report page:** three Medium findings, 13 parts for the file
+  names, 75/100. The saved text says `127[.]0[.]0[.]1` and port 8080,
+  "Site: localhost:8000", and "paypal[.]com" going to `evil[.]example`.
+- **The second origin:** at `http://elsewhere.localhost:8001/release-page.html`
+  the popup read "elsewhere.localhost:8001", with "Highest severity: High",
+  65/100, "Unusual link address" (High, 2 parts) and "Password or payment
+  form sends to another site" (Medium, 1 part), as the page predicts. The
+  log had `8001 Host=elsewhere.localhost:8001 "GET /release-page.html
+  HTTP/1.1" 200`.
+- **A request from DevTools:** the log also had `GET
+  /.well-known/appspecific/com.chrome.devtools.json`, answered 404. That's
+  DevTools' automatic workspace folders, from Chrome 135 (the DevTools
+  documentation), which says it asks only on `localhost`. Here it asked
+  on `elsewhere.localhost`.
+- **The `Host` check:** curl with `Host: evil.test:8000` got 403, and with
+  `Host: localhost:8000` got 200.
+- **Found, not in this phase's scope (flag F20):** the full report page
+  shows a reason as the page wrote it. The scan-report fixture's file
+  name holds a right-to-left override (U+202E), so the rest of that
+  reason, WebSentinel's own words included, shows reversed ("report"fdp.
+  eht hguoht ,rellatsni ro margorp a si hcihw…"). The saved reports write
+  it as `[U+202E]` (decision 0015 §3), and the page doesn't. The Inspect
+  panel renders reasons the same way, but wasn't tried. It needs a
+  decision, since it changes extension pages.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

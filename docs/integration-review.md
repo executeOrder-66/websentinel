@@ -271,6 +271,16 @@ fixed.**
   an Errors entry on the card, which reads as a fault. The popup already
   says why in a fixed sentence. *Decision:* log it as a warning, or not at
   all (found in decision 0017's Brave check, 2026-11-03).
+- **F20. The full report page shows a reason's page text as it is.** A
+  file name holding a right-to-left override (U+202E) reverses the rest
+  of its reason, WebSentinel's own words included: the scan-report
+  fixture's "report…cod.pdf.exe" line read "report"fdp. eht hguoht
+  ,rellatsni ro margorp a si hcihw…". A lookalike letter shows as the
+  letter it imitates. The saved reports write both as codes (decision
+  0015 §3); the page doesn't. The Inspect panel renders reasons the same
+  way (`inspect/panel.js`), but wasn't tried. *Decision:* needed, since
+  it changes what extension pages show (found in decision 0018's Brave
+  check, 2026-11-05).
 - **F6 is now measured.** The page saw WebSentinel's elements and their
   classes, and could read neither the panel's inside nor its words.
 

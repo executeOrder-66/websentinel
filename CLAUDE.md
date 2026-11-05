@@ -235,7 +235,7 @@ establish.
     Released as 1.0.1, the annotated tag `v1.0.1` on its merge commit
     (`docs/release-1.0.1.md`)
 25. Controlled test environment (decision 0018, Lessons 11.1.1–11.2.5) —
-    Stage 1 (Lesson 11.1.1) built 2026-11-03, Brave check pending: the
+    Stage 1 (Lesson 11.1.1) done, smoke-tested in Brave 2026-11-05: the
     fixtures name only `127.0.0.1` or reserved names (`.example`, `.test`,
     `.localhost`), kept so by `tests/fixture-destinations.test.js`; and
     `node tests/serve.js` serves them to this machine only, on ports 8000

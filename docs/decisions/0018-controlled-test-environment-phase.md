@@ -301,6 +301,16 @@ leaves it.
     Node's HTTP server drops the body of a HEAD answer itself, so no
     test can tell them apart. Checked on a raw socket, Node 22.16: 0
     bytes after the headers, with and without the mutation.
+- **The Brave check, 2026-11-05,** passed (`docs/phases.md`):
+  - the smoke, dashboard and scan-report pages gave the results they
+    predict, with the new addresses;
+  - `elsewhere.localhost:8001` was served as a second origin;
+  - a `Host` of `evil.test:8000` got 403.
+
+  It also found that the full report page lets a right-to-left override
+  in a reason reverse the rest of the line. That's flag F20 in
+  `docs/integration-review.md`, for a decision of its own: this phase
+  changes no extension file (§8).
 
 ---
 
