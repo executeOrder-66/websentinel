@@ -22,7 +22,7 @@
 
 <h1>WebSentinel blocked-sites fixture</h1>
 <p class="note">Serve it like the other fixtures: from the repo root, run
-<code>python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures</code>
+<code>node tests/serve.js</code>
 and open <code>http://localhost:8000/blocked-sites-page.html</code>.
 <code>tests/blocked-sites-page.test.js</code> reads this page and <code>blocked-sites-cases.js</code>.
 Every address is on this server, under names that end in <code>.localhost</code>; nothing leaves

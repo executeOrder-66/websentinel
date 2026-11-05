@@ -4056,6 +4056,92 @@ The annotated tag `v1.0.1` is on the merge commit, and `v1.0.0` isn't moved.
 No extension code changed, so no Brave pass beyond 2026-11-03's. The card
 will read 1.0.1 after WebSentinel is reloaded.
 
+## Phase 25 — Controlled test environment (decision 0018), 2026-11-03
+
+Chapter 11 ("Controlled Test Environment"), adapted. Stage 1 is Lesson
+11.1.1: the fixtures moved off real-world addresses, a guard that keeps
+them off, and a local server. The scenario pages (Lessons 11.2.1 to 11.2.5)
+follow one lesson per step. No extension file changes.
+
+### Stage 1 build, 2026-11-03
+
+- **The fixtures' addresses (decision 0018 §2):** every link, form action
+  and script-built address that named a real site, or a home-network
+  address, now names `127.0.0.1` or a reserved name (`.example`, `.test`).
+  Each moved case still trips exactly its signal, pinned by a new smoke-page
+  test. Two smoke-page controls ("www.example.com", "google.com") moved to
+  the rule's own unit test, which already had them: each needs a real site
+  name on both sides. The page has 40 links, not 42.
+- **The guard,** `tests/fixture-destinations.test.js`: every `scheme://host`
+  and `//host` in `tests/fixtures/` must be this machine or a reserved
+  name, parsed as the browser would. Two exceptions, each checked against
+  its file: the `chase.com` link text, and `blocked-sites-cases.js`'s
+  template.
+- **The server,** `tests/serve.js`, replacing `python3 -m http.server` on
+  all 14 pages, the README and `localhost-server.md`:
+  - 127.0.0.1 only, on ports 8000 and 8001;
+  - a `Host` of `localhost`, `127.0.0.1` or `*.localhost` with the
+    listener's port, checked before anything else (403);
+  - GET and HEAD only (405), files inside `tests/fixtures/` only (404),
+    `Cache-Control: no-store` on every answer, 500 on a read error;
+  - one log line per request: the port, the `Host`, the request line and
+    the status.
+
+  `tests/serve.test.js` starts it on a free port and checks each of these
+  over the network.
+- **Tests:** 918 pass. Mutation checks: 16 of 17 caught. The survivor,
+  a HEAD answer sent with its body, is equivalent: Node drops that body
+  itself (0 bytes after the headers on a raw socket, either way). The
+  first run's three other survivors were test gaps, closed (decision
+  0018's build notes).
+
+**For the Brave check:**
+- stop any `python3 -m http.server` still on port 8000, and start `node
+  tests/serve.js`;
+- one step each on `smoke-page.html`, `dashboard-page.html` and
+  `scan-report-page.html`, whose addresses changed;
+- `http://elsewhere.localhost:8001/release-page.html`, the second origin;
+- a refused `Host`, seen in the server's log.
+
+### Brave check, 2026-11-05: Stage 1 done
+
+The Python server was stopped and `node tests/serve.js` started.
+- **Smoke page:** "Highest severity: High", 100/100, the six findings in
+  order. Its saved PDF: "40 links, 7 buttons, 16 forms and 1 embedded
+  frame", `127[.]0[.]0[.]1` and port 8080, the three mismatch reasons
+  (to `account-verify.example`, `evil.example` and
+  `paypal.com.evil.example`), and "Total 165". The server's log has no
+  request for this page, so its tab was loaded before the new server
+  started, or from Brave's cache of the Python server's answer, which
+  sent no `no-store`. Either way it was the changed file.
+- **Dashboard page:** "Link text names a different site", Medium, 1 part,
+  25/100, logged `8000 Host=localhost:8000 "GET /dashboard-page.html
+  HTTP/1.1" 200`.
+- **Scan-report page:** three Medium findings, 13 parts for the file
+  names, 75/100. The saved text says `127[.]0[.]0[.]1` and port 8080,
+  "Site: localhost:8000", and "paypal[.]com" going to `evil[.]example`.
+- **The second origin:** at `http://elsewhere.localhost:8001/release-page.html`
+  the popup read "elsewhere.localhost:8001", with "Highest severity: High",
+  65/100, "Unusual link address" (High, 2 parts) and "Password or payment
+  form sends to another site" (Medium, 1 part), as the page predicts. The
+  log had `8001 Host=elsewhere.localhost:8001 "GET /release-page.html
+  HTTP/1.1" 200`.
+- **A request from DevTools:** the log also had `GET
+  /.well-known/appspecific/com.chrome.devtools.json`, answered 404. That's
+  DevTools' automatic workspace folders, from Chrome 135 (the DevTools
+  documentation), which says it asks only on `localhost`. Here it asked
+  on `elsewhere.localhost`.
+- **The `Host` check:** curl with `Host: evil.test:8000` got 403, and with
+  `Host: localhost:8000` got 200.
+- **Found, not in this phase's scope (flag F20):** the full report page
+  shows a reason as the page wrote it. The scan-report fixture's file
+  name holds a right-to-left override (U+202E), so the rest of that
+  reason, WebSentinel's own words included, shows reversed ("report"fdp.
+  eht hguoht ,rellatsni ro margorp a si hcihw…"). The saved reports write
+  it as `[U+202E]` (decision 0015 §3), and the page doesn't. The Inspect
+  panel renders reasons the same way, but wasn't tried. It needs a
+  decision, since it changes extension pages.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

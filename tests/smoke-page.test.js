@@ -46,7 +46,7 @@ const findings = collectFindings({ page, links, forms });
 const risk = calculateRisk(findings);
 
 test("the scanner sees every link and form on the fixture page", () => {
-  assert.equal(links.length, 42);
+  assert.equal(links.length, 40);
   assert.equal(forms.length, 16);
 });
 
@@ -96,7 +96,7 @@ test("no control link trips any rule", () => {
     .map((anchor, index) => ({ anchor, link: links[index] }))
     .filter(({ anchor }) => anchor.hasAttribute("data-control"));
 
-  assert.equal(controls.length, 33);
+  assert.equal(controls.length, 31);
 
   for (const { link } of controls) {
     for (const rule of LINK_RULES) {
@@ -106,6 +106,22 @@ test("no control link trips any rule", () => {
         `${rule.name} fired on control link ${JSON.stringify(link.text)}`
       );
     }
+  }
+});
+
+// The page says each single-signal control "fires as a signal" and alone
+// gives no finding. Their hosts are reserved names (decision 0018 §2), so
+// this pins that each still trips exactly its one signal.
+test("each single-signal control trips exactly its signal", () => {
+  const byText = (text) => links.find((link) => link.text === text);
+  const expected = [
+    ["mailto: destination", ["special-url-scheme"]],
+    ["punycode hostname", ["punycode-hostname"]],
+    ["deeply nested subdomain", ["deep-hostname"]],
+    ["unusually long hostname", ["long-hostname"]]
+  ];
+  for (const [text, signals] of expected) {
+    assert.deepEqual(byText(text)?.signals.map((signal) => signal.type), signals, text);
   }
 });
 
@@ -210,7 +226,7 @@ test("the URL-structure finding is exactly the two script links and the IP-with-
     [
       "The link isn't an ordinary web address: it starts with \"javascript:\".",
       "Clicking it would run code on this page instead of opening a page.",
-      "The link goes to a numeric address (192.168.1.5) instead of a named site.",
+      "The link goes to a numeric address (127.0.0.1) instead of a named site.",
       "The address names a port (8080), which ordinary site addresses usually don't."
     ]
   );

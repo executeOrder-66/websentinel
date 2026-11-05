@@ -1,0 +1,332 @@
+# WebSentinel — Controlled Test Environment Phase
+
+**Date:** 2026-11-03
+**Status:** Accepted 2026-11-03 by the maintainer ("approve"), as drafted:
+brand names kept as link text only, `tests/serve.js` on all pages, and the
+scenario pages one lesson at a time.
+
+**Why this is a decision of its own.** Chapter 11 ("Controlled Test
+Environment") is six Foundation lessons:
+- **Lesson 11.1.1** builds a local test environment: a folder of pages, a
+  server that keeps them on this machine, and a guard that no page points
+  anywhere it shouldn't;
+- **Lessons 11.2.1 to 11.2.5** build scenario pages for links, overlays,
+  deceptive controls, forms and notification wording, then advertisements,
+  frames, navigation and downloads.
+
+Each scenario lesson runs its pages against the course's code, with
+predictions written first and mutants to show the tables can fail. Each
+ends with a table of what the extension doesn't say, kept for Part 12's
+evaluation.
+
+The lessons change no extension file, and neither would this phase. But
+this repository already has a test folder, 14 fixture pages with their
+Node tests (`tests/fixtures/`), and its own rules. So adapting the chapter
+means choosing what to adopt. Reading the lessons against our fixtures
+also found a problem in the fixtures themselves (§2).
+
+---
+
+## 1. What carries over, and what's already here
+
+| The lessons build | Here |
+| --- | --- |
+| Pages beside the extension, never inside it (11.1.1 §1) | **Already so:** `tests/fixtures/`, a sibling of `extension/` |
+| A destination guard over every page (11.1.1 §2) | **Not here.** §2 shows why it's needed |
+| A server bound to loopback (11.1.1 §4) | **Here, as a command:** `python3 -m http.server 8000 --bind 127.0.0.1` |
+| The same server checking the `Host` header, with a second origin on port 8001 and `Cache-Control: no-store` (11.1.1 §4, 11.2.1 §5) | **Not here.** Our second "site" is a `*.localhost` name on the same port |
+| Expected values written before the run | **Already so:** each fixture's Node test runs the real code, and each page states its predictions (decision 0016's fixture checks them) |
+| Mutants that show a table can fail | **Already so,** for every phase |
+| Scenario pages, 173 states in all (45 link records, 22 overlay, 28 control, 45 form and wording, 33 frame and download) | **Partly here:** smoke, base, overlay, inspect, new-tab, notification, download and release fixtures cover many (§4) |
+| A "what the extension doesn't say" table per lesson | **Partly here:** the integration review's register (decision 0016) |
+
+**Many of the lessons' gaps are the course's, not ours:**
+- the course's Inspect Mode has no button, and its scans make no findings;
+- it doesn't observe notification requests;
+- it records same-tab navigations, which this extension doesn't (decision
+  0004).
+
+**Our rules also differ** where the lessons measure the course's:
+- the form rule compares sites, not origins;
+- a `visibility: hidden` layer isn't flagged (decision 0003 §5);
+- a layer that draws nothing counts, when the hit test confirms it (§5a);
+- the press guard is registered at `document_start`.
+
+So each scenario page here must be predicted from our code, not copied from
+the lesson's tables.
+
+---
+
+## 2. What the lessons' guard finds in our fixtures
+
+Lesson 11.1.1 §2's guard was run, as a scratch script, over
+`tests/fixtures/` on 2026-11-03. Leaving out non-network addresses
+(`brave://`, `chrome-extension://`) and a template filled with
+`*.localhost` names, it found these real-world destinations:
+
+| Fixture | Address | What it's there for |
+| --- | --- | --- |
+| `smoke-page.html` | `https://example.com/…` (5 links and a form action) | ordinary cross-origin links, `:443`, a form |
+| `smoke-page.html` | `https://a.b.c.d.e.f.example.com/`, `https://this-is-…example.com/` | the deep and long hostname signals |
+| `smoke-page.html` | `https://xn--80ak6aa92e.com/login` | the punycode signal, using a real `.com` lookalike name |
+| `smoke-page.html` | `http://192.168.1.5:8080/…` | the numeric-address signal, using a home-network address |
+| `smoke-page.html` | `https://chase.com/login` as **link text**, going to `evil.example` | the text-mismatch rule |
+| `dashboard-page.html`, `report-page.html` | `https://example.org/sign-in` | the destination of a "paypal.com" link |
+| `inspect-cases.js` | `https://192.0.2.10:8443/…`, `https://example.net/offer` | an IP link and a button inside a link |
+| `scan-report-cases.js` | `http://192.168.0.1:8080/admin` | the numeric address, a common router address |
+| `hiding-benchmark.html` | `https://example.com/item/…`, built at run time | the hiding benchmark's links |
+
+**Why it matters:**
+- **No scan requests these;** only a click or a submit would.
+- **Several are a real server someone else runs.** Lesson 11.1.1 §2 warns
+  that `example.com`, `.org` and `.net` are answered by IANA's server, so
+  a click sends it a real request.
+- **The two `192.168.` addresses are on your own home network,** where a
+  click reaches a device, often the router.
+- **`xn--80ak6aa92e.com`** is a real `.com` lookalike name, which the lesson
+  puts under "Never".
+
+**The fix:** each address moves to a reserved name, and each fixture's test
+must still give the same results:
+- `example.com/org/net` become `*.example` or `*.test` names;
+- the punycode case uses `xn--80ak6aa92e.test`;
+- the numeric cases use `127.0.0.1` with a port nothing listens on;
+- the long and deep hostnames are rebuilt under `.example` and checked
+  against their signals' thresholds.
+
+**Brand names as link text stay.** "paypal.com" and "chase.com", as the
+words a link shows, are exactly what the text-mismatch rule looks for. Its
+list of top-level domains is IANA's, which has no `.test` or `.example`.
+So the real brand name stays as text only, never as an address, and the
+guard is told which text is allowed. This is the one place this proposal
+keeps a real name, and it's for you to approve.
+
+---
+
+## 3. The test environment (Lesson 11.1.1, adapted)
+
+1. **A destination guard as a committed test,**
+   `tests/fixture-destinations.test.js`. Over every file in
+   `tests/fixtures/`, every `scheme://host` and `//host` must be one of:
+   - `localhost`, `127.0.0.1`, or a name ending in `.localhost`, `.test`,
+     `.example` or `.invalid` (the lesson's allow-list);
+   - a non-network address: `brave://`, `chrome://`,
+     `chrome-extension://`, `about:`, `mailto:`.
+
+   **Two differences from the lesson:**
+   - a user name before the host is allowed only on a reserved host. The
+     release fixture's credentials link exists to show the scanner drops
+     them;
+   - link text naming a real brand, as in §2, is listed by file and
+     phrase.
+
+   As the lesson says, the guard can't see an address built at run time.
+   Its seeded defects are tested first.
+2. **A served environment,** `tests/serve.js`, replacing the
+   `python3 -m http.server` command on all 14 pages, the README and
+   `CLAUDE.md`. It does what Lesson 11.1.1 §4 and 11.2.1 §5's `serve.py`
+   does:
+   - serves `tests/fixtures/` on `127.0.0.1` only, on port 8000 and port
+     8001 (a second origin);
+   - answers only a `Host` of `localhost`, `127.0.0.1` or a `*.localhost`
+     name, with the right port;
+   - stays inside the folder;
+   - sends `Cache-Control: no-store`.
+
+   **Two changes from the lesson's:**
+   - **Node, not Python:** this repository's tools and tests are Node, so
+     its tests can start the server and check it;
+   - **the `Host` check comes first for every method.** The lesson measured
+     that its server answered any POST with 501 before checking the `Host`
+     (11.2.4 §1).
+
+   It has no redirect routes yet; they come with the link pages (§4).
+3. **A note on `file://`.** Brave's Details page for WebSentinel shows
+   "Allow access to file URLs" switched on, as Lesson 11.1.1 §5 measured in
+   Chromium. So the content scripts run on a page opened from disk. That's
+   recorded in the release's limitations, and the fixtures stay served.
+
+---
+
+## 4. The scenario pages (Lessons 11.2.1 to 11.2.5), one lesson at a time
+
+The lessons' pages hold 173 states. Many already exist in our
+fixtures, and the rest must be predicted from our code. **I recommend one
+lesson per step**, each its own small phase with a Brave check, in this
+order:
+
+| Step | Lesson | What's new for us | Already covered by |
+| --- | --- | --- | --- |
+| 1 | 11.2.1 links | named targets, `_BLANK`, `<base target>`, a label naming another address under a non-TLD host, a local short-link redirect (`go.localhost`, a fixed route table the server checks against the guard) | `smoke-page`, `base-page`, `new-tab-page` |
+| 2 | 11.2.2 overlays | `inert`, a layer mostly off-screen, opacity on a parent, a fade-in, the native `<dialog>`, stacked layers | `overlay-page`, `inspect-page ?overlay` |
+| 3 | 11.2.3 controls | "Download", play and close controls built five ways, role-based controls, a veil over a small control | `inspect-page`, `download-page` |
+| 4 | 11.2.4 forms and wording | `formaction`, image inputs, an outside button, a `fetch` sender, field declarations, the Allow rule's limits (depth, 600 characters, `::after`) | `smoke-page`, `clobber-page`, `notification-page`, `release-page` |
+| 5 | 11.2.5 ads, frames, downloads | frames hidden eight ways, a click inside a frame, delayed navigations, double extensions | `download-page`, `new-tab-page` |
+
+**Each step adds:**
+- one fixture page with its Node test, which predicts every state from the
+  real code;
+- the cases' rows in a new `docs/test-cases.md`;
+- the step's gap rows.
+
+**`docs/test-cases.md` is our version of the course's Test Case
+Registry.** One row per case, with how it's built, what our code does, and
+an empty "should be flagged" column that Part 12 fills, as the registry
+leaves it.
+
+---
+
+## 5. Hard boundaries, data and permissions
+
+1. **Secrets:** no change. The scenario pages keep using markers made of
+   letters only, and their tests search every store and report for them.
+2. **Local only:** this phase *strengthens* it for the test environment:
+   - no fixture links anywhere but this machine or a name that can't be
+     registered;
+   - the server answers only local names.
+3. **Minimum data and permissions:** no extension file changes, and no
+   permission is added.
+4. **Claims:** the scenario pages are labelled fictional, and their wording
+   describes markup, never intent, as the lessons require.
+
+---
+
+## 6. Testing
+
+- **The guard:** seeded defects first, some caught and some not, the
+  lesson's list:
+  - caught: a real address in `href`, `src`, `srcset`, `action`, CSS
+    `url()` and a script string; a user name; an upper-case scheme;
+    `ws://`;
+  - not caught: a split string.
+
+  Then the guard runs over every fixture.
+- **The fixtures after §2's changes:** every fixture test passes unchanged,
+  and the guard passes.
+- **The server:** started by its test on spare ports. Checks:
+  - the three kinds of allowed `Host` answer;
+  - five bad ones get 403, for GET and POST alike;
+  - five encodings of `..` get 404;
+  - every answer says `no-store`;
+  - the listener is bound to `127.0.0.1`.
+- **Mutation checks** on the guard's allow-list and the server's checks.
+- **Brave:**
+  - serve with `node tests/serve.js`;
+  - run one step of each of three fixtures whose addresses changed;
+  - open `http://elsewhere.localhost:8001/release-page.html` to show the
+    second origin.
+
+---
+
+## 7. Alternatives
+
+- **B, keep `python3 -m http.server`** and add only the guard. It's less
+  churn, but it leaves no second origin and no `Host` check, which the
+  scenario pages need.
+- **C, the lesson's Python `serve.py` as printed.** It works, but our
+  tests couldn't run it without Python, and it skips the `Host` check on a
+  POST.
+- **D, all five scenario lessons in one phase.** That would mean 173 states
+  and one very long Brave check. One lesson per step keeps each
+  check short.
+- **E, port the course's pages as they are.** Their expected values come
+  from the course's code, not ours, so about half the rows would be wrong
+  here.
+
+---
+
+## 8. Still out of scope
+
+- Any change to the extension. Gaps found go to the register and Part 12,
+  as the lessons have it.
+- Labels in `docs/test-cases.md` ("should be flagged"), which are Part
+  12's.
+- A real shortening service, ad network, brand page or program file. The
+  download names stay one-line text files written by a script, as in
+  Lesson 11.2.5.
+
+---
+
+## Build notes, Stage 1 (§2 and §3), 2026-11-03
+
+- **§2's moves, as built:**
+  - `example.com`, `.org` and `.net` became `other.example`,
+    `partner.example`, `shop.example` and `evil.example`;
+  - the punycode case is `xn--80ak6aa92e.test`;
+  - the three numeric cases (`192.168.1.5`, `192.0.2.10`, `192.168.0.1`)
+    are `127.0.0.1` with ports 8080 and 8443, where nothing listens;
+  - the deep hostname is `a.b.c.d.e.f.g.example` (8 labels, as before);
+    the long one keeps its first label under `.example`, 63 characters
+    where the signal needs over 50.
+
+  Each still trips exactly its one signal, checked by a new test in
+  `tests/smoke-page.test.js`.
+- **Two smoke-page controls moved out, not renamed:** "www.example.com" and
+  "google.com" (to `mail.google.com`). Each needs a real site name on both
+  sides, as link text and as the address, and no reserved name passes the
+  text-mismatch rule's IANA list. `tests/text-destination-mismatch-rule.test.js`
+  already covers both, and the page now says so. The page has 40 links,
+  not 42; every other fixture test passed unchanged.
+- **The guard,** `tests/fixture-destinations.test.js`:
+  - it parses each host as the browser would (WHATWG `URL`), so
+    `user@host` is judged by the host after the `@`;
+  - `mailto:` and `about:` need no entry: neither has `//` after the
+    scheme, so the guard never reads them;
+  - its two exceptions are the `chase.com` link text, checked to be the
+    text of a link to `evil.example`, and `blocked-sites-cases.js`'s
+    template, checked to be given only reserved names. A test shows each
+    check failing on a broken copy, and the guard fails if either goes
+    unused;
+  - seeded defects: 20 refused, 10 clean twins pass, and the split string
+    passes, as the lesson says.
+- **The server,** `tests/serve.js`:
+  - the `Host` check, then the method, then the file;
+  - 405 for any method but GET and HEAD, with `Allow: GET, HEAD`;
+  - 500 on a read error, and the server keeps serving;
+  - the content types `python3 -m http.server` sent for these files, with
+    a UTF-8 charset added to text types.
+
+  A request with no `Host` gets 400 from Node's HTTP server itself, before
+  the handler sees it.
+- **`localhost-server.md`,** the restart guide, now starts `node
+  tests/serve.js` and checks ports 8000 and 8001.
+- **Tests:** 918 pass. Mutation checks: 16 of 17 caught.
+  - **Three survivors from the first run were test gaps**, now closed:
+    - an exception whose check was never run;
+    - an allowed suffix matched without its dot (`notlocalhost`,
+      `contest`, `myexample`);
+    - a deep-hostname mutant too small to change the signal. It now cuts
+      the name to 3 labels.
+  - **The fourth is equivalent:** a HEAD answer sent with its body.
+    Node's HTTP server drops the body of a HEAD answer itself, so no
+    test can tell them apart. Checked on a raw socket, Node 22.16: 0
+    bytes after the headers, with and without the mutation.
+- **The Brave check, 2026-11-05,** passed (`docs/phases.md`):
+  - the smoke, dashboard and scan-report pages gave the results they
+    predict, with the new addresses;
+  - `elsewhere.localhost:8001` was served as a second origin;
+  - a `Host` of `evil.test:8000` got 403.
+
+  It also found that the full report page lets a right-to-left override
+  in a reason reverse the rest of the line. That's flag F20 in
+  `docs/integration-review.md`, for a decision of its own: this phase
+  changes no extension file (§8).
+
+---
+
+## Sources
+
+- **The curriculum:**
+  - Lesson 11.1.1, §1 ("Why Controlled Testing Matters"), §2 ("Safe
+    Destinations"), §4 ("Test Page Organization") and §5 ("Running the
+    Calibration Page Against scanLinks()");
+  - Lesson 11.2.1, §5 ("Shortened URL Simulation");
+  - Lesson 11.2.4, §1 ("What This Lesson Tests, and What It Does Not");
+  - Lessons 11.2.2, 11.2.3 and 11.2.5, read in full;
+  - the Test Case Registry (`curriculum/`), read for its shape.
+- **This repository, read 2026-11-03:**
+  - the guard, run over `tests/fixtures/`;
+  - `detection/top-level-domains.js` (IANA's list, no reserved names);
+  - the 14 pages that print the server command.
+- **Brave,** WebSentinel's Details page (2026-11-01): "Allow access to file
+  URLs", on.

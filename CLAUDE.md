@@ -234,6 +234,13 @@ establish.
     popup, settings and warning pages, checked by `tests/page-policy.test.js`).
     Released as 1.0.1, the annotated tag `v1.0.1` on its merge commit
     (`docs/release-1.0.1.md`)
+25. Controlled test environment (decision 0018, Lessons 11.1.1–11.2.5) —
+    Stage 1 (Lesson 11.1.1) done, smoke-tested in Brave 2026-11-05: the
+    fixtures name only `127.0.0.1` or reserved names (`.example`, `.test`,
+    `.localhost`), kept so by `tests/fixture-destinations.test.js`; and
+    `node tests/serve.js` serves them to this machine only, on ports 8000
+    and 8001, checking the `Host` first. The scenario pages follow one
+    lesson per step, with `docs/test-cases.md`. No extension file changes
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.
@@ -305,4 +312,7 @@ smoke-test page and the input to its own test (`smoke-page.html` →
 `report-page.html` → `tests/report-fixture.test.js`,
 `scan-report-page.html` and its `scan-report-cases.js` → `tests/scan-report-fixture.test.js`,
 `release-page.html` → `tests/release-fixture.test.js`) —
-change them together.
+change them together. Every fixture file must name only this machine or a
+reserved name; `tests/fixture-destinations.test.js` checks each address
+(decision 0018 §3). The fixtures are served by `node tests/serve.js`
+(tested by `tests/serve.test.js`), not by `python3 -m http.server`.

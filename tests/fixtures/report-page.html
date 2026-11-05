@@ -20,13 +20,13 @@
 
 <h1>WebSentinel reports fixture</h1>
 <p class="note">Serve it like the other fixtures: from the repo root, run
-<code>python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures</code>
+<code>node tests/serve.js</code>
 and open <code>http://localhost:8000/report-page.html</code>. <code>tests/report-fixture.test.js</code>
 runs the real scanner and rules over this page, builds the reports the steps below make, and checks them
 against the text on this page. Nothing here is pressed for real: the link below isn't followed in any step.</p>
 
 <div class="box">
-  <p>A link whose text names another site: <a id="named-link" href="https://example.org/sign-in">paypal.com</a></p>
+  <p>A link whose text names another site: <a id="named-link" href="https://evil.example/sign-in">paypal.com</a></p>
   <p>A plain button: <button id="plain-button" type="button">Save draft</button></p>
 </div>
 

@@ -161,7 +161,9 @@ tests `extension/risk/risk-engine.js`) rather than a separate parallel
 structure, so a given module's tests are easy to find. Two subdirectories
 break that pattern on purpose: `tests/helpers/` (shared sandbox code, not
 tests) and `tests/fixtures/` (the smoke-test pages, each both a manual
-browser test and the input to its own test file). This is a
+browser test and the input to its own test file). `tests/serve.js` isn't a
+test either: it's the server for those pages, to this machine only
+(decision 0018 §3), with its own test. This is a
 testing-only dependency on Node, not a build step for the extension itself
 — Chrome still loads `extension/` as plain, unbundled JavaScript.
 

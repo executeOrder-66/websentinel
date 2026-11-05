@@ -18,5 +18,5 @@ const SCAN_REPORT_CASES = [
   { id: "lookalike", text: "Pay", href: "files/setup", download: "p\u0430ypal.pdf.exe" },
   { id: "long", text: "Long", href: "files/setup", download: `${"a".repeat(400)}.pdf.exe` },
   ...[1, 2, 3, 4, 5, 6].map((n) => ({ id: `extra-${n}`, text: `Extra ${n}`, href: "files/setup", download: `invoice-${n}.pdf.exe` })),
-  { id: "numeric", text: "Router", href: "http://192.168.0.1:8080/admin" }
+  { id: "numeric", text: "Numeric address", href: "http://127.0.0.1:8080/admin" }
 ];

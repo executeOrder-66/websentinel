@@ -25,7 +25,7 @@ console. Don't click anything; open the popup and press <strong>Scan Page</stron
 
 <p class="note">This page does two jobs. It is the <strong>manual smoke
 test</strong>: from the repo root, run
-<code>python3 -m http.server 8000 --bind 127.0.0.1 --directory tests/fixtures</code>,
+<code>node tests/serve.js</code>,
 open <code>http://localhost:8000/smoke-page.html</code> in the verification
 browser, and compare the popup with the box below. It is also the input to
 <code>tests/smoke-page.test.js</code>, which runs the real scanner, rules and
@@ -43,9 +43,9 @@ the explicit-port heuristic's count changes.</p>
   Under them: "These are patterns in the page's code, not proof of harm…" and an <strong>Open full report</strong> button.
   <p><strong>Expected full report</strong> (press that button; it opens in a new tab):
   the heading reads <strong>localhost:8000</strong>, with "Scanned" and the time under it, the same headline, and
-  "Checked … parts of the page, including <strong>42 links, 7 buttons, 16 forms and 1 embedded frame.</strong>" Then the six findings in the same order:</p>
+  "Checked … parts of the page, including <strong>40 links, 7 buttons, 16 forms and 1 embedded frame.</strong>" Then the six findings in the same order:</p>
   <ol>
-    <li><strong>Unusual link address</strong> — High — "Found on 3 parts of this page." — 4 reason bullets: "…it starts with "javascript:"", "Clicking it would run code on this page instead of opening a page.", the numeric address 192.168.1.5, and port 8080</li>
+    <li><strong>Unusual link address</strong> — High — "Found on 3 parts of this page." — 4 reason bullets: "…it starts with "javascript:"", "Clicking it would run code on this page instead of opening a page.", the numeric address 127.0.0.1, and port 8080</li>
     <li><strong>Form sends information unencrypted</strong> — High — "Found on 3 parts of this page." — 5 bullets: <code>login.example</code>, "The form has a field marked for a password.", "One of the form's buttons sends it to collector.example…", <code>verify.example</code>, and "The form has a field marked for a one-time code."</li>
     <li><strong>Link text names a different site</strong> — Medium — "Found on 3 parts of this page." — 3 reason bullets</li>
     <li><strong>Download with a misleading file name</strong> — Medium — "Found on 2 parts of this page." — 2 reason bullets: "The file name "invoice.pdf.exe" ends in ".exe"…" and "The suggested file name "statement.pdf.exe" ends in ".exe"…"</li>
@@ -72,7 +72,7 @@ the explicit-port heuristic's count changes.</p>
   <tbody>
     <tr><td><a href="javascript:console.log('WebSentinel fixture: script link')">javascript: link that runs code</a></td><td>script code, not a placeholder</td><td>high</td></tr>
     <tr><td><a href="javascript:void(0)?0:console.log('WebSentinel fixture: hidden code')">javascript: placeholder with code hidden after <code>?</code></a></td><td>the URL parser treats <code>?…</code> as a query; the scanner keeps it as code</td><td>high</td></tr>
-    <tr><td><a href="http://192.168.1.5:8080/account/update">raw IP host with port</a></td><td>two signals: IPv4 host + port 8080</td><td>medium</td></tr>
+    <tr><td><a href="http://127.0.0.1:8080/account/update">raw IP host with port</a></td><td>two signals: IPv4 host + port 8080</td><td>medium</td></tr>
   </tbody>
 </table>
 <p class="note">Merged severity is HIGH, the highest of the three, not an average.
@@ -81,10 +81,10 @@ Four reasons: the two script links share theirs.</p>
 <p>Single signals: each fires as a signal, but alone produces <strong>no finding</strong>
 (Lesson 10.5.1 §4, "Why One Signal Is Rarely Enough"). All are controls:</p>
 <ul>
-  <li><a data-control href="mailto:someone@example.com">mailto: destination</a> — <code>mailto:</code> scheme</li>
-  <li><a data-control href="https://xn--80ak6aa92e.com/login">punycode hostname</a> — punycode label</li>
-  <li><a data-control href="https://a.b.c.d.e.f.example.com/">deeply nested subdomain</a> — 8 labels</li>
-  <li><a data-control href="https://this-is-an-unusually-long-hostname-for-testing-purposes.example.com/">unusually long hostname</a> — hostname over 50 characters</li>
+  <li><a data-control href="mailto:someone@partner.example">mailto: destination</a> — <code>mailto:</code> scheme</li>
+  <li><a data-control href="https://xn--80ak6aa92e.test/login">punycode hostname</a> — punycode label</li>
+  <li><a data-control href="https://a.b.c.d.e.f.g.example/">deeply nested subdomain</a> — 8 labels</li>
+  <li><a data-control href="https://this-is-an-unusually-long-hostname-for-testing-purposes.example/">unusually long hostname</a> — hostname over 50 characters</li>
   <li><a data-control href="/another-page.html">same-origin relative link</a> — port 8000, an artifact of the dev server</li>
 </ul>
 
@@ -236,12 +236,13 @@ form rules (unencrypted: HIGH because of the code field; other host: MEDIUM):</p
 
 <h2>Controls — none of these should produce a finding</h2>
 <ul>
-  <li><a data-control href="https://example.com/">ordinary cross-origin link</a> — cross-origin alone is not a finding</li>
-  <li><a data-control href="https://example.com:443/">cross-origin, <code>:443</code> written out</a> — default port normalises away</li>
+  <li><a data-control href="https://other.example/">ordinary cross-origin link</a> — cross-origin alone is not a finding</li>
+  <li><a data-control href="https://other.example:443/">cross-origin, <code>:443</code> written out</a> — default port normalises away</li>
   <li><a data-control>anchor with no href</a></li>
-  <li><a data-control href="https://example.com/">www.example.com</a> — <code>www.</code> is ignored</li>
-  <li><a data-control href="https://mail.google.com/">google.com</a> — subdomain of the named host</li>
-  <li><a data-control href="https://example.com/files/index.html">index.html</a> — filename, not a host</li>
+  <li>Two controls live in <code>tests/text-destination-mismatch-rule.test.js</code> instead: a leading
+  <code>www.</code>, and a subdomain of the named site. Each needs a real site on both sides, and this page
+  links to no real site (decision 0018).</li>
+  <li><a data-control href="https://other.example/files/index.html">index.html</a> — filename, not a host</li>
   <li><a data-control href="https://other.example/movie">720p.BluRay</a> — a video-quality label: "bluray" isn't a top-level domain</li>
   <li><a data-control href="https://other.example/movie">1080p.WEB</a> — "web" is a top-level domain, but a capitalised ending after lowercase text isn't how a host is written</li>
   <li><a data-control href="https://evil.example/">Go to paypal.com to continue</a> — host inside a sentence is deliberately not matched</li>
@@ -260,7 +261,7 @@ form rules (unencrypted: HIGH because of the code field; other host: MEDIUM):</p
 <p class="note">So the button, form and iframe counts are non-zero.</p>
 <button type="button">A button</button>
 <button type="button" disabled>A disabled button</button>
-<form data-control action="https://example.com/submit" method="post">
+<form data-control action="https://other.example/submit" method="post">
   <label>Search <input type="search" name="q"></label>
   <button type="submit">Submit</button>
 </form>
