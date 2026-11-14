@@ -17,7 +17,9 @@
 //     makes always reaches this log (Lesson 11.2.1 §7);
 //   - the content types Python's http.server sends for these files, so a
 //     fixture behaves as it did under `python3 -m http.server`, with a UTF-8
-//     charset added to text types.
+//     charset added to text types;
+//   - a fixed table of short-looking addresses (ROUTES, below) for the link
+//     pages.
 // Each request is logged on stderr: the port, the Host, the request line and
 // the status.
 
@@ -48,12 +50,64 @@ const TYPES = new Map([
 ]);
 const UNKNOWN_TYPE = "application/octet-stream";
 
+// Short-looking addresses for the link pages (decision 0018 §4, step 1;
+// Lesson 11.2.1 §5, "Shortened URL Simulation"), on any name this server
+// answers, such as go.localhost. Each path either redirects (302) to a
+// fixed address, or serves a fixture file directly. The table is literal
+// text: a Location is never built from the request, so nothing a page sends
+// can make this server redirect elsewhere. startServer() refuses a table
+// with a target off this machine. No real shortening service is used or
+// imitated.
+export const ROUTES = Object.freeze({
+  "/s/a1": { redirect: "http://elsewhere.localhost:8001/links-landing.html" },
+  "/s/a2": { redirect: "http://localhost:8000/links-landing.html" },
+  "/s/a3": { redirect: "/s/a4" },
+  "/s/a4": { redirect: "http://elsewhere.localhost:8001/links-landing.html" },
+  "/s/a5": { serve: "links-landing.html" }
+});
+
+// A path on this server: one slash, never two ("//host" is another server),
+// and no backslash, which a browser reads as a slash.
+const SAME_SERVER_PATH = /^\/(?!\/)[A-Za-z0-9._~/-]*$/;
+const FIXTURE_PAGE = /^[a-z0-9-]+\.html$/;
+
 // "name:port", the port this listener's, the name this machine's.
 export function hostAllowed(header, port) {
   const match = typeof header === "string" ? /^([a-z0-9.-]+):([0-9]{1,5})$/i.exec(header) : null;
   if (match === null || Number(match[2]) !== port) return false;
   const name = match[1].toLowerCase().replace(/\.$/, "");
   return name === "localhost" || name === "127.0.0.1" || name.endsWith(".localhost");
+}
+
+// Whether a redirect target stays on this machine: a path on this server, or
+// an http: address, written as the browser writes it, whose name and port
+// this server answers.
+export function redirectAllowed(target) {
+  if (typeof target !== "string") return false;
+  if (SAME_SERVER_PATH.test(target)) return true;
+  let url;
+  try {
+    url = new URL(target);
+  } catch {
+    return false;
+  }
+  const port = Number(url.port);
+  return url.protocol === "http:" && url.href === target && url.username === "" && PORTS.includes(port) && hostAllowed(url.host, port);
+}
+
+// What's wrong with a route table: [] when every route is a path on this
+// server that either redirects on this machine or serves a fixture page.
+export function routeProblems(routes) {
+  return Object.entries(routes).flatMap(([routePath, route]) => {
+    const kinds = Object.keys(route ?? {});
+    if (!SAME_SERVER_PATH.test(routePath)) return [`Route ${routePath} isn't a path on this server`];
+    if (kinds.length !== 1 || !["redirect", "serve"].includes(kinds[0])) return [`Route ${routePath} needs a redirect or a page to serve`];
+    if (kinds[0] === "redirect" && !redirectAllowed(route.redirect)) {
+      return [`Route ${routePath} redirects to ${JSON.stringify(route.redirect)}, which isn't this machine`];
+    }
+    if (kinds[0] === "serve" && !FIXTURE_PAGE.test(route.serve)) return [`Route ${routePath} serves ${JSON.stringify(route.serve)}, which isn't a fixture page`];
+    return [];
+  });
 }
 
 // The file a request path names inside `root`, or null.
@@ -84,20 +138,25 @@ function answer(response, status, headers = {}, body = "") {
   response.end(body);
 }
 
-export function createHandler(root, port, { quiet = false } = {}) {
+export function createHandler(root, port, { quiet = false, routes = ROUTES } = {}) {
   return async (request, response) => {
     let status;
+    const requestPath = request.url.split(/[?#]/)[0];
+    const route = Object.hasOwn(routes, requestPath) ? routes[requestPath] : null;
     if (!hostAllowed(request.headers.host, port)) {
       status = 403;
       answer(response, status, { "Content-Type": "text/plain; charset=utf-8" }, "Host not allowed\n");
     } else if (request.method !== "GET" && request.method !== "HEAD") {
       status = 405;
       answer(response, status, { Allow: "GET, HEAD", "Content-Type": "text/plain; charset=utf-8" }, "Method not allowed\n");
+    } else if (route?.redirect) {
+      status = 302;
+      answer(response, status, { Location: route.redirect, "Content-Length": 0 });
     } else {
       // A file can go between the check and the read; an error answers 500
       // rather than stopping the server.
       try {
-        const file = await resolveFile(root, request.url);
+        const file = route ? path.join(root, route.serve) : await resolveFile(root, request.url);
         if (file === null) {
           status = 404;
           answer(response, status, { "Content-Type": "text/plain; charset=utf-8" }, "Not found\n");
@@ -117,13 +176,19 @@ export function createHandler(root, port, { quiet = false } = {}) {
 }
 
 // A listener on 127.0.0.1. Port 0 picks a free one (the tests use it); the
-// handler is told the port actually bound.
-export function startServer({ root = FIXTURES, port, quiet = false }) {
+// handler is told the port actually bound. A route table with a problem is
+// refused before anything listens.
+export function startServer({ root = FIXTURES, port, quiet = false, routes = ROUTES }) {
   return new Promise((resolve, reject) => {
+    const problems = routeProblems(routes);
+    if (problems.length > 0) {
+      reject(new Error(problems.join("; ")));
+      return;
+    }
     const server = http.createServer();
     server.once("error", reject);
     server.listen(port, "127.0.0.1", () => {
-      server.on("request", createHandler(root, server.address().port, { quiet }));
+      server.on("request", createHandler(root, server.address().port, { quiet, routes }));
       resolve(server);
     });
   });
@@ -133,7 +198,8 @@ async function main() {
   try {
     await Promise.all(PORTS.map((port) => startServer({ port })));
   } catch (error) {
-    process.stderr.write(`Couldn't start: ${error.message}. Is another server using port ${PORTS.join(" or ")}?\n`);
+    const hint = error.code === "EADDRINUSE" ? ` Is another server using port ${PORTS.join(" or ")}?` : "";
+    process.stderr.write(`Couldn't start: ${error.message}.${hint}\n`);
     process.exit(1);
   }
   process.stdout.write(

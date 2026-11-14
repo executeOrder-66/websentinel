@@ -79,6 +79,25 @@ const NEW_TAB_CASES = [
     elements: [{ id: "link", tag: "a", attrs: { href: "new-tab-landing.html", target: "_blank" }, text: "A link with target=\"_blank\"" }],
     presses: [{ on: "link", how: "press", opensTab: true, expected: "none" }]
   },
+  // Lesson 11.2.1 §4's n05 and n08 (decision 0018 §4, step 1): a named
+  // target and an upper-case keyword both open a tab, and HTML matches
+  // keywords without regard to case.
+  {
+    id: "named-target",
+    title: "A link with a named target",
+    note: "The link names a window (target=\"lab-window\"); with none of that name open, the browser opens a new tab.",
+    handler: null,
+    elements: [{ id: "link", tag: "a", attrs: { href: "new-tab-landing.html", target: "lab-window" }, text: "A link with target=\"lab-window\"" }],
+    presses: [{ on: "link", how: "press", opensTab: true, expected: "none" }]
+  },
+  {
+    id: "upper-blank",
+    title: "A target=\"_BLANK\" link",
+    note: "The keyword in upper case still opens a new tab.",
+    handler: null,
+    elements: [{ id: "link", tag: "a", attrs: { href: "new-tab-landing.html", target: "_BLANK" }, text: "A link with target=\"_BLANK\"" }],
+    presses: [{ on: "link", how: "press", opensTab: true, expected: "none" }]
+  },
   {
     id: "base-blank",
     title: "A link under <base target=\"_blank\">",

@@ -10,7 +10,7 @@ import http from "node:http";
 import { mkdtempSync, writeFileSync, chmodSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { startServer, hostAllowed } from "./serve.js";
+import { startServer, hostAllowed, ROUTES, routeProblems, redirectAllowed } from "./serve.js";
 
 let server;
 let port;
@@ -148,4 +148,72 @@ test("an unreadable file gets 500, and the next request is still served", async 
     chmodSync(join(root, "locked.html"), 0o600);
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+// Decision 0018 §4, step 1 (Lesson 11.2.1 §5): the short-looking routes.
+test("each short-looking route redirects to its fixed address, whatever the request asks", async () => {
+  const host = `go.localhost:${port}`;
+  for (const [route, { redirect }] of Object.entries(ROUTES).filter(([, entry]) => entry.redirect)) {
+    const reply = await ask(route, host);
+    assert.equal(reply.status, 302, route);
+    assert.equal(reply.headers.location, redirect, route);
+    assert.equal(reply.headers["cache-control"], "no-store", route);
+    assert.equal(reply.body, "", route);
+  }
+  assert.equal((await ask("/s/a1?next=http://evil.test/", host)).headers.location, ROUTES["/s/a1"].redirect, "a query changes nothing");
+  assert.equal((await ask("/s/a3", host)).headers.location, "/s/a4", "the first of two hops stays on the short host");
+  assert.equal((await ask("/s/a1", host, "HEAD")).status, 302);
+  assert.equal((await ask("/s/a1", `localhost:${port}`)).status, 302, "a route answers on this page's own host too (s5)");
+});
+
+test("the direct route serves the landing page, and routes keep the Host and method checks", async () => {
+  const direct = await ask("/s/a5", `go.localhost:${port}`);
+  assert.equal(direct.status, 200);
+  assert.equal(direct.headers["content-type"], "text/html; charset=utf-8");
+  assert.match(direct.body, /<h1>Link landing page<\/h1>/);
+  assert.equal((await ask("/s/a1", `evil.test:${port}`)).status, 403);
+  assert.equal((await ask("/s/a1", `go.localhost:${port}`, "POST")).status, 405);
+  for (const notRoute of ["/s/a1/", "/s/A1", "/s/%61%31", "/s/a6"]) {
+    assert.equal((await ask(notRoute, `go.localhost:${port}`)).status, 404, notRoute);
+  }
+});
+
+test("a route table is refused when a target leaves this machine", async () => {
+  assert.deepEqual(routeProblems(ROUTES), []);
+  const backslash = String.fromCharCode(92);
+  const refused = [
+    "https://example.com/",
+    "//example.com/x",
+    `/${backslash}example.com`,
+    "http://127.0.0.1.example.com/",
+    "javascript:void(0)",
+    "http://localhost.evil.com/",
+    "http://evil.test:8000/",
+    "http://go.localhost.test/",
+    "http://localhost/x",
+    "http://localhost:9000/x",
+    "http://user@localhost:8000/",
+    "HTTP://LOCALHOST:8000/x",
+    "https://localhost:8000/x",
+    "",
+    null
+  ];
+  for (const target of refused) assert.equal(redirectAllowed(target), false, String(target));
+  for (const target of ["/s/a4", "/", "http://localhost:8000/links-landing.html", "http://elsewhere.localhost:8001/links-landing.html", "http://127.0.0.1:8001/x"]) {
+    assert.equal(redirectAllowed(target), true, target);
+  }
+  for (const table of [
+    { "/x": { serve: "../serve.js" } },
+    { "/x": { serve: "files/setup" } },
+    { x: { redirect: "/" } },
+    { "//x": { redirect: "/" } },
+    { "/x": {} },
+    { "/x": { redirect: "/", serve: "links-landing.html" } }
+  ]) {
+    assert.equal(routeProblems(table).length, 1, JSON.stringify(table));
+  }
+  // A server that starts by mistake is closed, so the test fails rather than
+  // hangs.
+  const attempt = startServer({ port: 0, quiet: true, routes: { "/bad": { redirect: "https://example.com/" } } });
+  await assert.rejects(attempt.then((started) => started.close()), /isn't this machine/);
 });
