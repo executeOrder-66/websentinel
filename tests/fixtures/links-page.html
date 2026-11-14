@@ -82,7 +82,7 @@ predictions below and that test change together.</p>
       ? `Record: ${c.record.category}${c.record.target !== undefined ? `, target "${c.record.target}"` : ""}${c.record.rel ? `, rel ${c.record.rel.join(" ")}` : ""}.`
       : "No record: the scan reads links only.";
     const click = c.click
-      ? ` Click: ${c.click.newTab ? "opens a new tab" : "stays in this tab"}${c.click.via ? ` (${c.click.via})` : ""}, and the landing page reads ${JSON.stringify(c.click.arrival)}.${c.uncertain ? " No measurement backs this one." : ""}`
+      ? ` Click: ${c.click.newTab ? "opens a new tab" : "stays in this tab"}${c.click.via ? ` (${c.click.via})` : ""}, and the landing page reads ${JSON.stringify(c.click.arrival)}.`
       : "";
     prediction.textContent = record + click;
     item.append(id, control, prediction);

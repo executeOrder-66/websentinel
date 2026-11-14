@@ -241,7 +241,7 @@ establish.
     `node tests/serve.js` serves them to this machine only, on ports 8000
     and 8001, checking the `Host` first. The scenario pages follow one
     lesson per step, with `docs/test-cases.md`. No extension file changes.
-    Step 1 (Lesson 11.2.1, links) built 2026-11-05, Brave check pending:
+    Step 1 (Lesson 11.2.1, links) done, smoke-tested in Brave 2026-11-14:
     `links-page.html`, the lesson's 45 links and a button in six groups,
     with four cross-origin opener cases added; a fixed route table of
     short-looking addresses in `tests/serve.js`, refused at start-up if a

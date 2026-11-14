@@ -20,8 +20,9 @@
 // (Lesson 11.1.1 §3). `click`, where given, predicts what the browser does:
 // whether a new tab opens, and the line the landing page writes. Those
 // predictions follow the lesson's Chromium 141 measurements and the HTML
-// rules MDN gives; the Brave check measures them. `uncertain` marks the ones
-// no measurement backs.
+// rules MDN gives. Brave's check on 2026-11-14 clicked 13 of them, n13, n14
+// and m3 among them (which no measurement backed before), and every one
+// held (docs/test-cases.md).
 //
 // Every address is this machine or a reserved name (decision 0018 §2), and
 // every link lands on links-landing.html or a route of tests/serve.js.
@@ -243,8 +244,7 @@ const LINK_GROUPS = (() => {
           attrs: { href: OTHER, target: "_BLANK", rel: "opener" },
           text: "other origin, target _BLANK, rel opener",
           record: { category: "cross-origin", href: OTHER, target: "_BLANK", rel: ["opener"] },
-          click: newTab(true, "cross-origin"),
-          uncertain: true
+          click: newTab(true, "cross-origin")
         },
         // A named target keeps the opener with no rel at all (the lesson's
         // n05, measured same-origin).
@@ -254,8 +254,7 @@ const LINK_GROUPS = (() => {
           attrs: { href: OTHER, target: "other-window" },
           text: "other origin, named target",
           record: { category: "cross-origin", href: OTHER, target: "other-window" },
-          click: newTab(true, "cross-origin", "other-window"),
-          uncertain: true
+          click: newTab(true, "cross-origin", "other-window")
         }
       ]
     },
@@ -277,8 +276,7 @@ const LINK_GROUPS = (() => {
           attrs: { href: OTHER, rel: "opener" },
           text: "other origin, no target attribute, rel opener",
           record: { category: "cross-origin", href: OTHER, rel: ["opener"] },
-          click: newTab(true, "cross-origin"),
-          uncertain: true
+          click: newTab(true, "cross-origin")
         }
       ]
     },

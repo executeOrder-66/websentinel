@@ -4239,6 +4239,42 @@ The first of Chapter 11's scenario steps. No extension file changes.
 - the new-tab group scanned again after its clicks: still only the opener
   finding.
 
+### Brave check, 2026-11-14: step 1 done
+
+With `node tests/serve.js` restarted for the routes:
+- **The six scans** gave the predicted popups:
+  - internal, base-href, base-target and short: no findings, 0/100;
+  - external: "Unusual link address", Medium, 1 part, 25/100;
+  - new-tab: "Link lets the new tab redirect this page", Low, 1 part,
+    10/100.
+- **Scanning contacts nothing:** the server's log has no request for an
+  `/s/` route until the first short link was clicked.
+- **All 13 clicks** gave the predicted landing line:
+  - b1 landed in the same tab on `elsewhere.localhost:8001`;
+  - n05, n08 and n11 opened tabs, with an opener for the named target and
+    the script, and none for `_BLANK`;
+  - m1 opened a tab with no opener, under the base's target.
+  - **The three cases no measurement backed** held as well: n13 (`_BLANK`
+    with `rel="opener"`), n14 (a named target) and m3 (`rel="opener"`
+    under `<base target>`) each opened a cross-origin tab with an opener.
+    So our opener rule's three gaps are real in Brave:
+    `docs/test-cases.md`.
+- **The short links:**
+  - s1: `/s/a1` 302, then the landing page on port 8001;
+  - s3: `/s/a3` and `/s/a4` 302, then port 8001;
+  - s4: `/s/a5` 200 on `go.localhost`;
+  - s5: `localhost:8000/s/a1` 302, then port 8001.
+
+  Each arrival read `redirectCount` 0 and a cross-origin sender.
+- **After the clicks,** the new-tab group scanned again showed only the
+  opener finding: no "New tab opened right after a click".
+- **Two more landing requests on port 8000** (07:28 and 07:29 UTC) came
+  while the new-tab group was open. No screenshot matches them, so whether
+  they were other presses or reloads isn't known. No row rests on them.
+
+After the check, the fixture's "No measurement backs this one" notes were
+dropped for n13, n14 and m3.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

@@ -374,6 +374,15 @@ leaves it.
   With the table never checked, the suite hung: the test's server started
   and was never closed. The test now closes a server that starts by
   mistake, so it fails instead.
+- **The Brave check, 2026-11-14,** passed (`docs/phases.md`):
+  - the six groups' popups, as predicted;
+  - no route requested by a scan;
+  - all 13 clicked landing lines, as predicted.
+
+  The three cases no measurement backed, n13, n14 and m3, each opened a
+  cross-origin tab with an opener and no finding. They are the opener
+  rule's gaps in `docs/test-cases.md`, for Part 12. No extension file
+  changes here (§8).
 
 ---
 
