@@ -199,7 +199,8 @@ test. Only the panel does.
 - **The panel under a page's modal dialog** (F23). In the measurement
   above, the stand-in panel was never the hit test's answer while the
   fixture's modal `<dialog>` was open. Whether the real panel can be
-  clicked then wasn't tried.
+  clicked then wasn't tried. *Tried in Brave later on 2026-11-16: it
+  can't, and Esc still stops Inspect Mode (F23 in the register).*
 - **What else a page can tell from the panel** (F6).
 - **A release.** The version isn't changed here, as it wasn't for
   decision 0019.
