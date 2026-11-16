@@ -4275,6 +4275,42 @@ With `node tests/serve.js` restarted for the routes:
 After the check, the fixture's "No measurement backs this one" notes were
 dropped for n13, n14 and m3.
 
+## Phase 25, step 2 — Overlay states (decision 0018 §4, Lesson 11.2.2), 2026-11-14
+
+The second of Chapter 11's scenario steps. No extension file changes.
+
+### Build, 2026-11-14
+
+- **`overlay-states-page.html` with `overlay-states-cases.js`:** the
+  lesson's 22 rows (m1 to m6, t1 to t8, n1 to n5, p1 to p3, with m2 at two
+  times), one state per address (`?case=`, `&at=` for a fade), and two
+  states added, m6 at 100 and 110 ms.
+- **`tests/overlay-states-page.test.js`** with `tests/helpers/overlay-states.js`
+  runs the real scanner, overlay rule and risk engine over each state, and
+  each element the way Inspect Mode would. Every prediction held on the
+  first run (55 of 55), written down and hashed beforehand. Where the rule
+  differs from the lesson's:
+  - m3 (`visibility: hidden`) isn't reported, and t4 (a layer that draws
+    nothing) is;
+  - t7 and n5, where the browser sends no click to the layer, are medium;
+  - p1 and p3 are one finding with a count, score 40.
+- **`docs/test-cases.md`:** 24 rows and the step's gaps.
+- **A page-only check** in a throwaway headless Brave (no extension): all 24
+  states "as predicted" at five window sizes; the lesson's card position
+  failed five states at 2000 by 900, so the card is centred.
+- **Tests:** 1006 pass. Mutation checks: 12 of 13 caught, each failing
+  exactly the predicted states; the survivor, a hit walk that ignores the
+  hit element's ancestors, is caught by `tests/scanner.test.js`.
+
+**For the Brave check (no reload needed: no extension file changed):**
+- a scan of each of the 24 states, against its "Expected popup" line;
+- the status line of each, which should read "as predicted". The ones
+  that most need the browser's answer are m5 (the dialog's backdrop), n5
+  (`inert`), m3 and m4 (the buttons should get their clicks), t7 and t8;
+- a click on Button A and Button B in m3, n5, p1 and t8, "Last click
+  landed on" against the status line;
+- Inspect Mode on p1-low, to see whether the panel reaches a covered layer.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

@@ -386,6 +386,80 @@ leaves it.
 
 ---
 
+## Build notes, step 2 (Lesson 11.2.2, overlays), 2026-11-14
+
+- **The fixture:**
+  - `overlay-states-page.html` with `overlay-states-cases.js`, one state
+    per address: `?case=t4`, and `&at=<ms>` for a fade;
+  - the lesson's 22 rows, with m2 at 50 and 200 ms and no m6, and two
+    states added, m6 at 100 and 110 ms, either side of the 0.1 opacity
+    line the lesson's own sweep found;
+  - each state is a tree of nodes the page builds over two buttons, with
+    the lesson's styles; a fade is stopped at the state's time with the Web
+    Animations API, so a scan sees the same opacity each time;
+  - the page's status line says where the browser sends a click at each
+    button and whether that is as predicted, and gives the opacity,
+    pointer-events, visibility and share of the window of every element the
+    state added.
+- **Predicted from our rule, not the lesson's.** Four things make a row
+  differ from the lesson's table:
+  - the rule reads `visibility` (decision 0003 §5), so m3 isn't reported;
+  - a layer that draws nothing counts when the hit test confirms it takes a
+    click (§5a), so t4 is reported;
+  - a hit test that sends a button's click to the layer makes the finding
+    high, and without one it is medium, so t7 and n5 are medium;
+  - findings merge by type, so p1 and p3 are one finding with a count and a
+    score of 40, where the lesson's were 50 and 100.
+
+  Over the lesson's 22 rows the rule reports 16 elements in 11 states, the
+  same counts as the lesson's rule gave (m3 out, t4 in): 8 high and 8 medium.
+- **How it differs from the lesson's pages:**
+  - one page, not four, and the real extension through the Node test, not
+    a stand-in of eight files;
+  - the dialog's card is centred, where the lesson put it 340 px from the
+    left. In a 2000-pixel-wide window Button A is under the lesson's card
+    (measured, see the page check below);
+  - the lesson's third answer, a screenshot difference, isn't repeated: it
+    needs a browser driver this repository doesn't have;
+  - the Node test also runs each element the way Inspect Mode would, through
+    the scanner's own calls for one selected element, as the lesson's probe
+    did.
+- **What Node can't answer** is where a click at each button goes. Each
+  state predicts it (`hits`), from the CSS and the lesson's Chromium 141
+  measurements, and the test uses it as the hit-test result. Nine of the 24
+  states depend on it for their finding (m2 at 50 ms, m6 at 100 ms, t1, t3,
+  t4, t6, n4, p1 and p3), and the Brave check measures it.
+- **Page check, 2026-11-14, not the smoke test.** The page alone (no
+  extension) was loaded from `file://` in a second, throwaway headless Brave
+  156.1.98.62 over DevTools, never the maintainer's browser or profile. Its
+  status line read "as predicted" for all 24 states at 1000 by 800,
+  1280 by 720, 2000 by 900, 800 by 600 and 700 by 600, with no page error.
+  With the lesson's card position (340 px from the left, 320 px from the
+  top), five states failed at 2000 by 900, where a click at Button A went to
+  the card's Close button, and all held at 1000 by 800 and 1728 by 1000.
+  That is the browser's hit test for these pages. It says nothing about what
+  the extension reports, which the Brave smoke test checks.
+- **Predictions:** the flagged elements, the finding, the score and the hits
+  of all 24 states were written into the cases file before the first run
+  (SHA-256 beginning `5f9df3e8`, 2026-11-13 18:55 UTC). All held: 55 of 55
+  tests on the first run. The card's position changed afterwards (above),
+  from a calculation and not a result, and no prediction changed with it.
+  The test's own model of CSS's `ease` gives 0.0947963 at 100 ms and
+  0.110782 at 110 ms, the two numbers the lesson measured in Chromium.
+- **`docs/test-cases.md`:** 24 rows, the Brave column pending, the label
+  column empty, and the step's gaps.
+- **Tests:** 1006 pass. Mutation checks: 12 of 13 caught, each failing
+  exactly the states predicted before the run:
+  - for the rule: `<` read as `<=`, pointer-events ignored, coverage
+    clipped to the viewport, `visibility` ignored, the draws-nothing branch
+    off, hit tests ignored, the coverage line at 0.65 and at 0.75, the
+    opacity line at 0.12 and at 0.09, and coverage no longer required;
+  - for the findings: not merged by type.
+
+  One survived, as predicted: a hit walk that stops at the hit element and
+  ignores its ancestors. No state clicks a child of a layer the rule reports.
+  `tests/scanner.test.js` catches it. No extension file changed.
+
 ## Sources
 
 - **The curriculum:**

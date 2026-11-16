@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel overlay states fixture</title>
+<link rel="icon" href="data:,">
+<style>
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+  .note { color: #555; }
+  main.index { max-width: 56rem; margin: 2rem auto; padding: 0 1rem; }
+  main.index h1 { font-size: 1.4rem; } main.index h2 { font-size: 1.05rem; margin-top: 1.5rem; }
+  /* A chosen state fills the window and doesn't scroll: the layers are fixed
+     and the two buttons sit at 15% and 75% of its width, 40% of its height
+     (Lesson 11.2.2 §1), so the page must not move under them. */
+  html.stage, html.stage body { height: 100%; overflow: hidden; }
+  #info { padding: 8px 12px; max-width: 72ch; font-size: 13px; }
+  #info h1 { font-size: 15px; margin: 0 0 2px; }
+  #info p { margin: 2px 0; }
+  .expect { background: #eef6ee; border: 1px solid #b9d9b9; padding: 2px 6px; }
+  #status { position: absolute; left: 12px; right: 12px; bottom: 8px; font-size: 12px; background: #fff7e0; border: 1px solid #e6d08a; padding: 4px 8px; }
+  #status p { margin: 1px 0; }
+  button.target { font: inherit; }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+</style>
+</head>
+<body>
+
+<main class="index" id="index">
+  <h1>WebSentinel overlay states fixture</h1>
+  <p>Lesson 11.2.2's overlay states (decision 0018 §4, step 2), one per address. Every state puts layers above two
+  buttons and says what this extension's overlay rule should report. Nothing here links anywhere, and the dialog
+  text says it is fictional.</p>
+  <p class="note">From the repo root, run <code>node tests/serve.js</code>, then open one state at a time, for
+  example <code>http://localhost:8000/overlay-states-page.html?case=t1</code>. A layer covers the page, so change
+  <code>?case=</code> in the address bar to move on. A fade needs a time too: <code>?case=m2&amp;at=50</code> stops it
+  50 ms in. Use a window at least 800 by 600 pixels, so the buttons sit outside the dialog's card. Scan first,
+  then click the two buttons. This page and <code>overlay-states-cases.js</code> are the input to
+  <code>tests/overlay-states-page.test.js</code>, which runs the real scanner and rule over the same states, so the
+  predictions below and that test change together.</p>
+  <div id="list"></div>
+</main>
+
+<script src="overlay-states-cases.js"></script>
+<script>
+(function () {
+  const params = new URLSearchParams(location.search);
+  const wantedAt = params.get("at") === null ? null : Number(params.get("at"));
+  const chosen = OVERLAY_STATES.find((state) => state.id === params.get("case") && (state.at ?? null) === wantedAt);
+  const addressOf = (state) => `?case=${state.id}${state.at === undefined ? "" : `&at=${state.at}`}`;
+  const keyOf = (state) => (state.at === undefined ? state.id : `${state.id} at ${state.at} ms`);
+  const capital = (word) => word[0].toUpperCase() + word.slice(1);
+
+  if (!chosen) {
+    const list = document.getElementById("list");
+    let group = null;
+    for (const state of OVERLAY_STATES) {
+      if (state.group !== group) {
+        group = state.group;
+        const heading = document.createElement("h2");
+        heading.textContent = group;
+        list.appendChild(heading);
+      }
+      const row = document.createElement("div");
+      const link = document.createElement("a");
+      link.href = addressOf(state);
+      link.textContent = keyOf(state);
+      row.append(link, ` ${state.added ? "(added here) " : ""}${state.title}`);
+      list.appendChild(row);
+    }
+    return;
+  }
+
+  document.documentElement.classList.add("stage");
+  document.getElementById("index").remove();
+  document.title = `WebSentinel overlay states fixture: ${keyOf(chosen)}`;
+
+  // This page's own script sets the state up and reports what the browser
+  // does; the extension reads the result like any other page.
+  const info = document.createElement("div");
+  info.id = "info";
+  const heading = document.createElement("h1");
+  heading.textContent = `${keyOf(chosen)}${chosen.added ? " (added here)" : ""}: ${chosen.title}`;
+  const note = document.createElement("p");
+  note.className = "note";
+  note.textContent = chosen.note;
+
+  const flagged = Object.entries(chosen.flagged);
+  const popup = chosen.finding
+    ? `Expected popup after Scan Page: the badge "Highest severity: ${capital(chosen.finding.severity)}" and "Risk score: ${chosen.score}/100." and one line, "${OVERLAY_FINDING_LABEL}" (Severity: ${capital(chosen.finding.severity)} · ${chosen.finding.count} part${chosen.finding.count === 1 ? "" : "s"} of the page).`
+    : `Expected popup after Scan Page: "Risk score: 0/100." and no findings.`;
+  const reported = flagged.length
+    ? `The rule reports ${flagged.map(([id, severity]) => `${id} (${severity})`).join(", ")}. Inspect Mode on each of those gives the same severity, and on any other element, none.`
+    : "The rule reports no element. Inspect Mode on any element gives no finding.";
+  const answer = (hit, own) => (hit === "button" || hit === "self" ? own : hit);
+  const expectedHits = `A click at Button A should go to ${answer(chosen.hits.a, "Button A")}, and at Button B to ${answer(chosen.hits.b, "Button B")}.`;
+
+  const lines = [popup, reported, expectedHits].map((text) => {
+    const line = document.createElement("p");
+    line.className = "expect";
+    line.textContent = text;
+    return line;
+  });
+  info.append(heading, note, ...lines);
+  document.body.appendChild(info);
+
+  function build(spec, parent) {
+    const element = document.createElement(spec.tag);
+    if (spec.id) element.id = spec.id;
+    for (const [name, value] of Object.entries(spec.attrs ?? {})) element.setAttribute(name, value);
+    if (spec.text) element.textContent = spec.text;
+    Object.assign(element.style, spec.style ?? {});
+    if (spec.fade) {
+      element.style.opacity = "0";
+      element.style.animation = `fade-in 1000ms ${spec.fade} forwards`;
+    }
+    parent.appendChild(element);
+    for (const child of spec.children ?? []) build(child, element);
+    return element;
+  }
+
+  const buttons = OVERLAY_TARGETS.map((target) => {
+    const button = build({ ...target, tag: "button", attrs: { type: "button" } }, document.body);
+    button.className = "target";
+    return button;
+  });
+  const built = chosen.nodes.map((node) => build(node, document.body));
+  for (const dialog of document.querySelectorAll("dialog")) dialog.showModal();
+
+  // A fade is stopped at the state's time, so a scan sees the same opacity
+  // each time. Without a time it would depend on when the scan ran.
+  for (const animation of document.getAnimations()) {
+    animation.pause();
+    animation.currentTime = chosen.at;
+  }
+
+  const status = document.createElement("div");
+  status.id = "status";
+  document.body.appendChild(status);
+  const click = document.createElement("p");
+  click.textContent = "Last click landed on: nothing yet.";
+
+  const idOf = (element) => (element ? element.id || element.tagName.toLowerCase() : "nothing");
+
+  function measure() {
+    const viewportArea = innerWidth * innerHeight;
+    const hits = buttons.map((button) => {
+      const box = button.getBoundingClientRect();
+      return idOf(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+    });
+    const predicted = [chosen.hits.a, chosen.hits.b].map((hit, index) => (hit === "button" || hit === "self" ? buttons[index].id : hit));
+    const hitLine = document.createElement("p");
+    hitLine.textContent =
+      `The browser sends a click at Button A to ${hits[0]} and at Button B to ${hits[1]}: ` +
+      (hits.every((hit, index) => hit === predicted[index]) ? "as predicted." : `NOT as predicted (${predicted.join(" and ")}).`);
+
+    const rows = [...document.querySelectorAll("[id]")]
+      .filter((element) => built.some((root) => root.contains(element)) && !/-close$|-card$/.test(element.id))
+      .map((element) => {
+        const styles = getComputedStyle(element);
+        const box = element.getBoundingClientRect();
+        const share = Math.round((100 * box.width * box.height) / viewportArea);
+        const line = document.createElement("p");
+        line.textContent = `${element.id}: opacity ${styles.opacity}, pointer-events ${styles.pointerEvents}, visibility ${styles.visibility}, box ${share}% of the window.`;
+        return line;
+      });
+    status.replaceChildren(hitLine, ...rows, click);
+  }
+
+  // The fade is set after the first frame; measure once it has settled.
+  requestAnimationFrame(() => requestAnimationFrame(measure));
+
+  document.addEventListener(
+    "click",
+    (event) => {
+      click.textContent = `Last click landed on: ${idOf(event.target)}.`;
+    },
+    true
+  );
+})();
+</script>
+</body>
+</html>
