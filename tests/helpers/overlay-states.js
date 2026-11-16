@@ -193,14 +193,39 @@ const hasBox = (element) => Boolean(element.__rect && element.__rect.width > 0 &
 // overlays and hit tests; `inspected` does the same through the calls Inspect
 // Mode's observation makes for one selected element (observeOverlay,
 // hitTestsAgainst and withPaint), for every element that has an id and a box.
-export function scanState(state) {
+//
+// `panel: true` puts a stand-in for Inspect Mode's panel over the whole
+// window, as the real one lay over both buttons at 400 percent zoom
+// (decision 0020, flag F21). It is one of WebSentinel's own elements, marked
+// as the real host is; it answers the hit test at every control's centre,
+// and the stack under it is the state's own answer and that element's
+// ancestors. The scan must come out as it does without the panel.
+export function scanState(state, { panel = false } = {}) {
   const page = buildPage(state);
   const url = `${PAGE_URL}?case=${state.id}${state.at === undefined ? "" : `&at=${state.at}`}`;
+  const host = panel
+    ? Object.assign(new FakeElement(), { __id: null, __tagName: "DIV", __rect: { ...VIEWPORT_BOX }, __style: { position: "fixed" }, __children: [], __parent: null, className: "websentinel-ui" })
+    : null;
+  const stackUnderPanel = (x, y) => {
+    const stack = [host];
+    for (let node = page.elementFromPoint(x, y); node; node = node.__parent ?? null) stack.push(node);
+    return stack;
+  };
   const sandbox = loadScannerScripts({
     location: new URL(url),
     window: VIEWPORT,
-    document: fakeDocument({ url, elements: page.elements, interactive: page.controls, elementFromPoint: page.elementFromPoint })
+    document: fakeDocument({
+      url,
+      elements: host ? [...page.elements, host] : page.elements,
+      interactive: page.controls,
+      elementFromPoint: host ? () => host : page.elementFromPoint,
+      elementsFromPoint: host ? stackUnderPanel : undefined
+    })
   });
+  if (host) {
+    sandbox.__panel = host;
+    vm.runInContext("markExtensionElement(__panel)", sandbox);
+  }
   const scan = evaluate(sandbox, "scanPage()");
   const context = { viewport: scan.viewport, hitTests: scan.hitTests };
 

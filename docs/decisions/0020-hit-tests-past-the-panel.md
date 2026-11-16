@@ -206,6 +206,40 @@ test. Only the panel does.
 
 ---
 
+## Build notes, 2026-11-16
+
+- **`scanner/document-reads.js`** gained `documentElementsAt()`, read
+  through `Document.prototype`. **`scanner/overlay-scanner.js`** gained
+  `pageElementAt()`, and `scanHitTests()` calls it. 12 lines of code, with
+  their comments.
+- **No name clashes:** 107 top-level names in the 25 isolated-world files,
+  none repeated, recounted after the change.
+- **`tests/helpers/`:** the fake document takes an `elementsFromPoint`
+  stand-in, and `scanState()` takes `{ panel: true }`.
+- **Tests:** 1035 pass, 29 of them new. Mutation checks: 6 of 6 caught,
+  each mutant's failing tests written down before the run.
+  - Five failed exactly the tests predicted (the last one also failed an
+    Inspect Mode test, which its prediction allowed for).
+  - For the first, the fix taken out, 13 failing tests were predicted and
+    21 failed. The 8 missed are fixture states where a layer takes the
+    click and isn't reported (m1, m2 at 200 ms, m5, m6 at 110 ms, t2, t5,
+    t8, p2). With the panel over the buttons and no fix, their layers lose
+    the `paint` facts, which are read only for elements a hit test names,
+    and the test compares the recorded elements.
+- **The real content scripts, in a browser, 2026-11-16.** In a throwaway
+  headless Brave 156.1.98.62 with the extension loaded, on p1 from the
+  fixture server, `scanPage()` was run in the extension's own world with
+  Inspect Mode off and on, and the rules and risk engine in Node over each
+  result. No popup and no worker, so it isn't the smoke test.
+  - Before the fix, with Inspect Mode on: "1 button" at 1430 by 669, and
+    Medium, 25/100 at 358 by 167 (the window of 400 percent zoom). That is
+    what the maintainer's check saw.
+  - After it, both scans equal the scan with Inspect Mode off: High,
+    40/100, 2 parts, "Clicking the middle of 2 buttons…".
+- **The Brave check** is pending (§5).
+
+---
+
 ## Sources
 
 - **MDN,** "Document: elementsFromPoint() method" (last modified

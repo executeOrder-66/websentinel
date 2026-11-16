@@ -49,7 +49,8 @@ const INTERACTIVE_SELECTOR = 'a[href], button, input:not([type="hidden" i]), sel
 // viewport, ask the browser which element a click there would go to
 // (document.elementFromPoint(), Lesson 10.6.1 §6) and record which of the
 // recorded overlay elements that is, as positions in `overlays`. That's
-// the browser's own answer, an observation, not a judgment.
+// the browser's own answer, an observation, not a judgment. WebSentinel's
+// own panel is looked past (pageElementAt() below).
 //
 // The lesson runs this pass only for elements "whose core signals already
 // look suspicious", but here that decision belongs to the analyzer in the
@@ -87,6 +88,25 @@ function coveringOverlayIndices(hit, control, indexOf) {
   return indices;
 }
 
+// The element a click at (x, y) would go to on the page itself (decision
+// 0020). While Inspect Mode is on, WebSentinel's panel lies over part of the
+// page, and elementFromPoint() answers with the panel's host there. The
+// panel isn't the page (scanner/extension-ui.js), so the answer is the first
+// element under the point that isn't WebSentinel's own: what the browser
+// would hit with the panel gone. elementsFromPoint() lists only elements
+// that could be hit, the topmost first, and is asked only when the first
+// answer is WebSentinel's own, so a scan with no panel makes no extra call.
+// Null when nothing else is there, as when the browser can't answer.
+function pageElementAt(x, y) {
+  const hit = documentElementAt(x, y);
+
+  if (hit === null || !isExtensionElement(hit)) {
+    return hit;
+  }
+
+  return documentElementsAt(x, y).find((element) => !isExtensionElement(element)) ?? null;
+}
+
 function scanHitTests(indexOf) {
   const hitTests = [];
 
@@ -99,7 +119,7 @@ function scanHitTests(indexOf) {
       continue;
     }
 
-    const hit = documentElementAt(x, y);
+    const hit = pageElementAt(x, y);
 
     hitTests.push({
       tagName: readTagName.call(control).toLowerCase(),

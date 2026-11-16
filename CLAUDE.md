@@ -249,7 +249,7 @@ establish.
     `docs/test-cases.md`. Step 2 (Lesson 11.2.2, overlays) built
     2026-11-14, smoke-tested in Brave 2026-11-16 (all 24 scans and status
     lines as predicted; one fault found, the open Inspect panel hides
-    controls from the hit tests, in `docs/test-cases.md`, not yet fixed):
+    controls from the hit tests, in `docs/test-cases.md`, fixed under decision 0020):
     `overlay-states-page.html`, the
     lesson's 22 states and two added, each predicted from our rule (a
     hidden layer isn't reported, a layer that draws nothing is, and one no
@@ -263,6 +263,15 @@ establish.
     panel's element and layer text code only hidden and direction
     characters (`showReason()`, `showElementText()` in
     `popup/presentation.js`)
+27. Hit tests past WebSentinel's own panel (decision 0020, flag F21; after
+    Lesson 10.9.3) — built 2026-11-16, Brave check pending: the Inspect
+    panel is an element in the page that takes clicks, so the browser's
+    hit test answered with it where it lay, and a control under it wasn't
+    counted as covered by a layer (fewer controls in the reason, and
+    Medium for High with every control under the panel). The hit tests
+    now take the first element under the point that isn't WebSentinel's
+    own (`pageElementAt()` in `scanner/overlay-scanner.js`), by identity,
+    reading and changing nothing else
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

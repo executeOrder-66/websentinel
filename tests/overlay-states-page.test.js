@@ -79,6 +79,23 @@ for (const state of STATES) {
   });
 }
 
+// Decision 0020 (flag F21). In the step's Brave check, Inspect Mode's panel
+// lay over Button B, and at 400 percent zoom over both buttons: p1's top
+// layer lost its hit reason, then its High. With the panel's stand-in over
+// every control, each state must read as it does without it.
+for (const state of STATES) {
+  test(`state ${keyOf(state)}: WebSentinel's own panel over both buttons changes nothing`, () => {
+    const closed = scanState(state);
+    const open = scanState(state, { panel: true });
+
+    assert.deepEqual(open.flagged, state.flagged);
+    assert.deepEqual(open.reasons, closed.reasons);
+    assert.deepEqual(open.inspected, closed.inspected);
+    assert.equal(open.risk.score, state.score);
+    assert.deepEqual(open.scan.overlays, closed.scan.overlays, "the panel isn't recorded as part of the page");
+  });
+}
+
 test("a flagged layer's reasons state what was measured", () => {
   const byKey = Object.fromEntries(STATES.map((state) => [keyOf(state), state]));
   const WHOLE = "An element (a part of the page) is as large as 100% of the visible page.";
