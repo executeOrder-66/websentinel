@@ -303,12 +303,26 @@ fixed.**
   highest `z-index`, and the outline is added later. Cosmetic.
   *Decision:* none needed now (seen in the same check, and again in
   decision 0020's).
-- **F23. Not tried: the panel while a page's modal dialog is open.** A
-  modal `<dialog>` makes the rest of the page inert. In decision 0020's
-  measurement a stand-in for the panel was never the hit test's answer
-  while the fixture's dialog was open, so the real panel may not take
-  clicks then. *Decision:* a Brave check on the overlay fixture's m5, if
-  wanted.
+- **F23. The Inspect panel can't be clicked while a page's modal dialog
+  is open.** *Measured in Brave 2026-11-16, on the overlay fixture's m5.*
+  A modal `<dialog>` makes the rest of the page inert and is drawn above
+  it. So:
+  - the panel shows greyed, under the dialog's backdrop;
+  - a press on the panel goes through to the dialog. Pressing in the
+    panel, "Stop inspecting" included, selected the `<dialog>` for
+    inspection;
+  - what the dialog holds can still be inspected: its Close button was
+    selected, and not activated;
+  - Esc stopped Inspect Mode and left the dialog open;
+  - the page saw none of the presses ("Last click landed on: nothing
+    yet").
+
+  On m1, whose backdrop is an ordinary `<div>`, "Stop inspecting" worked.
+  The "Under this spot" list is out of reach for the same reason, and the
+  popup's button wasn't tried. The panel's first line already says "Press
+  Esc to stop." *Decision:* none needed now. Keeping the panel clickable
+  there needs its own look, since everything outside a modal dialog is
+  inert (first seen as a stand-in panel in decision 0020's measurement).
 - **F6 is now measured.** The page saw WebSentinel's elements and their
   classes, and could read neither the panel's inside nor its words.
 
