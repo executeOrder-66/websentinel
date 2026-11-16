@@ -264,7 +264,7 @@ establish.
     characters (`showReason()`, `showElementText()` in
     `popup/presentation.js`)
 27. Hit tests past WebSentinel's own panel (decision 0020, flag F21; after
-    Lesson 10.9.3) — built 2026-11-16, Brave check pending: the Inspect
+    Lesson 10.9.3) — done, smoke-tested in Brave 2026-11-16: the Inspect
     panel is an element in the page that takes clicks, so the browser's
     hit test answered with it where it lay, and a control under it wasn't
     counted as covered by a layer (fewer controls in the reason, and

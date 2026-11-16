@@ -4392,6 +4392,27 @@ rule had no hit test.
 - one state where the buttons get their own clicks, n5 or t7, with
   Inspect Mode on: Scan Page still Medium, 25/100.
 
+### Brave check, 2026-11-16: Phase 27 done
+
+Read from screenshots of the panel and the popup, after WebSentinel was
+reloaded. Decision 0020 was approved with this check.
+
+- **p1 in a 1430 px window,** Inspect Mode on the top layer: High, and
+  "Clicking the middle of 2 buttons on this page would hit this layer
+  instead." Before the fix it said "1 button".
+- **p1 at 400 percent zoom,** both buttons under the panel:
+  - the top layer: High, with the same four reasons. Before, Medium with
+    three;
+  - Scan Page with the panel open: High, 40/100, 2 parts. Before, Medium,
+    25/100.
+- **p1-low** through "Under this spot", at both sizes: Medium, three
+  reasons, as before.
+- **n5 with Inspect Mode on** and Button B selected: Scan Page said
+  Medium, 25/100, 1 part, as with Inspect Mode off.
+- The selection's outline was again drawn over the panel (F22).
+
+F21 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

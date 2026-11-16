@@ -236,7 +236,16 @@ test. Only the panel does.
     what the maintainer's check saw.
   - After it, both scans equal the scan with Inspect Mode off: High,
     40/100, 2 parts, "Clicking the middle of 2 buttons…".
-- **The Brave check** is pending (§5).
+- **The Brave check, 2026-11-16,** passed (`docs/phases.md`), on the
+  overlay fixture after reloading WebSentinel:
+  - p1 in a 1430 px window: Inspect Mode on the top layer said "Clicking
+    the middle of 2 buttons…", where it had said "1 button";
+  - p1 at 400 percent zoom: the top layer was High, with that line, and
+    Scan Page with the panel open said High, 40/100, 2 parts, where both
+    had said Medium;
+  - p1-low through "Under this spot": Medium, three reasons, at both
+    sizes;
+  - n5 with Inspect Mode on: Scan Page still Medium, 25/100, 1 part.
 
 ---
 
