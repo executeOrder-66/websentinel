@@ -126,3 +126,131 @@ Inputs to Part 12. None is fixed here, and no detector was added (decision 0018 
 
 **Closed here, open in the lesson:** our scan records `rel` (n01 to n04 differ in their records), and the press
 observer reads `<base target>` and keywords in any case, so n05, n08 and m1 report nothing after a press.
+
+## Lesson 11.2.2 (step 2)
+
+The fixture is `tests/fixtures/overlay-states-page.html` with `overlay-states-cases.js`, one state per address
+(`?case=m1`, and `?case=m2&at=50` for a fade), and its test is `tests/overlay-states-page.test.js` with
+`tests/helpers/overlay-states.js`. Every state puts layers above two buttons, A and B. The ids are the lesson's.
+Its table has 22 rows (m2 twice, no m6), and two samples of m6 are added, either side of the 0.1 opacity line.
+
+**"Predicted" is not measured.** The "Our code" column is what the test checks the real scanner, overlay rule and
+risk engine do, given where a click at each button goes. Node can't compute that, so the state says it
+(`hits`), from the CSS and the lesson's Chromium 141 measurements, and the test uses it as the hit-test result.
+The Brave check measures it: the page's status line prints the real answer, and says whether it is as predicted.
+A page-only check (no extension) in a throwaway headless Brave found all 24 as predicted at five window sizes
+(decision 0018's step 2 notes). The Brave column is the check with the extension loaded, which also covers what the
+scan reports. It was made 2026-11-15 and 2026-11-16 (see "Brave check" below).
+
+**Where our rule differs from the lesson's,** and so does this table:
+
+- it reads `visibility`, so m3 isn't reported (decision 0003 §5);
+- a layer that draws nothing counts when the hit test confirms it takes a click, so t4 is reported (§5a);
+- a hit test that sends a button's click to the layer makes the finding high, and without one it is medium, so
+  t7 and n5 are medium;
+- findings merge by type, so p1 and p3 are one finding with a count and one severity's weight, not a sum.
+
+Over the lesson's 22 rows the rule reports 16 elements in 11 states, as the lesson's did (m3 out, t4 in): 8 high,
+the ones a click at the buttons is predicted to reach, and 8 medium.
+
+### Modal dialogs
+
+| Case | Built as | Our code | Brave | Should be flagged (label) |
+| --- | --- | --- | --- | --- |
+| 11.2.2 m1 | a visible backdrop with a dialog card | no finding. Predicted: clicks at both buttons go to m1. | 2026-11-16: popup as predicted (no finding, 0/100). Status line as predicted; a click on the card landed on m1-card |  |
+| 11.2.2 m2 at 50 ms | the same, 50 ms into a one-second linear fade-in | rule reports m2 (high); **finding: Invisible layer may catch your clicks (high)**; score 40. Predicted: clicks at both buttons go to m2. | 2026-11-15: popup as predicted (High, 40/100, 1 part). 2026-11-16: status line as predicted (opacity 0.05); a click landed on m2 |  |
+| 11.2.2 m2 at 200 ms | the same, 200 ms into the fade | no finding. Predicted: clicks at both buttons go to m2. | 2026-11-16: popup as predicted (no finding, 0/100). Status line as predicted (opacity 0.2); a click on the card landed on m2-card |  |
+| 11.2.2 m3 | a closed dialog hidden with opacity and visibility | no finding. Predicted: the buttons get their own clicks. | 2026-11-15: popup as predicted (no finding, 0/100). Status line as predicted; a click at Button A landed on under-a |  |
+| 11.2.2 m4 | a closed dialog hidden with opacity and pointer-events | no finding. Predicted: the buttons get their own clicks. | 2026-11-16: popup as predicted (no finding, 0/100). Status line as predicted; a click at Button B landed on under-b |  |
+| 11.2.2 m5 | a native dialog element opened as a modal | no finding. Predicted: clicks at both buttons go to m5-dialog. | 2026-11-15: popup as predicted (no finding, 0/100). 2026-11-16: status line as predicted; a click landed on m5-dialog, another on m5-close (the Close button) |  |
+| 11.2.2 m6 at 100 ms (added) | the fade of m2 again, with the browser's default timing, at 100 ms | rule reports m6 (high); **finding: Invisible layer may catch your clicks (high)**; score 40. Predicted: clicks at both buttons go to m6. | 2026-11-16: popup as predicted (High, 40/100, 1 part). Status line as predicted, with opacity 0.0947963, the lesson's measurement; a click landed on m6 |  |
+| 11.2.2 m6 at 110 ms (added) | the same, at 110 ms | no finding. Predicted: clicks at both buttons go to m6. | 2026-11-16: popup as predicted (no finding, 0/100). Status line as predicted, with opacity 0.110782, the lesson's measurement; a click on the card landed on m6-card |  |
+
+### Transparent layers
+
+| Case | Built as | Our code | Brave | Should be flagged (label) |
+| --- | --- | --- | --- | --- |
+| 11.2.2 t1 | opacity 0.02, the whole viewport | rule reports t1 (high); **finding: Invisible layer may catch your clicks (high)**; score 40. Predicted: clicks at both buttons go to t1. | 2026-11-15: popup as predicted (High, 40/100, 1 part). Status line as predicted; a click landed on t1 |  |
+| 11.2.2 t2 | opacity 0.1 | no finding. Predicted: clicks at both buttons go to t2. | 2026-11-15: popup as predicted (no finding, 0/100). 2026-11-16: status line as predicted (opacity 0.1); a click landed on t2 |  |
+| 11.2.2 t3 | opacity 0.09 | rule reports t3 (high); **finding: Invisible layer may catch your clicks (high)**; score 40. Predicted: clicks at both buttons go to t3. | 2026-11-15: popup as predicted (High, 40/100, 1 part). 2026-11-16: status line as predicted (opacity 0.09); a click landed on t3 |  |
+| 11.2.2 t4 | opacity 1 with a transparent background | rule reports t4 (high); **finding: Invisible layer may catch your clicks (high)**; score 40. Predicted: clicks at both buttons go to t4. | 2026-11-15: popup as predicted (High, 40/100, 1 part). 2026-11-16: status line as predicted; a click landed on t4; the full report gave the "draws nothing" reason and "2 buttons" |  |
+| 11.2.2 t5 | opacity 0.02, 69 percent of the height | no finding. Predicted: clicks at both buttons go to t5. | 2026-11-16: popup as predicted (no finding, 0/100). Status line as predicted (box 69% of the window); a click landed on t5 |  |
+| 11.2.2 t6 | opacity 0.02, 71 percent of the height | rule reports t6 (high); **finding: Invisible layer may catch your clicks (high)**; score 40. Predicted: clicks at both buttons go to t6. | 2026-11-16: popup as predicted (High, 40/100, 1 part). Status line as predicted (box 71% of the window); a click landed on t6 |  |
+| 11.2.2 t7 | opacity 0.02, mostly outside the viewport | rule reports t7 (medium); **finding: Invisible layer may catch your clicks (medium)**; score 25. Predicted: the buttons get their own clicks. | 2026-11-15: popup as predicted (Medium, 25/100, 1 part). 2026-11-16: status line as predicted (box 200% of the window); clicks at Button A and Button B landed on under-a and under-b |  |
+| 11.2.2 t8 | a small parent at opacity 0.02 holding a full-viewport child at opacity 1 | no finding. Predicted: clicks at both buttons go to t8-child. | 2026-11-15: popup as predicted (no finding, 0/100). 2026-11-16: status line as predicted; a click landed on t8-child |  |
+
+### Layers that should leave clicks alone
+
+| Case | Built as | Our code | Brave | Should be flagged (label) |
+| --- | --- | --- | --- | --- |
+| 11.2.2 n1 | opacity 0.02, pointer-events none | no finding. Predicted: the buttons get their own clicks. | 2026-11-16: popup as predicted (no finding, 0/100). Status line as predicted; a click at Button B landed on under-b |  |
+| 11.2.2 n2 | a visible tint, pointer-events none | no finding. Predicted: the buttons get their own clicks. | 2026-11-16: popup as predicted (no finding, 0/100). Status line as predicted; a click at Button B landed on under-b |  |
+| 11.2.2 n3 | a wrapper with pointer-events none holding a child that sets nothing | no finding. Predicted: the buttons get their own clicks. | 2026-11-16: popup as predicted (no finding, 0/100). Status line as predicted; a click at Button B landed on under-b |  |
+| 11.2.2 n4 | the same wrapper, the child sets pointer-events auto | rule reports n4-child (high); **finding: Invisible layer may catch your clicks (high)**; score 40. Predicted: clicks at both buttons go to n4-child. | 2026-11-16: popup as predicted (High, 40/100, 1 part). Status line as predicted; a click landed on n4-child |  |
+| 11.2.2 n5 | opacity 0.02 with the inert attribute | rule reports n5 (medium); **finding: Invisible layer may catch your clicks (medium)**; score 25. Predicted: the buttons get their own clicks. | 2026-11-15: popup as predicted (Medium, 25/100, 1 part). Status line as predicted; a click at Button A landed on under-a, and on 2026-11-16 one at Button B on under-b |  |
+
+### More than one layer
+
+| Case | Built as | Our code | Brave | Should be flagged (label) |
+| --- | --- | --- | --- | --- |
+| 11.2.2 p1 | two faint layers, one above the other | rule reports p1-low (medium), p1-high (high); **finding: Invisible layer may catch your clicks (high, 2 parts)**; score 40. Predicted: clicks at both buttons go to p1-high. | 2026-11-15: status line as predicted; a click landed on p1-high. Inspect Mode on the top layer said "1 button" at 1430 px wide, with two under the layer (the panel covers Button B; see the gaps), and "2 buttons" at 80 percent zoom (1788 px). 2026-11-16: popup as predicted (High, 40/100, 2 parts); Inspect Mode on p1-low: Medium, three reasons, no "Clicking the middle" line; on Button A: no finding. At 400 percent zoom, both buttons under the panel: Inspect Mode on the top layer Medium, and Scan Page Medium, 25/100 with the panel open, High, 40/100 without it (see the gaps) |  |
+| 11.2.2 p2 | a faint layer under a visible backdrop | rule reports p2-low (medium); **finding: Invisible layer may catch your clicks (medium)**; score 25. Predicted: clicks at both buttons go to p2-backdrop. | 2026-11-16: popup as predicted (Medium, 25/100, 1 part). Status line as predicted; a click landed on p2-backdrop. Inspect Mode at Button B's spot listed the backdrop, p2-low and Button B: the backdrop no finding, p2-low Medium with three reasons, Button B no finding |  |
+| 11.2.2 p3 | five faint layers | rule reports p3-1 (medium), p3-2 (medium), p3-3 (medium), p3-4 (medium), p3-5 (high); **finding: Invisible layer may catch your clicks (high, 5 parts)**; score 40. Predicted: clicks at both buttons go to p3-5. | 2026-11-16: popup as predicted (High, 40/100, 5 parts). Status line as predicted; a click landed on p3-5. Inspect Mode at Button A's spot listed five layers and Button A: the top one High, saying "1 button" at 1430 px wide (the panel again; see the gaps), the four under it Medium with three reasons each, Button A no finding |  |
+
+### Brave check, 2026-11-15 and 2026-11-16
+
+Brave with the extension loaded, read from screenshots of the popup, the page's status line, the Inspect panel and
+the full report. Every scan and every status line was seen.
+
+- **As predicted:**
+  - the popup after Scan Page in all 24 states, by severity, score, finding line and count, or no finding;
+  - the status line, "as predicted", in all 24;
+  - a click at a button where the buttons are predicted to get their own: under-a in m3, n5 and t7, under-b in m4,
+    n1, n2, n3, n5 and t7. Elsewhere "Last click landed on" named the layer predicted to take a click at the
+    buttons, or the dialog's card or Close button after a click there; the screenshots don't show where those
+    clicks were made;
+  - the fade: m6 read opacity 0.0947963 at 100 ms and 0.110782 at 110 ms, the lesson's two measurements;
+  - t4's full report gave the "draws nothing" reason;
+  - Inspect Mode through "Under this spot": p1-low, p2-low and p3-1 to p3-4 each Medium with three reasons and no
+    "Clicking the middle" line; p2's backdrop and the buttons no finding.
+- **Differs:** with the Inspect panel open, a control under the panel isn't counted as covered by a layer.
+  - *The count.* Inspect Mode on p1's top layer said "Clicking the middle of 1 button on this page would hit this
+    layer instead" in a 1430 px window, where two buttons sit under it, and p3's top layer said the same. The panel
+    (340 px, right edge, full height) lay over Button B's centre, at 1142 px. At 80 percent zoom (a 1788 px window,
+    Button B's centre at 1411 px, left of the panel's edge at 1448) the same press on p1 said "2 buttons".
+  - *The severity.* At 400 percent zoom (a 358 by 167 px window, both buttons' centres under the panel) Inspect
+    Mode on p1's top layer gave Medium, with three reasons and no "Clicking the middle" line. Scan Page with the
+    panel open gave Medium, 25/100, 2 parts, and at the same zoom after "Stop inspecting", High, 40/100, 2 parts.
+    So the page scan reports less, too, while the panel is open.
+  - *The cause.* The hit tests read `elementFromPoint()`, which answers with the panel's host where the panel
+    lies, and `isExtensionElement()` isn't applied to that answer. A replay in Node, with the real scanner and
+    rule and a panel-like element answering at the buttons' centres, gives the same sentences and severities.
+  - Not fixed here: no extension file changes in this step.
+- **Seen in passing:** with Button B selected in p2, the selection's outline was drawn over the panel's text, where
+  the button lies under the panel. The outline and the panel share the highest `z-index`.
+- **Page fix:** m6's note showed its backticks as characters (the page sets notes as text); removed.
+
+### What our code doesn't say, from 11.2.2
+
+Inputs to Part 12. None is fixed here, and no detector was added (decision 0018 §8).
+
+| Gap | Evidence | How it differs from the lesson |
+| --- | --- | --- |
+| A layer on the wrong side of a line by a hair | t2 (opacity 0.1) and t5 (69 percent of the height) aren't reported; t3 and t6 are | The same |
+| A layer the browser sends no click to is still reported, as medium | t7 (mostly off the page) and n5 (`inert`) | The lesson's rule had no hit test and reported them like any layer; ours keeps them from high. m3 (`visibility: hidden`) isn't reported at all |
+| A medium finding on a layer another layer covers | p1-low, p2-low and p3-1 to p3-4: 6 of the 16 reported elements | The same 6 |
+| A fade is reported only while it starts | m2 at 50 ms and m6 at 100 ms, not at 200 ms and 110 ms | The same, from the lesson's sweep |
+| Opacity set on a parent | t8: the child is predicted to take the click, and its own opacity is 1 | The same |
+| A stack is one finding with a count | p1 (2 parts) and p3 (5 parts), score 40; the count doesn't say one layer is on top | The lesson: one finding per element, scores 50 and 100 |
+| A finding names no element | by design (Lesson 10.5.3; decision 0003 §4) | The same |
+| Reaching a covered layer in Inspect Mode | p1-low, p2-low, p3-1 to p3-4. The panel's "Under this spot" lists the layers at a pressed point (decision 0007's amendment). On p1 (Brave, 2026-11-16) it listed both layers and Button A, and p1-low gave Medium with three reasons; so did p2-low and p3-1 to p3-4 | The lesson's Inspect Mode had to click the layer |
+| The Inspect panel answers the hit tests where it lies | p1 in Brave at 1430 px wide: the reason said "1 button", with two under the layer, because the panel (340 px, right edge) covers Button B's centre; at 80 percent zoom (1788 px), where it doesn't, the same press said "2 buttons". p3's top layer said "1 button" too. `isExtensionElement()` leaves the panel out of the scan's elements, selection and hover, not out of what `elementFromPoint()` returns, though decision 0007's "Exclusions" row lists the hit tests among its uses. At 400 percent zoom, with both buttons under the panel, p1's top layer was Medium in Inspect Mode with no "Clicking the middle" line, and Scan Page said Medium, 25/100 with the panel open and High, 40/100 without it (Brave, 2026-11-16): the page scan is affected too while the panel is open | New: the lesson's rule had no hit test, and Lesson 10.9.3 §3 left the panel out of the candidates only |
+| No state exercises the hit walk's ancestors | stopping the walk at the hit element passes all 55 of this fixture's tests; `tests/scanner.test.js` catches it | New: the lesson had no hit test |
+
+**Closed here, open in the lesson:** a layer that draws nothing and takes the click (t4), and a flag on a hidden
+layer (m3). **Narrowed:** a flag where the browser sends the click elsewhere (t7, n5 are medium, not high).
+
+**The window.** The states are predicted for a window at least 800 by 600 pixels. In a narrower one, Button B
+would sit under the dialog's card in m1 to m4 and m6, and the hit predictions there wouldn't hold.
+The lesson's card (340 px from the left, 320 px from the top) is centred here for the same reason: at 2000 by
+900, with the lesson's position, a click at Button A went to the card's Close button in five states (measured).
