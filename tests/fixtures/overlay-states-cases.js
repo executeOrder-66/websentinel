@@ -112,7 +112,7 @@ const OVERLAY_STATES = (() => {
       [{ id: "m5-dialog", tag: "dialog", modal: true, style: { width: "320px", height: "160px", boxSizing: "border-box" }, children: [dialogText, close("m5")] }],
       { ...NONE, hits: { a: "m5-dialog", b: "m5-dialog", close: "self" } }),
     state("modal", "m6", "The fade of m2 again, with the browser's default timing, at 100 ms",
-      "The same fade with `ease` timing, stopped at 100 ms, where the lesson measured 0.0948.",
+      "The same fade with the ease timing, stopped at 100 ms, where the lesson measured 0.0948.",
       [layer("m6", DIM, [card("m6")], { fade: "ease" })], { ...HIGH("m6"), ...onLayer("m6") }, { at: 100, added: true }),
     state("modal", "m6", "The same, at 110 ms",
       "Stopped at 110 ms, where the lesson measured 0.1108.",

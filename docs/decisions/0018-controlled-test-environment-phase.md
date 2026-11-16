@@ -459,6 +459,18 @@ leaves it.
   One survived, as predicted: a hit walk that stops at the hit element and
   ignores its ancestors. No state clicks a child of a layer the rule reports.
   `tests/scanner.test.js` catches it. No extension file changed.
+- **The Brave check, 2026-11-15 and 2026-11-16,** passed (`docs/phases.md`):
+  - all 24 states' popups, as predicted;
+  - all 24 status lines, "as predicted", with the clicks at the buttons;
+  - Inspect Mode on the six covered layers, medium, as predicted.
+
+  It found one fault in an extension file. While the Inspect panel is open,
+  the hit tests take the panel for the page, so a control under it isn't
+  counted as covered by a layer: p1's top layer said "1 button" for two,
+  and at 400 percent zoom was medium, in Inspect Mode and in the page scan,
+  where the scan without the panel says high. It is a gap in
+  `docs/test-cases.md`, left for its own decision. No extension file
+  changes here (§8).
 
 ## Sources
 

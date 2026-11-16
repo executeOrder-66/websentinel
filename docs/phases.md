@@ -4311,6 +4311,45 @@ The second of Chapter 11's scenario steps. No extension file changes.
   landed on" against the status line;
 - Inspect Mode on p1-low, to see whether the panel reaches a covered layer.
 
+### Brave check, 2026-11-15 and 2026-11-16
+
+Read from screenshots of the popup, the page's status line, the Inspect panel
+and the full report. The rows are in `docs/test-cases.md`. Every scan and
+every status line was seen.
+
+- **As predicted:**
+  - the popup after Scan Page in all 24 states;
+  - the status line, "as predicted", in all 24;
+  - a click at a button where the buttons should get their own: under-a in
+    m3, n5 and t7, under-b in m4, n1, n2, n3, n5 and t7;
+  - m6 read opacity 0.0947963 at 100 ms and 0.110782 at 110 ms, the lesson's
+    measurements, and t4's full report gave the "draws nothing" reason;
+  - Inspect Mode through "Under this spot": p1-low, p2-low and p3-1 to p3-4
+    each Medium with three reasons; p2's backdrop and the buttons no finding.
+- **A fault in an extension file, not in this step:** with the Inspect panel
+  open, a control under the panel isn't counted as covered by a layer.
+  - In a 1430 px window the panel (340 px, right edge, full height) lay over
+    Button B's centre, and Inspect Mode on p1's and p3's top layer said
+    "Clicking the middle of 1 button on this page would hit this layer
+    instead", with two under it. At 80 percent zoom (1788 px, Button B left
+    of the panel) the same press on p1 said "2 buttons".
+  - At 400 percent zoom (358 by 167 px, both buttons under the panel)
+    Inspect Mode on p1's top layer gave Medium, with no "Clicking the
+    middle" line; Scan Page with the panel open gave Medium, 25/100; and
+    after "Stop inspecting", High, 40/100. The page scan reports less, too,
+    while the panel is open.
+  - The hit tests read `elementFromPoint()`, which answers with the panel's
+    host there. `isExtensionElement()` filters the scan's elements,
+    selection and hover, not that answer, though decision 0007's
+    "Exclusions" row lists the hit tests among its uses.
+  - Open for the reviewer: raise it as a flag and fix it under its own
+    decision, as F20 was. One way: when the hit element is WebSentinel's own
+    UI, ask `elementsFromPoint()` and take the first element that isn't, as
+    `inspect/selection.js` already does for the layers list.
+- **Seen in passing:** the selection's outline is drawn over the panel where
+  the selected element lies under it (p2, Button B).
+- **Page fix:** m6's note showed its backticks as characters; removed.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

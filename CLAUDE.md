@@ -247,7 +247,10 @@ establish.
     short-looking addresses in `tests/serve.js`, refused at start-up if a
     target leaves this machine; and the cases' rows and gaps in
     `docs/test-cases.md`. Step 2 (Lesson 11.2.2, overlays) built
-    2026-11-14, Brave check pending: `overlay-states-page.html`, the
+    2026-11-14, smoke-tested in Brave 2026-11-16 (all 24 scans and status
+    lines as predicted; one fault found, the open Inspect panel hides
+    controls from the hit tests, in `docs/test-cases.md`, not yet fixed):
+    `overlay-states-page.html`, the
     lesson's 22 states and two added, each predicted from our rule (a
     hidden layer isn't reported, a layer that draws nothing is, and one no
     click reaches is medium), with the cases' rows and gaps in
