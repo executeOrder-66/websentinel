@@ -28,6 +28,7 @@
 
 const documentQueryAll = Document.prototype.querySelectorAll;
 const documentHitTest = Document.prototype.elementFromPoint;
+const documentHitStack = Document.prototype.elementsFromPoint;
 const readBaseURI = Object.getOwnPropertyDescriptor(Node.prototype, "baseURI").get;
 
 // document.querySelectorAll(selector), as an array.
@@ -43,4 +44,10 @@ function documentBaseURI() {
 // document.elementFromPoint(x, y).
 function documentElementAt(x, y) {
   return documentHitTest.call(document, x, y);
+}
+
+// document.elementsFromPoint(x, y), as an array: every element the browser
+// would hit at the point, the topmost first.
+function documentElementsAt(x, y) {
+  return Array.from(documentHitStack.call(document, x, y));
 }

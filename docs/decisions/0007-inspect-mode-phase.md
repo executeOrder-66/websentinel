@@ -141,6 +141,14 @@ click in Inspect Mode selected it and nothing beneath could be reached.
 - **What each entry shows:** only the tag and the first 40 characters of
   the element's text.
 
+**Amendment, 2026-11-16 (decision 0020): the hit tests.** The table's
+"Exclusions" row lists the hit tests among the places that leave
+WebSentinel's UI out. Until decision 0020 they didn't: the panel answered
+the hit test where it lay, and a control under it wasn't counted as
+covered (F21). They now look past it. The same row's
+`Element.prototype.closest` was already replaced by the build notes
+above: the UI is recognised by identity.
+
 ## 4. Observing one element; analysing in the worker (departs from Lesson 10.8.3 §6)
 
 The lessons run `analyzeElement()` and the detection rule in the content

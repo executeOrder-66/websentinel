@@ -146,7 +146,9 @@ interactive element (`a[href]`, `button`, non-hidden `input`, `select`,
   coveredBy: [12]      // positions in `overlays` of the element document.elementFromPoint()
                        // returned at the centre and its ancestors, up to one that also
                        // contains the control; [] = the click reaches the control;
-                       // null = the browser returned nothing
+                       // null = the browser returned nothing. Where WebSentinel's own
+                       // panel lies, the element is the first one under the point that
+                       // isn't WebSentinel's (decision 0020)
 }
 ```
 

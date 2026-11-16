@@ -378,7 +378,8 @@ export function asFakeDocument(document) {
     __baseURI: document.baseURI,
     __querySelectorAll: document.querySelectorAll?.bind(document),
     __querySelector: document.__querySelector ?? document.querySelector?.bind(document),
-    __elementFromPoint: document.elementFromPoint?.bind(document)
+    __elementFromPoint: document.elementFromPoint?.bind(document),
+    __elementsFromPoint: document.elementsFromPoint?.bind(document)
   });
 }
 
@@ -712,6 +713,8 @@ export function parseIframes(html, { baseURI }) {
 // (scanPage()'s element count and the overlay scanner). `interactive` is
 // what the overlay scanner's hit-test query returns, and `elementFromPoint`
 // stands in for the browser's hit test; by default nothing is hit-tested.
+// `elementsFromPoint` stands in for the whole stack under a point, top
+// first; without it the stack is the hit element and its ancestors.
 export function fakeDocument({
   url,
   baseURI = url,
@@ -721,7 +724,8 @@ export function fakeDocument({
   iframes = [],
   elements = [],
   interactive = [],
-  elementFromPoint = () => null
+  elementFromPoint = () => null,
+  elementsFromPoint
 }) {
   const submitControls = controls.filter(
     (control) =>
@@ -744,6 +748,7 @@ export function fakeDocument({
     baseURI,
     URL: url,
     elementFromPoint,
+    elementsFromPoint,
     querySelectorAll(selector) {
       if (!(selector in bySelector)) {
         throw new Error(`fake document doesn't support selector ${JSON.stringify(selector)}`);

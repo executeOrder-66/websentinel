@@ -596,12 +596,17 @@ test("controls shadowing getBoundingClientRect or tagName don't stop the scan", 
 
 // Hit tests (decision 0003 §2, step 2). Fake elements link to parents with
 // __parent; elementFromPoint is the test's own stand-in for the browser.
-function scanHitTestsIn({ elements, interactive, hitAt }) {
+// `stackAt` stands in for elementsFromPoint(), and `ownUi` lists the elements
+// WebSentinel made itself (marked as the panel's host is, by identity).
+function scanHitTestsIn({ elements, interactive, hitAt, stackAt, ownUi = [] }) {
   const sandbox = loadScannerScripts({
     location: new URL(PAGE_URL),
     window: { innerWidth: 1280, innerHeight: 720 },
-    document: fakeDocument({ url: PAGE_URL, elements, interactive, elementFromPoint: hitAt })
+    document: fakeDocument({ url: PAGE_URL, elements, interactive, elementFromPoint: hitAt, elementsFromPoint: stackAt })
   });
+
+  sandbox.__ownUi = ownUi;
+  evaluate(sandbox, "(__ownUi.forEach((element) => markExtensionElement(element)), null)");
 
   return evaluate(sandbox, "scanPage()");
 }
@@ -671,6 +676,107 @@ test("controls centred outside the viewport, or with no box, aren't hit-tested",
 test("a hit test the browser can't answer is recorded as untested, not as clear", () => {
   const button = { __tagName: "BUTTON", __rect: { left: 600, top: 300, width: 80, height: 40 } };
   const scan = scanHitTestsIn({ elements: [button], interactive: [button], hitAt: () => null });
+
+  assert.deepEqual(scan.hitTests, [{ tagName: "button", coveredBy: null }]);
+});
+
+// Decision 0020 (flag F21). While Inspect Mode is on, WebSentinel's panel
+// lies over part of the page and answers the hit test there. The scanner
+// looks past it, to the element the page's visitor would hit.
+function pageUnderPanel() {
+  const html = { __tagName: "HTML", __rect: box(1280, 720) };
+  const body = { __tagName: "BODY", __parent: html, __rect: box(1280, 720) };
+  const overlay = { __tagName: "DIV", __parent: body, __rect: box(1280, 720), __style: { opacity: "0.02" } };
+  const covered = { __tagName: "BUTTON", __parent: body, __rect: { left: 1000, top: 300, width: 80, height: 40 } };
+  const open = { __tagName: "BUTTON", __parent: body, __rect: { left: 1000, top: 600, width: 80, height: 40 } };
+  const panel = { __tagName: "DIV", __parent: html, __rect: { left: 940, top: 0, width: 340, height: 720 }, className: "websentinel-ui" };
+  return { html, body, overlay, covered, open, panel };
+}
+
+test("a hit on WebSentinel's own panel is looked past, to what the page would hit there", () => {
+  const { html, body, overlay, covered, open, panel } = pageUnderPanel();
+
+  const scan = scanHitTestsIn({
+    elements: [html, body, overlay, covered, open, panel],
+    interactive: [covered, open],
+    ownUi: [panel],
+    hitAt: () => panel,
+    // Under the panel: the overlay over one button, nothing over the other.
+    stackAt: (x, y) => (y < 500 ? [panel, overlay, covered, body, html] : [panel, open, body, html])
+  });
+
+  // overlays: html 0, body 1, overlay 2, covered 3, open 4. The panel isn't the page.
+  assert.equal(scan.overlays.length, 5);
+  assert.deepEqual(scan.hitTests, [
+    { tagName: "button", coveredBy: [2] },
+    { tagName: "button", coveredBy: [] }
+  ]);
+});
+
+test("the scan reads the same hit tests with the panel over a control as without it", () => {
+  const { html, body, overlay, covered, open, panel } = pageUnderPanel();
+  const page = { elements: [html, body, overlay, covered, open], interactive: [covered, open] };
+
+  const without = scanHitTestsIn({ ...page, hitAt: (x, y) => (y < 500 ? overlay : open) });
+  const withPanel = scanHitTestsIn({
+    elements: [...page.elements, panel],
+    interactive: page.interactive,
+    ownUi: [panel],
+    hitAt: () => panel,
+    stackAt: (x, y) => (y < 500 ? [panel, overlay, covered, body, html] : [panel, open, body, html])
+  });
+
+  assert.deepEqual(withPanel.hitTests, without.hitTests);
+  assert.deepEqual(withPanel.overlays, without.overlays);
+});
+
+test("an element inside WebSentinel's panel is looked past too", () => {
+  const { html, body, overlay, covered, panel } = pageUnderPanel();
+  const inside = { __tagName: "DIV", __parent: panel, __rect: { left: 940, top: 0, width: 340, height: 720 } };
+
+  const scan = scanHitTestsIn({
+    elements: [html, body, overlay, covered, panel, inside],
+    interactive: [covered],
+    ownUi: [panel],
+    hitAt: () => inside,
+    stackAt: () => [inside, panel, overlay, covered, body, html]
+  });
+
+  assert.deepEqual(scan.hitTests, [{ tagName: "button", coveredBy: [2] }]);
+});
+
+// Identity, not class (decision 0007's build notes): a page can put
+// WebSentinel's class on its own layer, and that layer still counts.
+test("a page's own layer with WebSentinel's class is not looked past", () => {
+  const { html, body, covered } = pageUnderPanel();
+  const imitation = { __tagName: "DIV", __parent: body, __rect: box(1280, 720), __style: { opacity: "0.02" }, className: "websentinel-ui" };
+  let stacksAsked = 0;
+
+  const scan = scanHitTestsIn({
+    elements: [html, body, imitation, covered],
+    interactive: [covered],
+    hitAt: () => imitation,
+    stackAt: () => {
+      stacksAsked += 1;
+      return [imitation, covered, body, html];
+    }
+  });
+
+  assert.deepEqual(scan.hitTests, [{ tagName: "button", coveredBy: [2] }]);
+  // The stack is read only when the first answer is WebSentinel's own.
+  assert.equal(stacksAsked, 0);
+});
+
+test("with only WebSentinel's own UI under a point, the hit test is untested, not clear", () => {
+  const { html, body, covered, panel } = pageUnderPanel();
+
+  const scan = scanHitTestsIn({
+    elements: [html, body, covered, panel],
+    interactive: [covered],
+    ownUi: [panel],
+    hitAt: () => panel,
+    stackAt: () => [panel]
+  });
 
   assert.deepEqual(scan.hitTests, [{ tagName: "button", coveredBy: null }]);
 });

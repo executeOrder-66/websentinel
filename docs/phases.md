@@ -4350,6 +4350,69 @@ every status line was seen.
   the selected element lies under it (p2, Button B).
 - **Page fix:** m6's note showed its backticks as characters; removed.
 
+## Phase 27 — Hit tests past WebSentinel's own panel (decision 0020), 2026-11-16
+
+Flag F21, from the Brave check of Phase 25's step 2. Lesson 10.9.3 §3
+("Scanner Exclusions") leaves the panel out of the scan's candidates; its
+rule had no hit test.
+
+### Build, 2026-11-16
+
+- **The fault:** the Inspect panel is an element in the page that takes
+  clicks, so `elementFromPoint()` answered with it where it lay. A control
+  under it wasn't counted as covered by a layer: fewer controls in the
+  layer's last reason, and Medium for High when every covered control was
+  under the panel, in Inspect Mode and in a page scan made with the panel
+  open.
+- **The fix:** `pageElementAt()` in `scanner/overlay-scanner.js`. When the
+  hit test's answer is WebSentinel's own (by identity), it takes the first
+  element of `elementsFromPoint()` that isn't. The list is read only then.
+  The scanner still only reads; nothing on the page changes.
+- **Measured first,** in a throwaway headless Brave 156.1.98.62 with no
+  extension: on the overlay fixture's 24 states, with a stand-in panel over
+  the whole window, the first element past the stand-in was the element
+  hit without it, 24 of 24.
+- **The real content scripts** in the same headless Brave, extension
+  loaded, on p1: before the fix, Inspect Mode on gave "1 button" at 1430
+  by 669 and Medium, 25/100 at 358 by 167, as the Brave check saw; after
+  it, both scans equal the scan with Inspect Mode off. Not the smoke test.
+- **No permission, nothing stored or sent changes,** and no wording.
+- **Tests:** 1035 pass, 29 new: five for the scanner, and each of the
+  overlay fixture's 24 states again with a stand-in panel over both
+  buttons. Mutation checks: 6 of 6 caught (decision 0020's build notes).
+
+**For the Brave check (reload WebSentinel first, then reload the page):**
+- p1 in a window about 1430 px wide, Inspect Mode on the top layer: the
+  last reason says "2 buttons", where it said "1 button";
+- p1 at 400 percent zoom, a press in the strip left of the panel: the top
+  layer is High, with "Clicking the middle of 2 buttons…";
+- the same, Scan Page with the panel open: High, 40/100, where it said
+  Medium, 25/100;
+- p1-low through "Under this spot": still Medium, three reasons;
+- one state where the buttons get their own clicks, n5 or t7, with
+  Inspect Mode on: Scan Page still Medium, 25/100.
+
+### Brave check, 2026-11-16: Phase 27 done
+
+Read from screenshots of the panel and the popup, after WebSentinel was
+reloaded. Decision 0020 was approved with this check.
+
+- **p1 in a 1430 px window,** Inspect Mode on the top layer: High, and
+  "Clicking the middle of 2 buttons on this page would hit this layer
+  instead." Before the fix it said "1 button".
+- **p1 at 400 percent zoom,** both buttons under the panel:
+  - the top layer: High, with the same four reasons. Before, Medium with
+    three;
+  - Scan Page with the panel open: High, 40/100, 2 parts. Before, Medium,
+    25/100.
+- **p1-low** through "Under this spot", at both sizes: Medium, three
+  reasons, as before.
+- **n5 with Inspect Mode on** and Button B selected: Scan Page said
+  Medium, 25/100, 1 part, as with Inspect Mode off.
+- The selection's outline was again drawn over the panel (F22).
+
+F21 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

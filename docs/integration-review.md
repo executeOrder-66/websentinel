@@ -285,6 +285,30 @@ fixed.**
   way (`inspect/panel.js`), but wasn't tried. *Decision:* needed, since
   it changes what extension pages show (found in decision 0018's Brave
   check, 2026-11-05).
+- **F21. The open Inspect panel hides controls from the hit tests.**
+  *Resolved 2026-11-16 (decision 0020): the hit tests look past
+  WebSentinel's own panel, to the element the page would hit. Checked in
+  Brave 2026-11-16.* The
+  panel is an element in the page that takes clicks, so
+  `elementFromPoint()` answers with it where it lies, and a control under
+  it wasn't counted as covered by a layer. On the overlay fixture's p1 the
+  panel's reason said "1 button" for two, and at 400 percent zoom, with
+  both buttons under the panel, the layer was Medium in Inspect Mode and
+  in a page scan made with the panel open, where the scan without it says
+  High. Decision 0007's table said the hit tests left WebSentinel's UI
+  out (found in the Brave check of decision 0018's step 2, 2026-11-15 and
+  2026-11-16).
+- **F22. The selection's outline is drawn over the panel** where the
+  selected element lies under it. The outline and the panel share the
+  highest `z-index`, and the outline is added later. Cosmetic.
+  *Decision:* none needed now (seen in the same check, and again in
+  decision 0020's).
+- **F23. Not tried: the panel while a page's modal dialog is open.** A
+  modal `<dialog>` makes the rest of the page inert. In decision 0020's
+  measurement a stand-in for the panel was never the hit test's answer
+  while the fixture's dialog was open, so the real panel may not take
+  clicks then. *Decision:* a Brave check on the overlay fixture's m5, if
+  wanted.
 - **F6 is now measured.** The page saw WebSentinel's elements and their
   classes, and could read neither the panel's inside nor its words.
 
