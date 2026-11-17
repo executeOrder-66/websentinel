@@ -4500,6 +4500,31 @@ state as predicted.
   `popup/popup.css` every section has 16 px below it, and nothing puts
   the same below the last button. Open for its own decision.
 
+## Phase 28 — Space above the popup's Status (decision 0021), 2026-11-17
+
+Flag F24, from the Brave check of Phase 25's step 3: the popup's Status
+section sat right under "Open dashboard".
+
+### Build, 2026-11-17
+
+- **The cause:** in `popup/popup.css` every section has 16 px below it, and
+  the buttons and their notes aren't in a section, so nothing put space
+  above Status.
+- **The fix:** one rule, `.scan-status { margin-top: 16px; }`, on the
+  section rather than the button, so the space is the same whether the
+  dashboard button's note shows or not.
+- **Measured** in a throwaway headless Brave, `popup.html` from disk, no
+  extension: "Open dashboard" to "Status" 0 px before, 16 px after; the
+  note to "Status" the same; the other gaps unchanged.
+- **No permission, script, wording or stored data changes.**
+- **Tests:** 1170 pass, unchanged; none added (decision 0021 §4).
+
+**For the Brave check (reload WebSentinel first):**
+- open the popup on any page: the space between "Open dashboard" and
+  "Status" should match the one between "Current Page" and "Scan Page";
+- press Scan Page on a page with a finding (`controls-page.html?case=p5`):
+  the space stays above the severity badge and the score.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
