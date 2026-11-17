@@ -4413,6 +4413,93 @@ reloaded. Decision 0020 was approved with this check.
 
 F21 is resolved.
 
+## Phase 25, step 3 — Deceptive control states (decision 0018 §4, Lesson 11.2.3), 2026-11-16
+
+The third of Chapter 11's scenario steps. No extension file changes.
+
+### Build, 2026-11-16
+
+- **`controls-page.html` with `controls-cases.js`:** the lesson's 28
+  states (d01 to d09, p1 to p6, c1 to c6, s1 to s7), one per address
+  (`?case=`), and four added: d10, d11, p7 and c7. `controls-landing.html`
+  prints how a tab was reached; `files/sample.txt` is the one served file.
+- **`tests/controls-page.test.js`** with `tests/helpers/controls.js` runs the
+  real scanners, Inspect Mode's observation and panel, the press observer
+  and rule, and the reading of a finished download over each state. The
+  predictions were hashed before the first run and the file hasn't changed.
+  The lesson's navigation records have no counterpart (decision 0004), so
+  each state gives its landing line. Where our code differs from the
+  lesson's table:
+  - a `javascript:` placeholder (d09) is no finding;
+  - a veil over something that isn't a control (p5) is Medium, with no
+    "Clicking the middle" line;
+  - a small veil (p4, c6, c7) is no finding;
+  - a new tab after a click on a span or a box (d10, p7) is Medium, and
+    after a button or an `input` is not reported.
+- **An index of every state,** at the bottom right, built from the cases,
+  in a shadow root so the scan doesn't count its 32 links (in the page's own
+  tree they would change every state's counts, and make p5 High). Guarded by
+  two Node tests (the page's own markup holds no link, button or field; the
+  index is built from the cases) and by the browser check.
+- **Three errors of the build,** none in a prediction: a test helper's
+  array from the sandbox's realm (4 tests), `sample.txt` not in the
+  `files/` folder's convention (1 test, in another fixture's test), and c7's
+  hit test unasserted until mutation planning found it.
+- **`docs/test-cases.md`:** 32 rows and the step's gaps.
+- **A page-only check** in a throwaway headless Brave (no extension), four
+  times: 128 of 128 status lines and 32 of 32 trusted clicks as predicted;
+  with the index, a scan's own call finds only each state's control in 32 of
+  32, the index has all 32 links, and 3 of 3 clicks through it arrive. One
+  earlier attempt stopped at the first click state, cause not found.
+- **Tests:** 1170 pass. Mutation checks: 14 of 14 caught, each failing
+  exactly the predicted tests, and four more for the index, caught by the
+  Node test, the browser check or both.
+
+**For the Brave check (no reload needed: no extension file changed; your
+server on 8000 and 8001 already serves the new files):**
+- **Scan Page on all 32 states** (open each from the index at the bottom
+  right of the page). The counts line should read "including 1 link" or
+  "0 links" as the page says, never 33: the index isn't scanned. Each page's
+  "Scan Page" line says what to expect: no findings and 0/100 everywhere except `p5` (Medium, 25/100,
+  "Invisible layer may catch your clicks", 1 part). The counts line
+  ("including N links, M buttons") is in each. The status line on each page
+  should say "as predicted" in every line.
+- **Inspect Mode, a press at the middle of the control, triangle or cross,**
+  on: `d01`, `d03`, `d04`, `d07`, `d09`, `d11`, `p1`, `p3`, `p4`, `p5`, `c6`,
+  `c7` and `s7`. The page's "Inspect Mode" line says what the panel should
+  show: the element it selects, its destination notes and the layers.
+- **Clicks with Inspect Mode off:**
+  - `d01` and `d07` save a file (with the download checks on in settings,
+    the popup's Downloads section counts one more, with no finding);
+  - `d03` and `d04` show the text and save nothing;
+  - `d10` and `p7` open a tab, and Scan Page in the original tab then gives
+    "New tab opened right after a click", Medium;
+  - `d06`, `d11` and `c3` open a tab and a rescan gives no finding;
+  - `s4` opens a tab.
+- **`s6`:** open it and Scan Page within 10 seconds.
+- **`s7` with Inspect Mode on:** a press on the heading should leave the page
+  where it is; with it off, a click anywhere navigates.
+
+### Brave check, 2026-11-16: step 3 done
+
+Read from screenshots of the popup, the page's status line and the Inspect
+panel. The rows are in `docs/test-cases.md`. The maintainer reported every
+state as predicted.
+
+- **As predicted:**
+  - the popup after Scan Page in all 32 states, and the status line in each;
+  - Inspect Mode on d01 to d04: the destination, "marked as a download"
+    on d01 and d04 only, and the ".txt" note on d01, d03 and d04;
+  - Inspect Mode on the veils: c6 and c7 selected the veil (38 by 38,
+    opacity 0.02), with "Under this spot" listing the veil and the cross;
+  - p7's click: a rescan gave "New tab opened right after a click",
+    Medium, 25/100; c3's and s4's gave no finding;
+  - s7 under Inspect Mode: the heading selected, and the page stayed.
+- **A fault in an extension file, not in this step:** the popup has no
+  space between "Open dashboard" and "Status" (flag F24). In
+  `popup/popup.css` every section has 16 px below it, and nothing puts
+  the same below the last button. Open for its own decision.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

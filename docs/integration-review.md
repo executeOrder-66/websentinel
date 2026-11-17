@@ -323,6 +323,12 @@ fixed.**
   Esc to stop." *Decision:* none needed now. Keeping the panel clickable
   there needs its own look, since everything outside a modal dialog is
   inert (first seen as a stand-in panel in decision 0020's measurement).
+- **F24. The popup has no space between "Open dashboard" and "Status".**
+  *Seen in Brave 2026-11-16, in every screenshot of decision 0018's step 3
+  check.* In `popup/popup.css` every `section` has 16 px below it, and the
+  buttons only 6 px above each other, so the Status section starts right
+  under the last button, where "Current Page" has 16 px before Scan Page.
+  Cosmetic. *Decision:* its own, for one rule in `popup/popup.css`.
 - **F6 is now measured.** The page saw WebSentinel's elements and their
   classes, and could read neither the panel's inside nor its words.
 

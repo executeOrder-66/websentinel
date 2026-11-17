@@ -472,6 +472,124 @@ leaves it.
   `docs/test-cases.md`, left for its own decision. No extension file
   changes here (§8).
 
+## Build notes, step 3 (Lesson 11.2.3, deceptive controls), 2026-11-16
+
+- **The fixture:**
+  - `controls-page.html` with `controls-cases.js`, one state per address:
+    `?case=d01`, and `&after=<ms>` for `s6`;
+  - the lesson's 28 states (d01 to d09, p1 to p6, c1 to c6, s1 to s7) and
+    four added: d10 and d11 (a span with a button role, and an `input` of
+    type button, each opening a window), p7 (the triangle's box opening a
+    window) and c7 (a real button under the small veil);
+  - each state's elements are placed by `box`es, so the Node test and the
+    page's CSS share one geometry; the page's status line says where the
+    browser sends a click at the aim's centre, and each nearly transparent
+    layer's share of the window, with "as predicted" or "NOT as predicted";
+  - an index of every state, at the bottom right, built from
+    `controls-cases.js` so no address is typed twice. Its links sit in a
+    shadow root, because a link in the page's own tree would be scanned:
+    every state would count 32 more links than it predicts, and over p5's
+    whole-window layer the hit tests would turn its Medium finding into
+    High. The scan reads `document.querySelectorAll`, which doesn't go into
+    a shadow root;
+  - `controls-landing.html` prints the arrival line of step 1's landing
+    page (opener, sender, window name, navigation type, redirect count), and
+    `files/sample.txt` is the one served file, written in the `files/`
+    folder's convention.
+- **Predicted from our code, not the lesson's.** The lesson's "Record"
+  column has no counterpart: its extension records every navigation, and
+  ours records only a tab the page opens (decision 0004). Each state gives
+  its landing line instead. The other differences:
+  - `d09`, a `javascript:` link that does nothing, gives no finding (the URL
+    rule's placeholder case);
+  - `p5` is Medium, 25/100, with no "Clicking the middle" line: the
+    triangle isn't a control, so no hit test can raise it;
+  - `p4`, `c6` and `c7` are no finding: their veils cover 10.4, 0.16 and
+    0.16 percent of a 1280 by 720 window;
+  - a new tab after a click on a span with a button role (d10) or on a box
+    (p7) is Medium, in the words "some text"; on a button (d06, p6, c3) or
+    an `input` (d11) it isn't reported.
+- **How the Node test works:** the real scanner files, Inspect Mode's real
+  controller, observation, worker-side rules and panel (a press goes
+  through every listener and stops where the press guard stops it), the real
+  press observer and rule for a click that opens a tab, and the real
+  reading of a finished download (`observeDownload`). A field's value is a
+  getter that throws, so reading one fails the state. The hit test is
+  modelled from the boxes. `s7` with Inspect Mode on is Brave-only.
+- **Predictions:** written into `controls-cases.js` and hashed before the
+  first run (SHA-256 `6748998061b8b231c0db85361649204cccf745301f18f80d99f92cca0726acbd`,
+  2026-11-16 16:07 UTC). The file hasn't changed since. What held, and what
+  didn't, with the build's own errors:
+  - 128 of the first 132 tests passed. The four that failed were a bug in
+    the test's helper (an array made inside the sandbox's realm, which
+    `deepStrictEqual` calls different), not a prediction;
+  - the first full run found `download-page.test.js` failing: every file in
+    `files/` must start "WebSentinel download fixture:". `sample.txt` now
+    does. The cases file doesn't hold its text;
+  - c7's hit test (the button's click goes to the veil, and that alone is no
+    finding) was in the plan and not asserted. Planning the mutants found
+    it, and the test was added after the first run, not in the hashed file.
+- **Tests:** 1170 pass (1035 before, 135 new). Mutation checks on a scratch
+  copy, each mutant's failing tests written down and hashed first
+  (`bb38e134…`, 16:11 UTC): 14 of 14 caught, each failing exactly the
+  predicted tests.
+  - for the code: the overlay's coverage line 0.7 to 0.1 (p4), a press on a
+    form control reported (d06, d11, p6, c3), selection not walking up to
+    the control (p1, p2), `hasDownloadAttribute` always false (d01, d04),
+    the file-type note removed (d01, d03, d04), the hit test naming no
+    covering layer (c7), the press guard not stopping a press (all 31
+    states with an aim), the download reading dropping the address (d01) or
+    keeping the file name (d01, d07), a `javascript:` placeholder treated as
+    code (d09), a span no longer "some text" (d10, p7), layers' ancestors
+    not dropped (all 31), and the medium weight 25 to 30 (p5);
+  - for the cases: the cross veil moved off the cross (c6, c7);
+  - for the index (added afterwards, predictions hashed first, `432ad341…`,
+    16:35 UTC), four more: the links in the page's own tree, caught by the
+    Node test and by the browser check; the index under the whole-window
+    layer, which the Node test can't see and the browser check catches (the
+    click-through from p5 fails, the other two pass); only the first state
+    of each group linked, also the browser check's alone (the index holds 4
+    of 32 links); and a link in the page's own markup, caught by the Node
+    test and by the browser check (every state counts one link too many).
+    The first run of the two that end the browser check early (the links in
+    the page's tree, the partial index) crashed it before it printed its
+    counts, so those numbers weren't compared. The driver then recorded a
+    missing index as a failed check, and the two reruns gave the counts
+    predicted at that point, after seeing the crash and before the numbers.
+- **A page-only check,** not the smoke test. The page alone, no extension,
+  in a throwaway headless Brave 156.1.98.62 over DevTools (its own profile
+  and port, reading the maintainer's running server and never touching it),
+  run twice, and twice more after the index was added: all 128 status lines (32 states at 1280 by 720, 1000 by
+  800, 800 by 600 and 1430 by 669) "as predicted", and all 32 trusted clicks as
+  predicted: the landing lines (opener, sender, window name), d01 and d07
+  saving a file, d03 and d04 showing the text with nothing saved, and every
+  stay, new tab and navigation. With the index: what a scan reads
+  (`document.querySelectorAll` for links and buttons, and for other fields
+  and frames) is each state's own control in 32 of 32 states, the index
+  holds all 32 links, in order, with the current state marked, and a trusted
+  click on a link goes to its state (d01 to c7, p5 to d01 over the
+  whole-window layer, c7 to s6). The first attempt stopped at the first
+  click state, and the cause wasn't found (the driver hid the page's
+  exception; it now reports it); all four later runs passed. That is the
+  browser's behaviour for these pages. It says nothing about what the
+  extension reports, which the Brave smoke test checks.
+- **`docs/test-cases.md`:** 32 rows, the Brave column pending, the label
+  column empty, and the step's gaps. The rows were generated from the real
+  scan and Inspect runs.
+- **The Brave check, 2026-11-16,** passed (`docs/phases.md`): the popup
+  and the status line in all 32 states as predicted, Inspect Mode on the
+  veils with the layers listed, p7's new tab Medium on a rescan, and s7
+  left where it was under Inspect Mode. It found one fault in an extension
+  file, the popup's missing space above "Status" (F24 in
+  `docs/integration-review.md`), for a decision of its own. No extension
+  file changes here (§8).
+- **Not verified:** the extension's scan leaving the index out, except
+  through p5 (Medium, where the index's links under its layer would have
+  made it High), the popup's and the panel's
+  text as drawn, the Downloads count, `s7` with Inspect Mode on, a rescan
+  after d10 and p7, Chrome, and any other window size than the four above.
+  No extension file changes here (§8).
+
 ## Sources
 
 - **The curriculum:**

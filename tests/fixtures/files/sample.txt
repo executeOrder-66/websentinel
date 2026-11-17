@@ -1,0 +1,1 @@
+WebSentinel download fixture: plain text, fictional, nothing in it is of value.
