@@ -576,8 +576,16 @@ leaves it.
 - **`docs/test-cases.md`:** 32 rows, the Brave column pending, the label
   column empty, and the step's gaps. The rows were generated from the real
   scan and Inspect runs.
-- **Not verified:** that the extension's scan, in a browser, leaves the index
-  out (the Brave check's counts line shows it), the extension in a browser, the popup's and the panel's
+- **The Brave check, 2026-11-16,** passed (`docs/phases.md`): the popup
+  and the status line in all 32 states as predicted, Inspect Mode on the
+  veils with the layers listed, p7's new tab Medium on a rescan, and s7
+  left where it was under Inspect Mode. It found one fault in an extension
+  file, the popup's missing space above "Status" (F24 in
+  `docs/integration-review.md`), for a decision of its own. No extension
+  file changes here (§8).
+- **Not verified:** the extension's scan leaving the index out, except
+  through p5 (Medium, where the index's links under its layer would have
+  made it High), the popup's and the panel's
   text as drawn, the Downloads count, `s7` with Inspect Mode on, a rescan
   after d10 and p7, Chrome, and any other window size than the four above.
   No extension file changes here (§8).

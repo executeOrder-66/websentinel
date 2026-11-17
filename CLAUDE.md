@@ -255,7 +255,9 @@ establish.
     hidden layer isn't reported, a layer that draws nothing is, and one no
     click reaches is medium), with the cases' rows and gaps in
     `docs/test-cases.md`. Step 3 (Lesson 11.2.3, deceptive controls)
-    built 2026-11-16, Brave check pending: `controls-page.html`, the
+    built 2026-11-16, smoke-tested in Brave 2026-11-16 (all 32 as
+    predicted; one fault found, the popup's missing space above "Status",
+    flag F24): `controls-page.html`, the
     lesson's 28 states and four added (a button role and an input that open
     a window, a triangle's box that opens a window, a real button under a
     small veil), one per address, each predicted from our code with the

@@ -4480,6 +4480,26 @@ server on 8000 and 8001 already serves the new files):**
 - **`s7` with Inspect Mode on:** a press on the heading should leave the page
   where it is; with it off, a click anywhere navigates.
 
+### Brave check, 2026-11-16: step 3 done
+
+Read from screenshots of the popup, the page's status line and the Inspect
+panel. The rows are in `docs/test-cases.md`. The maintainer reported every
+state as predicted.
+
+- **As predicted:**
+  - the popup after Scan Page in all 32 states, and the status line in each;
+  - Inspect Mode on d01 to d04: the destination, "marked as a download"
+    on d01 and d04 only, and the ".txt" note on d01, d03 and d04;
+  - Inspect Mode on the veils: c6 and c7 selected the veil (38 by 38,
+    opacity 0.02), with "Under this spot" listing the veil and the cross;
+  - p7's click: a rescan gave "New tab opened right after a click",
+    Medium, 25/100; c3's and s4's gave no finding;
+  - s7 under Inspect Mode: the heading selected, and the page stayed.
+- **A fault in an extension file, not in this step:** the popup has no
+  space between "Open dashboard" and "Status" (flag F24). In
+  `popup/popup.css` every section has 16 px below it, and nothing puts
+  the same below the last button. Open for its own decision.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
