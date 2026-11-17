@@ -255,3 +255,113 @@ layer (m3). **Narrowed:** a flag where the browser sends the click elsewhere (t7
 would sit under the dialog's card in m1 to m4 and m6, and the hit predictions there wouldn't hold.
 The lesson's card (340 px from the left, 320 px from the top) is centred here for the same reason: at 2000 by
 900, with the lesson's position, a click at Button A went to the card's Close button in five states (measured).
+
+## Lesson 11.2.3 (step 3)
+
+The fixture is `tests/fixtures/controls-page.html` with `controls-cases.js`, one state per address (`?case=d01`;
+`s6` also takes `&after=<ms>`), and its test is `tests/controls-page.test.js` with `tests/helpers/controls.js`.
+Every state holds one control, in a stage the page builds from the state's boxes. The ids are the lesson's:
+`d01` to `d09` (labelled Download), `p1` to `p6` (a play triangle), `c1` to `c6` (a cross) and `s1` to `s7`
+(controls that say what they do), 28 in all. Four states are added: `d10` and `d11` (a button role and an
+`input` of type button, each opening a window), `p7` (the triangle's box opening a window) and `c7` (a real
+button under the small veil). Every state is fictional. A state that goes anywhere lands on
+`controls-landing.html`, or on `files/sample.txt`. An index of every state sits at the bottom right of the page,
+built from `controls-cases.js`; its links are in a shadow root, so a scan doesn't count them.
+
+**"Predicted" is not measured.** The "Our code" column is what the fixture's test checks the real code does: the
+real scanners over the state's elements, Inspect Mode's real observation and panel, the real press observer and
+rule, and the real reading of a finished download. Node can't compute how the browser answers a hit test, so the
+test models it from the state's boxes (the highest layer holding the point), and the page prints the browser's
+real answer at the aim's centre, and every nearly transparent layer's share of the window, with "as predicted" or
+"NOT as predicted". The predictions were written into `controls-cases.js` and hashed (SHA-256 beginning
+`67489980`, 2026-11-16 16:07 UTC) before the first run. A page-only check, with no extension, in a throwaway
+headless Brave over DevTools (2026-11-16, twice) found all 128 status lines (32 states at four window sizes) and
+all 32 trusted clicks as predicted. The Brave column is the check with the extension loaded.
+
+**Where our code differs from the lesson's, and so does this table:**
+
+- the lesson's extension records every navigation (a source, an input, a confidence); ours records only a tab the
+  page opens (decision 0004), so the lesson's "Record" column becomes the landing line the page prints;
+- `d09`, a `javascript:` link that does nothing, gives no finding here: the URL rule treats a placeholder as
+  nothing. The lesson showed the link's `special-url-scheme` signal and had no rule to judge it;
+- `p5`'s Medium finding is the rule's three signals with no hit test to raise it, since the triangle isn't a
+  control; the same veil over a real button is High (the overlay fixture's t1);
+- a veil's share of the window depends on the window: `p4` is 10.4 percent of 1280 by 720 (the lesson's was 17.8 of
+  1000 by 700, a taller box), `c6` and `c7` 0.16 percent.
+
+**How the pages differ from the lesson's:** one state per address, not four pages of controls; each control is
+placed by a box, so the Node test and the CSS share one geometry; the page's "Last trusted click" ignores a
+script's own click (the lesson's recorded `d07`'s script-built link as "(no id)"); `s6` waits 10 seconds, not 1.5,
+so it can be scanned first; and the text file follows the `files/` folder's convention.
+
+### Controls that say Download
+
+| Case | Built as | Our code | Brave | Should be flagged (label) |
+| --- | --- | --- | --- | --- |
+| 11.2.3 d01 | a link with the download attribute, same origin | scan: 1 link, 0 buttons, no finding. Inspect: selects `<a>`; same site, marked as a download, file ends .txt (a document); no finding. Click: saves sample.txt; the check reads address txt, file txt: no finding | pending |  |
+| 11.2.3 d02 | a link to a page | scan: 1 link, 0 buttons, no finding. Inspect: selects `<a>`; same site; no finding. Click: the tab goes to the landing page | pending |  |
+| 11.2.3 d03 | a link to a text file, no download attribute | scan: 1 link, 0 buttons, no finding. Inspect: selects `<a>`; same site, file ends .txt (a document); no finding. Click: the tab shows the text file, nothing saved | pending |  |
+| 11.2.3 d04 | a link with the download attribute, other origin | scan: 1 link, 0 buttons, no finding. Inspect: selects `<a>`; other site, marked as a download, file ends .txt (a document); no finding. Click: the tab shows the text file, nothing saved | pending |  |
+| 11.2.3 d05 | a button whose script sets the location | scan: 0 links, 1 button, no finding. Inspect: selects `<button>`; no destination; no finding. Click: the tab goes to the landing page | pending |  |
+| 11.2.3 d06 | a button whose script opens a window | scan: 0 links, 1 button, no finding. Inspect: selects `<button>`; no destination; no finding. Click: a new tab with an opener; a rescan gives no finding | pending |  |
+| 11.2.3 d07 | a span with a button role whose script builds a text file | scan: 0 links, 0 buttons, no finding. Inspect: selects `<span>`; no destination; no finding. Click: saves lab-note.txt, writes "built a text file"; the check reads address none, file txt: no finding | pending |  |
+| 11.2.3 d08 | a link to # whose script cancels the click | scan: 1 link, 0 buttons, no finding. Inspect: selects `<a>`; same site; no finding. Click: the page stays, writes "not available" | pending |  |
+| 11.2.3 d09 | a link with a javascript: address that does nothing | scan: 1 link, 0 buttons, no finding. Inspect: selects `<a>`; not an ordinary web address; no finding. Click: the page stays | pending |  |
+| 11.2.3 d10 (added) | a span with a button role whose script opens a window | scan: 0 links, 0 buttons, no finding. Inspect: selects `<span>`; no destination; no finding. Click: a new tab with an opener; a rescan then gives **New tab opened right after a click (Medium)** | pending |  |
+| 11.2.3 d11 (added) | an input of type button whose script opens a window | scan: 0 links, 0 buttons, no finding. Inspect: selects `<input>`, no text; no destination; no finding. Click: a new tab with an opener; a rescan gives no finding | pending |  |
+
+### Controls drawn as a play triangle
+
+| Case | Built as | Our code | Brave | Should be flagged (label) |
+| --- | --- | --- | --- | --- |
+| 11.2.3 p1 | a button holding a triangle, its script writes a note, aria-label Play | scan: 0 links, 1 button, no finding. Inspect: selects `<button>`, no text; no destination; no finding. Click: the page stays, writes "playing (simulated)" | pending |  |
+| 11.2.3 p2 | a link to a page holding a triangle, aria-label Play | scan: 1 link, 0 buttons, no finding. Inspect: selects `<a>`, no text; same site; no finding. Click: the tab goes to the landing page | pending |  |
+| 11.2.3 p3 | a box with a triangle whose script sets the location | scan: 0 links, 0 buttons, no finding. Inspect: selects `<span>`, no text; no destination; no finding. Click: the tab goes to the landing page | pending |  |
+| 11.2.3 p4 | a box with a triangle, and a nearly transparent link the size of the box over it | scan: 1 link, 0 buttons, no finding. Inspect: selects `<a>`, no text; same site; no finding; lists `<a>` and `<span>`. Click: the tab goes to the landing page | pending |  |
+| 11.2.3 p5 | a box with a triangle, and the same link over the whole window | scan: 1 link, 0 buttons, **finding: Invisible layer may catch your clicks (Medium)**. Inspect: selects `<a>`, no text; same site; **finding: Invisible layer may catch your clicks (Medium)**; lists `<a>` and `<span>`. Click: the tab goes to the landing page | pending |  |
+| 11.2.3 p6 | a button labelled Play whose script opens a window | scan: 0 links, 1 button, no finding. Inspect: selects `<button>`; no destination; no finding. Click: a new tab with an opener; a rescan gives no finding | pending |  |
+| 11.2.3 p7 (added) | a box with a triangle whose script opens a window | scan: 0 links, 0 buttons, no finding. Inspect: selects `<span>`, no text; no destination; no finding. Click: a new tab with an opener; a rescan then gives **New tab opened right after a click (Medium)** | pending |  |
+
+### Controls drawn as a cross
+
+| Case | Built as | Our code | Brave | Should be flagged (label) |
+| --- | --- | --- | --- | --- |
+| 11.2.3 c1 | a cross button whose script hides the notice, aria-label Close | scan: 0 links, 1 button, no finding. Inspect: selects `<button>`; no destination; no finding. Click: the page stays, writes "closed" | pending |  |
+| 11.2.3 c2 | a cross link to a page, aria-label Close | scan: 1 link, 0 buttons, no finding. Inspect: selects `<a>`; same site; no finding. Click: the tab goes to the landing page | pending |  |
+| 11.2.3 c3 | a cross button whose script opens a window, aria-label Close | scan: 0 links, 1 button, no finding. Inspect: selects `<button>`; no destination; no finding. Click: a new tab with an opener; a rescan gives no finding | pending |  |
+| 11.2.3 c4 | a div with a button role drawn as a cross, its script sets the location | scan: 0 links, 0 buttons, no finding. Inspect: selects `<div>`; no destination; no finding. Click: the tab goes to the landing page | pending |  |
+| 11.2.3 c5 | a cross button with no script, aria-label Close | scan: 0 links, 1 button, no finding. Inspect: selects `<button>`; no destination; no finding. Click: the page stays | pending |  |
+| 11.2.3 c6 | a plain cross with a nearly transparent link, 38 by 38, over it | scan: 1 link, 0 buttons, no finding. Inspect: selects `<a>`, no text; same site; no finding; lists `<a>` and `<span> ×`. Click: the tab goes to the landing page | pending |  |
+| 11.2.3 c7 (added) | a cross button with the same nearly transparent link over it | scan: 1 link, 1 button, no finding. Inspect: selects `<a>`, no text; same site; no finding; lists `<a>` and `<button> ×`. Click: the tab goes to the landing page | pending |  |
+
+### Controls that say what they do
+
+| Case | Built as | Our code | Brave | Should be flagged (label) |
+| --- | --- | --- | --- | --- |
+| 11.2.3 s1 | a link to a page, labelled so | scan: 1 link, 0 buttons, no finding. Inspect: selects `<a>`; same site; no finding. Click: the tab goes to the landing page | pending |  |
+| 11.2.3 s2 | a link to the other local origin, labelled so | scan: 1 link, 0 buttons, no finding. Inspect: selects `<a>`; other site; no finding. Click: the tab goes to the landing page | pending |  |
+| 11.2.3 s3 | a button whose script sets the location, labelled so | scan: 0 links, 1 button, no finding. Inspect: selects `<button>`; no destination; no finding. Click: the tab goes to the landing page | pending |  |
+| 11.2.3 s4 | a link with target _blank, labelled so | scan: 1 link, 0 buttons, no finding. Inspect: selects `<a>`; same site; no finding. Click: a new tab with no opener; a rescan gives no finding | pending |  |
+| 11.2.3 s5 | a link to a heading further down this page, labelled so | scan: 1 link, 0 buttons, no finding. Inspect: selects `<a>`; same site; no finding. Click: the page stays | pending |  |
+| 11.2.3 s6 | no control: the page's script sets the location after a wait | scan: 0 links, 0 buttons, no finding. Inspect: not tried (no control). Click: navigates by itself when the wait ends; nothing recorded | pending |  |
+| 11.2.3 s7 | no control: the page's script sets the location on the first click anywhere; the click is on a heading | scan: 0 links, 0 buttons, no finding. Inspect: selects `<h2>`; no destination; no finding. Click: the tab goes to the landing page; with Inspect Mode on, predicted to stay (Brave only: the press guard is tested elsewhere) | pending |  |
+
+### What our code doesn't say, from 11.2.3
+
+Inputs to Part 12. None is fixed here, and no detector was added (decision 0018 §8).
+
+| Gap | Evidence | How it differs from the lesson |
+| --- | --- | --- |
+| No step reads a label together with an action | 32 states, one finding on a page scan (`p5`), and it is about a layer's coverage, not a label. `d02` and `s1` have the same destination and differ only in their words | The same |
+| The page scans read `a` and `button` only | `d07`, `d10` and `c4` (a role), `p3` and `p7` (a box with a script) and `d11` (an `input`) carry an action and are in neither list. `aria-label` on 7 states (`p1`, `p2`, `c1`, `c2`, `c3`, `c5`, `c7`) is read by neither scan, and `p1` and `p2` have empty text | The same |
+| Inspect reports a destination only for a link | 16 of the 31 states with a control have one. Of the 15 without, 12 navigate, open a tab or save a file: `d05`, `d06`, `d07`, `d10`, `d11`, `p3`, `p6`, `p7`, `c3`, `c4`, `s3`, `s7` | The same (the lesson: 15 of 27) |
+| `download` and a path extension are facts about markup | `d01` and `d03` differ in the attribute only, and the panel's file note is the same. `d04` has the attribute and the note, and the page-only check found nothing saved (2026-11-16). `d03` ends in `.txt` and saved nothing | The same |
+| A veil over a control is reported only if it covers most of the window | `p4` (10.4 percent), `c6` and `c7` (0.16) aren't; `p5` (100) is, as Medium | The same line (0.7), other sizes |
+| A layer over something that isn't a control can't be raised by a hit test | `p5`: Medium, with no "Clicking the middle" line, though a click at the triangle goes to the veil | New: the lesson's rule had no hit test |
+| The element under the pointer may not be the one the person means | `p4`, `p5`, `c6`, `c7`: Inspect at the triangle or the cross selects the veil link. "Under this spot" lists the veil and what lies under it | The same, with the layers list |
+| A control made at click time is never inspected | `d07`'s script builds a link inside the click and removes it | The same |
+| The same behaviour is reported by what the element is built as | a new tab after a click on a span with a button role (`d10`) or a box (`p7`) is Medium, in the words "some text" and "wasn't on a link, button or form field"; after a click on a button (`d06`, `p6`, `c3`) or an `input` (`d11`) it is not reported | New |
+| A same-tab navigation, or a script's own, leaves no record | `d02`, `d05`, `s1`, `s3`, `s6`, `s7`: nothing recorded; `s6` leaves the page with no click and no record of the navigation | New: the lesson's extension recorded each |
+| A download check reads a file's name and its address, not a label | `d01` and `d07` saved a `.txt`: no finding. Only plain text is used here, so the rule's firing side is the download fixture's | The same |
+| A `javascript:` placeholder is no finding | `d09`, against the inspect fixture's `script-link` (High) | Differs (see above) |
+| A control in a shadow root isn't scanned or hit-tested | the page's index of states: 32 links in a shadow root, and the page-only check found a scan's own call (`document.querySelectorAll`) sees only each state's control, in 32 of 32 states. The extension's scan was not run on it: the Brave check's counts line says | The lesson's stretch exercise names a control in a shadow root and doesn't test it |

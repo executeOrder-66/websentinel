@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel control landing</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem 1rem; }
+  pre { background: #f3f3f3; padding: .5rem .75rem; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Control landing page</h1>
+<p>Every control on <code>controls-page.html</code> that goes anywhere lands here (Lesson 11.2.3). The line below is
+what this page can tell about how it was reached: whether it has an opener, how the page that sent it here relates to
+this one (<code>same-origin</code>, <code>cross-origin</code> or <code>none</code>), its window name, and its
+navigation's type and redirect count. It reads no address, so nothing it shows is one. Compare the line with the
+state's prediction on the controls page, then close this tab.</p>
+<pre id="arrival">pending</pre>
+<script>
+(function () {
+  var nav = performance.getEntriesByType("navigation")[0];
+  var relation = "none";
+  if (document.referrer) {
+    relation = new URL(document.referrer).origin === location.origin ? "same-origin" : "cross-origin";
+  }
+  document.getElementById("arrival").textContent = JSON.stringify({
+    opener: window.opener !== null,
+    referrer: relation,
+    windowName: window.name,
+    type: nav ? nav.type : null,
+    redirectCount: nav ? nav.redirectCount : null
+  });
+})();
+</script>
+</body>
+</html>

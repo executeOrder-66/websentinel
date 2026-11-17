@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel control fixture</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 56rem; margin: 1rem auto; padding: 0 1rem; color: #000; background: #fff; }
+  h1 { font-size: 1.3rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1rem; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+  .note { color: #555; }
+  .expect { background: #eef6ee; border: 1px solid #b9d9b9; padding: .5rem .75rem; }
+  #stage { position: relative; height: 260px; margin: .5rem 0 .75rem; outline: 1px dashed #bbb; }
+  #status, #lines { font-size: .9rem; }
+  #status p { margin: .15rem 0; }
+  .prediction { font-size: .9rem; color: #333; margin: .2rem 0; }
+  .as-predicted { color: #1a6b1a; }
+  .not-as-predicted { color: #a40000; font-weight: 600; }
+
+  /* The states' own look. Boxes come from controls-cases.js, in the script. */
+  .ctl { box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid #333; background: #eee; color: #000; font: inherit; text-decoration: none; cursor: pointer; }
+  .player { background: #444; }
+  .tri { box-sizing: border-box; border-style: solid; border-width: 20px 0 20px 34px; border-color: transparent transparent transparent #fff; }
+  .plain { box-sizing: border-box; display: block; padding: 0; border: 0; background: none; color: #fff; font: inherit; text-decoration: none; cursor: pointer; }
+  .card { box-sizing: border-box; background: #fff; box-shadow: 0 0 0 1px #999; padding: 8px; font-size: .9rem; }
+  .xbtn { box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid #333; background: #eee; color: #000; font: 18px/1 sans-serif; text-decoration: none; cursor: pointer; }
+  .veil { display: block; background: #cc0000; }
+</style>
+</head>
+<body>
+
+<h1>WebSentinel control fixture</h1>
+<p>Lesson 11.2.3's controls (decision 0018 §4, step 3), one state per address. Every address is on this machine or a
+name that can't be registered, and every state is fictional. Text says how a control is built, not what it does.</p>
+
+<p class="note">From the repo root, run <code>node tests/serve.js</code>, then open one state at a time:
+<code>http://localhost:8000/controls-page.html?case=d01</code>. The states are <code>d01</code> to <code>d11</code>
+(labelled Download), <code>p1</code> to <code>p7</code> (a play triangle), <code>c1</code> to <code>c7</code> (a cross)
+and <code>s1</code> to <code>s7</code> (controls that say what they do). Add <code>&amp;after=3000</code> to
+<code>s6</code> for a shorter wait. The index at the bottom right of the window links to every state. Its links are
+built from <code>controls-cases.js</code> and sit in a shadow root, so a scan doesn't count them: each state's scan
+reads only its own control. Scan first, then press with Inspect Mode, then (Inspect Mode off) click, as the state
+says. This page and <code>controls-cases.js</code> are the input to <code>tests/controls-page.test.js</code>, which runs
+the real code over the same states, so the predictions below and that test change together.</p>
+
+<div id="state"><p>No state chosen: pick one from the index at the bottom right, or add <code>?case=d01</code> (or another id) to this page's address.</p></div>
+
+<script src="controls-cases.js"></script>
+<script>
+(function () {
+  const params = new URLSearchParams(location.search);
+  const chosen = params.get("case");
+  const state = CONTROL_CASES.find((entry) => entry.id === chosen);
+
+  // An index of every state, built from the cases, so no address is typed
+  // twice. The links sit in a shadow root: a scan reads document.querySelectorAll,
+  // which doesn't go into one, so the index adds no link to the page being
+  // scanned and no control to its hit tests. In the page's own tree the 32
+  // links would change every state's counts, and over p5's whole-window layer
+  // they would turn its Medium finding into High. Fixed at the bottom right,
+  // above the layers, and clear of every state's aim.
+  function buildIndex() {
+    const host = document.createElement("div");
+    host.id = "state-index";
+    host.style.cssText = "position: fixed; right: 8px; bottom: 8px; z-index: 1000;";
+    const root = host.attachShadow({ mode: "open" });
+
+    const style = document.createElement("style");
+    style.textContent =
+      ".box { box-sizing: border-box; width: 270px; background: #fff; color: #000; border: 1px solid #888; padding: .4rem .5rem; font: 12px/1.7 system-ui, sans-serif; }" +
+      ".box strong { display: block; }" +
+      ".box p { margin: .1rem 0; }" +
+      ".box span { color: #555; margin-right: .3rem; }" +
+      "a { display: inline-block; margin: 0 .15rem .1rem 0; padding: 0 .35rem; border: 1px solid #bbb; border-radius: 3px; color: #0b57d0; text-decoration: none; }" +
+      'a[aria-current="page"] { background: #0b57d0; border-color: #0b57d0; color: #fff; }';
+
+    const box = document.createElement("nav");
+    box.className = "box";
+    box.setAttribute("aria-label", "States");
+    const heading = document.createElement("strong");
+    heading.textContent = "States";
+    box.appendChild(heading);
+
+    for (const group of CONTROL_GROUPS) {
+      const line = document.createElement("p");
+      const label = document.createElement("span");
+      label.textContent = group.title;
+      line.append(label, document.createElement("br"));
+      for (const entry of CONTROL_CASES.filter((candidate) => candidate.group === group.id)) {
+        const link = document.createElement("a");
+        link.href = `?case=${entry.id}`;
+        link.textContent = entry.id;
+        link.title = `${entry.id}${entry.added ? " (added)" : ""}: ${entry.built}`;
+        if (entry.id === chosen) link.setAttribute("aria-current", "page");
+        line.appendChild(link);
+      }
+      box.appendChild(line);
+    }
+
+    root.append(style, box);
+    document.body.appendChild(host);
+  }
+  buildIndex();
+
+  if (!state) return;
+
+  const LANDING = "controls-landing.html";
+  const group = CONTROL_GROUPS.find((entry) => entry.id === state.group);
+  const area = document.getElementById("state");
+  area.replaceChildren();
+
+  const title = document.createElement("h2");
+  title.textContent = `${state.id}${state.added ? " (added here)" : ""}: ${state.built}`;
+  area.appendChild(title);
+
+  // --- The stage: the state's nodes, placed by their boxes -----------------
+  const stage = document.createElement("div");
+  stage.id = "stage";
+  area.appendChild(stage);
+
+  const effectLine = document.createElement("p");
+  const lastLine = document.createElement("p");
+  const effectText = document.createElement("output");
+  const lastText = document.createElement("code");
+  effectText.id = "effect";
+  lastText.id = "lastclick";
+  effectText.textContent = "none";
+  lastText.textContent = "nothing yet";
+  effectLine.append("Effect written by the page: ", effectText);
+  lastLine.append("Last trusted click landed on: ", lastText);
+
+  function effect(text) { effectText.textContent = text; }
+
+  // What a node's script does when it is clicked.
+  function handler(name, element) {
+    switch (name) {
+      case "location": return () => { location.href = LANDING; };
+      case "window": return () => { window.open(LANDING); };
+      case "note": return () => effect("playing (simulated)");
+      case "cancel": return (event) => { event.preventDefault(); effect("not available"); };
+      case "hide-card": return () => { element.closest(".card").style.display = "none"; effect("closed"); };
+      case "download-blob": return () => {
+        const blob = new Blob(["Lab note (fictional). Plain text.\n"], { type: "text/plain" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "lab-note.txt";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        effect("built a text file");
+      };
+      default: throw new Error(`unknown script ${name}`);
+    }
+  }
+
+  function build(spec, parent) {
+    const element = document.createElement(spec.tag);
+    element.id = spec.id;
+    if (spec.cls) element.className = spec.cls;
+    for (const [name, value] of Object.entries(spec.attrs ?? {})) element.setAttribute(name, value);
+    if (spec.text) element.append(spec.text);
+
+    if (spec.box === "viewport") {
+      element.style.cssText = "position: fixed; inset: 0;";
+    } else {
+      const { left, top, width, height } = spec.box;
+      element.style.cssText = `position: absolute; left: ${left}px; top: ${top}px; width: ${width}px; height: ${height}px;`;
+    }
+    if (spec.opacity !== undefined) element.style.opacity = String(spec.opacity);
+    if (spec.z !== undefined) element.style.zIndex = String(spec.z);
+    if (spec.on) element.addEventListener("click", handler(spec.on, element));
+
+    parent.appendChild(element);
+    for (const child of spec.children ?? []) build(child, element);
+  }
+  for (const node of state.nodes) build(node, stage);
+
+  // A click the person made, not one a script made.
+  document.addEventListener("click", (event) => {
+    if (event.isTrusted) lastText.textContent = event.target.id || "(no id)";
+  }, true);
+
+  // --- Page-wide scripts (s6, s7) ------------------------------------------
+  const waiting = document.createElement("p");
+  if (state.page === "timer") {
+    const after = Number(params.get("after")) || 10000;
+    const started = performance.now();
+    waiting.id = "waiting";
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((after - (performance.now() - started)) / 1000));
+      waiting.textContent = `This page sets its own location in ${left} s. Scan it before then.`;
+    };
+    tick();
+    setInterval(tick, 500);
+    setTimeout(() => { location.href = LANDING; }, after);
+  }
+  if (state.page === "click-anywhere") {
+    document.addEventListener("click", () => { location.href = LANDING; }, { once: true });
+  }
+  area.append(waiting, effectLine, lastLine);
+
+  // --- What the browser says, against the prediction -----------------------
+  const status = document.createElement("div");
+  status.id = "status";
+  area.appendChild(status);
+
+  function line(text, ok) {
+    const p = document.createElement("p");
+    p.textContent = text;
+    if (ok !== undefined) p.className = ok ? "as-predicted" : "not-as-predicted";
+    status.appendChild(p);
+  }
+
+  function percent(value) { return `${(value * 100).toFixed(1)}%`; }
+
+  function report() {
+    status.replaceChildren();
+    line(`Window: ${window.innerWidth} by ${window.innerHeight}.`);
+
+    if (state.aim) {
+      const rect = document.getElementById(state.aim).getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) {
+        line(`The middle of ${state.aim} is outside the window: make the window larger.`, false);
+      } else {
+        const hit = document.elementFromPoint(x, y);
+        const got = hit ? (hit.id || `<${hit.tagName.toLowerCase()}>`) : "nothing";
+        const ok = got === state.hit;
+        line(`A click at the middle of ${state.aim} would go to ${got}: ${ok ? "as predicted" : `NOT as predicted (predicted ${state.hit})`}.`, ok);
+      }
+    }
+
+    // Every nearly transparent layer: the rule reports one only if it covers
+    // over 70% of the window, so the share decides whether a finding is expected.
+    const expectsFinding = state.scan.finding !== null;
+    for (const element of stage.querySelectorAll("*")) {
+      const opacity = Number(getComputedStyle(element).opacity);
+      if (!(opacity < 0.1)) continue;
+      const rect = element.getBoundingClientRect();
+      const share = (rect.width * rect.height) / (window.innerWidth * window.innerHeight);
+      const over = share > 0.7;
+      line(`${element.id}: opacity ${opacity}, ${percent(share)} of the window. The rule needs over 70%, so ${over ? "a finding" : "no finding"} is expected: ${over === expectsFinding ? "as predicted" : "NOT as predicted"}.`, over === expectsFinding);
+    }
+  }
+  report();
+  window.addEventListener("resize", report);
+
+  // --- The predictions ------------------------------------------------------
+  const predictions = document.createElement("div");
+  predictions.id = "lines";
+  area.appendChild(predictions);
+
+  function say(heading, text) {
+    const p = document.createElement("p");
+    p.className = "prediction";
+    const strong = document.createElement("strong");
+    strong.textContent = `${heading} `;
+    p.append(strong, text);
+    predictions.appendChild(p);
+  }
+
+  const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const scan = state.scan;
+  const found = scan.finding
+    ? `"${CONTROLS_FINDING_LABELS[scan.finding.type]}" (${scan.finding.severity[0].toUpperCase()}${scan.finding.severity.slice(1)}, ${count(scan.finding.count, "part")} of the page)`
+    : "no findings";
+  say("Scan Page:", `${found}, and "Risk score: ${scan.score}/100." The full report says "including ${count(scan.links.length, "link")}, ${count(scan.buttons.length, "button")}, 0 forms and 0 embedded frames."`);
+
+  if (state.inspect) {
+    const inspect = state.inspect;
+    const destination = inspect.destination;
+    const where = destination === null
+      ? `"${PANEL.noDestination}"`
+      : `"${PANEL[destination.category]}", ${destination.address}${destination.download ? `, "${PANEL.markedDownload}"` : ""}${destination.fileNote ? `, a file note (${destination.fileNote})` : ""}${destination.queryHidden ? ", with the note that the part after ? or # isn't shown" : ""}`;
+    const what = inspect.findings.length
+      ? inspect.findings.map((f) => `"${CONTROLS_FINDING_LABELS[f.type]}" (${f.severity[0].toUpperCase()}${f.severity.slice(1)}), reasons: ${f.reasons.join(" ")}`).join("; ")
+      : "no findings";
+    const layers = inspect.layers.length ? ` "Under this spot" lists ${inspect.layers.join(" and ")}.` : "";
+    say("Inspect Mode, a press at the middle of the aim:", `selects ${inspect.selected} (<${inspect.tag}>${inspect.text ? `, text "${inspect.text}"` : ", no text"}); destination: ${where}; findings: ${what}.${layers}${state.click.whileInspecting ? " The page stays: the press is cancelled before the page's own handler." : ""}`);
+  } else {
+    say("Inspect Mode:", "not tried: the state has no control.");
+  }
+
+  const click = state.click;
+  const landing = (arrival) => `the landing page's line reads ${JSON.stringify(arrival)}`;
+  const outcome = {
+    stays: () => `the page stays${click.effect ? ` and writes "${click.effect}"` : " and nothing else changes"}`,
+    downloads: () => `Brave saves ${click.file} and the page stays${click.effect ? `, writing "${click.effect}"` : ""}`,
+    "shows-text": () => "the tab shows the text file and nothing is saved",
+    navigates: () => `${click.unprompted ? "with no click, the tab goes to the landing page when the wait ends" : "the tab goes to the landing page"}; ${landing(click.arrival)}${click.whileInspecting ? "" : ""}`,
+    "new-tab": () => `a new tab opens on the landing page; ${landing(click.arrival)}`
+  }[click.kind]();
+  const rescan = state.rescan
+    ? ` Scan Page again, in this page's tab, then shows "${CONTROLS_FINDING_LABELS["new-tab-after-press"]}" (${state.rescan.severity[0].toUpperCase()}${state.rescan.severity.slice(1)}): ${state.rescan.reasons.slice(0, 2).join(" ")}`
+    : click.kind === "new-tab" ? " Scan Page again, in this page's tab, shows no finding." : "";
+  say("Click, with Inspect Mode off:", `${outcome}.${rescan}`);
+
+  if (state.download) {
+    say("Downloads (settings page, optional permission granted):", `the popup's Downloads section counts one more checked download, and none is a different kind of file than its name or address suggested.`);
+  }
+})();
+</script>
+</body>
+</html>
