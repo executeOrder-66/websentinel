@@ -329,7 +329,8 @@ fixed.**
   buttons only 6 px above each other, so the Status section starts right
   under the last button, where "Current Page" has 16 px before Scan Page.
   Cosmetic. *Decision:* 0021, one rule in `popup/popup.css`, built
-  2026-11-17 (16 px above "Status", measured); Brave check pending.
+  2026-11-17 (16 px above "Status", measured). **Resolved:** checked in
+  Brave 2026-11-17, on a real site and on the controls fixture's p5.
 - **F6 is now measured.** The page saw WebSentinel's elements and their
   classes, and could read neither the panel's inside nor its words.
 

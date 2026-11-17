@@ -113,5 +113,13 @@ nothing, stores nothing and sends nothing.
   The "before" column is the rule taken out, so it stands for the mutation
   check a Node test can't make.
 - **Tests:** 1170 pass, unchanged; none added (§4).
-- **Not verified:** the popup in Brave with the extension loaded, which the
-  Brave check covers; Chrome.
+- **The Brave check, 2026-11-17,** passed (`docs/phases.md`), after
+  WebSentinel was reloaded: on a real site (tryhackme.com, no finding) and
+  on the controls fixture's p5 (Medium, 25/100), the space between "Open
+  dashboard" and "Status" matched the one between the "Current Page" line
+  and Scan Page, about 32 screen pixels in each screenshot, 16 px at the
+  display's scale of two. With p5's finding, the badge and the score sit
+  below "Status" with the same space above it. F24 is resolved.
+- **Not verified:** Chrome; the dashboard button's note shown in Brave
+  (it appears only when the dashboard can't be opened), which the
+  measurement covers.

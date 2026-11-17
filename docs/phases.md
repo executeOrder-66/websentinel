@@ -4525,6 +4525,18 @@ section sat right under "Open dashboard".
 - press Scan Page on a page with a finding (`controls-page.html?case=p5`):
   the space stays above the severity badge and the score.
 
+### Brave check, 2026-11-17: Phase 28 done
+
+Read from two screenshots of the popup, after WebSentinel was reloaded.
+
+- **A real site** (tryhackme.com, no finding, 0/100): the space between
+  "Open dashboard" and "Status" matched the one between the "Current Page"
+  line and Scan Page, about 32 screen pixels each.
+- **The controls fixture's p5** (Medium, 25/100): the same, with the
+  severity badge and the score below "Status".
+
+F24 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

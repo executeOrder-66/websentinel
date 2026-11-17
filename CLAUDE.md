@@ -281,8 +281,8 @@ establish.
     now take the first element under the point that isn't WebSentinel's
     own (`pageElementAt()` in `scanner/overlay-scanner.js`), by identity,
     reading and changing nothing else
-28. Space above the popup's Status (decision 0021, flag F24) — built
-    2026-11-17, Brave check pending: one rule in `popup/popup.css` puts
+28. Space above the popup's Status (decision 0021, flag F24) — done,
+    smoke-tested in Brave 2026-11-17: one rule in `popup/popup.css` puts
     16 px above the Status section, which sat right under "Open dashboard"
 
 Plain-language wording (decision 0008) applies to every finding, the
