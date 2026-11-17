@@ -219,6 +219,14 @@ section p {
   color: #666;
 }
 
+/* The buttons and their notes aren't in a section, so nothing put space
+   between them and Status (decision 0021, flag F24). 16 px is the space the
+   popup puts after a section. It sits here rather than under the dashboard
+   button, so it's the same whether that button's note shows or not. */
+.scan-status {
+  margin-top: 16px;
+}
+
 /* The highest severity, as a badge, above the score (2026-10-18). The
    badge's own colours are inline (popup/presentation.js). */
 .status-severity {
