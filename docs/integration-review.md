@@ -347,7 +347,10 @@ fixed.**
   2026-11-19): it's text the page holds and a person can't see. The fault
   is that the panel doesn't tell it apart from visible text, and joins
   separate blocks. The Allow check reads visible text (`innerText`), so no
-  finding changes. *Decision:* open (the next number is 0022).
+  finding changes. *Decision:* 0022, built 2026-11-19: the element's text
+  is what the browser draws, and the text it holds and doesn't draw shows
+  on its own line, "Hidden on the page:", with a note. CSS-drawn text stays
+  out (decision 0022 §6). Brave check pending.
 - **F6 is now measured.** The page saw WebSentinel's elements and their
   classes, and could read neither the panel's inside nor its words.
 

@@ -15,6 +15,23 @@
 //
 // Classic script; uses scanner/overlay-scanner.js's INTERACTIVE_SELECTOR.
 
+// An element's text as the browser draws it (decision 0022): innerText,
+// which leaves out what the page doesn't show and puts a line break between
+// blocks, with each run of whitespace made one space. Read through
+// HTMLElement.prototype: a <form>'s controls can replace its own members.
+// An element that isn't HTML (an SVG one has no innerText) gives its
+// textContent instead. Used for the panel's element text and for each
+// layer's label.
+const visibleTextOf = (() => {
+  const readInnerText = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "innerText").get;
+  const readText = Object.getOwnPropertyDescriptor(Node.prototype, "textContent").get;
+
+  return function visibleTextOf(element) {
+    const raw = element instanceof HTMLElement ? readInnerText.call(element) : readText.call(element);
+    return (raw ?? "").replace(/[\t\n\f\r ]+/g, " ").trim();
+  };
+})();
+
 function selectForInspection(rawTarget) {
   if (!(rawTarget instanceof Element)) {
     return null;
@@ -32,14 +49,13 @@ function selectForInspection(rawTarget) {
 // image's link, card and the page's <body> all go. WebSentinel's own UI is
 // left out. Each layer is described by the element a selection would
 // inspect (its nearest link, button or field): its tag and the first 40
-// characters of its text.
+// characters of its visible text (decision 0022).
 const MAX_LAYER_TEXT_LENGTH = 40;
 
 const layersAt = (() => {
   const elementsAt = Document.prototype.elementsFromPoint;
   const contains = Node.prototype.contains;
   const readTag = Object.getOwnPropertyDescriptor(Element.prototype, "tagName").get;
-  const readText = Object.getOwnPropertyDescriptor(Node.prototype, "textContent").get;
 
   return function layersAt(point) {
     if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) {
@@ -59,7 +75,7 @@ const layersAt = (() => {
       return {
         element,
         tagName: readTag.call(target).toLowerCase(),
-        text: (readText.call(target) ?? "").trim().replace(/\s+/g, " ").slice(0, MAX_LAYER_TEXT_LENGTH)
+        text: visibleTextOf(target).slice(0, MAX_LAYER_TEXT_LENGTH)
       };
     });
   };

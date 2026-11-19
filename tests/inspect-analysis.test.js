@@ -27,6 +27,8 @@ function element(tagName, attributes = {}, { parent = null, text = "", rect = { 
     __attributes: attributes,
     __parent: parent,
     __text: text,
+    // Its own text, which the fake's innerText reads (decision 0022).
+    __ownText: text,
     __rect: rect,
     __style: style,
     __children: [],

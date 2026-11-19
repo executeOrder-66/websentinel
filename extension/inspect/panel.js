@@ -80,6 +80,7 @@ const inspectPanel = (() => {
     .section-title { font-size: 11px; font-weight: 600; text-transform: uppercase; color: #57606a; margin-bottom: 4px; }
     .note, .empty { color: #57606a; }
     .tag { font-family: ui-monospace, Menlo, monospace; }
+    .hidden-text { margin-top: 4px; padding-left: 6px; border-left: 2px solid #d0d7de; }
     .finding { margin: 6px 0 10px; }
     .finding-title { font-weight: 600; }
     .severity { margin-bottom: 2px; }
@@ -106,6 +107,10 @@ const inspectPanel = (() => {
     gone: "This element left the page before it could be inspected.",
     noFindings: "WebSentinel didn't find anything it checks for on this element. That doesn't mean it's safe.",
     noDestination: "Clicking this doesn't lead anywhere WebSentinel can tell.",
+    // Decision 0022: what the element holds and the page doesn't show.
+    hiddenLabel: "Hidden on the page:",
+    hiddenNote: "The page holds this text, but the browser doesn't show it.",
+    hiddenLimit: "WebSentinel looked for hidden text in the first 2,000 pieces of text here only.",
     ancestor: "This is where the link around it goes.",
     submits: "This is where the button sends its form.",
     queryHidden: 'The part after "?" or "#" isn\'t shown: it can hold personal details.',
@@ -185,15 +190,28 @@ const inspectPanel = (() => {
   }
 
   // The page's own text, with its hidden and direction characters written
-  // as codes (showElementText(), decision 0019).
+  // as codes (showElementText(), decision 0019): the text the browser
+  // draws, then, on a line of its own and marked, the text the element
+  // holds and the browser doesn't draw (decision 0022).
   function elementSection(profile) {
     const element = section("Element");
     element.appendChild(node("div", "tag", `<${profile.tagName}>${profile.inputType ? ` type="${profile.inputType}"` : ""}`));
+    let coded = false;
     if (profile.text) {
       const shown = showElementText(profile.text);
       element.appendChild(node("div", null, profile.isTruncated ? `${shown.text}…` : shown.text));
-      if (shown.coded) element.appendChild(node("div", "note", ELEMENT_CODES_NOTE));
+      coded ||= shown.coded;
     }
+    if (profile.hiddenText) {
+      const shown = showElementText(profile.hiddenText);
+      element.appendChild(node("div", "hidden-text", `${TEXT.hiddenLabel} ${shown.text}${profile.isHiddenTextTruncated ? "…" : ""}`));
+      element.appendChild(node("div", "note", TEXT.hiddenNote));
+      coded ||= shown.coded;
+    }
+    if (profile.hiddenTextLimitReached) {
+      element.appendChild(node("div", "note", TEXT.hiddenLimit));
+    }
+    if (coded) element.appendChild(node("div", "note", ELEMENT_CODES_NOTE));
     return element;
   }
 
