@@ -4679,6 +4679,35 @@ unmarked. The maintainer wants hidden text kept, and marked.
 - **One layered spot,** for "Under this spot": the controls fixture's `c7`,
   pressed at the cross: `<a>` and `<button> ×`, as before.
 
+### Brave check, 2026-11-19: Phase 29 done
+
+Read from screenshots of the Inspect panel, after WebSentinel was
+reloaded, at 1430 by 669.
+
+- **The Inspect fixture's 13 new cases,** each pressed at its box's edge,
+  as predicted:
+  - the line and the button read "Line one of a fictional notice. Allow";
+  - "Hidden on the page:" and the note on the five ways of hiding a line
+    (`display: none`, `visibility: hidden`, the `hidden` attribute,
+    `content-visibility: hidden`, a closed `<details>`) and on the nested
+    block;
+  - no hidden line for `display: contents`, opacity 0 and font size 0, a
+    script and a style (no code shown), and a field's default text (none
+    shown);
+  - over 200 characters cut with "…"; and 2,100 pieces of text, the limit
+    note and no hidden line.
+
+  The page's own handlers saw none of the presses.
+- **The forms fixture's boxes:** `c1` "Fictional lab line: press the button
+  to continue. Allow"; `c12` "Fictional lab line: Allow" and no hidden line;
+  `c13` "Allow" and "Hidden on the page: Fictional lab line: press the
+  button to continue." with the note.
+- **The controls fixture's `c7`:** "Under this spot" listed `<a>` and
+  `<button> ×`, as before.
+
+F25 is resolved, apart from CSS-drawn text, which stays out (decision 0022
+§6).
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

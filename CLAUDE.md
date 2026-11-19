@@ -295,7 +295,7 @@ establish.
     smoke-tested in Brave 2026-11-17: one rule in `popup/popup.css` puts
     16 px above the Status section, which sat right under "Open dashboard"
 29. Hidden text in the Inspect panel (decision 0022, flag F25; after
-    Lesson 10.8.1) — built 2026-11-19, Brave check pending: the panel's
+    Lesson 10.8.1) — done, smoke-tested in Brave 2026-11-19: the panel's
     element text, and each layer's in "Under this spot", is what the
     browser draws (`innerText`); text the element holds and the browser
     doesn't draw shows apart, as "Hidden on the page:", with a note.

@@ -263,6 +263,14 @@ guessing at what a person perceives.
   "Allow" with "Fictional lab line: press the button to continue." hidden,
   as §5 predicts. The same files with the box check removed gave the same
   13 of 13.
-- **Not verified:** the panel as drawn in Brave (the smoke test is
-  pending); Chrome; a selected element that isn't HTML (an SVG one); a page
-  with `content-visibility: auto`.
+- **The Brave check, 2026-11-19,** passed (`docs/phases.md`), after
+  WebSentinel was reloaded: all 13 new Inspect fixture cases, pressed at
+  their boxes' edges, showed the predicted text, hidden line, notes and
+  limit note, and the page's own handlers saw none of the presses. On the
+  forms fixture's boxes, `c1` read "…to continue. Allow", `c12` "Fictional
+  lab line: Allow" with no hidden line, and `c13` "Allow" with the hidden
+  line and its note. On the controls fixture's `c7`, "Under this spot"
+  still listed `<a>` and `<button> ×`. F25 is resolved, apart from
+  CSS-drawn text, which stays out (§6 F).
+- **Not verified:** Chrome; a selected element that isn't HTML (an SVG
+  one); a page with `content-visibility: auto`.
