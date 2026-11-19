@@ -695,12 +695,21 @@ leaves it.
 - **`docs/test-cases.md`:** 45 rows, generated from the real scan and
   Inspect runs, the Brave column pending, the label column empty, and the
   step's gaps.
-- **Not verified:** the extension in Brave (the smoke test is pending);
-  whether Brave sends a press on `b6`'s disabled field to Inspect Mode; a
-  granted notification permission; a typed value (no field is typed into,
-  and the Node test's throwing getter stands for reading one); keyboard
-  submission; Chrome; `c16` in an 800 by 600 window, where its button is
-  below the window. No extension file changes here (§8).
+- **The Brave check, 2026-11-19,** passed (`docs/phases.md`): the popup in
+  all 45 states, and Inspect Mode on the form, field and buttons of pages A
+  and B and on every control of page C, as predicted. Brave passed a press
+  on `b6`'s disabled field to Inspect Mode, and on `a14` the page's own
+  submit handler didn't run. Presses beside a control, which weren't
+  predicted, selected a label, the stage or a box, each with no finding. The
+  panel shows such an element's text as its raw text: a line and a label run
+  together, a hidden line shows, unmarked, and `::after` words don't. That's
+  flag F25 in `docs/integration-review.md`, for a decision of its own; what
+  the rules decide is unaffected. No extension file changes here (§8).
+- **Not verified:** a granted notification permission; a typed value (no
+  field is typed into, and the Node test's throwing getter stands for
+  reading one); keyboard submission; the clicks in Brave with the extension
+  loaded (the page-only check made them); Chrome; `c16` in an 800 by 600
+  window, where its button is below the window.
 
 ## Sources
 

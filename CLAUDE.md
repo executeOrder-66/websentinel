@@ -264,11 +264,13 @@ establish.
     predictions hashed before the first run. The lesson's navigation
     records have no counterpart here (decision 0004), so each state gives
     its landing line. Rows and gaps in `docs/test-cases.md`. Step 4
-    (Lesson 11.2.4, forms and wording) built 2026-11-17, Brave check
-    pending: `forms-page.html`, the lesson's 44 states and one added, one
-    per address. Each state lists what the browser says about its elements
-    (type, owner form, `autocomplete`, `formAction`, visible text), which
-    the Node test runs on and the page checks. Our form rule compares host
+    (Lesson 11.2.4, forms and wording) built 2026-11-17, smoke-tested in
+    Brave 2026-11-19 (all 45 as predicted; one fault found, the panel's
+    element text doesn't mark hidden text, flag F25): `forms-page.html`,
+    the lesson's 44 states and one added, one per address. Each state
+    lists what the browser says about its elements (type, owner form,
+    `autocomplete`, `formAction`, visible text), which the Node test runs
+    on and the page checks. Our form rule compares host
     names, so the other site is `127.0.0.1` and the lesson's
     `elsewhere.localhost` gives no finding; a press on a field gives no
     form analysis. Rows and gaps in `docs/test-cases.md`

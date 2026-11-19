@@ -4611,6 +4611,33 @@ high).
   `a13` shows "Method not allowed", and `a14` stays and writes its effect
   line.
 
+### Brave check, 2026-11-19: step 4 done
+
+Read from screenshots of the popup, the page's status line and the Inspect
+panel, at 1430 by 669. The rows are in `docs/test-cases.md`.
+
+- **As predicted:**
+  - the popup after Scan Page in all 45 states: Medium, 25/100, on the 17
+    predicted, and no findings elsewhere, page C included;
+  - Inspect Mode on the form, the field and each button of pages A and B:
+    each field no destination and no finding, each form and button the
+    destination and finding predicted (`a7-plain` and `a8`'s button "This
+    same site" beside the form's finding, `a15` "A different site" and no
+    finding);
+  - Inspect Mode on every control of page C: Low on `c1`, `c2`, `c3`, `c7`,
+    `c9`, `c10`, `c11` and `c14`, each with its four reasons, and none on
+    the others;
+  - the least certain: Brave passed a press on `b6`'s disabled field to
+    Inspect Mode; the permission line read "doesn't have permission"; and
+    `a14`'s "Submit events" stayed 0.
+- **Not predicted, recorded:** presses beside a control selected a label,
+  the stage or a box, each with no finding. The panel shows such an
+  element's raw text, so a line and a label run together, a hidden line
+  shows with nothing to mark it hidden, and `::after` words don't. Flag
+  F25, open for its own decision: hidden text should stay shown, marked.
+- **Already flagged:** the selection's outline over the panel (F22).
+- **Not tried in Brave:** the clicks, which the page-only check made.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
