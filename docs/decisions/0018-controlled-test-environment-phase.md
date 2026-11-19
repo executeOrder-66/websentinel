@@ -590,6 +590,118 @@ leaves it.
   after d10 and p7, Chrome, and any other window size than the four above.
   No extension file changes here (§8).
 
+## Build notes, step 4 (Lesson 11.2.4, forms and wording), 2026-11-17
+
+- **The fixture:**
+  - `forms-page.html` with `forms-cases.js`, one state per address
+    (`?case=a1`): the lesson's 44 (`a1` to `a14`, `b1` to `b14`, `c1` to
+    `c16`, where `c4` has two controls) and `a15` added, a form sending to
+    the lesson's own other origin;
+  - each state's elements are placed by boxes, as in step 3. The stage is
+    the body's own child, so the Allow check's walk up from a control meets
+    the stage and then the body, and never reads the page's own text;
+  - the page's status line says what the browser reports about each element
+    and where a press at each aim lands, with "as predicted" or "NOT as
+    predicted": a control's `type`, owner form, `form.elements`,
+    `autocomplete` and `formAction`; a form's action read past a field named
+    `action`; the visible text of the containers above an Allow-type
+    control; and, on page C, the notification permission;
+  - `forms-landing.html` prints the host it was served from, the names of the
+    fields the browser sent (never their values), the sender's relation and
+    the navigation type. A form that sends to the page itself (`a2`, `a8`)
+    comes back to it with no state, and the page prints the same line;
+  - the index of states, as in step 3, in a shadow root.
+- **Predicted from our code, not the lesson's:**
+  - the form rule compares host names and counts a subdomain as the same
+    site (`detection/host-relations.js`). The lesson's other origin,
+    `elsewhere.localhost:8001`, is a name under the page's `localhost`, so
+    `a15`, which keeps it, is no finding, and the other site here is
+    `127.0.0.1`. `a4`, the same host on another port, is no finding;
+  - a press on a field gives no form analysis: Inspect Mode observes a form
+    only for a form or a submit control (decision 0007 §4);
+  - the Allow check runs only in Inspect Mode (decision 0011 §6), and its
+    finding adds the permission and "didn't see this page ask" lines;
+  - `a13`'s POST and `a14`'s fetch get 405 from `tests/serve.js`.
+
+  Over the lesson's 44, the page scan reports the form rule in 17 states (9
+  on page A, 8 on page B), all Medium, and Inspect Mode the Allow rule on 8
+  controls, all Low. The lesson's rules gave 18 and 8: `a4` is the
+  difference.
+- **How the Node test works:** the real scanners, rules and risk engine on
+  the page scan; Inspect Mode's real controller, observation, worker-side
+  rules and panel on a press at each aim, after which the click is checked
+  to be cancelled before any page listener. The facts are the fake
+  elements' properties, so the test runs on exactly what the page checks in
+  the browser. Visible text is modelled from the nodes (a node with a box is
+  a block) and compared with the facts. A field's value is a getter that
+  throws.
+- **Predictions:** written into `forms-cases.js` and hashed before the first
+  run (SHA-256 `4dc4b4f0e1f565a90ef5d2899c11c54f19a810783921be5726d7d5e0784359f5`,
+  2026-11-17 19:39 UTC), with the least certain listed and hashed beside
+  them. What held, and what didn't, with the build's own errors:
+  - 244 of the first 303 tests passed. The 59 that failed were one error in
+    the test's helper, not a prediction: page C's buttons have no control
+    facts, and the helper required them (58 tests, and the well-formed test).
+    The helper now takes a page C button's type from its markup;
+  - the full suite then failed twice on the cases file's text: two
+    characters written raw rather than as `\u` escapes (U+0410 and U+200B,
+    turned raw by the tool that wrote the file), and two strings the address
+    guard read as addresses (an address followed by a full stop in a
+    comment, and a regex). Fixed in the text only. The file's values are
+    identical to the hashed ones, checked by evaluating both, and its new
+    hash begins `41798e08`;
+  - all 303 then passed;
+  - after the first page-only check, a screenshot showed `c11` with no gap
+    between "to" and "continue": the page's reset (`#stage * { margin: 0 }`)
+    outranked the margin the state is about. The rule now sits under
+    `#stage`, and the gap shows. No prediction depends on it (`innerText`
+    ignores a margin, and still reads "tocontinue"), and the page-only
+    check gave the same results after the change.
+- **Tests:** 1473 pass (1170 before, 303 new). Mutation checks on a scratch
+  copy, each mutant's failing tests written down and hashed first
+  (`bd9d133e…`, 19:42 UTC): 16 of 16 caught, each failing exactly the
+  predicted tests.
+  - for the code: a form's properties read from the form itself (`a11`),
+    image inputs not counted as submit controls (`a9`), a submitter required
+    inside its form (`a10`), no autofill modifier tokens (`b12`), hidden
+    inputs read for declarations (`b7`), a password field by its type only
+    (`b2`, `b3`), the form rule comparing origins (`a4`, `a15`), related
+    hosts required equal (`a15`), Inspect ignoring a button's `formaction`
+    (`a6`, `a7`, `a8`, `a9` and `a10`'s buttons), the Allow check reading
+    four containers (`c15`), its text cap at 800 (`c16`), zero-width
+    characters kept (`c10`), no look-alike fold (`c9`), its label not
+    anchored at the end (`c6`), and the press guard letting the click's
+    default through (all 102 aims);
+  - for the page: the stage inside the page's own text, caught by the Node
+    test and by the browser check, where the walk line failed in exactly
+    the 14 predicted states (15 controls) at four window sizes, while an
+    unmutated copy passed 180 of 180.
+- **A page-only check,** not the smoke test. The page alone, no extension, in
+  a throwaway headless Brave 156.1.98.62 over DevTools (its own profile and
+  port, reading the maintainer's running server and never touching it):
+  179 of 180 status lines (45 states at 1280 by 720, 1000 by 800, 800 by 600
+  and 1430 by 669) "as predicted". The other was `c16` at 800 by 600, whose
+  button is below the window, as the line says. All 46 trusted clicks were as
+  predicted: each landing line, `a2` and `a8` back on the page without their
+  state, `a9` sending `q`, `x` and `y`, `b6` sending no key, `a12` sending
+  nothing, `a13`'s POST answered 405 (and then a favicon request, 404), and
+  `a14` staying while its script's fetch POST was answered 405. What a scan's
+  own calls read was each state's own elements in 45 of 45 states, the index
+  held all 45 links in 45 of 45, and 3 of 3 clicks through it arrived. The
+  least certain facts held: `b13`'s `autocomplete` reads `""`, `b7`'s reads
+  `current-password`, and `c11` reads "tocontinue", with no space. That is
+  the browser's behaviour for these pages. It says nothing about what the
+  extension reports, which the Brave smoke test checks.
+- **`docs/test-cases.md`:** 45 rows, generated from the real scan and
+  Inspect runs, the Brave column pending, the label column empty, and the
+  step's gaps.
+- **Not verified:** the extension in Brave (the smoke test is pending);
+  whether Brave sends a press on `b6`'s disabled field to Inspect Mode; a
+  granted notification permission; a typed value (no field is typed into,
+  and the Node test's throwing getter stands for reading one); keyboard
+  submission; Chrome; `c16` in an 800 by 600 window, where its button is
+  below the window. No extension file changes here (§8).
+
 ## Sources
 
 - **The curriculum:**
@@ -597,8 +709,8 @@ leaves it.
     Destinations"), §4 ("Test Page Organization") and §5 ("Running the
     Calibration Page Against scanLinks()");
   - Lesson 11.2.1, §5 ("Shortened URL Simulation");
-  - Lesson 11.2.4, §1 ("What This Lesson Tests, and What It Does Not");
-  - Lessons 11.2.2, 11.2.3 and 11.2.5, read in full;
+  - Lessons 11.2.2, 11.2.3, 11.2.4 and 11.2.5, read in full, and the
+    course's correction log entry for 11.2.4;
   - the Test Case Registry (`curriculum/`), read for its shape.
 - **This repository, read 2026-11-03:**
   - the guard, run over `tests/fixtures/`;

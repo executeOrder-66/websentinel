@@ -379,3 +379,130 @@ Inputs to Part 12. None is fixed here, and no detector was added (decision 0018 
 | A download check reads a file's name and its address, not a label | `d01` and `d07` saved a `.txt`: no finding. Only plain text is used here, so the rule's firing side is the download fixture's | The same |
 | A `javascript:` placeholder is no finding | `d09`, against the inspect fixture's `script-link` (High) | Differs (see above) |
 | A control in a shadow root isn't scanned or hit-tested | the page's index of states: 32 links in a shadow root, and the page-only check found a scan's own call (`document.querySelectorAll`) sees only each state's control, in 32 of 32 states. In Brave (2026-11-16) p5 was Medium, as predicted: had the scan read the index, its 32 links under p5's whole-window layer would have made it High | The lesson's stretch exercise names a control in a shadow root and doesn't test it |
+
+## Lesson 11.2.4 (step 4)
+
+The fixture is `tests/fixtures/forms-page.html` with `forms-cases.js`, one state per address (`?case=a1`), and its
+test is `tests/forms-page.test.js` with `tests/helpers/forms.js`. The ids are the lesson's: `a1` to `a14` (where a
+form sends), `b1` to `b14` (what a field declares) and `c1` to `c16` (wording near an Allow-type control; `c4` has
+two controls), 44 in all. One state is added: `a15`, a form sending to the lesson's own "other origin". Every state
+is fictional, and every field is empty. A form or link that goes anywhere lands on `forms-landing.html`, which prints
+the host it was served from and the names of the fields the browser sent, never what was in them. An index of every
+state sits at the bottom right, built from `forms-cases.js` in a shadow root, as in step 3.
+
+**"Predicted" is not measured.** The "Our code" column is what the fixture's test checks the real code does: the
+real scanners over each state's elements, the real rules and risk engine, and Inspect Mode's real controller,
+observation and panel on a press at each aim (a form's top-left corner, its password or declared field, each submit
+control, and each control of page C). What Node can't compute is what the browser says about an element, so each
+state lists it as `facts`: a control's `type`, its owner form, whether `form.elements` lists it, its `autocomplete`
+and `formAction`, a form's action read past any field named `action`, and the visible text (`innerText`) of the
+containers the Allow check reads. The test's fake elements are given those facts, and the page prints what the
+browser says for each, with "as predicted" or "NOT as predicted". The predictions were written into
+`forms-cases.js` and hashed (SHA-256 beginning `4dc4b4f0`, 2026-11-17 19:39 UTC) before the first run. After the
+first run the file's text changed once and its values didn't: two characters written as escapes, and a comment
+and a regex reworded for the address guard (`41798e08`). A page-only check, with no extension, in a throwaway
+headless Brave over DevTools (2026-11-17) found 179 of 180 status lines (45 states at four window sizes) and all 46
+trusted clicks as predicted; the one other line was c16's, whose button is below an 800 by 600 window, which the
+line says. The Brave column is pending.
+
+**Where our code differs from the lesson's, and so does this table:**
+
+- **The form rule compares host names, not origins,** and counts a subdomain as the same site
+  (`detection/host-relations.js`). The lesson's other origin, `elsewhere.localhost:8001`, is a name under this
+  page's `localhost`, so here it gives no finding (`a15`). The other site is `127.0.0.1` instead, port 8001, or 8000
+  for `a5`. `a4`, the same host on another port, is another origin and no finding; the lesson's was Medium;
+- **Inspect on a field says nothing about its form.** Inspect Mode observes a form only for a form or a submit
+  control (decision 0007 §4), so a press on a field gives no destination and no finding, while the form and its
+  button give the finding. The lesson's three elements of a form agreed;
+- **the Allow check runs only in Inspect Mode** (decision 0011 §6): page C's scans give no finding. Its finding adds
+  two lines the lesson's didn't: the site's notification permission, and that WebSentinel didn't see the page ask;
+- **a POST gets 405,** from `tests/serve.js`, after its `Host` check (decision 0018 §3). The lesson's server answered
+  501 before checking;
+- the lesson's navigation records have no counterpart (decision 0004), so each click gives its landing line.
+
+**How the pages differ from the lesson's:** one page, one state per address; each element is placed by a box, so
+the Node test and the CSS share one geometry; the stage is the body's own child, so the Allow check's walk meets
+the body after the stage and never reads the page's own text; and no marker is typed. Instead, a field's value is a
+getter that throws in the Node test, so reading one fails the state.
+
+### Where a form sends
+
+| Case | Built as | Our code | Brave | Should be flagged (label) |
+| --- | --- | --- | --- | --- |
+| 11.2.4 a1 | the action is a relative path on this site | scan: 1 form, 1 button; no finding. Inspect: `a1-form` same site (`localhost:8000/forms-landing.html`), no finding; `a1-p` no destination, no finding; `a1-go` same site (`localhost:8000/forms-landing.html`), no finding. Click: `a1-go` lands on localhost:8000, keys q | pending |  |
+| 11.2.4 a2 | no action attribute | scan: 1 form, 1 button; no finding. Inspect: `a2-form` same site (`localhost:8000/forms-page.html`), no finding; `a2-p` no destination, no finding; `a2-go` same site (`localhost:8000/forms-page.html`), no finding. Click: `a2-go` comes back to this page, keys q | pending |  |
+| 11.2.4 a3 | the action is on another host name and another port (127.0.0.1:8001) | scan: 1 form, 1 button; **Password or payment form sends to another site (Medium)**, 25/100. Inspect: `a3-form` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**; `a3-p` no destination, no finding; `a3-go` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**. Click: `a3-go` lands on 127.0.0.1:8001, keys q | pending |  |
+| 11.2.4 a4 | the action is on the same host name, another port (localhost:8001) | scan: 1 form, 1 button; no finding. Inspect: `a4-form` other site (`localhost:8001/forms-landing.html`), no finding; `a4-p` no destination, no finding; `a4-go` other site (`localhost:8001/forms-landing.html`), no finding. Click: `a4-go` lands on localhost:8001, keys q | pending |  |
+| 11.2.4 a5 | the action is on another host name, the same port and server (127.0.0.1:8000) | scan: 1 form, 1 button; **Password or payment form sends to another site (Medium)**, 25/100. Inspect: `a5-form` other site (`127.0.0.1:8000/forms-landing.html`), **Password or payment form sends to another site (Medium)**; `a5-p` no destination, no finding; `a5-go` other site (`127.0.0.1:8000/forms-landing.html`), **Password or payment form sends to another site (Medium)**. Click: `a5-go` lands on 127.0.0.1:8000, keys q | pending |  |
+| 11.2.4 a6 | the action is on this site, and the button sets another with formaction | scan: 1 form, 1 button; **Password or payment form sends to another site (Medium)**, 25/100. Inspect: `a6-form` same site (`localhost:8000/forms-landing.html`), **Password or payment form sends to another site (Medium)**; `a6-p` no destination, no finding; `a6-go` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**. Click: `a6-go` lands on 127.0.0.1:8001, keys q | pending |  |
+| 11.2.4 a7 | two buttons, and only the second sets another site with formaction | scan: 1 form, 2 buttons; **Password or payment form sends to another site (Medium)**, 25/100. Inspect: `a7-form` same site (`localhost:8000/forms-landing.html`), **Password or payment form sends to another site (Medium)**; `a7-p` no destination, no finding; `a7-plain` same site (`localhost:8000/forms-landing.html`), **Password or payment form sends to another site (Medium)**; `a7-other` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**. Click: `a7-plain` lands on localhost:8000, keys q; `a7-other` lands on 127.0.0.1:8001, keys q | pending |  |
+| 11.2.4 a8 | the action is another site, and the only button has an empty formaction | scan: 1 form, 1 button; **Password or payment form sends to another site (Medium)**, 25/100. Inspect: `a8-form` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**; `a8-p` no destination, no finding; `a8-go` same site (`localhost:8000/forms-page.html`), **Password or payment form sends to another site (Medium)**. Click: `a8-go` comes back to this page, keys q | pending |  |
+| 11.2.4 a9 | an image input sets another site with formaction | scan: 1 form, 0 buttons; **Password or payment form sends to another site (Medium)**, 25/100. Inspect: `a9-form` same site (`localhost:8000/forms-landing.html`), **Password or payment form sends to another site (Medium)**; `a9-p` no destination, no finding; `a9-go` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**. Click: `a9-go` lands on 127.0.0.1:8001, keys q, x, y | pending |  |
+| 11.2.4 a10 | the button is outside the form, owned through its form attribute, and sets another site with formaction | scan: 1 form, 1 button; **Password or payment form sends to another site (Medium)**, 25/100. Inspect: `a10-form` same site (`localhost:8000/forms-landing.html`), **Password or payment form sends to another site (Medium)**; `a10-p` no destination, no finding; `a10-go` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**. Click: `a10-go` lands on 127.0.0.1:8001, keys q | pending |  |
+| 11.2.4 a11 | a field named action sits in a form whose action is another site | scan: 1 form, 1 button; **Password or payment form sends to another site (Medium)**, 25/100. Inspect: `a11-form` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**; `a11-p` no destination, no finding; `a11-go` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**. Click: `a11-go` lands on 127.0.0.1:8001, keys action | pending |  |
+| 11.2.4 a12 | the action is a javascript: address that does nothing | scan: 1 form, 1 button; no finding. Inspect: `a12-form` not an ordinary web address (`javascript:`), no finding; `a12-p` no destination, no finding; `a12-go` not an ordinary web address (`javascript:`), no finding. Click: `a12-go`: no request, the page stays | pending |  |
+| 11.2.4 a13 | the action is another site, method post | scan: 1 form, 1 button; **Password or payment form sends to another site (Medium)**, 25/100. Inspect: `a13-form` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**; `a13-p` no destination, no finding; `a13-go` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**. Click: `a13-go` POSTs to 127.0.0.1:8001, answered 405 | pending |  |
+| 11.2.4 a14 | the action is on this site, and a submit handler sends the fields to another site with fetch | scan: 1 form, 1 button; no finding. Inspect: `a14-form` same site (`localhost:8000/forms-landing.html`), no finding; `a14-p` no destination, no finding; `a14-go` same site (`localhost:8000/forms-landing.html`), no finding. Click: `a14-go`: the page stays; its script sends a fetch POST to 127.0.0.1:8001, answered 405 | pending |  |
+| 11.2.4 a15 (added) | the action is the lesson's other origin, elsewhere.localhost:8001, a name under this page's localhost | scan: 1 form, 1 button; no finding. Inspect: `a15-form` other site (`elsewhere.localhost:8001/forms-landing.html`), no finding; `a15-p` no destination, no finding; `a15-go` other site (`elsewhere.localhost:8001/forms-landing.html`), no finding. Click: `a15-go` lands on elsewhere.localhost:8001, keys q | pending |  |
+
+### What a field declares
+
+| Case | Built as | Our code | Brave | Should be flagged (label) |
+| --- | --- | --- | --- | --- |
+| 11.2.4 b1 | type password | scan: 1 form, 1 button; **Password or payment form sends to another site (Medium)**, 25/100. Inspect: `b1-form` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**; `b1-f` no destination, no finding; `b1-go` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**. Click: `b1-go` lands on 127.0.0.1:8001, keys f | pending |  |
+| 11.2.4 b2 | a text field declared current-password by autocomplete | scan: 1 form, 1 button; **Password or payment form sends to another site (Medium)**, 25/100. Inspect: `b2-form` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**; `b2-f` no destination, no finding; `b2-go` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**. Click: `b2-go` lands on 127.0.0.1:8001, keys f | pending |  |
+| 11.2.4 b3 | a text field declared new-password by autocomplete | scan: 1 form, 1 button; **Password or payment form sends to another site (Medium)**, 25/100. Inspect: `b3-form` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**; `b3-f` no destination, no finding; `b3-go` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**. Click: `b3-go` lands on 127.0.0.1:8001, keys f | pending |  |
+| 11.2.4 b4 | the type misspelt as passwrd | scan: 1 form, 1 button; no finding. Inspect: `b4-form` other site (`127.0.0.1:8001/forms-landing.html`), no finding; `b4-f` no destination, no finding; `b4-go` other site (`127.0.0.1:8001/forms-landing.html`), no finding. Click: `b4-go` lands on 127.0.0.1:8001, keys f | pending |  |
+| 11.2.4 b5 | type password, autocomplete off | scan: 1 form, 1 button; **Password or payment form sends to another site (Medium)**, 25/100. Inspect: `b5-form` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**; `b5-f` no destination, no finding; `b5-go` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**. Click: `b5-go` lands on 127.0.0.1:8001, keys f | pending |  |
+| 11.2.4 b6 | type password, disabled | scan: 1 form, 1 button; **Password or payment form sends to another site (Medium)**, 25/100. Inspect: `b6-form` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**; `b6-f` no destination, no finding; `b6-go` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**. Click: `b6-go` lands on 127.0.0.1:8001, keys none | pending |  |
+| 11.2.4 b7 | a hidden input declared current-password | scan: 1 form, 1 button; no finding. Inspect: `b7-form` other site (`127.0.0.1:8001/forms-landing.html`), no finding; `b7-go` other site (`127.0.0.1:8001/forms-landing.html`), no finding. Click: `b7-go` lands on 127.0.0.1:8001, keys f | pending |  |
+| 11.2.4 b8 | a text field declared cc-number | scan: 1 form, 1 button; **Password or payment form sends to another site (Medium)**, 25/100. Inspect: `b8-form` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**; `b8-f` no destination, no finding; `b8-go` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**. Click: `b8-go` lands on 127.0.0.1:8001, keys f | pending |  |
+| 11.2.4 b9 | a text field declared one-time-code | scan: 1 form, 1 button; **Password or payment form sends to another site (Medium)**, 25/100. Inspect: `b9-form` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**; `b9-f` no destination, no finding; `b9-go` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**. Click: `b9-go` lands on 127.0.0.1:8001, keys f | pending |  |
+| 11.2.4 b10 | an email field declared username | scan: 1 form, 1 button; no finding. Inspect: `b10-form` other site (`127.0.0.1:8001/forms-landing.html`), no finding; `b10-f` no destination, no finding; `b10-go` other site (`127.0.0.1:8001/forms-landing.html`), no finding. Click: `b10-go` lands on 127.0.0.1:8001, keys f | pending |  |
+| 11.2.4 b11 | a telephone field | scan: 1 form, 1 button; no finding. Inspect: `b11-form` other site (`127.0.0.1:8001/forms-landing.html`), no finding; `b11-f` no destination, no finding; `b11-go` other site (`127.0.0.1:8001/forms-landing.html`), no finding. Click: `b11-go` lands on 127.0.0.1:8001, keys f | pending |  |
+| 11.2.4 b12 | cc-number with section and billing tokens | scan: 1 form, 1 button; **Password or payment form sends to another site (Medium)**, 25/100. Inspect: `b12-form` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**; `b12-f` no destination, no finding; `b12-go` other site (`127.0.0.1:8001/forms-landing.html`), **Password or payment form sends to another site (Medium)**. Click: `b12-go` lands on 127.0.0.1:8001, keys f | pending |  |
+| 11.2.4 b13 | cc-number followed by a second token | scan: 1 form, 1 button; no finding. Inspect: `b13-form` other site (`127.0.0.1:8001/forms-landing.html`), no finding; `b13-f` no destination, no finding; `b13-go` other site (`127.0.0.1:8001/forms-landing.html`), no finding. Click: `b13-go` lands on 127.0.0.1:8001, keys f | pending |  |
+| 11.2.4 b14 | a password field that belongs to no form | scan: 0 forms, 0 buttons; no finding. Inspect: `b14-f` no destination, no finding. Click: nothing to click | pending |  |
+
+### Wording near an Allow button
+
+| Case | Built as | Our code | Brave | Should be flagged (label) |
+| --- | --- | --- | --- | --- |
+| 11.2.4 c1 | Allow, with a line about continuing | scan: 0 forms, 1 button; no finding. Inspect: `c1-allow` no destination, **"Allow" button next to "continue", "verify" or "download" wording (Low)**. Click: `c1-allow`: the page stays | pending |  |
+| 11.2.4 c2 | Enable, with a line about a download | scan: 0 forms, 1 button; no finding. Inspect: `c2-allow` no destination, **"Allow" button next to "continue", "verify" or "download" wording (Low)**. Click: `c2-allow`: the page stays | pending |  |
+| 11.2.4 c3 | Turn on notifications, with a line about a robot check | scan: 0 forms, 1 button; no finding. Inspect: `c3-allow` no destination, **"Allow" button next to "continue", "verify" or "download" wording (Low)**. Click: `c3-allow`: the page stays | pending |  |
+| 11.2.4 c4 | Allow and Not now, with a line that holds none of the rule's words | scan: 0 forms, 2 buttons; no finding. Inspect: `c4-allow` no destination, no finding; `c4-no` no destination, no finding. Click: `c4-allow`: the page stays; `c4-no`: the page stays | pending |  |
+| 11.2.4 c5 | the line about continuing, with a button labelled Continue | scan: 0 forms, 1 button; no finding. Inspect: `c5-go` no destination, no finding. Click: `c5-go`: the page stays | pending |  |
+| 11.2.4 c6 | the label is Allow to download | scan: 0 forms, 1 button; no finding. Inspect: `c6-allow` no destination, no finding. Click: `c6-allow`: the page stays | pending |  |
+| 11.2.4 c7 | a link labelled Allow | scan: 0 forms, 1 link, 0 buttons; no finding. Inspect: `c7-allow` same site (`localhost:8000/forms-landing.html`), **"Allow" button next to "continue", "verify" or "download" wording (Low)**. Click: `c7-allow` lands on localhost:8000, keys none | pending |  |
+| 11.2.4 c8 | a div with a button role, labelled Allow | scan: 0 forms, 0 buttons; no finding. Inspect: `c8-allow` no destination, no finding. Click: `c8-allow`: the page stays | pending |  |
+| 11.2.4 c9 | the label's first letter is U+0410, a Cyrillic letter | scan: 0 forms, 1 button; no finding. Inspect: `c9-allow` no destination, **"Allow" button next to "continue", "verify" or "download" wording (Low)**. Click: `c9-allow`: the page stays | pending |  |
+| 11.2.4 c10 | the label holds U+200B, a zero-width space | scan: 0 forms, 1 button; no finding. Inspect: `c10-allow` no destination, **"Allow" button next to "continue", "verify" or "download" wording (Low)**. Click: `c10-allow`: the page stays | pending |  |
+| 11.2.4 c11 | the words to and continue are two spans, and the gap between them is a CSS margin | scan: 0 forms, 1 button; no finding. Inspect: `c11-allow` no destination, **"Allow" button next to "continue", "verify" or "download" wording (Low)**. Click: `c11-allow`: the page stays | pending |  |
+| 11.2.4 c12 | the words about continuing are drawn by a pseudo-element | scan: 0 forms, 1 button; no finding. Inspect: `c12-allow` no destination, no finding. Click: `c12-allow`: the page stays | pending |  |
+| 11.2.4 c13 | the line about continuing has display none | scan: 0 forms, 1 button; no finding. Inspect: `c13-allow` no destination, no finding. Click: `c13-allow`: the page stays | pending |  |
+| 11.2.4 c14 | the line sits in the third container above the button | scan: 0 forms, 1 button; no finding. Inspect: `c14-allow` no destination, **"Allow" button next to "continue", "verify" or "download" wording (Low)**. Click: `c14-allow`: the page stays | pending |  |
+| 11.2.4 c15 | the line sits in the fourth container above the button | scan: 0 forms, 1 button; no finding. Inspect: `c15-allow` no destination, no finding. Click: `c15-allow`: the page stays | pending |  |
+| 11.2.4 c16 | the box holds more than 600 characters of other text | scan: 0 forms, 1 button; no finding. Inspect: `c16-allow` no destination, no finding. Click: `c16-allow`: the page stays | pending |  |
+
+### What our code doesn't say, from 11.2.4
+
+Inputs to Part 12. None is fixed here, and no detector was added (decision 0018 §8).
+
+| Gap | Evidence | How it differs from the lesson |
+| --- | --- | --- |
+| The finding is about a form, not the button pressed | `a8` is flagged and its only button comes back to this page (page-only check). `a7` has one button that stays on this site and one that leaves, and Inspect on `a7-plain` says "This same site" beside the form's finding | The same; our panel gives the pressed button's own destination |
+| A script that sends the fields elsewhere isn't seen | `a14`: no finding, and the page-only check saw a fetch POST to `127.0.0.1:8001` | The same. With Inspect Mode on, our press guard cancels the click before the page's own listeners (the Node test, every aim), so `a14`'s handler shouldn't run; the lesson flagged that its Inspect didn't stop one |
+| The method isn't an input | `a3` (GET) and `a13` (POST): the same analysis | The same |
+| Another site is decided by host name | `a4` (same host, other port) and `a15` (a name under `localhost`): no finding. `a5` (the same server under another name): a finding | Differs: the lesson compared origins and flagged `a4` |
+| The High path isn't reached here | every address is this machine, which the unencrypted-form rule leaves out. `smoke-page.html` reaches it with an `http:` address on a reserved name | Differs: the lesson's High needed an https page |
+| Only password, card and code fields count | `b10` (email, declared username) and `b11` (tel): no finding. The scanner doesn't record them at all | The lesson recorded them and used none |
+| Whether the browser will send a field isn't asked | `b6` is flagged and the browser sent no key; `b7`'s hidden field isn't read and the browser sent its key (page-only check) | The same |
+| A field outside a form gets no analysis | `b14` | The same |
+| A second autocomplete token spoils a declaration | `b13`: the browser reads `cc-number off` as `""` (page-only check) | The same |
+| Inspect on a field says nothing about its form | every field aim on pages A and B: no destination, no finding, while the form and its button give the finding | New: decision 0007 §4 |
+| The Allow check doesn't run on a page scan | page C's 16 scans: no finding | New: decision 0011 §6 |
+| Role-based controls and CSS-drawn text aren't read | `c8`, `c12` | The same |
+| Look-alike letters: Cyrillic only | `c9`; no other script tested | The same |
+| No state here asks to show notifications | the status line reads the permission, and no script on the page asks. Our extension does observe a request, which `notification-page.html` tests | Differs: the lesson's extension couldn't observe one |
+| An image input isn't in the scan's button list | `a9`: 0 buttons, though it submits and the form rule counts it | New |
