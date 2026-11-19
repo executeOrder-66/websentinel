@@ -4537,6 +4537,107 @@ Read from two screenshots of the popup, after WebSentinel was reloaded.
 
 F24 is resolved.
 
+## Phase 25, step 4 — Form and wording states (decision 0018 §4, Lesson 11.2.4), 2026-11-17
+
+The fourth of Chapter 11's scenario steps. No extension file changes.
+
+### Build, 2026-11-17
+
+- **`forms-page.html` with `forms-cases.js`:** the lesson's 44 states
+  (`a1` to `a14` where a form sends, `b1` to `b14` what a field declares,
+  `c1` to `c16` wording near an Allow-type control), one per address
+  (`?case=`), and `a15` added. `forms-landing.html` prints the host a click
+  reached and the names of the fields sent, never their values.
+- **`tests/forms-page.test.js`** with `tests/helpers/forms.js` runs the
+  real scanners, rules and risk engine, and Inspect Mode's controller,
+  observation and panel at each aim. Each state lists what the browser
+  says about its elements (a control's type, owner form, `autocomplete`,
+  `formAction`, what `form.elements` lists, the visible text the Allow check
+  reads); the Node test runs on those facts, and the page checks them in the
+  browser. Predictions were hashed before the first run. Where our code
+  differs from the lesson's table:
+  - the form rule compares host names, so the other site is `127.0.0.1`,
+    and the lesson's `elsewhere.localhost` (kept by `a15`) and `a4` (same
+    host, other port) are no finding;
+  - a press on a field gives no form analysis (decision 0007 §4);
+  - the Allow check runs only in Inspect Mode, with two more reason lines;
+  - a POST gets 405 from `tests/serve.js`.
+- **Four errors of the build,** none in a prediction: the helper required
+  control facts that page C doesn't list (59 tests); two characters written
+  raw in the cases file; two strings there that the address guard read as
+  addresses (the text was fixed; the values are the hashed ones); and the
+  page's margin reset hid `c11`'s gap, seen in a screenshot and fixed.
+- **`docs/test-cases.md`:** 45 rows and the step's gaps. New gaps: a press on
+  a field says nothing about its form; host names, not origins; an image
+  input isn't in the scan's button list.
+- **A page-only check** in a throwaway headless Brave (no extension): 179 of
+  180 status lines (the other is `c16`'s button below an 800 by 600 window)
+  and 46 of 46 trusted clicks as predicted; a scan's own calls read only each
+  state's elements in 45 of 45; the index holds all 45 links, and 3 of 3
+  clicks through it arrive.
+- **Tests:** 1473 pass. Mutation checks: 16 of 16 caught, each failing
+  exactly the predicted tests, one of them also in the browser.
+
+**For the Brave check (no reload needed: no extension file changed; your
+server on 8000 and 8001 already serves the new files).** Open each state from
+the index at the bottom right of
+`http://localhost:8000/forms-page.html?case=a1`. Leave every field empty.
+Each page says what to expect, and its status line should read "as
+predicted" in every line (`c16` needs a window more than about 600 pixels
+high).
+- **Scan Page on all 45 states.** "Password or payment form sends to another
+  site", Medium, 25/100, 1 part of the page, on `a3`, `a5` to `a11`, `a13`,
+  `b1` to `b3`, `b5`, `b6`, `b8`, `b9` and `b12`, with the reason the page
+  gives. No findings and 0/100 everywhere else, page C included.
+- **Inspect Mode on page A and B,** three presses each: the form's top-left
+  corner, the password or declared field, and the button. Worth doing on
+  `a3`, `a4`, `a6`, `a7` (both buttons), `a8`, `a9` (the image button),
+  `a10` (the button below the form), `a11`, `a12`, `a14`, `a15`, `b6`,
+  `b7` and `b14`:
+  - the field shows no destination and no finding;
+  - the form and the button show what each page's lines say;
+  - on `a14`, "Submit events this page has seen" should stay 0, and the
+    page should stay;
+  - `b6`'s field is disabled, and Brave may not pass a press on it to
+    Inspect Mode at all. Say what happened either way.
+- **Inspect Mode on every control of page C** (`c1` to `c16`, both of
+  `c4`'s): the Allow finding, Low, on `c1`, `c2`, `c3`, `c7`, `c9`, `c10`,
+  `c11` and `c14`, and none on the others. The permission line in the
+  finding should read "This site doesn't have permission…". If the status
+  line says the permission is "granted" (an answer from an earlier check),
+  it reads "already has permission" instead.
+- **Clicks, with Inspect Mode off** (optional: the page-only check made all
+  46): `a8` comes back to the page, `a9` lands with keys `q`, `x` and `y`,
+  `a13` shows "Method not allowed", and `a14` stays and writes its effect
+  line.
+
+### Brave check, 2026-11-19: step 4 done
+
+Read from screenshots of the popup, the page's status line and the Inspect
+panel, at 1430 by 669. The rows are in `docs/test-cases.md`.
+
+- **As predicted:**
+  - the popup after Scan Page in all 45 states: Medium, 25/100, on the 17
+    predicted, and no findings elsewhere, page C included;
+  - Inspect Mode on the form, the field and each button of pages A and B:
+    each field no destination and no finding, each form and button the
+    destination and finding predicted (`a7-plain` and `a8`'s button "This
+    same site" beside the form's finding, `a15` "A different site" and no
+    finding);
+  - Inspect Mode on every control of page C: Low on `c1`, `c2`, `c3`, `c7`,
+    `c9`, `c10`, `c11` and `c14`, each with its four reasons, and none on
+    the others;
+  - the least certain: Brave passed a press on `b6`'s disabled field to
+    Inspect Mode; the permission line read "doesn't have permission"; and
+    `a14`'s "Submit events" stayed 0.
+- **Not predicted, recorded:** presses beside a control selected a label,
+  the stage or a box, each with no finding. The panel shows such an
+  element's raw text, so a line and a label run together, a hidden line
+  shows with nothing to mark it hidden, and `::after` words don't. Flag
+  F25, open for its own decision: hidden text should stay shown, marked.
+- **Already flagged:** the selection's outline over the panel (F22).
+- **Not tried in Brave:** the clicks, which the page-only check made.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

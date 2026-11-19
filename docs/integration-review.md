@@ -331,6 +331,23 @@ fixed.**
   Cosmetic. *Decision:* 0021, one rule in `popup/popup.css`, built
   2026-11-17 (16 px above "Status", measured). **Resolved:** checked in
   Brave 2026-11-17, on a real site and on the controls fixture's p5.
+- **F25. The panel shows an element's raw text, and doesn't say which of
+  it is hidden.** *Seen in Brave 2026-11-19, in decision 0018's step 4
+  check.* The panel's element text is the element's `textContent`, cut at
+  200 characters (`profileOf()` in `inspect/element-observation.js`). So,
+  on the forms fixture's page C:
+  - a line and a label in separate blocks run together: a box reads
+    "…to continue.Allow";
+  - a line hidden with `display: none` is shown (`c13`), with nothing to
+    say it isn't on screen;
+  - words drawn by CSS (`::after`) aren't shown (`c12`), though a person
+    sees them.
+
+  Inspect Mode should keep showing hidden text (the maintainer,
+  2026-11-19): it's text the page holds and a person can't see. The fault
+  is that the panel doesn't tell it apart from visible text, and joins
+  separate blocks. The Allow check reads visible text (`innerText`), so no
+  finding changes. *Decision:* open (the next number is 0022).
 - **F6 is now measured.** The page saw WebSentinel's elements and their
   classes, and could read neither the panel's inside nor its words.
 

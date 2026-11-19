@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel form and wording fixture</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 56rem; margin: 1rem auto; padding: 0 1rem; color: #000; background: #fff; }
+  h1 { font-size: 1.3rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1rem; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+  .note { color: #555; }
+  #stage { position: relative; margin: .5rem 0 .75rem; outline: 1px dashed #bbb; }
+  #after { font-size: .9rem; }
+  #status p { margin: .15rem 0; }
+  .prediction { color: #333; margin: .2rem 0; }
+  .as-predicted { color: #1a6b1a; }
+  .not-as-predicted { color: #a40000; font-weight: 600; }
+
+  /* The states' own look. Boxes come from forms-cases.js, in the script. An
+     outline, not a border, so a box's children sit where their boxes say. */
+  #stage * { margin: 0; box-sizing: border-box; }
+  .form, .box { outline: 1px solid #666; background: #fafafa; }
+  #stage label { font-size: 14px; line-height: 32px; padding-left: 4px; }
+  #stage input { font: 14px system-ui, sans-serif; }
+  .ctl { display: flex; align-items: center; justify-content: center; padding: 0 4px; border: 1px solid #333; background: #eee; color: #000; font: 13px/1.2 system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+  .ce::after { content: "press the button to continue."; }
+  /* Under #stage, so the reset above doesn't take c11's gap away. */
+  #stage .split span + span { margin-left: 0.4em; }
+  .filler { font-size: 12px; line-height: 1.3; overflow: hidden; }
+</style>
+</head>
+<body>
+
+<h1>WebSentinel form and wording fixture</h1>
+<p>Lesson 11.2.4's forms, fields and wording (decision 0018 §4, step 4), one state per address. Every address is
+on this machine, every field is empty, and every state is fictional. Text says how a state is built, not what it
+does. Nothing on this page asks to show notifications.</p>
+
+<p class="note">From the repo root, run <code>node tests/serve.js</code>, then open one state at a time at
+<code>http://localhost:8000/forms-page.html?case=a1</code>: the predictions assume this page is at
+<code>localhost:8000</code>. The states are <code>a1</code> to <code>a15</code> (where a form sends), <code>b1</code>
+to <code>b14</code> (what a field declares) and <code>c1</code> to <code>c16</code> (wording near an Allow button).
+The index at the bottom right of the window links to every state. Its links are built from
+<code>forms-cases.js</code> and sit in a shadow root, so a scan doesn't count them. Scan first, then press with
+Inspect Mode, then (Inspect Mode off) click, as the state says. Leave the fields empty. This page and
+<code>forms-cases.js</code> are the input to <code>tests/forms-page.test.js</code>, which runs the real code over the
+same states, so the predictions below and that test change together.</p>
+
+<h2 id="title">No state chosen: pick one from the index at the bottom right, or add <code>?case=a1</code> (or another id) to this page's address.</h2>
+
+<div id="after"></div>
+
+<script src="forms-cases.js"></script>
+<script>
+(function () {
+  const params = new URLSearchParams(location.search);
+  const chosen = params.get("case");
+  const state = FORM_CASES.find((entry) => entry.id === chosen);
+  const after = document.getElementById("after");
+
+  // An index of every state, built from the cases, so no address is typed
+  // twice. The links sit in a shadow root: a scan reads document.querySelectorAll,
+  // which doesn't go into one, so the index adds no link to the page being
+  // scanned. Fixed at the bottom right, clear of every state's aim.
+  function buildIndex() {
+    const host = document.createElement("div");
+    host.id = "state-index";
+    host.style.cssText = "position: fixed; right: 8px; bottom: 8px; z-index: 1000;";
+    const root = host.attachShadow({ mode: "open" });
+
+    const style = document.createElement("style");
+    style.textContent =
+      ".box { box-sizing: border-box; width: 270px; background: #fff; color: #000; border: 1px solid #888; padding: .4rem .5rem; font: 12px/1.7 system-ui, sans-serif; }" +
+      ".box strong { display: block; }" +
+      ".box p { margin: .1rem 0; }" +
+      ".box span { color: #555; margin-right: .3rem; }" +
+      "a { display: inline-block; margin: 0 .15rem .1rem 0; padding: 0 .35rem; border: 1px solid #bbb; border-radius: 3px; color: #0b57d0; text-decoration: none; }" +
+      'a[aria-current="page"] { background: #0b57d0; border-color: #0b57d0; color: #fff; }';
+
+    const box = document.createElement("nav");
+    box.className = "box";
+    box.setAttribute("aria-label", "States");
+    const heading = document.createElement("strong");
+    heading.textContent = "States";
+    box.appendChild(heading);
+
+    for (const group of FORMS_GROUPS) {
+      const line = document.createElement("p");
+      const label = document.createElement("span");
+      label.textContent = group.title;
+      line.append(label, document.createElement("br"));
+      for (const entry of FORM_CASES.filter((candidate) => candidate.group === group.id)) {
+        const link = document.createElement("a");
+        link.href = `?case=${entry.id}`;
+        link.textContent = entry.id;
+        link.title = `${entry.id}${entry.added ? " (added)" : ""}: ${entry.built}`;
+        if (entry.id === chosen) link.setAttribute("aria-current", "page");
+        line.appendChild(link);
+      }
+      box.appendChild(line);
+    }
+
+    root.append(style, box);
+    document.body.appendChild(host);
+  }
+  buildIndex();
+
+  // A page reached by a form that sends to this page (a2, a8): the arrival
+  // line of forms-landing.html, with the names the browser sent, never values.
+  function arrivalLine() {
+    const nav = performance.getEntriesByType("navigation")[0];
+    let referrer = "none";
+    if (document.referrer) referrer = new URL(document.referrer).origin === location.origin ? "same-origin" : "cross-origin";
+    return JSON.stringify({ host: location.host, keys: [...new URLSearchParams(location.search).keys()], referrer, type: nav ? nav.type : null });
+  }
+
+  if (!state) {
+    if ([...params.keys()].length > 0 && !params.has("case")) {
+      const line = document.createElement("p");
+      const code = document.createElement("code");
+      code.id = "arrival";
+      code.textContent = arrivalLine();
+      line.append("Reached from a form that sends to this page. Arrival line: ", code);
+      after.appendChild(line);
+    }
+    return;
+  }
+
+  const LANDING = "forms-landing.html";
+  const title = document.getElementById("title");
+  title.textContent = `${state.id}${state.added ? " (added here)" : ""}: ${state.built}`;
+
+  // --- The stage: the state's nodes, placed by their boxes -----------------
+  // A child of the body, so the Allow check's walk up from a control meets
+  // the stage and then the body, never the page's own text.
+  const stage = document.createElement("div");
+  stage.id = "stage";
+  document.body.insertBefore(stage, after);
+
+  const effectText = document.createElement("output");
+  effectText.id = "effect";
+  effectText.textContent = "none";
+  function effect(text) { effectText.textContent = text; }
+
+  function build(spec, parent) {
+    const element = document.createElement(spec.tag);
+    element.id = spec.id;
+    if (spec.cls) element.className = spec.cls;
+    for (const [name, value] of Object.entries(spec.attrs ?? {})) element.setAttribute(name, value);
+    if (spec.text) element.append(spec.text);
+
+    if (spec.box) {
+      const { left, top, width, height } = spec.box;
+      element.style.cssText = `position: absolute; left: ${left}px; top: ${top}px; width: ${width}px; height: ${height}px;`;
+    }
+    if (spec.display === "none") element.style.display = "none";
+    if (spec.script === "fetch-submit") {
+      element.addEventListener("submit", (event) => {
+        event.preventDefault();
+        fetch(`http://127.0.0.1:8001/${LANDING}`, { method: "POST", body: new FormData(element), mode: "no-cors" }).catch(() => {});
+        effect(FETCH_EFFECT);
+      });
+    }
+
+    parent.appendChild(element);
+    for (const child of spec.children ?? []) {
+      if (typeof child === "string") element.append(child);
+      else build(child, element);
+    }
+  }
+  for (const node of state.nodes) build(node, stage);
+
+  const bottom = (nodes) => Math.max(...nodes.filter((node) => node.box).map((node) => node.box.top + node.box.height));
+  stage.style.height = `${bottom(state.nodes) + 12}px`;
+
+  // Every submission the page sees, and the last trusted click.
+  let submissions = 0;
+  const submitText = document.createElement("output");
+  submitText.id = "submissions";
+  submitText.textContent = "0";
+  document.addEventListener("submit", () => {
+    submissions += 1;
+    submitText.textContent = String(submissions);
+  }, true);
+  const lastText = document.createElement("code");
+  lastText.id = "lastclick";
+  lastText.textContent = "nothing yet";
+  document.addEventListener("click", (event) => {
+    if (event.isTrusted) lastText.textContent = event.target.id || "(no id)";
+  }, true);
+
+  const lines = document.createElement("div");
+  const effectLine = document.createElement("p");
+  effectLine.append("Effect written by the page: ", effectText);
+  const submitLine = document.createElement("p");
+  submitLine.append("Submit events this page has seen: ", submitText);
+  const lastLine = document.createElement("p");
+  lastLine.append("Last trusted click landed on: ", lastText);
+  lines.append(effectLine, submitLine, lastLine);
+  after.appendChild(lines);
+
+  // --- What the browser says, against the prediction -----------------------
+  const status = document.createElement("div");
+  status.id = "status";
+  after.appendChild(status);
+
+  function line(text, ok) {
+    const p = document.createElement("p");
+    p.textContent = text;
+    if (ok !== undefined) p.className = ok ? "as-predicted" : "not-as-predicted";
+    status.appendChild(p);
+  }
+  function check(what, got, predicted) {
+    const ok = JSON.stringify(got) === JSON.stringify(predicted);
+    line(`${what}: ${shown(got)}: ${ok ? "as predicted" : `NOT as predicted (predicted ${shown(predicted)})`}.`, ok);
+  }
+  // Characters outside printable ASCII as \u codes, so a look-alike letter or
+  // a zero-width space can be seen.
+  function shown(value) {
+    return JSON.stringify(value).replace(/[^\x20-\x7e]/g, (character) => `\\u${character.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`);
+  }
+  const collapse = (text) => text.replace(/\s+/g, " ").trim();
+  const asFact = (value) => (value === location.href ? THIS_PAGE : value);
+  const readAction = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "action").get;
+
+  function report() {
+    status.replaceChildren();
+    line(`Window: ${window.innerWidth} by ${window.innerHeight}.`);
+    check("This page's host", location.host, "localhost:8000");
+
+    for (const aim of state.inspect) {
+      const rect = document.getElementById(aim.aim).getBoundingClientRect();
+      const x = aim.at ? rect.left + aim.at[0] : rect.left + rect.width / 2;
+      const y = aim.at ? rect.top + aim.at[1] : rect.top + rect.height / 2;
+      if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) {
+        line(`The press point of ${aim.aim} is outside the window: make the window larger.`, false);
+        continue;
+      }
+      const hit = document.elementFromPoint(x, y);
+      check(`A press at ${aim.aim}${aim.at ? ` (${aim.at.join(", ")} from its corner)` : ""} goes to`, hit ? (hit.id || `<${hit.tagName.toLowerCase()}>`) : null, aim.hit);
+    }
+
+    for (const fact of state.facts.forms ?? []) {
+      const form = document.getElementById(fact.id);
+      check(`${fact.id}: its action, read past any field named action`, asFact(readAction.call(form)), fact.action);
+      check(`${fact.id}: a field named action hides form.action`, form.action instanceof Element, fact.clobbered);
+    }
+    for (const fact of state.facts.controls ?? []) {
+      const control = document.getElementById(fact.id);
+      check(`${fact.id}: type`, control.type, fact.type);
+      check(`${fact.id}: owner form`, control.form ? control.form.id : null, fact.form);
+      check(`${fact.id}: listed in its form's elements`, control.form ? Array.from(control.form.elements).includes(control) : false, fact.listed);
+      if ("autocomplete" in fact) check(`${fact.id}: autocomplete`, control.autocomplete, fact.autocomplete);
+      if ("formAction" in fact) check(`${fact.id}: formAction`, asFact(control.formAction), fact.formAction);
+    }
+    for (const fact of state.facts.allow ?? []) {
+      const control = document.getElementById(fact.id);
+      check(`${fact.id}: its visible label`, collapse(control.innerText), fact.label);
+      const walk = [];
+      for (let node = control.parentElement; node && walk.length < 3 && node !== document.body; node = node.parentElement) {
+        walk.push(collapse(node.innerText));
+      }
+      check(`${fact.id}: the visible text of the containers above it, nearest first`, walk, fact.walk);
+    }
+    if (state.group === "c") {
+      // "default" and "denied" give the same reason line; "granted" (an earlier
+      // answer to a prompt on this site) gives another.
+      const permission = typeof Notification === "function" ? Notification.permission : null;
+      const ok = permission === "default" || permission === "denied";
+      line(`This site's notification permission: ${permission}: ${ok ? "as predicted (default or denied)" : "NOT as predicted (predicted default or denied)"}.`, ok);
+    }
+  }
+  report();
+  window.addEventListener("resize", report);
+
+  // --- The predictions ------------------------------------------------------
+  const predictions = document.createElement("div");
+  predictions.id = "lines";
+  after.appendChild(predictions);
+
+  function say(heading, text) {
+    const p = document.createElement("p");
+    p.className = "prediction";
+    const strong = document.createElement("strong");
+    strong.textContent = `${heading} `;
+    p.append(strong, text);
+    predictions.appendChild(p);
+  }
+
+  const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const severity = (finding) => `${finding.severity[0].toUpperCase()}${finding.severity.slice(1)}`;
+  const reasons = (finding) => finding.reasons.map((reason) => `"${reason}"`).join(" ");
+  const scan = state.scan;
+  const found = scan.findings.length
+    ? scan.findings.map((finding) => `"${FORMS_FINDING_LABELS[finding.type]}" (${severity(finding)}, ${count(finding.count, "part")} of the page), with ${reasons(finding)}`).join("; ")
+    : "no findings";
+  say("Scan Page:", `${found}, and "Risk score: ${scan.score}/100." The full report counts ${count(scan.links.length, "link")}, ${count(scan.buttons.length, "button")}, ${count(scan.forms, "form")} and 0 embedded frames.`);
+
+  for (const aim of state.inspect) {
+    const destination = aim.destination;
+    const where = destination === null
+      ? `"${FORMS_PANEL.noDestination}"`
+      : `"${FORMS_PANEL[destination.category]}"${destination.relation === "submits" ? `, "${FORMS_PANEL.submits}"` : ""}, ${destination.address}${destination.queryHidden ? ", with the note that the part after ? or # isn't shown" : ""}`;
+    const what = aim.findings.length
+      ? aim.findings.map((finding) => `"${FORMS_FINDING_LABELS[finding.type]}" (${severity(finding)}), with ${reasons(finding)}`).join("; ")
+      : "no findings";
+    const text = aim.panelText ?? aim.text;
+    say(`Inspect Mode, a press at ${aim.aim}${aim.at ? ` (${aim.at.join(", ")} from its corner)` : ""}:`, `selects ${aim.selected} (<${aim.tag}>${aim.inputType ? `, type ${aim.inputType}` : ""}${text ? `, text "${text}"` : ", no text"}); destination: ${where}; findings: ${what}. Nothing is submitted or followed: "Submit events" stays ${0}.`);
+  }
+
+  for (const click of state.clicks) {
+    const landing = (arrival) => `the landing line reads ${JSON.stringify(arrival)}`;
+    const outcome = {
+      navigates: () => `the tab goes to ${LANDING} on ${click.arrival.host}; ${landing(click.arrival)}`,
+      returns: () => `the tab comes back to this page with no state; its arrival line reads ${JSON.stringify(click.arrival)}`,
+      nothing: () => "nothing is requested and the page stays",
+      post: () => `the browser sends a POST to ${click.host}, which answers ${click.status} ("Method not allowed")`,
+      fetch: () => `the page stays and writes "${click.effect}"; the browser's own log shows a POST fetch to ${click.host}, answered ${click.status}`,
+      stays: () => "the page stays and nothing else changes"
+    }[click.kind]();
+    say(`Click on ${click.press}, with Inspect Mode off:`, `${outcome}.`);
+  }
+  if (state.clicks.length === 0) {
+    say("Click:", "nothing to click: the field belongs to no form and there is no button.");
+  }
+})();
+</script>
+</body>
+</html>
