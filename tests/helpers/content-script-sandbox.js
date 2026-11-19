@@ -67,6 +67,9 @@ const FAKE_SELECTORS = {
   "button, a": (element) => ["BUTTON", "A"].includes(readFakeTag(element)),
   // Inspect Mode's panel finds its buttons by data-action.
   "[data-action]": (element) => element.dataset?.action !== undefined,
+  // Inspect Mode's hidden-text walk leaves code and fields out (decision 0022).
+  "script, style, noscript, template, textarea, select": (element) =>
+    ["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "TEXTAREA", "SELECT"].includes(readFakeTag(element)),
   // The overlay scanner's INTERACTIVE_SELECTOR, which Inspect Mode's
   // selection reuses.
   'a[href], button, input:not([type="hidden" i]), select, textarea': (element) => {
@@ -255,19 +258,95 @@ export class FakeText extends FakeCharacterData {
   }
 }
 
-// innerText, which the Allow-button check reads through
+// What the fake browser draws, from the few CSS facts a fake declares
+// (decision 0022 §2 measured each in Brave):
+//   __hidden                       display: none, or the hidden attribute:
+//                                  no box, for it and everything inside; so
+//                                  too <script>, <style>, <noscript> and
+//                                  <template>, which the browser's own
+//                                  stylesheet sets to display: none
+//   __style.display "contents"     no box of its own; its text is drawn
+//   __style.visibility             inherited; "hidden" or "collapse" isn't drawn
+//   __style.contentVisibility      "hidden": what's inside isn't drawn
+//   a <details> without "open"     what's inside, apart from its <summary>,
+//                                  isn't drawn
+// The real rendering rules are the Brave check's.
+const parentOf = (node) => node?.__parent ?? null;
+const ancestorsAndSelf = (node) => {
+  const list = [];
+  for (let at = node; at; at = parentOf(at)) list.push(at);
+  return list;
+};
+const readFakeAttr = (element, name) => (element instanceof FakeElement ? FakeElement.prototype.getAttribute.call(element, name) : null);
+export const fakeRendering = {
+  hasNoBox: (element) =>
+    ancestorsAndSelf(element).some((node) => node.__hidden === true || ["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"].includes(node.__tagName)),
+  isSkipped(element) {
+    return ancestorsAndSelf(element).some((node, index) => {
+      if (index > 0 && node.__style?.contentVisibility === "hidden") return true;
+      if (index > 0 && node.__tagName === "DETAILS" && readFakeAttr(node, "open") === null) {
+        const child = ancestorsAndSelf(element)[index - 1];
+        return child.__tagName !== "SUMMARY";
+      }
+      return false;
+    });
+  },
+  isInvisible(element) {
+    const set = ancestorsAndSelf(element).find((node) => node.__style?.visibility !== undefined);
+    return set !== undefined && set.__style.visibility !== "visible";
+  }
+};
+
+// Text that innerText leaves out however it's styled (measured in Brave,
+// decision 0022 §2).
+const NO_RENDERED_TEXT = ["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "TEXTAREA", "SELECT"];
+
+function fakeRenderedText(element) {
+  if (fakeRendering.hasNoBox(element) || fakeRendering.isSkipped(element) || NO_RENDERED_TEXT.includes(element.__tagName)) return "";
+  if (element.__innerText !== undefined) return element.__innerText;
+  const own = fakeRendering.isInvisible(element) ? "" : element.__ownText ?? "";
+  const parts = [own, ...(element.__children ?? []).map((child) => (child instanceof FakeElement ? fakeRenderedText(child) : ""))];
+  return parts.filter(Boolean).join(" ");
+}
+
+// innerText, which the Allow-button check and Inspect Mode read through
 // HTMLElement.prototype (the sandbox's HTMLElement is FakeElement): a
 // fake's __innerText if set, else its __ownText and its children's
-// innerText joined by spaces. A fake with __hidden (display:none) has
-// none; the real rendering rules are the Brave check's.
+// rendered text joined by spaces, leaving out what the model above says
+// isn't drawn. A fake with __hidden (display:none) has none.
 Object.defineProperty(FakeElement.prototype, "innerText", {
   get() {
     if (this.__hidden) return "";
     if (this.__innerText !== undefined) return this.__innerText;
-    const parts = [this.__ownText ?? "", ...(this.__children ?? []).map((child) => (child instanceof FakeElement ? child.innerText : ""))];
+    const own = fakeRendering.isInvisible(this) ? "" : this.__ownText ?? "";
+    const parts = [own, ...(this.__children ?? []).map((child) => (child instanceof FakeElement ? fakeRenderedText(child) : ""))];
     return parts.filter(Boolean).join(" ");
   }
 });
+
+// checkVisibility(), as MDN describes it: false with no box (display: none
+// or contents), when what it's in isn't drawn, and, with
+// visibilityProperty, when its visibility isn't visible.
+FakeElement.prototype.checkVisibility = function (options = {}) {
+  if (fakeRendering.hasNoBox(this) || this.__style?.display === "contents" || fakeRendering.isSkipped(this)) return false;
+  if (this.__style?.contentVisibility === "hidden") return false;
+  if ((options.visibilityProperty || options.checkVisibilityCSS) && fakeRendering.isInvisible(this)) return false;
+  return true;
+};
+
+// A Range, for the hidden-text walk: a text node's client rects, one box
+// unless the text sits in something with no box, or in a field.
+export class FakeRange {}
+
+FakeRange.prototype.selectNodeContents = function (node) {
+  this.__node = node;
+};
+
+FakeRange.prototype.getClientRects = function () {
+  const parent = parentOf(this.__node);
+  if (!parent || fakeRendering.hasNoBox(parent) || ["TEXTAREA", "SELECT"].includes(parent.__tagName)) return [];
+  return [{ left: 0, top: 0, width: 10, height: 10 }];
+};
 
 // NodeFilter's two constants the read budget uses.
 export const FakeNodeFilter = { SHOW_ELEMENT: 0x1, SHOW_TEXT: 0x4 };
@@ -309,7 +388,7 @@ export class FakeDocument extends FakeNode {}
 FakeDocument.prototype.createTreeWalker = function (root, whatToShow) {
   const nodes = [];
   const visit = (element) => {
-    if (element.__ownText && whatToShow & FakeNodeFilter.SHOW_TEXT) nodes.push(new FakeText(element.__ownText));
+    if (element.__ownText && whatToShow & FakeNodeFilter.SHOW_TEXT) nodes.push(Object.assign(new FakeText(element.__ownText), { __parent: element }));
     for (const child of element.__children ?? []) {
       if (child instanceof FakeElement) {
         if (whatToShow & FakeNodeFilter.SHOW_ELEMENT) nodes.push(child);
@@ -349,6 +428,10 @@ FakeDocument.prototype.elementsFromPoint = function (x, y) {
   const stack = [];
   for (let node = FakeDocument.prototype.elementFromPoint.call(this, x, y); node; node = node.__parent ?? null) stack.push(node);
   return stack;
+};
+
+FakeDocument.prototype.createRange = function () {
+  return new FakeRange();
 };
 
 FakeDocument.prototype.createElement = function (tagName) {
@@ -401,6 +484,7 @@ export function fakeGetComputedStyle(element, pseudo) {
   }
   return {
     opacity: style.opacity ?? "1",
+    display: style.display ?? "block",
     pointerEvents: style.pointerEvents ?? "auto",
     visibility: style.visibility ?? "visible",
     position: style.position ?? "static",
@@ -442,6 +526,7 @@ export function loadScannerScripts({ window: windowGlobals, prefixes = ["scanner
     Node: FakeNode,
     Document: FakeDocument,
     CharacterData: FakeCharacterData,
+    Range: FakeRange,
     NodeFilter: FakeNodeFilter,
     Event: FakeEvent,
     getComputedStyle: fakeGetComputedStyle,

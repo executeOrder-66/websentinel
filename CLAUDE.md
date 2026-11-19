@@ -294,6 +294,14 @@ establish.
 28. Space above the popup's Status (decision 0021, flag F24) — done,
     smoke-tested in Brave 2026-11-17: one rule in `popup/popup.css` puts
     16 px above the Status section, which sat right under "Open dashboard"
+29. Hidden text in the Inspect panel (decision 0022, flag F25; after
+    Lesson 10.8.1) — done, smoke-tested in Brave 2026-11-19: the panel's
+    element text, and each layer's in "Under this spot", is what the
+    browser draws (`innerText`); text the element holds and the browser
+    doesn't draw shows apart, as "Hidden on the page:", with a note.
+    Hidden means no boxes, or the nearest element with a box failing
+    `checkVisibility()`; code and a field's text are left out, and the walk
+    stops after 2,000 pieces of text. CSS-drawn text stays out
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

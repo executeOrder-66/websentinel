@@ -19,6 +19,14 @@
 // full-viewport transparent layer catches every click, so it can't share
 // the page with the others.
 
+// The panel's words for hidden text (inspect/panel.js), written out so a
+// change to them fails the test instead of following it.
+const HIDDEN_TEXT_PANEL = {
+  label: "Hidden on the page:",
+  note: "The page holds this text, but the browser doesn't show it.",
+  limit: "WebSentinel looked for hidden text in the first 2,000 pieces of text here only."
+};
+
 const INSPECT_CASES = [
   {
     id: "plain-button",
@@ -134,8 +142,138 @@ const INSPECT_CASES = [
       relation: "self",
       shows: ["Get the re[U+202E]port[U+200B]", "p[U+0430]ypal.pdf.exe"]
     }
-  }
+  },
+  // Decision 0022: the element's text is what the browser draws, and text
+  // it holds but doesn't draw is shown on its own line, marked. One case per
+  // row of the decision's §2 table. Each is a shaded box: press its edge,
+  // outside the text, so the box itself is selected. `expect.text` is the
+  // visible text the panel shows, and `expect.hidden` the hidden text ("" for
+  // none).
+  ...hiddenTextCases()
 ];
+
+function hiddenTextCases() {
+  const ON_SCREEN = "A line on screen.";
+  const box = (children) => [{ tag: "div", attrs: { class: "padded" }, children }];
+  const line = (text, attrs = {}) => ({ tag: "p", attrs, text });
+  const press = "Press the shaded box's edge, outside its text.";
+  const hiddenCase = (id, title, hiddenLine, hidden = hiddenLine.text) => ({
+    id,
+    title,
+    nodes: box([line(ON_SCREEN), hiddenLine]),
+    select: [],
+    expect: {
+      findings: [],
+      destination: null,
+      press,
+      text: ON_SCREEN,
+      hidden,
+      shows: [`${HIDDEN_TEXT_PANEL.label} ${hidden}`, HIDDEN_TEXT_PANEL.note]
+    }
+  });
+  const nothingHidden = (id, title, children, text, mustNotShowInPanel = []) => ({
+    id,
+    title,
+    nodes: box(children),
+    select: [],
+    expect: { findings: [], destination: null, press, text, hidden: "" },
+    mustNotShowInPanel: [HIDDEN_TEXT_PANEL.label, ...mustNotShowInPanel]
+  });
+  const HIDDEN_FILLER = "Hidden filler line. ".repeat(15).trim();
+
+  return [
+    nothingHidden(
+      "text-blocks",
+      "A line and a button in separate blocks",
+      [line("Line one of a fictional notice."), { tag: "button", attrs: { type: "button" }, text: "Allow" }],
+      "Line one of a fictional notice. Allow",
+      ["notice.Allow"]
+    ),
+    hiddenCase("hidden-display-none", "A line set not to display", line("A line set not to display.", { style: "display: none" })),
+    hiddenCase("hidden-visibility", "A line set to be invisible", line("A line set to be invisible.", { style: "visibility: hidden" })),
+    hiddenCase("hidden-attribute", "A line with the hidden attribute", line("A line with the hidden attribute.", { hidden: "" })),
+    hiddenCase(
+      "content-visibility",
+      "A line inside a box that skips its contents",
+      { tag: "div", attrs: { style: "content-visibility: hidden" }, children: [line("A line whose box skips its contents.")] },
+      "A line whose box skips its contents."
+    ),
+    {
+      id: "closed-details",
+      title: "A closed details element",
+      nodes: box([{ tag: "details", children: [{ tag: "summary", text: "A summary line" }, line("A line inside the closed details.")] }]),
+      select: [],
+      expect: {
+        findings: [],
+        destination: null,
+        press: "Press the shaded box's edge, outside its text. Don't open the details.",
+        text: "A summary line",
+        hidden: "A line inside the closed details.",
+        shows: [`${HIDDEN_TEXT_PANEL.label} A line inside the closed details.`, HIDDEN_TEXT_PANEL.note]
+      }
+    },
+    hiddenCase(
+      "nested-hidden",
+      "Words inside a block set not to display",
+      { tag: "div", attrs: { style: "display: none" }, children: [{ tag: "p", text: "Words deep inside", children: [{ tag: "b", text: "a hidden block." }] }] },
+      "Words deep inside a hidden block."
+    ),
+    nothingHidden(
+      "display-contents",
+      "A line in a span with display: contents",
+      [{ tag: "span", attrs: { style: "display: contents" }, text: "A line in a display-contents span." }],
+      "A line in a display-contents span."
+    ),
+    nothingHidden(
+      "drawn-unseen",
+      "Lines at opacity 0 and at font size 0",
+      [line("A line at opacity zero.", { style: "opacity: 0" }), line("A line at font size zero.", { style: "font-size: 0" })],
+      "A line at opacity zero. A line at font size zero."
+    ),
+    nothingHidden(
+      "script-and-style",
+      "A script's text and a style's rules beside a line",
+      [line(ON_SCREEN), { tag: "script", attrs: { type: "text/plain" }, text: "var fictionalSetting = 1;" }, { tag: "style", text: ".never-used { color: red; }" }],
+      ON_SCREEN,
+      ["fictionalSetting", "never-used"]
+    ),
+    nothingHidden(
+      "textarea-default",
+      "A field with default text beside a line",
+      [line(ON_SCREEN), { tag: "textarea", attrs: { rows: "1" }, text: "Default words in a field." }],
+      ON_SCREEN,
+      ["Default words"]
+    ),
+    {
+      id: "long-hidden",
+      title: "Over 200 characters of hidden text",
+      nodes: box([line(ON_SCREEN), line(HIDDEN_FILLER, { style: "display: none" })]),
+      select: [],
+      expect: {
+        findings: [],
+        destination: null,
+        press,
+        text: ON_SCREEN,
+        hidden: HIDDEN_FILLER.slice(0, 200),
+        hiddenCut: true,
+        // The panel trims the space at the cut before its "…" (showElementText(),
+        // decision 0019). Predicted with the space before the first run; corrected.
+        shows: [`${HIDDEN_TEXT_PANEL.label} ${HIDDEN_FILLER.slice(0, 200).trim()}…`, HIDDEN_TEXT_PANEL.note]
+      }
+    },
+    {
+      id: "many-pieces",
+      title: "2,100 pieces of text on screen, then a hidden line",
+      nodes: box([
+        ...Array.from({ length: 2100 }, (_, index) => ({ tag: "span", text: `w${index} ` })),
+        line("A line set not to display.", { style: "display: none" })
+      ]),
+      select: [],
+      expect: { findings: [], destination: null, press, hidden: "", limit: true, shows: [HIDDEN_TEXT_PANEL.limit] },
+      mustNotShowInPanel: [HIDDEN_TEXT_PANEL.label]
+    }
+  ];
+}
 
 const OVERLAY_CASE = {
   id: "overlay",

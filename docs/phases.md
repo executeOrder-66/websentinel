@@ -4638,6 +4638,76 @@ panel, at 1430 by 669. The rows are in `docs/test-cases.md`.
 - **Already flagged:** the selection's outline over the panel (F22).
 - **Not tried in Brave:** the clicks, which the page-only check made.
 
+## Phase 29 — Hidden text in the Inspect panel (decision 0022), 2026-11-19
+
+Flag F25, from the Brave check of Phase 25's step 4: the panel showed an
+element's raw text, so separate blocks ran together and hidden text showed
+unmarked. The maintainer wants hidden text kept, and marked.
+
+### Build, 2026-11-19
+
+- **The element's text is what the browser draws** (`innerText`, whitespace
+  collapsed), in the panel and in "Under this spot". c1's box now reads
+  "…to continue. Allow".
+- **The text it holds and doesn't draw** shows on its own line, "Hidden on
+  the page:", with the note "The page holds this text, but the browser
+  doesn't show it." Hidden means no boxes on the page, or the nearest
+  element with a box of its own failing `checkVisibility()`, visibility
+  included (decision 0022 §2 measured both halves). Code and a field's
+  text are left out; the walk stops after 2,000 pieces of text and says so.
+- **Still counted as shown:** text at opacity 0, at font size 0, off screen
+  or screen-reader-only. The browser draws it.
+- **No permission, rule or stored data changes;** the text stays in the
+  content script.
+- **Tests:** 1487 pass, 14 new, among them 13 Inspect fixture cases, one per
+  measured row. One prediction was wrong (the "…" after a cut), three
+  failures were the build's own, and 10 of 11 mutation checks were caught,
+  the survivor predicted. The real code, run in a headless Brave, matched
+  all 13 cases.
+
+**For the Brave check (reload WebSentinel first):**
+- **The Inspect fixture,** `http://localhost:8000/inspect-page.html`: the
+  13 new shaded boxes, from "A line and a button in separate blocks" to
+  "2,100 pieces of text on screen". Press each box's edge, outside its text.
+  The green box under each says what the panel should show: the element's
+  text, "Hidden on the page:" and the note where there is hidden text, the
+  limit note on the last, and nothing hidden on the others.
+- **The forms fixture's boxes:** `c1` "…to continue. Allow"; `c12`
+  "Fictional lab line: Allow" and no hidden line; `c13` "Allow", then
+  "Hidden on the page: Fictional lab line: press the button to continue."
+  and the note.
+- **One layered spot,** for "Under this spot": the controls fixture's `c7`,
+  pressed at the cross: `<a>` and `<button> ×`, as before.
+
+### Brave check, 2026-11-19: Phase 29 done
+
+Read from screenshots of the Inspect panel, after WebSentinel was
+reloaded, at 1430 by 669.
+
+- **The Inspect fixture's 13 new cases,** each pressed at its box's edge,
+  as predicted:
+  - the line and the button read "Line one of a fictional notice. Allow";
+  - "Hidden on the page:" and the note on the five ways of hiding a line
+    (`display: none`, `visibility: hidden`, the `hidden` attribute,
+    `content-visibility: hidden`, a closed `<details>`) and on the nested
+    block;
+  - no hidden line for `display: contents`, opacity 0 and font size 0, a
+    script and a style (no code shown), and a field's default text (none
+    shown);
+  - over 200 characters cut with "…"; and 2,100 pieces of text, the limit
+    note and no hidden line.
+
+  The page's own handlers saw none of the presses.
+- **The forms fixture's boxes:** `c1` "Fictional lab line: press the button
+  to continue. Allow"; `c12` "Fictional lab line: Allow" and no hidden line;
+  `c13` "Allow" and "Hidden on the page: Fictional lab line: press the
+  button to continue." with the note.
+- **The controls fixture's `c7`:** "Under this spot" listed `<a>` and
+  `<button> ×`, as before.
+
+F25 is resolved, apart from CSS-drawn text, which stays out (decision 0022
+§6).
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

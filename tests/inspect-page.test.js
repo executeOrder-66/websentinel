@@ -61,12 +61,25 @@ function buildCase(testCase, alongside = []) {
     }
 
     const isOverlay = attributes.class === "catch-all";
+    // The CSS facts the fake browser draws from (decision 0022): a style
+    // attribute's display, visibility and content-visibility, and the hidden
+    // attribute. The page gives the browser the same attributes.
+    const css = Object.fromEntries(
+      (attributes.style ?? "").split(";").map((rule) => rule.split(":").map((part) => part.trim())).filter(([name]) => name)
+    );
+    const style = isOverlay ? { opacity: "0.02" } : {};
+    if (css.visibility) style.visibility = css.visibility;
+    if (css.display === "contents") style.display = "contents";
+    if (css["content-visibility"]) style.contentVisibility = css["content-visibility"];
     Object.assign(el, {
       __tagName: tag,
       __parent: parent,
       __children: [],
       __rect: isOverlay ? { left: 0, top: 0, width: VIEWPORT.width, height: VIEWPORT.height } : { left: 40, top: 100, width: 200, height: 30 },
-      __style: isOverlay ? { opacity: "0.02" } : undefined
+      __style: Object.keys(style).length ? style : undefined,
+      __hidden: css.display === "none" || Object.hasOwn(attributes, "hidden"),
+      // Its own text, which the fake's innerText and text walker read.
+      __ownText: spec.text ?? ""
     });
     parent?.__children.push(el);
 
@@ -161,6 +174,15 @@ test("the page's finding labels are the popup's", () => {
   }
 });
 
+// Decision 0022 §2: one case per row of the measured table.
+test("the hidden-text cases cover decision 0022's table", () => {
+  const ids = INSPECT_CASES.filter((c) => "hidden" in c.expect).map((c) => c.id);
+  assert.deepEqual(ids, [
+    "text-blocks", "hidden-display-none", "hidden-visibility", "hidden-attribute", "content-visibility", "closed-details",
+    "nested-hidden", "display-contents", "drawn-unseen", "script-and-style", "textarea-default", "long-hidden", "many-pieces"
+  ]);
+});
+
 test("the cases cover the decision's list, with more that should find nothing than not", () => {
   const ids = INSPECT_CASES.map((c) => c.id);
   for (const id of ["plain-button", "ip-link", "button-in-link", "script-link", "opener-link", "password-form", "clobbered-form", "page-wide", "stop-propagation-link"]) {
@@ -195,6 +217,17 @@ for (const testCase of [...INSPECT_CASES, OVERLAY_CASE]) {
     }
     for (const text of testCase.expect.shows ?? []) {
       assert.ok(panel.includes(text), `panel shows "${text}"`);
+    }
+    // Decision 0022: the element's visible text, and the text it holds
+    // that the browser doesn't draw, kept apart.
+    const profile = result.observation.profile;
+    if ("text" in testCase.expect) {
+      assert.equal(profile.text, testCase.expect.text);
+    }
+    if ("hidden" in testCase.expect) {
+      assert.equal(profile.hiddenText, testCase.expect.hidden);
+      assert.equal(profile.isHiddenTextTruncated, testCase.expect.hiddenCut === true);
+      assert.equal(profile.hiddenTextLimitReached, testCase.expect.limit === true);
     }
     // Decision 0019: no case's panel holds a raw direction override,
     // zero-width space or lookalike letter.
