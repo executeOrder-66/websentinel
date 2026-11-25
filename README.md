@@ -235,6 +235,7 @@ node tests/serve.js   # serves tests/fixtures/ on localhost:8000 and :8001, to t
 # and http://localhost:8000/overlay-states-page.html?case=t1 (Lesson 11.2.2's overlay states, one per address)
 # and http://localhost:8000/controls-page.html?case=d01 (Lesson 11.2.3's control states, one per address)
 # and http://localhost:8000/forms-page.html?case=a1 (Lesson 11.2.4's form and wording states, one per address)
+# and http://localhost:8000/frames-page.html?case=v1 (Lesson 11.2.5's advertisement, frame, navigation and download states, one per address)
 ```
 
 Each page lists the output to expect, and its own test asserts the same

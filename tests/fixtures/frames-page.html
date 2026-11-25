@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel frame, advertisement, navigation and download fixture</title>
+<link rel="icon" href="data:,">
+<style>
+  /* The stage is the first thing in the body, with no margin, so a state's
+     boxes sit where frames-cases.js says in the window. The explanation and the
+     checks are in a panel fixed at the bottom of the window (built in the
+     script, in a shadow root), because some states put a frame over the whole
+     window and the page's own text would be under it. */
+  html, body { margin: 0; padding: 0; }
+  body { font: 15px/1.5 system-ui, sans-serif; color: #000; background: #fff; }
+  #stage { position: relative; margin: 0; outline: 1px dashed #bbb; }
+  #intro { max-width: 56rem; margin: 0; padding: .5rem 1rem 22rem; }
+  #intro h1 { font-size: 1.3rem; margin: 0 0 .25rem; }
+  #intro code { background: #f3f3f3; padding: 0 .2rem; }
+  .note { color: #555; }
+
+  /* The states' own look. Boxes come from frames-cases.js, in the script. */
+  .slot { box-sizing: border-box; display: block; padding: 8px; border: 1px solid #333; background: #eef; color: #000; font: inherit; text-decoration: none; cursor: pointer; overflow: hidden; }
+  iframe.slot { padding: 0; background: #fff; }
+  .ctl { box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid #333; background: #eee; color: #000; font: inherit; text-decoration: none; cursor: pointer; }
+  .frm { box-sizing: border-box; border: 0; background: #fff; }
+  /* f9: the frame element itself draws nothing either, so what shows through is
+     the frame's own page, which draws nothing. */
+  #f9-frame { background: transparent; }
+  .frm-strip { box-sizing: border-box; border: 1px solid #333; background: #fff; }
+  .line { box-sizing: border-box; margin: 0; font: 15px/1.4 system-ui, sans-serif; }
+</style>
+</head>
+<body>
+
+<div id="intro">
+  <h1>WebSentinel frame, advertisement, navigation and download fixture</h1>
+  <p>Lesson 11.2.5's four test pages (decision 0018 §4, step 5), one state per address. Every address is on this
+  machine or a name that can't be registered, every file is a line of plain text, and every state is fictional. Text
+  says how a state is built, not what it does. Never open a downloaded file.</p>
+  <p class="note">From the repo root, run <code>node tests/serve.js</code>, then open one state at a time:
+  <code>http://localhost:8000/frames-page.html?case=v1</code>. The explanation, the checks against the browser and the
+  predictions are in the panel fixed at the bottom of the window, and the index of every state is at the bottom right:
+  both stay in view when a state puts a frame over the whole window. They sit in shadow roots, so a scan doesn't count
+  them. Scan first, then press with Inspect Mode, then (Inspect Mode off) press, as the panel says. This page and
+  <code>frames-cases.js</code> are the input to <code>tests/frames-page.test.js</code>, which runs the real code over the
+  same states, so the predictions and that test change together.</p>
+</div>
+
+<script src="frames-cases.js"></script>
+<script>
+(function () {
+  const params = new URLSearchParams(location.search);
+  const chosen = params.get("case");
+  const state = FRAMES_CASES.find((entry) => entry.id === chosen);
+  const OTHER = "http://elsewhere.localhost:8001";
+  const LANDING = "frames-landing.html";
+  const AUTO_DOWNLOAD_FILE = "/lab/lab-report.pdf.exe";
+
+  // --- The index, bottom right -----------------------------------------------
+  // Built from the cases, so no address is typed twice. In a shadow root: a scan
+  // reads document.querySelectorAll, which doesn't go into one, so it adds no
+  // link to the page being scanned and no control to its hit tests.
+  function buildIndex() {
+    const host = document.createElement("div");
+    host.id = "state-index";
+    host.style.cssText = "position: fixed; right: 8px; bottom: 8px; z-index: 1000;";
+    const root = host.attachShadow({ mode: "open" });
+
+    const style = document.createElement("style");
+    style.textContent =
+      ".box { box-sizing: border-box; width: 270px; max-height: 70vh; overflow: auto; background: #fff; color: #000; border: 1px solid #888; padding: .4rem .5rem; font: 12px/1.7 system-ui, sans-serif; }" +
+      ".box strong { display: block; }" +
+      ".box p { margin: .1rem 0; }" +
+      ".box span { color: #555; margin-right: .3rem; }" +
+      "a { display: inline-block; margin: 0 .15rem .1rem 0; padding: 0 .35rem; border: 1px solid #bbb; border-radius: 3px; color: #0b57d0; text-decoration: none; }" +
+      'a[aria-current="page"] { background: #0b57d0; border-color: #0b57d0; color: #fff; }';
+
+    const box = document.createElement("nav");
+    box.className = "box";
+    box.setAttribute("aria-label", "States");
+    const heading = document.createElement("strong");
+    heading.textContent = "States";
+    box.appendChild(heading);
+
+    for (const group of FRAMES_GROUPS) {
+      const line = document.createElement("p");
+      const label = document.createElement("span");
+      label.textContent = group.title;
+      line.append(label, document.createElement("br"));
+      for (const entry of FRAMES_CASES.filter((candidate) => candidate.group === group.id)) {
+        const link = document.createElement("a");
+        link.href = `?case=${entry.id}`;
+        link.textContent = entry.id;
+        link.title = `${entry.id}${entry.added ? " (added)" : ""}: ${entry.built}`;
+        if (entry.id === chosen) link.setAttribute("aria-current", "page");
+        line.appendChild(link);
+      }
+      box.appendChild(line);
+    }
+
+    root.append(style, box);
+    document.body.appendChild(host);
+  }
+  buildIndex();
+
+  if (!state) {
+    const none = document.createElement("p");
+    none.textContent = "No state chosen: pick one from the index at the bottom right, or add ?case=v1 (or another id) to this page's address.";
+    document.getElementById("intro").appendChild(none);
+    return;
+  }
+
+  // --- The panel, bottom left ------------------------------------------------
+  const dockHost = document.createElement("div");
+  dockHost.id = "state-panel";
+  dockHost.style.cssText = "position: fixed; left: 0; bottom: 0; width: calc(100% - 290px); max-height: 42vh; overflow: auto; z-index: 1000; background: #fff; border-top: 1px solid #888; box-sizing: border-box;";
+  const dock = dockHost.attachShadow({ mode: "open" });
+  const dockStyle = document.createElement("style");
+  dockStyle.textContent =
+    ".panel { padding: .4rem .75rem; font: 13px/1.45 system-ui, sans-serif; color: #000; }" +
+    ".panel h2 { font-size: .95rem; margin: 0 0 .2rem; }" +
+    ".panel p { margin: .15rem 0; }" +
+    ".prediction { color: #333; }" +
+    ".as-predicted { color: #1a6b1a; }" +
+    ".not-as-predicted { color: #a40000; font-weight: 600; }" +
+    "code { background: #f3f3f3; padding: 0 .2rem; }";
+  const panel = document.createElement("div");
+  panel.className = "panel";
+  dock.append(dockStyle, panel);
+
+  const title = document.createElement("h2");
+  title.textContent = `${state.id}${state.added ? " (added here)" : ""}: ${state.built}`;
+  const effectText = document.createElement("output");
+  const lastText = document.createElement("code");
+  effectText.id = "effect";
+  lastText.id = "lastclick";
+  effectText.textContent = "none";
+  lastText.textContent = "nothing yet";
+  const effectLine = document.createElement("p");
+  effectLine.append("Effect written by the page: ", effectText);
+  const lastLine = document.createElement("p");
+  lastLine.append("Last trusted click landed on, as this page's own capture listener sees it: ", lastText);
+  const status = document.createElement("div");
+  status.id = "status";
+  const predictions = document.createElement("div");
+  predictions.id = "lines";
+  panel.append(title, effectLine, lastLine, status, predictions);
+  document.body.appendChild(dockHost);
+
+  const inOwnPanels = (event) => event.composedPath().some((node) => node === dockHost || node.id === "state-index");
+  function effect(text) { effectText.textContent = text; }
+
+  // --- The stage: the state's nodes, placed by their boxes -----------------
+  const stage = document.createElement("div");
+  stage.id = "stage";
+  document.body.insertBefore(stage, document.body.firstChild);
+
+  function navigateAfter(ms) {
+    setTimeout(() => { location.href = LANDING; }, ms);
+  }
+  function addHiddenFrame() {
+    const frame = document.createElement("iframe");
+    frame.style.display = "none";
+    frame.src = AUTO_DOWNLOAD_FILE;
+    document.body.appendChild(frame);
+    effect("added a hidden frame");
+  }
+
+  // What a node's script does when it is pressed.
+  function handlers(name) {
+    switch (name) {
+      case "go": return [["click", () => { location.href = LANDING; }]];
+      case "go-300": return [["click", () => navigateAfter(300)]];
+      case "go-4900": return [["click", () => navigateAfter(4900)]];
+      case "go-5100": return [["click", () => navigateAfter(5100)]];
+      case "go-pointerdown": return [["pointerdown", () => { location.href = LANDING; }]];
+      case "replace": return [["click", () => { location.replace(LANDING); }]];
+      case "note": return [["click", () => effect("details shown")]];
+      case "hidden-frame": return [["click", addHiddenFrame]];
+      default: throw new Error(`unknown script ${name}`);
+    }
+  }
+
+  function placement(spec) {
+    if (spec.box === "viewport") return "position: fixed; left: 0; top: 0; width: 100%; height: 100%;";
+    const { left, top, width, height } = spec.box;
+    return `position: ${spec.fixed ? "fixed" : "absolute"}; left: ${left}px; top: ${top}px; width: ${width}px; height: ${height}px;`;
+  }
+
+  function build(spec, parent) {
+    const element = document.createElement(spec.tag);
+    element.id = spec.id;
+    if (spec.cls) element.className = spec.cls;
+    for (const [name, value] of Object.entries(spec.attrs ?? {})) element.setAttribute(name, value);
+    if (spec.text) element.append(spec.text);
+
+    element.style.cssText = placement(spec);
+    if (spec.opacity !== undefined) element.style.opacity = String(spec.opacity);
+    if (spec.pointerEvents !== undefined) element.style.pointerEvents = spec.pointerEvents;
+    if (spec.visibility !== undefined) element.style.visibility = spec.visibility;
+    if (spec.display !== undefined) element.style.display = spec.display;
+    if (spec.z !== undefined) element.style.zIndex = String(spec.z);
+    if (spec.on) for (const [type, listener] of handlers(spec.on)) element.addEventListener(type, listener);
+
+    parent.appendChild(element);
+    for (const child of spec.children ?? []) build(child, element);
+  }
+  // A node the page's script adds when the control is pressed isn't built here.
+  const present = state.nodes.filter((node) => !node.afterClick);
+  for (const node of present) build(node, stage);
+
+  // A layer that is 100% wide and high is the width of the window less a
+  // classic scrollbar, so the page's own scrollbar would make the layer 99% of
+  // the window and the finding's "100%" wrong (seen in the page-only check).
+  // With no scrollbar the layer is the window's size, as the states predict.
+  if (present.some((node) => node.box === "viewport")) document.documentElement.style.overflow = "hidden";
+
+  const bottoms = present.filter((node) => !node.fixed && node.box !== "viewport").map((node) => node.box.top + node.box.height);
+  stage.style.height = `${(bottoms.length ? Math.max(...bottoms) : 0) + 12}px`;
+
+  // --- Page-wide scripts (u9 to u11) -----------------------------------------
+  // The first press on the page, outside the panel and the index, opens one
+  // tab after the state's wait. Not { once: true }: that would let a press on
+  // the panel use the listener up without opening anything (found in the
+  // recheck, 2026-11-20).
+  if (state.page && state.page.opens !== undefined) {
+    let opened = false;
+    document.addEventListener("mousedown", (event) => {
+      if (opened || inOwnPanels(event)) return;
+      opened = true;
+      setTimeout(() => { window.open(LANDING); }, state.page.opens);
+    });
+  }
+
+  // A press the person made, not one a script made, on this page's own
+  // document. A press inside a frame never gets here, which is what the
+  // extension's own observers (top frame only) would see too.
+  document.addEventListener("click", (event) => {
+    if (event.isTrusted && !inOwnPanels(event)) lastText.textContent = event.target.id || "(no id)";
+  }, true);
+
+  // What a frame says when it is pressed (frames-note.html, frames-blank.html).
+  window.addEventListener("message", (event) => {
+    if (event.origin === OTHER && event.data === "frame-clicked") effect("a frame reported a click");
+  });
+
+  // --- What the browser says, against the prediction -----------------------
+  function line(text, ok) {
+    const p = document.createElement("p");
+    p.textContent = text;
+    if (ok !== undefined) p.className = ok ? "as-predicted" : "not-as-predicted";
+    status.appendChild(p);
+  }
+  function check(what, got, predicted) {
+    const ok = JSON.stringify(got) === JSON.stringify(predicted);
+    line(`${what}: ${JSON.stringify(got)}: ${ok ? "as predicted" : `NOT as predicted (predicted ${JSON.stringify(predicted)})`}.`, ok);
+  }
+  function percent(value) { return `${(value * 100).toFixed(1)}%`; }
+
+  // What the server answers for each download name: a HEAD request, which
+  // starts nothing.
+  const serverLines = [];
+  function checkServer() {
+    for (const fact of state.facts.server) {
+      const record = { fact, result: "asking" };
+      serverLines.push(record);
+      fetch(fact.name, { method: "HEAD", cache: "no-store" }).then(
+        (reply) => { record.result = { status: reply.status, type: reply.headers.get("content-type") }; report(); },
+        () => { record.result = "failed"; report(); }
+      );
+    }
+  }
+
+  function report() {
+    status.replaceChildren();
+    line(`Window: ${window.innerWidth} by ${window.innerHeight}.`);
+    check("This page's host", location.host, "localhost:8000");
+
+    for (const aim of state.inspect) {
+      const target = document.getElementById(aim.aim);
+      const rect = target.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) {
+        line(`The middle of ${aim.aim} is outside the window: make the window larger.`, false);
+        continue;
+      }
+      const hit = document.elementFromPoint(x, y);
+      check(`A press at the middle of ${aim.aim} is answered by the hit test with`, hit ? (hit.id || `<${hit.tagName.toLowerCase()}>`) : null, aim.hit);
+    }
+
+    for (const fact of state.facts.frames) {
+      const frame = document.getElementById(fact.id);
+      check(`${fact.id}: its src property`, frame.src, fact.src);
+      check(`${fact.id}: its sandbox tokens`, Array.from(frame.sandbox), fact.sandbox);
+      check(`${fact.id}: has srcdoc`, frame.hasAttribute("srcdoc"), fact.srcdoc);
+    }
+    for (const fact of state.facts.layers) {
+      const styles = getComputedStyle(document.getElementById(fact.id));
+      for (const key of Object.keys(fact).filter((name) => name !== "id")) check(`${fact.id}: computed ${key}`, styles[key], fact[key]);
+    }
+
+    // Every nearly transparent layer: the rule reports one only if it covers
+    // over 70% of the window (the whole box counted), receives clicks and
+    // isn't visibility: hidden, so these decide whether a finding is expected.
+    const expectsFinding = state.scan.findings.some((finding) => finding.type === "possible-click-interception");
+    for (const element of document.querySelectorAll("#stage *")) {
+      const styles = getComputedStyle(element);
+      if (!(Number(styles.opacity) < 0.1)) continue;
+      const rect = element.getBoundingClientRect();
+      const share = (rect.width * rect.height) / (window.innerWidth * window.innerHeight);
+      const over = share > 0.7 && styles.pointerEvents !== "none" && styles.visibility !== "hidden";
+      line(`${element.id}: opacity ${styles.opacity}, ${percent(share)} of the window, pointer-events ${styles.pointerEvents}, visibility ${styles.visibility}. The rule needs over 70%, pointer events and not hidden, so ${over ? "a finding" : "no finding"} is expected: ${over === expectsFinding ? "as predicted" : "NOT as predicted"}.`, over === expectsFinding);
+    }
+
+    for (const { fact, result } of serverLines) {
+      if (result === "asking" || result === "failed") {
+        line(`${fact.name}: the server's answer: ${result}.`, result === "asking" ? undefined : false);
+      } else {
+        check(`${fact.name}: the server's answer (status, type)`, [result.status, result.type], [fact.status, fact.type]);
+      }
+    }
+  }
+  report();
+  checkServer();
+  window.addEventListener("resize", report);
+
+  // --- The predictions ------------------------------------------------------
+  function say(heading, text) {
+    const p = document.createElement("p");
+    p.className = "prediction";
+    const strong = document.createElement("strong");
+    strong.textContent = `${heading} `;
+    p.append(strong, text);
+    predictions.appendChild(p);
+  }
+
+  const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const severity = (finding) => `${finding.severity[0].toUpperCase()}${finding.severity.slice(1)}`;
+  const reasons = (finding) => finding.reasons.map((reason) => `"${reason}"`).join(" ");
+  const describeFindings = (findings) => findings.length
+    ? findings.map((finding) => `"${FRAMES_FINDING_LABELS[finding.type]}" (${severity(finding)}${finding.count > 1 ? `, ${count(finding.count, "part")} of the page` : ""}), with ${reasons(finding)}`).join("; ")
+    : "no findings";
+  const scanLine = (scan) => `${describeFindings(scan.findings)}, and "Risk score: ${scan.score}/100." The full report says "including ${count(scan.links.length, "link")}, ${count(scan.buttons.length, "button")}, 0 forms and ${count(scan.frames, "embedded frame")}."`;
+
+  // The overlay rule's first reason gives the layer's area as a share of the
+  // window, so a frame with a fixed size (f5) reads differently in another
+  // window. The states were predicted at 1280 by 720.
+  function layerPercentHere() {
+    const layer = [...document.querySelectorAll("#stage *")].find((element) => Number(getComputedStyle(element).opacity) < 0.1);
+    if (!layer) return null;
+    const rect = layer.getBoundingClientRect();
+    return Math.round(((rect.width * rect.height) / (window.innerWidth * window.innerHeight)) * 100);
+  }
+  const windowNote = (findings) => findings.some((finding) => finding.type === "possible-click-interception")
+    ? ` The first reason's percentage was predicted for a 1280 by 720 window; in this one (${window.innerWidth} by ${window.innerHeight}, at load) it reads ${layerPercentHere()}%.`
+    : "";
+
+  say("Scan Page:", `${scanLine(state.scan)}${windowNote(state.scan.findings)}`);
+
+  for (const aim of state.inspect) {
+    if (aim.reaches === "frame") {
+      say(`Inspect Mode, a press at the middle of ${aim.aim}:`, `the hit test answers ${aim.hit}, a frame, so the press goes into the frame's page. Inspect Mode and its press guard run in this page's document only: nothing is selected, no panel opens, and the frame's own page gets the press.`);
+      continue;
+    }
+    const destination = aim.destination;
+    const where = destination === null
+      ? `"${PANEL.noDestination}"`
+      : `"${PANEL[destination.category]}"${destination.address ? `, ${destination.address}` : ""}${destination.download ? `, "${PANEL.markedDownload}"` : ""}${destination.fileNote ? `, a file note (${destination.fileNote})` : ""}${destination.queryHidden ? ", with the note that the part after ? or # isn't shown" : ""}`;
+    say(`Inspect Mode, a press at the middle of ${aim.aim}:`, `selects ${aim.selected} (<${aim.tag}>${aim.text ? `, text "${aim.text}"` : ", no text"}); destination: ${where}; findings: ${describeFindings(aim.findings)}. The page stays: the press is cancelled before the page's own handler.`);
+  }
+  // A press inside a frame goes to the frame's page, but a frame's border is
+  // the frame element's own, in this document (measured in the recheck,
+  // 2026-11-20): a press exactly on it selects the frame.
+  if (state.frameElement) {
+    const frame = document.getElementById(state.frameElement.id);
+    const border = Number.parseFloat(getComputedStyle(frame).borderTopWidth) || 0;
+    const reach = border > 0
+      ? `A press inside the frame goes to its page; only a press exactly on its ${border}-pixel border selects it, as the page-only check did.`
+      : "It has no border, so every press on it goes to the frame's page: Brave can't show this, and the Node test checks it.";
+    say("The frame element itself:", `if the frame element is selected, Inspect Mode says ${state.frameElement.destination.address ? `"${PANEL[state.frameElement.destination.category]}", ${state.frameElement.destination.address}` : `"${PANEL[state.frameElement.destination.category]}"`}; findings: ${describeFindings(state.frameElement.findings)}.${windowNote(state.frameElement.findings)} ${reach}`);
+  }
+
+  const click = state.click;
+  const landing = (arrival) => `the landing page's line reads ${JSON.stringify(arrival)}`;
+  const outcome = {
+    navigates: () => `${click.inFrame ? "the press is inside a frame, and the frame's link goes to this site's landing page in this tab" : `the tab goes to the landing page${click.after ? ` ${click.after} ms later` : ""}`}; ${landing(click.arrival)}`,
+    "new-tab": () => `a new tab opens on the landing page${click.after ? `, ${click.after} ms after the pointer went down` : ""}; ${landing(click.arrival)}`,
+    stays: () => `the page stays${click.effect ? ` and writes "${click.effect}"` : click.box ? `, and the "last click" line names ${click.box}` : " and nothing else changes"}`,
+    buttons: () => `Button A takes the press: the page stays and the "last click" line names ${click.button}`,
+    "frame-reports": () => `the frame takes the press and tells this page: the effect line reads "a frame reported a click" and the "last click" line stays "nothing yet"`,
+    "frame-silent": () => `the frame takes the press, has no script to tell this page, and the page stays: the effect line and the "last click" line stay as they were`,
+    downloads: () => `the browser saves ${click.name} and the page stays${click.effect ? `, writing "${click.effect}"` : ""}`,
+    "navigates-then-downloads": () => `the tab goes to ${state.nodes[0].attrs.href.split("#")[0]}, whose script ${click.mode === "nav" ? "sets its location" : "adds a hidden frame"} to /lab/${click.name}, and the browser saves ${click.name}`
+  }[click.kind]();
+  say("Click, with Inspect Mode off:", `${outcome}.`);
+
+  if (state.rescan) {
+    say("Scan Page again, in this page's tab, after the click:", `${describeFindings(state.rescan.findings)}${state.rescan.findings.length ? `. The number of milliseconds in the reason is counted from the end of the press (the click), and the page's wait from its start (the pointer going down): it is the wait, less how long the button was held, plus a little messaging time. With a quick click it is near ${state.click.after}` : ""}.${state.click.after > 1000 ? " Click quickly: a press held for about a third of a second or more brings the age under 1,000 ms." : ""}`);
+  }
+
+  if (state.download) {
+    const d = state.download;
+    say("Downloads (settings page, optional permission granted):", `the popup's Downloads section counts one more checked download${d.popup ? `, with "${FRAMES_FINDING_LABELS["download-type-mismatch"]}" (Medium): ${reasons(d.popup)}, and Show in folder` : " and shows no finding for it"}.`);
+    say("Scan Page again, after the file finishes:", d.after === null
+      ? "this page has been left, so the file is in the popup's Downloads section only; the landing page's own scan has no finding."
+      : `${scanLine(d.after)}${d.onPage ? " The number of milliseconds in the download's first reason is the browser's, a little over the time since the press." : ""}`);
+  }
+})();
+</script>
+</body>
+</html>
