@@ -448,6 +448,26 @@ Object.defineProperty(FakeDocument.prototype, "documentElement", {
   }
 });
 
+// What inspect/press-guard.js reads when the window loses focus (decision
+// 0023), through Document.prototype: whether the tab has focus (__hasFocus)
+// and what holds it (__activeElement). Both default to the browser's answer
+// for a page nobody has touched: no focus, nothing focused.
+FakeDocument.prototype.hasFocus = function () {
+  return this.__hasFocus === true;
+};
+
+Object.defineProperty(FakeDocument.prototype, "activeElement", {
+  get() {
+    return this.__activeElement ?? null;
+  }
+});
+
+// HTMLElement.prototype.blur (the sandbox's HTMLElement is FakeElement):
+// counts its calls in __blurCalls.
+FakeElement.prototype.blur = function () {
+  this.__blurCalls = (this.__blurCalls ?? 0) + 1;
+};
+
 // Tests may describe a document as a plain object ({ baseURI,
 // querySelectorAll, ... }); this turns one into a FakeDocument with the same
 // answers, and leaves no methods on the document itself.
@@ -531,6 +551,9 @@ export function loadScannerScripts({ window: windowGlobals, prefixes = ["scanner
     Event: FakeEvent,
     getComputedStyle: fakeGetComputedStyle,
     chrome: inertChrome(),
+    // The browser's own, so a timer the scripts set runs as it would (the
+    // press guard's checks, decision 0023). A test can pass its own.
+    setTimeout,
     ...globals,
     document: asFakeDocument(globals.document),
     window: {
