@@ -7,10 +7,10 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { mkdtempSync, writeFileSync, chmodSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, chmodSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { startServer, hostAllowed, ROUTES, routeProblems, redirectAllowed } from "./serve.js";
+import { startServer, hostAllowed, ROUTES, routeProblems, redirectAllowed, LAB_FILES, labFileProblems } from "./serve.js";
 
 let server;
 let port;
@@ -216,4 +216,69 @@ test("a route table is refused when a target leaves this machine", async () => {
   // hangs.
   const attempt = startServer({ port: 0, quiet: true, routes: { "/bad": { redirect: "https://example.com/" } } });
   await assert.rejects(attempt.then((started) => started.close()), /isn't this machine/);
+});
+
+// Decision 0018 §4, step 5 (Lesson 11.2.5 §5): download names for the frame
+// and download states. The repository holds no file with a program's name, so
+// each name serves the one stored text file.
+const STORED_TEXT = readFileSync(new URL("./fixtures/files/sample.txt", import.meta.url), "latin1");
+
+test("each download name serves the stored text, with the type its own name gives", async () => {
+  const types = {
+    "/lab/lab-report.pdf": "application/pdf",
+    "/lab/lab-report.pdf.exe": "application/x-msdownload",
+    "/lab/lab-setup.exe": "application/x-msdownload",
+    "/lab/lab-disk.iso": "application/x-iso9660-image",
+    "/lab/lab-photo.jpg.iso": "application/x-iso9660-image"
+  };
+  assert.deepEqual(Object.keys(LAB_FILES).sort(), Object.keys(types).sort());
+  assert.match(STORED_TEXT, /^WebSentinel download fixture: /);
+
+  for (const host of [`localhost:${port}`, `elsewhere.localhost:${port}`]) {
+    for (const [name, type] of Object.entries(types)) {
+      const reply = await ask(name, host);
+      assert.equal(reply.status, 200, name);
+      assert.equal(reply.headers["content-type"], type, name);
+      assert.equal(reply.headers["cache-control"], "no-store", name);
+      assert.equal(reply.body, STORED_TEXT, name);
+      assert.equal(reply.headers["content-length"], String(STORED_TEXT.length), name);
+    }
+  }
+  const head = await ask("/lab/lab-report.pdf.exe", `localhost:${port}`, "HEAD");
+  assert.equal(head.status, 200);
+  assert.equal(head.body, "");
+  assert.equal(head.headers["content-type"], "application/x-msdownload");
+  assert.equal((await ask("/lab/lab-report.pdf.exe?x=1#y", `localhost:${port}`)).body, STORED_TEXT, "a query changes nothing");
+});
+
+test("a download name keeps the Host and method checks, and no other name under /lab/ is served", async () => {
+  assert.equal((await ask("/lab/lab-setup.exe", `evil.test:${port}`)).status, 403);
+  assert.equal((await ask("/lab/lab-setup.exe", `localhost:${port}`, "POST")).status, 405);
+  for (const notName of ["/lab/", "/lab/lab-setup.EXE", "/lab/lab-setup.exe/", "/lab/lab-setup", "/lab/%6Cab-setup.exe", "/lab/other.exe", "/lab/../lab/lab-setup.exe/x", "/files/lab-setup.exe"]) {
+    assert.equal((await ask(notName, `localhost:${port}`)).status, 404, notName);
+  }
+});
+
+test("a download-name table is refused unless every name is under /lab/ and every target is a stored text file", async () => {
+  assert.deepEqual(labFileProblems(LAB_FILES), []);
+  for (const target of Object.values(LAB_FILES)) {
+    assert.match(readFileSync(new URL(`./fixtures/${target}`, import.meta.url), "utf8"), /^WebSentinel download fixture: [^\n]*\n$/, target);
+  }
+  for (const table of [
+    { "/lab/x.exe": "../serve.js" },
+    { "/lab/x.exe": "files/setup" },
+    { "/lab/x.exe": "files/sample.mp4" },
+    { "/lab/x.exe": "smoke-page.html" },
+    { "/lab/x.exe": "files/../serve.txt" },
+    { "/files/x.exe": "files/sample.txt" },
+    { "//lab/x.exe": "files/sample.txt" },
+    { "/lab/x": "files/sample.txt" },
+    { "/lab/X.exe": "files/sample.txt" },
+    { "/lab/a/x.exe": "files/sample.txt" },
+    { "/lab/x.exe": 7 }
+  ]) {
+    assert.equal(labFileProblems(table).length, 1, JSON.stringify(table));
+  }
+  const attempt = startServer({ port: 0, quiet: true, labFiles: { "/lab/x.exe": "../serve.js" } });
+  await assert.rejects(attempt.then((started) => started.close()), /isn't a stored text file/);
 });

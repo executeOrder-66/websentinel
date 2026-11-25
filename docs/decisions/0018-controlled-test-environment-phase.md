@@ -711,6 +711,200 @@ leaves it.
   loaded (the page-only check made them); Chrome; `c16` in an 800 by 600
   window, where its button is below the window.
 
+## Build notes, step 5 (Lesson 11.2.5, advertisements, frames, navigation and downloads), 2026-11-19
+
+- **The fixture:**
+  - `frames-page.html` with `frames-cases.js`, one state per address
+    (`?case=f4`): the lesson's `v1` to `v6` (advertisement-looking boxes),
+    `f1` to `f8` (frames hidden eight ways), `u1` to `u8` (controls that
+    navigate after a press) and `w0` to `w7` (controls that start a file), 30
+    states, and five added: `f9`, `u9`, `u10`, `u11` and `w8`;
+  - the lesson's three delayed navigations after a download (`w0n1`, `w0n4`,
+    `w0n12`) aren't built. They test pairing a later navigation with an
+    earlier one in the same tab, which this extension doesn't do (decision
+    0004);
+  - each state's elements are placed by boxes, as in steps 3 and 4. The
+    stage is the first thing in the body, with no margin, so the Node model
+    and the CSS share one set of coordinates, and a layer 100 percent wide
+    and high is the window's size;
+  - the explanation, the checks against the browser and the predictions are
+    in a panel fixed at the bottom of the window, and the index is at the
+    bottom right, both in shadow roots (a scan doesn't count them). This
+    differs from steps 3 and 4, which put the text under the stage: `f6` and
+    `f9` put a frame over the whole window, which would cover it;
+  - `frames-landing.html` prints the arrival line of step 3's landing page
+    (opener, sender's relation, window name, navigation type, redirect
+    count). `frames-note.html` (opaque, tells the parent page when pressed),
+    `frames-blank.html` (transparent, the same), `frames-top.html` (a link
+    with `target="_top"`) and `frames-auto-download.html` (starts a file by
+    itself, by its address fragment) are the frames' pages and the landing
+    page of `w6` and `w7`.
+- **The download names, `LAB_FILES` in `tests/serve.js`:**
+  - `tests/download-page.test.js` refuses a program's extension in `files/`,
+    and the lesson's states need links and frames whose address ends
+    `.pdf.exe`, `.exe`, `.iso` and `.jpg.iso`. Five fixed names under `/lab/`
+    each serve the one stored text file (`files/sample.txt`), under the type
+    the name gives (what Python 3.14.7's `mimetypes` guesses on this machine;
+    the lesson's Linux server sent `application/x-msdos-program` for `.exe`). No
+    program-named file is ever on disk or in git;
+  - the table is literal text, like `ROUTES`. A name the request makes up
+    gets 404, the `Host` and method checks come first, and `startServer()`
+    refuses a table that names anything but a stored text file or a name
+    outside `/lab/`.
+- **Predicted from our code, not the lesson's.** Where this differs from the
+  lesson's table:
+  - the lesson's navigation records have no counterpart (decision 0004), so a
+    state that navigates gives its landing line. The lesson's 5-second input
+    window has none either; the nearest thing observed is the new-tab rule's
+    1,000 ms window, which `u9` (300 ms), `u10` (700 ms) and `u11` (1,300 ms)
+    test;
+  - the overlay rule reads `visibility` and runs hit tests: `f4` and `f8` are
+    High (the hit test sends both buttons' clicks to the frame; the lesson's
+    were Medium), `f5` is Medium (a frame wholly left of the window: no
+    button is under it), and `f2`, `f6` and `f9` aren't flagged. An `<iframe>`
+    is never "drawing nothing" (`analyzer/overlay-analyzer.js`);
+  - a press inside a frame never reaches this extension's scripts: the
+    manifest has no `all_frames`, and an event in a frame's document doesn't
+    reach the embedding one. With Inspect Mode on, a press over `f4` goes into
+    the frame's page, selects nothing, and isn't stopped by the press guard;
+  - the page scan counts the frames in the markup, not the case: `f1`, `f3`,
+    `f6` and `f7` read "1 frame" like a frame that is shown;
+  - `w1` and `w4` are flagged by the link rule at scan time, before any
+    press; the lesson's stand-in had no such finding. The finished download
+    is read by its extensions, and it is placed on a page's own scan only when
+    exactly one tab had a press in the 5 seconds before it started, which
+    gives `w1` to `w5` and `w8`, and not `w6` and `w7` (the press was on a page
+    the person has left);
+  - our own element hiding and blocking lists act on ad-looking names, so the
+    lesson's "nothing knows what an advertisement is" isn't ours to assume. A
+    test checks that no id or class the page uses is on EasyList's generic
+    hiding list, and that no blocking rule of EasyList or EasyPrivacy applies
+    to a request these states make.
+- **How the Node test works:** the real scanner files, rules and risk engine on
+  the page scan; Inspect Mode's real controller, observation and panel on a
+  press at each aim that isn't over a frame; the real press observer and press
+  reply for a tab opened after a press and for a download's placement; and the
+  real download watch and rule on a finished download. The facts are the fake
+  elements' properties (a frame's `src`, `sandbox` and `srcdoc`, a layer's
+  computed style, the hit test), which the page checks in the browser. A press
+  where the hit test answers a frame isn't delivered to this document at all.
+  What Inspect Mode would say about a frame element itself (the lesson's
+  probe) is run too. A press inside a frame can't select it, but a press on
+  its border can (measured in the recheck): `v4`, `v5`, `u5` and `u6` have a
+  1-pixel border, and the `f` frames none. The cases file's comment says the
+  Brave check can't make this one; it's hashed, so it stays, and this
+  corrects it.
+- **Predictions:** written into `frames-cases.js` and hashed before the first
+  run (SHA-256 `a7905d8e09181ec7539517348b6a8c9906c053ea1e29c99e1f5aa3ddf5a8a049`,
+  2026-11-19 17:15:44 UTC), with the 15 least certain listed and hashed beside
+  them (`997786f7…`). What held, and what didn't, with the build's own errors:
+  - 135 of 135 tests passed on the first run (17:19:31 UTC), and the file
+    hasn't changed since. No prediction missed in Node;
+  - **the page-only check found one thing the Node model couldn't:** the
+    headless page had a scrollbar, so a layer 100 percent wide was 98.8
+    percent of the window and the finding would have read "99%", not
+    "100%". The page now hides its own scrollbar for a state with a
+    window-sized layer, and a test asserts the line. No prediction changed.
+- **A recheck, 2026-11-20,** found three faults in the page and none in a
+  prediction (the cases file is unchanged, `a7905d8e…`):
+  - `u9` to `u11`'s tab opener was registered `{ once: true }`, so a press on
+    the panel or the index used it up. In the browser, after one press on
+    the panel, `u9` and `u10` opened no tab; with a flag instead, 3 of 3 as
+    predicted. A test asserts it;
+  - the rescan line said a tab's age would be a little over the page's wait.
+    The age is counted from the click that ends the press, and the wait from
+    the pointer going down, so it is the wait, less the time the button is
+    held, plus the messaging time. Reworded;
+  - `f5`'s percentage depends on the window (1,200 by 900 over the window's
+    area): the page now says what it reads in the window it's loaded in. The
+    real scan at 1430 by 669 said 113%, where the hashed prediction is 117% at
+    1280 by 720.
+
+  It also measured two things: a press exactly on a frame's 1-pixel border
+  selects the frame element, with the predicted destination and no finding
+  (`v4`, `v5`, `u5`, `u6`); and an Inspect press on `u9` to `u11`'s text
+  opens no tab (3 of 3: the press guard stops `mousedown` too). The page now
+  says which frames can be selected that way. The rows' press ages (120 ms,
+  2,000 ms) are now marked as the Node model's, and "the 15 least certain
+  held" is now 13, with the two the browser can't show without the extension.
+- **Tests:** 1627 pass (1487 before, 137 new in `tests/frames-page.test.js`
+  and 3 in `tests/serve.test.js`). Mutation checks on a scratch copy, each
+  mutant and its predicted failing tests written down and hashed first
+  (`90b4e9c1…`, 17:21:28 UTC): 22 of 22 caught, each failing exactly the predicted tests in the two
+  new test files, with no survivor. Other tests failed beside them for the
+  extension mutants (1 to 17 each; none for the sandbox and frame-address
+  ones, so only this fixture pins those).
+  - for the code: a frame counted as a plain container that can draw nothing
+    (`f6`, `f9`), the box clipped to the window (`f5`), a hit test no longer
+    raising a layer to High (`f4`, `f8`), the extension before the last never
+    read (`w1`, `w4`, `w5`, `w6`, `w7`, `w8`), the new-tab window 600 ms
+    (`u10`) and 1,500 ms (`u11`), a download never placed on a page (7 states),
+    a frame's sandbox tokens (`v5`, `f8`) and its `srcdoc` (`v5`, `f8`) never
+    recorded, Inspect Mode not taking a frame's address (13 states), the link
+    rule reading a file name only from the `download` attribute (`w1`, `w4`:
+    scan, Inspect and download each) and the press reply's window 1 second
+    (`w8`);
+  - for the server: a download name given the stored file's type, served to
+    any `Host`, a bad table never found wanting, the server starting with a
+    bad table, and a name matched in any letter case;
+  - for the page and the cases: the stage built after the intro, the panel
+    not in a shadow root, `f4`'s frame ignoring pointer events (3 tests),
+    `v1`'s class one EasyList's hiding list names, and EasyList gaining a rule
+    that blocks this machine.
+- **A page-only check,** not the smoke test. The page alone, no extension, in a throwaway headless Brave
+  (Chrome 156.0.8078.74) over DevTools, with the extension's real content
+  scripts loaded in an isolated world behind a stub `chrome`, in manifest
+  order. Its own profile and port; none of the maintainer's running server was
+  touched: this check's own copy of `tests/serve.js` ran on 18000 and 18001,
+  and the browser's requests for `localhost:8000` and
+  `elsewhere.localhost:8001` were rewritten to it, so the pages saw their real
+  origins. (The maintainer's server on 8000 and 8001 is running the code from
+  before this step and answers a `/lab/` name with 404 until it is
+  restarted.) All 185 status lines of the 35 states at each of 1280 by 720,
+  1000 by 800, 800 by 600 and 1430 by 669 were "as predicted" (140 of 140
+  pages). The real page scan matched in 35 of 35 states. Inspect Mode with a
+  trusted press matched in 35 of 35 aims: where the press went into a frame
+  it selected nothing and the frame's page got it. A trusted press on every
+  state with Inspect Mode off gave the landing lines, effect lines, tabs
+  opened and the browser's own download events as predicted (58 checks), and
+  the server's request log as predicted in 105 of 105 sets (a scan and an
+  Inspect press made no request). Of the 15 least certain predictions, 13 held in the browser, and two can't be seen there
+  without the extension (a srcdoc frame's panel wording, and the placement of `w5` and
+  `w8`, whose press replies held); `u10`
+  (the least certain) opened its tab 768 ms after the press and was reported,
+  `u11` 1,343 ms after and wasn't. The saved name was the address's last
+  segment in all 9 download states. Two driver faults were mine and fixed
+  before the final run (a tab created with a URL didn't navigate under the
+  driver's attach handling, so `w8`'s second tab is a blank tab and a DevTools
+  `Page.navigate` standing in for a typed address, as the lesson's was; and a
+  download event read before it arrived). The final run of all four parts: 0 of
+  373 checks failed, and again on the final page after the recheck
+  (2026-11-20). That is the browser's behaviour for these pages. It says
+  nothing about what the extension's popup, panel and Downloads section show,
+  which the Brave smoke test checks.
+- **`docs/test-cases.md`:** 35 rows, generated from the real scan and Inspect
+  runs, the Brave column pending, the label column empty, and the step's
+  gaps.
+- **The Brave check, 2026-11-24 and 2026-11-25** (`docs/phases.md`): the
+  popup, Inspect Mode, the clicks, the landing lines, the rescans and the
+  Downloads section as predicted in all 35 states. **Not as predicted:** the
+  page's own scan after a download. `w1` and `w4` kept only the link's
+  finding, and `w5` and `w8` had none, because the worker placed no download
+  on a page: when a download had just been created, the tabs took 550 to 561
+  ms to answer its question, and it waits 500 ms (measured in the worker's
+  console; headless Brave of the same build answered in 2 to 12 ms). That's
+  flag F27. And after an Inspect press inside a frame, Esc no longer stopped
+  Inspect Mode, in all 8 such states: flag F26. Both are in
+  `docs/integration-review.md`, for decisions of their own. The least
+  certain: `u10` was reported (752 ms); `w5`'s and `w8`'s placement didn't
+  hold. No extension file changes here (§8).
+- **Not verified:** a frame element selected by its border in Brave, so a
+  srcdoc frame's "The address couldn't be read" (the Node test runs the real
+  panel code on it); what the browser saves a file as when it isn't this
+  lab's server; Chrome; archive, script and shortcut names; a sandboxed frame
+  that starts a file; a frame inside a frame; and any window size but the
+  four above and Brave's 1430 by 669 and 703.
+
 ## Sources
 
 - **The curriculum:**
@@ -719,7 +913,7 @@ leaves it.
     Calibration Page Against scanLinks()");
   - Lesson 11.2.1, §5 ("Shortened URL Simulation");
   - Lessons 11.2.2, 11.2.3, 11.2.4 and 11.2.5, read in full, and the
-    course's correction log entry for 11.2.4;
+    course's correction log entries for 11.2.4 and 11.2.5;
   - the Test Case Registry (`curriculum/`), read for its shape.
 - **This repository, read 2026-11-03:**
   - the guard, run over `tests/fixtures/`;

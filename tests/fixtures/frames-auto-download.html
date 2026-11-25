@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Landing page that starts a file (local, fictional)</title><link rel="icon" href="data:,"></head>
+<body>
+<h1>Landing page that starts a file</h1>
+<p>Lab page, fictional. Its script starts a plain-text file by itself, by the mode in the address after the number
+sign: <code>#nav</code> sets the location, <code>#frame</code> adds a hidden frame. The file is a line of text from
+<code>files/</code>, served under a program-style name by <code>tests/serve.js</code>; never open it.</p>
+<script>
+(function () {
+  var mode = location.hash.slice(1);
+  if (mode === "nav") location.href = "/lab/lab-report.pdf.exe";
+  if (mode === "frame") {
+    var f = document.createElement("iframe");
+    f.style.display = "none";
+    f.src = "/lab/lab-report.pdf.exe";
+    document.body.appendChild(f);
+  }
+})();
+</script>
+</body>
+</html>

@@ -19,7 +19,9 @@
 //     fixture behaves as it did under `python3 -m http.server`, with a UTF-8
 //     charset added to text types;
 //   - a fixed table of short-looking addresses (ROUTES, below) for the link
-//     pages.
+//     pages;
+//   - a fixed table of download names (LAB_FILES, below) for the frame and
+//     download states.
 // Each request is logged on stderr: the port, the Host, the request line and
 // the status.
 
@@ -66,6 +68,25 @@ export const ROUTES = Object.freeze({
   "/s/a5": { serve: "links-landing.html" }
 });
 
+// Download names for the frame and download states (decision 0018 §4, step 5;
+// Lesson 11.2.5 §5). The states need links and frames whose address ends in
+// ".pdf.exe", ".exe", ".iso" and the like, so a scan has a name to read. The
+// repository holds no file with such a name (tests/download-page.test.js
+// refuses one in files/), so each name here serves one stored plain-text file
+// instead. The type is the name's, as Python's http.server guessed it from the
+// name, so the browser treats the answer as the kind of file the name says; the
+// body is always the stored text. The table is literal and fixed: a name the
+// request makes up gets 404, and startServer() refuses a table that names
+// anything but a stored text file. No real program, archive or script is
+// served, and never opened by this server.
+export const LAB_FILES = Object.freeze({
+  "/lab/lab-report.pdf": "files/sample.txt",
+  "/lab/lab-report.pdf.exe": "files/sample.txt",
+  "/lab/lab-setup.exe": "files/sample.txt",
+  "/lab/lab-disk.iso": "files/sample.txt",
+  "/lab/lab-photo.jpg.iso": "files/sample.txt"
+});
+
 // A path on this server: one slash, never two ("//host" is another server),
 // and no backslash, which a browser reads as a slash.
 const SAME_SERVER_PATH = /^\/(?!\/)[A-Za-z0-9._~/-]*$/;
@@ -110,6 +131,18 @@ export function routeProblems(routes) {
   });
 }
 
+// What's wrong with a download-name table: [] when every name is a path under
+// /lab/ and every target is a stored text file in files/.
+export function labFileProblems(files) {
+  return Object.entries(files).flatMap(([name, target]) => {
+    if (!/^\/lab\/[a-z0-9-]+(\.[a-z0-9]+)+$/.test(name)) return [`Download name ${name} isn't a name under /lab/`];
+    if (typeof target !== "string" || !/^files\/[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*\.txt$/.test(target)) {
+      return [`Download name ${name} serves ${JSON.stringify(target)}, which isn't a stored text file in files/`];
+    }
+    return [];
+  });
+}
+
 // The file a request path names inside `root`, or null.
 export async function resolveFile(root, requestPath) {
   let decoded;
@@ -138,11 +171,12 @@ function answer(response, status, headers = {}, body = "") {
   response.end(body);
 }
 
-export function createHandler(root, port, { quiet = false, routes = ROUTES } = {}) {
+export function createHandler(root, port, { quiet = false, routes = ROUTES, labFiles = LAB_FILES } = {}) {
   return async (request, response) => {
     let status;
     const requestPath = request.url.split(/[?#]/)[0];
     const route = Object.hasOwn(routes, requestPath) ? routes[requestPath] : null;
+    const labFile = Object.hasOwn(labFiles, requestPath) ? labFiles[requestPath] : null;
     if (!hostAllowed(request.headers.host, port)) {
       status = 403;
       answer(response, status, { "Content-Type": "text/plain; charset=utf-8" }, "Host not allowed\n");
@@ -156,13 +190,14 @@ export function createHandler(root, port, { quiet = false, routes = ROUTES } = {
       // A file can go between the check and the read; an error answers 500
       // rather than stopping the server.
       try {
-        const file = route ? path.join(root, route.serve) : await resolveFile(root, request.url);
+        const file = route ? path.join(root, route.serve) : labFile ? path.join(root, labFile) : await resolveFile(root, request.url);
         if (file === null) {
           status = 404;
           answer(response, status, { "Content-Type": "text/plain; charset=utf-8" }, "Not found\n");
         } else {
           const body = await readFile(file);
-          const type = TYPES.get(path.extname(file).toLowerCase()) ?? UNKNOWN_TYPE;
+          // A download name has the type its own name gives; the body is the stored text.
+          const type = TYPES.get(path.extname(labFile ? requestPath : file).toLowerCase()) ?? UNKNOWN_TYPE;
           status = 200;
           answer(response, status, { "Content-Type": type, "Content-Length": body.length }, request.method === "HEAD" ? "" : body);
         }
@@ -176,11 +211,11 @@ export function createHandler(root, port, { quiet = false, routes = ROUTES } = {
 }
 
 // A listener on 127.0.0.1. Port 0 picks a free one (the tests use it); the
-// handler is told the port actually bound. A route table with a problem is
-// refused before anything listens.
-export function startServer({ root = FIXTURES, port, quiet = false, routes = ROUTES }) {
+// handler is told the port actually bound. A route or download-name table
+// with a problem is refused before anything listens.
+export function startServer({ root = FIXTURES, port, quiet = false, routes = ROUTES, labFiles = LAB_FILES }) {
   return new Promise((resolve, reject) => {
-    const problems = routeProblems(routes);
+    const problems = [...routeProblems(routes), ...labFileProblems(labFiles)];
     if (problems.length > 0) {
       reject(new Error(problems.join("; ")));
       return;
@@ -188,7 +223,7 @@ export function startServer({ root = FIXTURES, port, quiet = false, routes = ROU
     const server = http.createServer();
     server.once("error", reject);
     server.listen(port, "127.0.0.1", () => {
-      server.on("request", createHandler(root, server.address().port, { quiet, routes }));
+      server.on("request", createHandler(root, server.address().port, { quiet, routes, labFiles }));
       resolve(server);
     });
   });

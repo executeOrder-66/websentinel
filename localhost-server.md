@@ -41,3 +41,10 @@ The `*.localhost` addresses the blocked-sites steps use, such as
 `notblocked.localhost:8000`, are served by this same server, and so is port
 8001, a second origin. It answers only `localhost`, `127.0.0.1` and
 `*.localhost` names; any other name gets `403` (decision 0018 §3).
+
+A server that was already running when `tests/serve.js` changed keeps its old
+code until it's restarted (steps 3 and 4). The frames fixture's download
+names, such as `/lab/lab-report.pdf.exe`, are new in step 5 of decision 0018:
+an older server answers them with `404`. To check, run
+`curl -s -o /dev/null -w "%{http_code} %{content_type}\n" http://localhost:8000/lab/lab-report.pdf.exe`:
+it should print `200 application/x-msdownload`.

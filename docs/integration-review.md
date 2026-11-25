@@ -353,6 +353,43 @@ fixed.**
   out (decision 0022 §6). **Resolved:** checked in Brave 2026-11-19, on the
   Inspect fixture's 13 new cases and the forms fixture's `c1`, `c12` and
   `c13`.
+- **F26. Esc doesn't stop Inspect Mode after a press inside a frame.**
+  *Seen in Brave 2026-11-24 and 2026-11-25, in decision 0018's step 5
+  check.* After an Inspect press over a frame (`v4`, `v5`, `f4`, `f6`, `f8`,
+  `f9`, `u5`, `u6` on the frames fixture), Esc no longer stopped Inspect
+  Mode, in all 8; "Stop inspecting" still did. The panel's instruction says
+  "Press Esc to stop." The Esc listener is the press guard's `keydown` on
+  the top window (`inspect/press-guard.js`). A press inside a frame moves
+  keyboard focus into the frame's document (measured headless, 2026-11-24),
+  whose keys don't reach the top window, and WebSentinel's scripts don't run
+  in frames (no `all_frames`). With Inspect Mode on, `u5`'s and `u6`'s frame
+  link could also be followed: that is the known gap (decision 0007 §10),
+  not this fault, but the panel says nothing about it. *Decision:* open (the
+  next number is 0023).
+- **F27. A finished download isn't placed on the page that started it, in
+  headed Brave.** *Seen in Brave 2026-11-24, in decision 0018's step 5
+  check, and measured 2026-11-25.* The page's own scan after `w1`, `w4`, `w5`
+  and `w8`'s downloads lacked "Downloaded file doesn't match its name or
+  address", which the Downloads section had. The worker had kept every such
+  finding with no page (all 9 in the maintainer's profile, and 1 of 1 in a
+  new profile with WebSentinel alone). Measured in the worker's console:
+  - when a download had just been created, every tab took 550 to 561 ms to
+    answer the worker's question (two downloads, three tabs each, tabs with
+    no WebSentinel script too), against 1 to 2 ms with no download;
+  - the page got the question within about 41 ms, so the delay is on the
+    way back;
+  - the worker waits 500 ms per tab (`TAB_REPLY_TIMEOUT_MS` in
+    `downloads/download-watch.js`; decision 0012 §4a, from Lesson 10.13.2
+    §7 ("Keeping the Result"), measured headless on Linux in Chromium 141,
+    whose §10 ("Sources and Verification") lists headed Chrome as not
+    verified), so it saw no press and placed nothing;
+  - headless Brave of the same build (1.98.62, Chromium 156.0.8078.74), with
+    the same timing code, answered in 2 to 12 ms and placed all three.
+
+  Phase 19's check placed downloads on 2026-10-26, on the build before
+  2026-10-30's. Not known: why Brave delays the answers, whether Chrome
+  does, and how much the delay varies. The Downloads section and every
+  other finding are unaffected. *Decision:* open (0024, after F26's 0023).
 - **F6 is now measured.** The page saw WebSentinel's elements and their
   classes, and could read neither the panel's inside nor its words.
 

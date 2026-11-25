@@ -4708,6 +4708,276 @@ reloaded, at 1430 by 669.
 F25 is resolved, apart from CSS-drawn text, which stays out (decision 0022
 §6).
 
+## Phase 25, step 5 — Advertisement, frame, navigation and download states (decision 0018 §4, Lesson 11.2.5), 2026-11-19
+
+The fifth of Chapter 11's scenario steps. No extension file changes.
+
+### Build, 2026-11-19
+
+- **`frames-page.html` with `frames-cases.js`:** the lesson's `v1` to `v6`
+  (advertisement-looking boxes), `f1` to `f8` (frames hidden eight ways), `u1`
+  to `u8` (controls that navigate after a press) and `w0` to `w7` (controls
+  that start a file), 30 states, one per address (`?case=`), and five added:
+  `f9` (a frame over the whole window at opacity 1 whose own page draws
+  nothing), `u9` to `u11` (a script opens a tab 300, 700 or 1,300 ms after a
+  press on text) and `w8` (a press on text, then a file the person starts in
+  another tab). The lesson's three delayed navigations after a download aren't
+  built: they pair a later navigation with an earlier one in the same tab,
+  which this extension doesn't do (decision 0004). The frames' pages and the
+  landing pages are `frames-landing.html`, `frames-note.html`,
+  `frames-blank.html`, `frames-top.html` and `frames-auto-download.html`.
+- **`tests/serve.js` gained `LAB_FILES`:** five download names under `/lab/`
+  (`lab-report.pdf`, `lab-report.pdf.exe`, `lab-setup.exe`, `lab-disk.iso`,
+  `lab-photo.jpg.iso`), each answered with the one stored text file under the
+  type its own name gives. No program-named file is ever on disk or in git
+  (`tests/download-page.test.js` still refuses one in `files/`). `localhost-server.md`
+  says a server started before this step answers a `/lab/` name with 404.
+- **`tests/frames-page.test.js`** with `tests/helpers/frames.js` runs the real
+  scanners, rules, press observer, press reply, download watch and Inspect Mode
+  at each aim. A press where the hit test answers a frame goes into the
+  frame's page, so the model doesn't deliver it to the top document. Where our
+  code differs from the lesson's table:
+  - the lesson's navigation records have no counterpart (decision 0004), so a
+    state that navigates gives its landing line;
+  - `f4` and `f8` are High (the hit test sends both buttons' clicks to the
+    frame), `f5` Medium, `f2`, `f6` and `f9` not flagged;
+  - a press inside a frame never reaches Inspect Mode or the press guard (no
+    `all_frames`), so Inspect Mode selects nothing there;
+  - the link rule flags `w1` and `w4` before any press, and a finished file is
+    placed on a page only when exactly one tab had a press in the 5 seconds
+    before it started: `w1` to `w5` and `w8`, not `w6` and `w7`;
+  - EasyList's hiding and blocking lists act on ad-looking names, so tests
+    check the page's names against them.
+- **One thing the page-only check found:** the page's own scrollbar made a
+  layer 100 percent wide 98.8 percent of the window, so a finding would have
+  read "99%". The page now hides its scrollbar for a state with a window-sized
+  layer, and a test asserts it. No prediction changed.
+- **Predictions** were hashed before the first run (SHA-256 beginning
+  `a7905d8e`, 2026-11-19 17:15 UTC, with the 15 least certain, `997786f7`);
+  135 of 135 tests passed on it.
+- **`docs/test-cases.md`:** 35 rows and the step's gaps. New gaps: a press
+  inside a frame is invisible to this extension; coverage reads the window size,
+  which includes a scrollbar; a script's navigation leaves no trace; a file the
+  person starts elsewhere is placed on a page that had a press; EasyList acts
+  on ad-looking names.
+- **A recheck, 2026-11-20,** fixed three faults in the page, none in a
+  prediction: `u9` to `u11`'s tab opener was `{ once: true }`, so a press on
+  the panel or the index used it up (in the browser, no tab opened; after
+  the fix 3 of 3); the rescan line's account of a tab's age; and `f5`'s
+  percentage, which follows the window (the real scan said 113% at 1430 by
+  669). It measured that a press on a frame's 1-pixel border selects the
+  frame element (`v4`, `v5`, `u5`, `u6`), and that an Inspect press on
+  `u9` to `u11` opens no tab. The whole page-only check passed again on the
+  final page.
+- **Tests:** 1627 pass (1487 before). Mutation checks: 22 of 22 caught, each
+  failing exactly the predicted tests (`docs/decisions/0018-controlled-test-environment-phase.md`
+  lists them).
+- **A page-only check** in a throwaway headless Brave (Chrome 156.0.8078.74)
+  over DevTools, with the extension's real content scripts loaded in an
+  isolated world: 373 of 373 checks as predicted (185 status lines of 35
+  states at four window sizes, the real scan, Inspect Mode with a trusted
+  press, a trusted press with Inspect Mode off, the browser's download events,
+  and the server's request log). It used its own copy of `tests/serve.js` on
+  ports 18000 and 18001, reached by request rewriting, and touched nothing of
+  the maintainer's server.
+
+**For the Brave check.** No extension file changed, so WebSentinel needs no
+reload. Read each state's panel at the bottom of the window: it gives the
+state's checks against the browser and its predictions, which this list
+summarises.
+
+*Before you start*
+1. **Restart the fixture server.** The one running since before this step
+   answers the `/lab/` download names with 404. `localhost-server.md` has the
+   steps; its `curl` line should then print `200 application/x-msdownload`.
+2. **WebSentinel's settings:** Download checks on (the optional permission, as
+   for `download-page.html`). Under Blocked sites, make sure neither
+   `localhost` nor `elsewhere.localhost` is listed (`blocked.localhost` and its
+   neighbours from decision 0010's check don't matter here).
+3. **Zoom 100 percent** on `localhost:8000` (Cmd+0), and a window at least
+   about 600 pixels high, so each aim is in view. Your usual 1430 by 669 is
+   fine. Leave Shields as for steps 3 and 4; if a box or a frame is missing,
+   say so, and whether turning Shields down for the site brings it back.
+4. **Inspect Mode takes every press,** the fixture's own panel and index
+   included. Press Esc before using the index, and scroll the panel with the
+   wheel or trackpad, not by dragging.
+
+*On every state* (from `http://localhost:8000/frames-page.html?case=v1`, then
+the index): every status line in the panel should be green, "as predicted".
+The page-only check had all 185 lines at four window sizes. `f4` and `f6` to
+`f9` hide the page's own scrollbar (only the panel scrolls). Do the steps in
+this order, reloading the state before each press: scan, then Inspect Mode,
+then a press with Inspect Mode off.
+
+*1. Scan Page, all 35 states*
+- `f4` and `f8`: **High, 40/100**, "Invisible layer may catch your clicks",
+  with four reasons: "An element (an embedded frame) is as large as 100% of
+  the visible page.", "It's almost fully see-through (opacity 0.02).", "It's
+  set to receive clicks." and "Clicking the middle of 2 buttons on this page
+  would hit this layer instead."
+- `f5`: **Medium, 25/100**, the first three reasons only. Its percentage
+  depends on the window: the panel's prediction line says what it reads in
+  yours (113% at 1430 by 669; the hashed prediction, 117%, is for 1280 by
+  720).
+- `w1` and `w4`: **Medium, 25/100**, "Download with a misleading file name":
+  `w1` "The file name "lab-report.pdf.exe" ends in ".exe", which is a program
+  or installer, though the ".pdf" before it makes it look like a document.",
+  `w4` the same for "lab-photo.jpg.iso" (".iso", a disk image, ".jpg", an
+  image).
+- every other state: **no findings, 0/100**, including the frames that take
+  every click (`f6`, `f9`) and the hidden ones (`f1`, `f2`, `f3`, `f7`).
+- the full report's count of embedded frames: 1 for `v4`, `v5`, `f1` to `f9`,
+  `u5` and `u6`, however the frame is hidden; 0 elsewhere.
+
+*2. Inspect Mode: press the middle of each state's aim* (the panel's lines
+name it)
+- **Over a frame:** `v4` and `v5` (the box), `f4`, `f6`, `f8` and `f9` (Button
+  A), `u5` and `u6` (the strip). Predicted: WebSentinel selects nothing and
+  opens no panel, and the frame's page gets the press. The fixture's effect
+  line reads "a frame reported a click" for `v4`, `f4`, `f6` and `f9`, and
+  stays "none" for `v5` and `f8`. Say what you see: this is the step's main
+  gap (presses inside frames are out of scope).
+- **Everything else** selects the aim, and the page doesn't act (the effect
+  line stays "none", "last click" stays "nothing yet", the tab stays):
+  - `v1` "This same site", `localhost:8000/frames-landing.html`; `v2` "A
+    different site", `elsewhere.localhost:8001/frames-landing.html`; `v3` and
+    `v6` a `<div>` with no destination. No findings.
+  - `f1`, `f2`, `f3`, `f5` and `f7`: Button A, no destination, no findings.
+    In `f2` a hidden frame and in `f7` a click-through frame lie over it.
+  - `u1` to `u8`: the "Show details" button, no destination, no findings
+    (`u4`'s pointer-down script doesn't run). `u9` to `u11`: the text, and no
+    tab opens (the page-only check waited 1.5 s past each wait: 3 of 3).
+  - `w0`: "This same site", `localhost:8000/lab/lab-report.pdf`, "The link is
+    marked as a download.", "The file ends in ".pdf" (a document)."; no
+    findings.
+  - `w1`: `…/lab/lab-report.pdf.exe`, ".exe" (a program or installer), and
+    the Medium "Download with a misleading file name". `w2`: ".exe", no
+    finding. `w3`: ".iso" (a disk image), no finding. `w4`: ".iso" and the
+    Medium finding.
+  - `w5` and `w8`: a button and the text, no destination. `w6` and `w7`:
+    `localhost:8000/frames-auto-download.html` with the note that the part
+    after "?" or "#" isn't shown, no file note, no findings.
+- Optional, a 1-pixel target: press exactly on the top edge of `v4`'s or
+  `v5`'s box. That border is the frame element's own, so Inspect Mode
+  selects `<iframe>`: `v4` "A different site",
+  `elsewhere.localhost:8001/frames-note.html`; `v5` "The address couldn't be
+  read"; no findings (the page-only check did this). The `f` frames have no
+  border.
+- Optional, not predicted in the hashed file: with Inspect Mode on, press the
+  "Show details" link inside `u5`'s frame. By the same fact, Inspect Mode
+  can't stop it, and the tab should go to the landing page. It wasn't
+  measured.
+
+*3. A press with Inspect Mode off*
+- **Same tab:** `v1` and `v3` at once, `u1` after 0.3 s, `u2` after 4.9 s,
+  `u3` after 5.1 s, `u4` as the button goes down, and `u7`: the landing line
+  `{"opener":false,"referrer":"same-origin","windowName":"","type":"navigate","redirectCount":0}`.
+  `u7` replaces the history entry, so Back skips the fixture.
+- **Inside a frame:** press the "Show details" link near the top left of
+  `u5`'s and `u6`'s frame: the same line, with `"referrer":"cross-origin"` for
+  `u6`.
+- **New tabs:** `v2` opens one whose line reads `"opener":false` and
+  `"referrer":"cross-origin"`; Scan Page again in `v2`'s own tab: no finding.
+  `u9`, `u10` and `u11`: click the text once, quickly. A tab opens after 0.3,
+  0.7 and 1.3 s, its line `"opener":true`, `"referrer":"same-origin"`. Then
+  Scan Page in the fixture's tab: `u9` and `u10` **Medium, 25/100**, "New tab
+  opened right after a click", "A new tab opened within N ms of a click on
+  some text on this page.", "That click wasn't on a link, button or form
+  field." and "This shows only the timing, not what opened the tab." N is the
+  wait, less how long the button was held, plus a little messaging time (the
+  page-only check's automated clicks gave 359 and 768). `u11`: no finding.
+  Note each N. If Brave blocks a tab, say so.
+- **The page stays:** `v4`, `f4`, `f6` and `f9` write "a frame reported a
+  click" with "last click" still "nothing yet"; `v5` and `f8` change nothing;
+  `v6` names `v6-box`; `f1`, `f2`, `f3`, `f5` and `f7` name `under-a`; `u8`
+  writes "details shown".
+
+*4. Downloads* (download checks on; press once, with Inspect Mode off)
+- If Brave holds a `.exe` or `.iso` and asks, press Keep: the check runs when
+  the file completes. Never open the files.
+- **The popup's Downloads section** counts one more checked download each
+  time. "Downloaded file doesn't match its name or address" (Medium, Show in
+  folder) for `w1`, `w5`, `w6`, `w7` and `w8`, with "The file that arrived ends
+  in ".exe", which is a program or installer, though the ".pdf" before it makes
+  it look like a document." and "WebSentinel didn't open the file or check
+  what it does."; for `w4`, the ".iso"/".jpg" version. No finding for `w0`,
+  `w2` and `w3`. A second copy is saved with a number before the last
+  extension (`lab-report.pdf (1).exe` on Linux, Lesson 10.13.2 §4; not
+  measured on macOS), and the check strips the number, so it reads the same.
+- **Scan Page again on the state's own tab** after the file finishes: `w1`
+  and `w4` **two findings, 50/100**, the link's and the download's, whose
+  first reason is "It started within N ms of a click on a link on this page.";
+  `w5` one, 25/100, "…a click on a button…", and 1 embedded frame (the hidden
+  one it added); `w0`, `w2` and `w3` no findings. `w6` and `w7` leave the tab on
+  `frames-auto-download.html`: Scan Page there gives no findings, since the
+  press was on the page you left. The finding is only in the Downloads
+  section.
+- **`w8`:** open a new tab and type the address the page shows
+  (`http://localhost:8000/lab/lab-report.pdf.exe`) without pressing Return.
+  Go back to `w8` and click the text once. Switch to the other tab by its tab,
+  not by pressing in a page, and press Return, all within 5 seconds. Don't
+  press anything in another page meanwhile. Then the Downloads section has the
+  finding, and Scan Page on `w8`'s tab gives it too (Medium, 25/100): "It
+  started within N ms of a click on some text on this page.", N being how long
+  you took. The page didn't start that file; this is the gap the state is for.
+- Afterwards, delete the downloaded files.
+
+*Screenshots that settle it:* the popup after Scan Page on `f4`, `f5`, `f8`,
+`w1`, `w4` and one state with no finding; the fixture's panel after a press
+with Inspect Mode on over `f4` and `v5`; WebSentinel's panel on `v1`, `v2`,
+`w0`, `w1` and `w6`; the landing lines of `v2`, `u5`, `u6`, `u7` and `u9`; the
+popup after `u9`'s and `u11`'s rescans; the Downloads section after `w1`, `w4`
+and `w8`; and Scan Page after `w1`, `w5`, `w6` and `w8`. Any line "NOT as
+predicted", in any state, is worth one too. Already flagged and not new: the
+selection's outline drawn over WebSentinel's panel (F22).
+
+### Brave check, 2026-11-24 and 2026-11-25: step 5 done, flags F26 and F27
+
+Read from screenshots of the popup, the page's status lines, the Inspect
+panel, the landing pages, the full report page and the worker's console, at
+1430 by 669 (1430 by 703 for the last few). The rows are in
+`docs/test-cases.md`.
+
+- **As predicted:**
+  - the popup before any press in all 35 states: High, 40/100, on `f4` and
+    `f8`; Medium, 25/100, on `f5`, `w1` and `w4`; no findings elsewhere;
+  - Inspect Mode at every aim. The 8 presses over a frame selected nothing,
+    and `v4`, `f4`, `f6` and `f9` wrote "a frame reported a click";
+  - the clicks, the landing lines and the tabs opened; the rescans of `v2`
+    (none), `u9` and `u10` (Medium, "within 349 ms" and "within 752 ms") and
+    `u11` (none);
+  - the Downloads section: the finding for `w1` and `w4` to `w8`, none for
+    `w0`, `w2` and `w3`.
+- **NOT as predicted: the page's own scan after a download.** `w1` and `w4`
+  stayed at 25/100 (the link's finding only), and `w5` and `w8` had no
+  finding. The worker had kept every finished download with no page (all 9 in
+  the maintainer's profile, and 1 of 1 in a new profile with WebSentinel
+  alone). Measured in the worker's console on 2026-11-25:
+  - the tabs' answer to the worker's question took 550 to 561 ms when a
+    download had just been created (two downloads, three tabs each, tabs with
+    no WebSentinel script too), and 1 to 2 ms with no download;
+  - the page got the question within about 41 ms (the press it reported was
+    41 ms old), so the delay is on the way back;
+  - the worker waits 500 ms per tab (decision 0012 §4a), so it saw no press.
+    Headless Brave of the same build, with the same timing code, answered in
+    2 to 12 ms and placed all three downloads.
+
+  Flag F27, for a decision of its own (0024). Not known: why Brave delays
+  the answers, whether Chrome does, and how much the delay varies.
+- **Not predicted, a fault:** after an Inspect press inside a frame, Esc no
+  longer stopped Inspect Mode, in all 8 such states; "Stop inspecting" did.
+  Flag F26, for a decision of its own (0023). With Inspect Mode on, the link
+  inside `u5`'s and `u6`'s frame could be followed, as the build notes
+  expected (presses inside frames are out of scope, decision 0007 §10).
+- **Not predicted, harmless:** a press beside an advertisement box selected
+  the stage.
+- **Seen and not explained:** in the new profile, the `downloads`
+  permission read as not granted after its worker was restarted, though a
+  finding had been kept there. It was turned on again; how it was lost isn't
+  known.
+- **Not tried in Brave:** selecting a frame element by its border, so a
+  srcdoc frame's "The address couldn't be read" wasn't seen.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
