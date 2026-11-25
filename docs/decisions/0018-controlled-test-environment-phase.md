@@ -885,13 +885,25 @@ leaves it.
 - **`docs/test-cases.md`:** 35 rows, generated from the real scan and Inspect
   runs, the Brave column pending, the label column empty, and the step's
   gaps.
-- **Not verified:** the popup's Downloads section and the page's scan after a
-  real download (they need the extension and its optional permission, which
-  the page-only check has no way to give); the popup's and the panel's text as
-  drawn; what the browser saves a file as when it isn't this lab's server;
-  Chrome; archive, script and shortcut names; a sandboxed frame that starts a
-  file; a frame inside a frame; and any window size but the four above.
-  No extension file changes here (§8).
+- **The Brave check, 2026-11-24 and 2026-11-25** (`docs/phases.md`): the
+  popup, Inspect Mode, the clicks, the landing lines, the rescans and the
+  Downloads section as predicted in all 35 states. **Not as predicted:** the
+  page's own scan after a download. `w1` and `w4` kept only the link's
+  finding, and `w5` and `w8` had none, because the worker placed no download
+  on a page: when a download had just been created, the tabs took 550 to 561
+  ms to answer its question, and it waits 500 ms (measured in the worker's
+  console; headless Brave of the same build answered in 2 to 12 ms). That's
+  flag F27. And after an Inspect press inside a frame, Esc no longer stopped
+  Inspect Mode, in all 8 such states: flag F26. Both are in
+  `docs/integration-review.md`, for decisions of their own. The least
+  certain: `u10` was reported (752 ms); `w5`'s and `w8`'s placement didn't
+  hold. No extension file changes here (§8).
+- **Not verified:** a frame element selected by its border in Brave, so a
+  srcdoc frame's "The address couldn't be read" (the Node test runs the real
+  panel code on it); what the browser saves a file as when it isn't this
+  lab's server; Chrome; archive, script and shortcut names; a sandboxed frame
+  that starts a file; a frame inside a frame; and any window size but the
+  four above and Brave's 1430 by 669 and 703.
 
 ## Sources
 

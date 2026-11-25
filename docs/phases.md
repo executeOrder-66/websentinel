@@ -4931,6 +4931,53 @@ and `w8`; and Scan Page after `w1`, `w5`, `w6` and `w8`. Any line "NOT as
 predicted", in any state, is worth one too. Already flagged and not new: the
 selection's outline drawn over WebSentinel's panel (F22).
 
+### Brave check, 2026-11-24 and 2026-11-25: step 5 done, flags F26 and F27
+
+Read from screenshots of the popup, the page's status lines, the Inspect
+panel, the landing pages, the full report page and the worker's console, at
+1430 by 669 (1430 by 703 for the last few). The rows are in
+`docs/test-cases.md`.
+
+- **As predicted:**
+  - the popup before any press in all 35 states: High, 40/100, on `f4` and
+    `f8`; Medium, 25/100, on `f5`, `w1` and `w4`; no findings elsewhere;
+  - Inspect Mode at every aim. The 8 presses over a frame selected nothing,
+    and `v4`, `f4`, `f6` and `f9` wrote "a frame reported a click";
+  - the clicks, the landing lines and the tabs opened; the rescans of `v2`
+    (none), `u9` and `u10` (Medium, "within 349 ms" and "within 752 ms") and
+    `u11` (none);
+  - the Downloads section: the finding for `w1` and `w4` to `w8`, none for
+    `w0`, `w2` and `w3`.
+- **NOT as predicted: the page's own scan after a download.** `w1` and `w4`
+  stayed at 25/100 (the link's finding only), and `w5` and `w8` had no
+  finding. The worker had kept every finished download with no page (all 9 in
+  the maintainer's profile, and 1 of 1 in a new profile with WebSentinel
+  alone). Measured in the worker's console on 2026-11-25:
+  - the tabs' answer to the worker's question took 550 to 561 ms when a
+    download had just been created (two downloads, three tabs each, tabs with
+    no WebSentinel script too), and 1 to 2 ms with no download;
+  - the page got the question within about 41 ms (the press it reported was
+    41 ms old), so the delay is on the way back;
+  - the worker waits 500 ms per tab (decision 0012 §4a), so it saw no press.
+    Headless Brave of the same build, with the same timing code, answered in
+    2 to 12 ms and placed all three downloads.
+
+  Flag F27, for a decision of its own (0024). Not known: why Brave delays
+  the answers, whether Chrome does, and how much the delay varies.
+- **Not predicted, a fault:** after an Inspect press inside a frame, Esc no
+  longer stopped Inspect Mode, in all 8 such states; "Stop inspecting" did.
+  Flag F26, for a decision of its own (0023). With Inspect Mode on, the link
+  inside `u5`'s and `u6`'s frame could be followed, as the build notes
+  expected (presses inside frames are out of scope, decision 0007 §10).
+- **Not predicted, harmless:** a press beside an advertisement box selected
+  the stage.
+- **Seen and not explained:** in the new profile, the `downloads`
+  permission read as not granted after its worker was restarted, though a
+  finding had been kept there. It was turned on again; how it was lost isn't
+  known.
+- **Not tried in Brave:** selecting a frame element by its border, so a
+  srcdoc frame's "The address couldn't be read" wasn't seen.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

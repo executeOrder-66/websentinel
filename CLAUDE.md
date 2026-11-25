@@ -275,7 +275,11 @@ establish.
     `elsewhere.localhost` gives no finding; a press on a field gives no
     form analysis. Rows and gaps in `docs/test-cases.md`. Step 5
     (Lesson 11.2.5, advertisements, frames, navigation and downloads)
-    built 2026-11-19, the Brave check next: `frames-page.html`, the
+    built 2026-11-19, smoke-tested in Brave 2026-11-25 (all 35 as
+    predicted but the page's scan after a download; two faults found: no
+    download is placed on its page, since the tabs answer the worker in
+    about 550 ms and it waits 500, flag F27; and Esc doesn't stop Inspect
+    Mode after a press inside a frame, flag F26): `frames-page.html`, the
     lesson's 30 states this extension can answer and five added, one per
     address, with the lesson's three delayed navigations after a download
     left out (no same-tab pairing, decision 0004). Our rule makes a frame
