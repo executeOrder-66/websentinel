@@ -101,8 +101,8 @@ const inspectPanel = (() => {
   `;
 
   const TEXT = {
-    // Decision 0023 §4: a press inside a frame isn't stopped.
-    instructions: "Click an element to inspect it. Press Esc to stop. Clicks inside a frame (a page shown within this page) aren't stopped: that page still gets them.",
+    // Decision 0025 §4: a press on a frame selects the frame (inspect/frame-shields.js).
+    instructions: "Click an element to inspect it. Press Esc to stop. A click on a frame (a page shown within this page) inspects the frame, not the page inside it.",
     analysing: "Checking this element…",
     failed: "WebSentinel couldn't analyse this element. That's a bug in WebSentinel, not a sign of anything about the element.",
     gone: "This element left the page before it could be inspected.",

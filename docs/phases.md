@@ -5164,6 +5164,97 @@ with no other tab pressed in the last 5 seconds:
   55 ms headless (decision 0018's step 5). Not explained.
 - F27 is resolved.
 
+## Phase 32 — Presses on frames while inspecting (decision 0025), 2026-11-25
+
+Flag F28: with Inspect Mode on, a press inside a frame reached the frame's
+page. On bbc.com an Inspect press activated an advertisement, and on the
+frames fixture `u5`'s and `u6`'s frame link was followed.
+
+### Build, 2026-11-25
+
+- **A clear layer over each frame,** only while Inspect Mode is on
+  (`inspect/frame-shields.js`, new). Each `<iframe>`, `<frame>`, `<object>`
+  and `<embed>` gets an empty element of WebSentinel's own over its box,
+  which takes the press. Scans, hover, "Under this spot" and the hit tests
+  leave the layers out, as they leave out the panel.
+- **What a press selects:** the press guard cancels a press on a layer
+  like any other. The controller selects what the browser's hit test
+  finds at that point, leaving out WebSentinel's elements: usually the
+  frame itself, or a control the page puts over it. Hover is mapped the
+  same way.
+- **Redrawn every animation frame,** writing a layer only when its frame's
+  box changed. Measured first in headless Brave: redrawn only on hover,
+  scroll and resize, a frame added or moved after Inspect Mode started got
+  the press.
+- **The panel's line** is now "A click on a frame (a page shown within this
+  page) inspects the frame, not the page inside it." (§4 A).
+- **Unchanged:** Inspect Mode off; nothing inside a frame is read; no
+  permission, no script in frames, nothing stored or sent.
+- **Tests:** 1669 pass, 20 new. The frames fixture's 8 frame states now
+  predict that the frame is selected, written and hashed before the first
+  run. On `main`'s files, 19 failed as predicted. 11 of 11 mutation checks
+  were caught, each as predicted. In a headless Brave with the real
+  scripts, the 8 states reached no frame and selected the frame element,
+  and Esc stopped Inspect Mode after each. With `main`'s code, every frame
+  got the press. On `v4`, a frame added, moved or scrolled was caught.
+
+**For the Brave check.** Reload WebSentinel (`brave://extensions`, the
+reload arrow on its card), then reload each fixture tab. On the frames
+fixture, start Inspect Mode from the popup each time.
+- **The panel's opening text** ends "A click on a frame (a page shown
+  within this page) inspects the frame, not the page inside it."
+- **A press inside the frame,** in the 8 states, selects the frame and the
+  frame's page gets nothing (the effect line doesn't change):
+  - `v4` (inside the box): "A different site",
+    `elsewhere.localhost:8001/frames-note.html`, no findings;
+  - `v5` (inside the box): "The address couldn't be read", no findings;
+  - `f4` and `f8` (at Button A): the frame, "Invisible layer may catch
+    your clicks" (High). "Under this spot" lists `<iframe>` and
+    `<button> Button A`;
+  - `f6` and `f9` (at Button A): the frame, "A different site", no
+    findings, and the same "Under this spot";
+  - `u5` and `u6` (press the "Show details" link inside the strip): the
+    tab stays. `u5` shows "This same site", `u6` "A different site".
+- **"Under this spot" on `f4`:** pick `<button> Button A`. Button A is
+  inspected, and nothing is pressed.
+- **Esc** stops Inspect Mode after a press on a frame.
+- **Inspect Mode off:** on `v4` a press in the box still makes the page
+  write "a frame reported a click"; on `u5` the link still takes the tab
+  to the landing page.
+- **bbc.com:** with Inspect Mode on, press an ad. The ad's frame should be
+  selected (its address in the panel), and the ad shouldn't open. Scroll
+  the page with the pointer over an ad, and say what scrolls. Then Esc.
+
+*Screenshots that settle it:* the panel after the press on `v4`, `f4`
+(with "Under this spot") and `u6`, and the panel on a bbc.com ad.
+
+### Brave check, 2026-11-26: Phase 32 done
+
+- **The 8 frame states:** each Inspect press selected the frame element,
+  and the page's effect line stayed "none". The panel matched the
+  predictions for `v4`, `v5`, `f4`, `f8`, `f9`, `u5` and `u6`. On `f4` and
+  `f8` that meant High, and on `f4`, `f8` and `f9` "Under this spot"
+  listed `<iframe>` and `<button> Button A`. `u5`'s and `u6`'s tab stayed.
+- **`f6`** showed the frame, "A different site" and no findings. A press
+  over the page's opening text under the frame listed `<iframe>` and
+  `<code> node tests/serve.js` in "Under this spot", and the `<code>` was
+  inspected when picked. The opaque frame hides Button A, so the list at
+  Button A's spot wasn't shown.
+- **Button A, picked under "Under this spot"** on `f4`, `f8` and `f9`, was
+  inspected and not pressed.
+- **Esc** stopped Inspect Mode in every case tried. With Inspect Mode off,
+  `v4`, `f4` and `f9` still wrote "a frame reported a click", and `u5`'s
+  link took the tab to the landing page, whose line was as predicted.
+- **bbc.com:** a press on the ad above the header selected its frame (a
+  `safeframe.googlesyndication.com` address) instead of activating it,
+  and a lower ad's frame was selected too. Scrolling over an ad scrolled
+  the page, before and after the press.
+- **F22 seen again:** a selected ad under the panel has its outline and
+  fill drawn over the panel's text.
+- **The panel's opening text** ends with §4 A's sentence, as predicted.
+- **Not shown:** `f6`'s list at Button A's spot.
+- F28 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

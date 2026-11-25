@@ -63,7 +63,7 @@ const inspectPressGuard = (() => {
   const START_CHECK_EVERY_MS = 100;
   const START_CHECK_REPEATS = 50;
 
-  // { isOwnUi(element), onSelect(element, point), onHover(element), onOwnUiClick(event), onEscape() }
+  // { isOwnUi(element), onSelect(element, point), onHover(element, point), onOwnUiClick(event), onEscape() }
   let handlers = null;
   // Counts starts, so a check left from an earlier start stops.
   let starts = 0;
@@ -109,7 +109,7 @@ const inspectPressGuard = (() => {
 
     const element = startElement(event);
     if (element !== null && !handlers.isOwnUi(element)) {
-      handlers.onHover(element);
+      handlers.onHover(element, { x: event.clientX, y: event.clientY });
     }
   }
 

@@ -360,8 +360,11 @@
   say("Scan Page:", `${scanLine(state.scan)}${windowNote(state.scan.findings)}`);
 
   for (const aim of state.inspect) {
-    if (aim.reaches === "frame") {
-      say(`Inspect Mode, a press at the middle of ${aim.aim}:`, `the hit test answers ${aim.hit}, a frame, so the press goes into the frame's page. Inspect Mode and its press guard run in this page's document only: nothing is selected, no panel opens, and the frame's own page gets the press.`);
+    if (aim.reaches === "frame-element") {
+      const frame = state.frameElement;
+      const said = frame.destination.address ? `"${PANEL[frame.destination.category]}", ${frame.destination.address}` : `"${PANEL[frame.destination.category]}"`;
+      const under = aim.layers.length >= 2 ? ` "Under this spot" lists ${aim.layers.join(" and ")}.` : "";
+      say(`Inspect Mode, a press at the middle of ${aim.aim}:`, `the hit test answers ${aim.hit}, a frame. While Inspect Mode is on, WebSentinel lays a clear layer over each frame, which takes the press (decision 0025): the frame's page gets nothing, and the frame element is selected. Inspect Mode says ${said}; findings: ${describeFindings(frame.findings)}.${windowNote(frame.findings)}${under}`);
       continue;
     }
     const destination = aim.destination;
@@ -370,15 +373,11 @@
       : `"${PANEL[destination.category]}"${destination.address ? `, ${destination.address}` : ""}${destination.download ? `, "${PANEL.markedDownload}"` : ""}${destination.fileNote ? `, a file note (${destination.fileNote})` : ""}${destination.queryHidden ? ", with the note that the part after ? or # isn't shown" : ""}`;
     say(`Inspect Mode, a press at the middle of ${aim.aim}:`, `selects ${aim.selected} (<${aim.tag}>${aim.text ? `, text "${aim.text}"` : ", no text"}); destination: ${where}; findings: ${describeFindings(aim.findings)}. The page stays: the press is cancelled before the page's own handler.`);
   }
-  // A press inside a frame goes to the frame's page, but a frame's border is
-  // the frame element's own, in this document (measured in the recheck,
-  // 2026-11-20): a press exactly on it selects the frame.
-  if (state.frameElement) {
-    const frame = document.getElementById(state.frameElement.id);
-    const border = Number.parseFloat(getComputedStyle(frame).borderTopWidth) || 0;
-    const reach = border > 0
-      ? `A press inside the frame goes to its page; only a press exactly on its ${border}-pixel border selects it, as the page-only check did.`
-      : "It has no border, so every press on it goes to the frame's page: Brave can't show this, and the Node test checks it.";
+  // A frame the hit test finds at the aim is selected through WebSentinel's
+  // layer (above). One it doesn't find there (hidden, moved off the window,
+  // passing clicks through, or elsewhere) can't be pressed at the aim.
+  if (state.frameElement && !state.inspect.some((aim) => aim.reaches === "frame-element")) {
+    const reach = "With Inspect Mode on, a press where the browser's hit test finds a frame selects it (decision 0025). At this state's aim it doesn't find this one, so the Node test checks this line.";
     say("The frame element itself:", `if the frame element is selected, Inspect Mode says ${state.frameElement.destination.address ? `"${PANEL[state.frameElement.destination.category]}", ${state.frameElement.destination.address}` : `"${PANEL[state.frameElement.destination.category]}"`}; findings: ${describeFindings(state.frameElement.findings)}.${windowNote(state.frameElement.findings)} ${reach}`);
   }
 

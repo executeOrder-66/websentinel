@@ -302,7 +302,11 @@ fixed.**
   selected element lies under it. The outline and the panel share the
   highest `z-index`, and the outline is added later. Cosmetic.
   *Decision:* none needed now (seen in the same check, and again in
-  decision 0020's).
+  decision 0020's). Seen again in decision 0025's check (2026-11-26): on
+  bbc.com a selected advertisement runs under the panel, and the outline
+  and the box's light fill cross the panel's text. Since decision 0025 a
+  frame can be selected, and advertisements are often wide, so this
+  happens more often.
 - **F23. The Inspect panel can't be clicked while a page's modal dialog
   is open.** *Measured in Brave 2026-11-16, on the overlay fixture's m5.*
   A modal `<dialog>` makes the rest of the page inert and is drawn above
@@ -412,7 +416,12 @@ fixed.**
   element without activating the element" (Lesson 10.7.3 §2). On real
   sites advertisements are usually frames. The maintainer (2026-11-25):
   the gap shouldn't be left as it is. Changing it changes decision 0007
-  §10's scope. *Decision:* open (0025, after 0024).
+  §10's scope. *Decision:* 0025, built 2026-11-25: while Inspect Mode is
+  on, a clear WebSentinel layer over each frame, redrawn every animation
+  frame, takes the press, and the frame element is selected; the panel's
+  line says so. **Resolved:** checked in Brave 2026-11-26: in the 8 frame
+  states and on two bbc.com advertisements, an Inspect press selected the
+  frame and the frame's page got nothing, and Esc stopped Inspect Mode.
 - **F6 is now measured.** The page saw WebSentinel's elements and their
   classes, and could read neither the panel's inside nor its words.
 

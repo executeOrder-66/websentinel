@@ -122,7 +122,8 @@ test("every state is well formed", () => {
     for (const aim of state.inspect) {
       assert.ok(ids.includes(aim.aim), `${state.id}: the aim is a node`);
       assert.ok(ids.includes(aim.hit), `${state.id}: the predicted hit is a node`);
-      assert.ok(["inspect", "frame"].includes(aim.reaches), state.id);
+      assert.ok(["inspect", "frame-element"].includes(aim.reaches), state.id);
+      if (aim.reaches === "frame-element") assert.ok(state.frameElement?.id === aim.hit, `${state.id}: the frame selected is the state's frame element`);
     }
     // Every frame the page builds up front has its facts, which the page checks.
     const frames = specs.filter((node) => node.tag === "iframe" && !node.afterClick);
@@ -275,9 +276,9 @@ test("no blocking rule of EasyList or EasyPrivacy applies to a request these sta
 
 for (const state of CASES) {
   for (const aim of state.inspect) {
-    test(`state ${state.id}: the hit test at the middle of ${aim.aim} answers ${aim.hit}, and the press goes ${aim.reaches === "frame" ? "into the frame's page" : "to this document"}`, () => {
+    test(`state ${state.id}: the hit test at the middle of ${aim.aim} answers ${aim.hit}, and with Inspect Mode off the press goes ${aim.reaches === "frame-element" ? "into the frame's page" : "to this document"}`, () => {
       assert.equal(hitAtAim(state, aim.aim), aim.hit);
-      assert.equal(deliveredTo(state, aim.aim), aim.reaches === "frame" ? "frame" : "document");
+      assert.equal(deliveredTo(state, aim.aim), aim.reaches === "frame-element" ? "frame" : "document");
     });
   }
 
@@ -335,9 +336,31 @@ for (const state of CASES) {
     });
   }
 
+  for (const aim of state.inspect.filter((entry) => entry.reaches === "frame-element")) {
+    test(`state ${state.id}: Inspect Mode at ${aim.aim}: WebSentinel's layer over ${aim.hit} takes the press, and the frame element is selected (decision 0025)`, async () => {
+      const expected = state.frameElement;
+      const { delivered, result, sent, panel, selectedId, layers, pressWasRecorded } = await inspectPress(state, aim.aim, { hitTest: true });
+
+      assert.equal(delivered, "document", "the press reaches this document, not the frame's page");
+      assert.equal(result.status, "done");
+      assert.equal(selectedId, aim.hit);
+      assert.equal(result.observation.profile.tagName, "iframe");
+      assert.equal(result.observation.destination.kind, "iframe");
+      assert.equal(result.observation.destination.destination.category, expected.destination.category);
+      assert.ok(panel.includes(PANEL[expected.destination.category]));
+      if (expected.destination.address) assert.ok(panel.includes(expected.destination.address), expected.destination.address);
+      assert.deepEqual(summary(result.findings), expected.findings);
+      for (const finding of expected.findings) assert.ok(panel.includes(LABELS[finding.type]));
+      assert.deepEqual(layers, aim.layers);
+      assert.equal(panel.includes(PANEL.layers), aim.layers.length >= 2);
+      assert.ok(!sent.includes("value"));
+      assert.equal(pressWasRecorded, false);
+    });
+  }
+
   if (state.frameElement) {
     const expected = state.frameElement;
-    test(`state ${state.id}: if its frame element were selected, Inspect Mode would report what the state predicts (no press at the frame's page can select it)`, async () => {
+    test(`state ${state.id}: when its frame element is selected, Inspect Mode reports what the state predicts`, async () => {
       const { result, panel, selectedId } = await inspectPress(state, expected.id);
 
       assert.equal(result.status, "done");

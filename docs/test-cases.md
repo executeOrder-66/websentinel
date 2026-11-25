@@ -585,6 +585,12 @@ body so a state's boxes are where the model puts them; a download name is served
 explanation sits in a fixed panel. The lesson's pages used a Python server whose `.exe` files were written by a
 script.
 
+**Changed by decision 0025 (2026-11-25):** while Inspect Mode is on, a clear WebSentinel layer over each frame takes
+the press. In the 8 states where the hit test answers a frame (`v4`, `v5`, `f4`, `f6`, `f8`, `f9`, `u5`, `u6`), an
+Inspect press now selects the frame element, the frame's page gets nothing, and "Under this spot" lists `<iframe>`
+(and `<button> Button A` under `f4` to `f9`'s frame). The rows below record step 5's build and its Brave check, before
+that change; `frames-cases.js` and the page hold the current predictions.
+
 ### Advertisement-looking boxes
 
 | Case | Built as | Our code | Brave | Should be flagged (label) |
