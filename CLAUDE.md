@@ -327,6 +327,11 @@ establish.
     through `HTMLElement.prototype`), so Esc reaches the guard again.
     The panel's opening instructions add that clicks inside a frame
     aren't stopped: the press itself still reaches the frame's page
+31. Waiting for the tabs' answers (decision 0024, flag F27; after Lesson
+    10.13.2 §7) — built 2026-11-25, the Brave check next: when a download
+    starts, the worker waits up to 2,000 ms for the tabs' answers, not
+    500. Headed Brave took 550 to 561 ms, so no download was placed on
+    its page
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.
