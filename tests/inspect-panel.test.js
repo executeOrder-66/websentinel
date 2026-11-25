@@ -119,6 +119,12 @@ test("starting opens the panel: a closed shadow root on a host WebSentinel owns,
   assert.match(page.text(), /Click an element to inspect it\. Press Esc to stop\./);
 });
 
+test("the opening instructions say clicks inside a frame aren't stopped (decision 0023 §4)", () => {
+  const page = inspectingPage();
+
+  assert.match(page.text(), /Press Esc to stop\. Clicks inside a frame \(a page shown within this page\) aren't stopped: that page still gets them\./);
+});
+
 test("a transparent overlay is reported with the popup's label, its severity and reasons", async () => {
   const overlay = element("div", {}, { rect: { left: 0, top: 0, width: 1280, height: 720 }, style: { opacity: "0.02" } });
   const button = element("button", {}, { rect: { left: 590, top: 340, width: 100, height: 40 }, type: "button" });

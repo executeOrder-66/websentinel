@@ -42,6 +42,9 @@ function element(tagName, attributes = {}, parent = null, rect = { left: 10, top
 function page() {
   const listeners = [];
   const messageListeners = [];
+  // setTimeout's callbacks wait here until the test runs them (decision
+  // 0023: focus is given back one task after the window's blur).
+  const timers = [];
   const document = fakeDocument({ url: "https://site.example/" });
   const sandbox = loadScannerScripts({
     location: new URL("https://site.example/"),
@@ -52,6 +55,7 @@ function page() {
       }
     },
     chrome: { runtime: { id: FAKE_EXTENSION_ID, onMessage: { addListener: (listener) => messageListeners.push(listener) } } },
+    setTimeout: (callback, delay) => timers.push({ callback, delay }),
     document
   });
   const pageHeard = [];
@@ -61,6 +65,10 @@ function page() {
     document,
     listeners,
     pageHeard,
+    timers,
+    runTimers() {
+      for (const { callback } of timers.splice(0)) callback();
+    },
     // A page handler, registered after WebSentinel's, as any page's is.
     addPageListener(type) {
       listeners.push({ type, listener: (event) => pageHeard.push(event.type), capture: false });
@@ -398,4 +406,290 @@ test("a box is corrected when the page shifts where absolute boxes land", () => 
   const [box] = highlightBoxes(p);
   assert.deepEqual(declared(box), ["absolute", "43px", "50px"]);
   assert.deepEqual([box.__rect.left, box.__rect.top], [50, 80]);
+});
+
+// --- Decision 0023 (F26): Esc after a press inside a frame -------------------
+// A press inside a frame gives the frame's page focus, and Esc goes there.
+// While Inspect Mode is on, when the window itself loses focus to one of its
+// own frames, the guard gives focus back to the page, one task later, through
+// HTMLElement.prototype.blur. These fakes only say what the browser would:
+// whether the tab has focus (__hasFocus) and what holds it (__activeElement).
+
+// The window's own blur: its target is the window.
+const windowBlur = (p, fields = {}) => p.dispatch("blur", [], { target: p.run("window"), ...fields });
+const focusIn = (p, active, hasFocus = true) => Object.assign(p.document, { __activeElement: active, __hasFocus: hasFocus });
+// Starts Inspect Mode and runs its start check (decision 0023 §3a) with
+// nothing focused, so a test of the window's blur sees only that blur's timer.
+const startInspecting = (p) => {
+  p.run("inspectController.start()");
+  p.runTimers();
+};
+
+test("the guard listens for the window losing focus, in the capture phase, after its Esc listener", () => {
+  const p = page();
+  const next = p.listeners[PRESS_EVENTS.length + 2];
+
+  assert.equal(next.type, "blur");
+  assert.equal(next.capture, true);
+});
+
+test("after a press inside a frame, the frame is given up one task later, through the prototype", () => {
+  const p = page();
+  const frame = element("iframe");
+  // A replaced blur on the element itself is never what's called.
+  frame.blur = () => {
+    frame.ownBlurCalled = true;
+  };
+  startInspecting(p);
+  focusIn(p, frame);
+
+  windowBlur(p);
+  assert.equal(frame.__blurCalls, undefined, "not inside the blur event");
+  assert.deepEqual(p.timers.map(({ delay }) => delay), [0]);
+
+  p.runTimers();
+  assert.equal(frame.__blurCalls, 1);
+  assert.equal(frame.ownBlurCalled, undefined);
+});
+
+test("every element that can hold another page is given up: iframe, frame, object, embed", () => {
+  for (const tag of ["iframe", "frame", "object", "embed"]) {
+    const p = page();
+    const holder = element(tag);
+    startInspecting(p);
+    focusIn(p, holder);
+
+    windowBlur(p);
+    p.runTimers();
+    assert.equal(holder.__blurCalls, 1, tag);
+  }
+});
+
+test("outside Inspect Mode, the window losing focus does nothing", () => {
+  const p = page();
+  const frame = element("iframe");
+  focusIn(p, frame);
+
+  windowBlur(p);
+  assert.deepEqual(p.timers, []);
+  assert.equal(frame.__blurCalls, undefined);
+});
+
+test("when Inspect Mode stopped before the check ran, focus stays in the frame", () => {
+  const p = page();
+  const frame = element("iframe");
+  startInspecting(p);
+  focusIn(p, frame);
+
+  windowBlur(p);
+  p.run("inspectController.stop()");
+  p.runTimers();
+  assert.equal(frame.__blurCalls, undefined);
+});
+
+test("when the tab itself lost focus (another window, DevTools, the popup), nothing is taken back", () => {
+  const p = page();
+  const frame = element("iframe");
+  startInspecting(p);
+  focusIn(p, frame, false);
+
+  windowBlur(p);
+  p.runTimers();
+  assert.equal(frame.__blurCalls, undefined);
+});
+
+test("focus on anything but a frame is left where it is", () => {
+  for (const active of [element("body"), element("a", { href: "/x" }), element("input"), null]) {
+    const p = page();
+    startInspecting(p);
+    focusIn(p, active);
+
+    windowBlur(p);
+    p.runTimers();
+    assert.equal(active?.__blurCalls, undefined, active?.__tagName ?? "null");
+  }
+});
+
+test("a blur event the page dispatched itself schedules nothing", () => {
+  const p = page();
+  const frame = element("iframe");
+  startInspecting(p);
+  focusIn(p, frame);
+
+  windowBlur(p, { isTrusted: false });
+  p.runTimers();
+  assert.equal(frame.__blurCalls, undefined);
+});
+
+test("an element's own blur, seen on its way through the window, schedules nothing", () => {
+  const p = page();
+  const frame = element("iframe");
+  startInspecting(p);
+  focusIn(p, frame);
+
+  p.dispatch("blur", [], { target: element("input") });
+  p.runTimers();
+  assert.equal(frame.__blurCalls, undefined);
+});
+
+test("with focus given back, Esc stops Inspect Mode", () => {
+  const p = page();
+  const frame = element("iframe");
+  startInspecting(p);
+  focusIn(p, frame);
+  windowBlur(p);
+  p.runTimers();
+  focusIn(p, null);
+
+  const esc = p.dispatch("keydown", [element("body")], { key: "Escape" });
+  assert.equal(esc.defaultPrevented, true);
+  assert.equal(p.run("inspectController.active"), false);
+});
+
+// Decision 0023 §3a: Inspect Mode started while a frame already holds focus
+// (pressed with Inspect Mode off). The popup has the keyboard as it starts,
+// so the start check waits for the tab: every 100 ms, at most 50 times.
+
+// Runs every pending timer, one round at a time, and says how many rounds ran.
+const runAllRounds = (p, limit = 60) => {
+  let rounds = 0;
+  while (p.timers.length > 0 && rounds < limit) {
+    rounds += 1;
+    p.runTimers();
+  }
+  return rounds;
+};
+
+test("when Inspect Mode starts with a frame holding focus, the frame is given up one task later", () => {
+  const p = page();
+  const frame = element("iframe");
+  frame.blur = () => {
+    frame.ownBlurCalled = true;
+  };
+  focusIn(p, frame);
+
+  p.run("inspectController.start()");
+  assert.equal(frame.__blurCalls, undefined, "not at once");
+  assert.deepEqual(p.timers.map(({ delay }) => delay), [0]);
+
+  p.runTimers();
+  assert.equal(frame.__blurCalls, 1);
+  assert.equal(frame.ownBlurCalled, undefined);
+  assert.deepEqual(p.timers, [], "nothing more to check");
+});
+
+test("started from the popup, the check waits for the tab to have focus, every 100 ms", () => {
+  const p = page();
+  const frame = element("iframe");
+  focusIn(p, frame, false);
+
+  p.run("inspectController.start()");
+  p.runTimers();
+  assert.equal(frame.__blurCalls, undefined, "not while the popup has focus");
+  assert.deepEqual(p.timers.map(({ delay }) => delay), [100]);
+
+  p.runTimers();
+  assert.equal(frame.__blurCalls, undefined);
+  assert.deepEqual(p.timers.map(({ delay }) => delay), [100]);
+
+  focusIn(p, frame, true);
+  p.runTimers();
+  assert.equal(frame.__blurCalls, 1);
+  assert.deepEqual(p.timers, []);
+});
+
+test("every element that can hold another page is given up when Inspect Mode starts", () => {
+  for (const tag of ["iframe", "frame", "object", "embed"]) {
+    const p = page();
+    const holder = element(tag);
+    focusIn(p, holder, false);
+
+    p.run("inspectController.start()");
+    p.runTimers();
+    focusIn(p, holder, true);
+    p.runTimers();
+    assert.equal(holder.__blurCalls, 1, tag);
+  }
+});
+
+test("without focus, the check runs 51 times in all (5 seconds after the first), then stops", () => {
+  const p = page();
+  const frame = element("iframe");
+  focusIn(p, frame, false);
+
+  p.run("inspectController.start()");
+  assert.equal(runAllRounds(p), 51);
+  assert.deepEqual(p.timers, []);
+  assert.equal(frame.__blurCalls, undefined);
+});
+
+test("the checks stop when Inspect Mode stops", () => {
+  const p = page();
+  const frame = element("iframe");
+  focusIn(p, frame, false);
+  p.run("inspectController.start()");
+  p.runTimers();
+
+  p.run("inspectController.stop()");
+  p.runTimers();
+  assert.deepEqual(p.timers, [], "no check after Inspect Mode stopped");
+  assert.equal(frame.__blurCalls, undefined);
+});
+
+test("the checks stop when focus is no longer on a frame", () => {
+  const p = page();
+  const frame = element("iframe");
+  const body = element("body");
+  focusIn(p, frame, false);
+  p.run("inspectController.start()");
+  p.runTimers();
+
+  focusIn(p, body, false);
+  p.runTimers();
+  assert.deepEqual(p.timers, []);
+  assert.equal(frame.__blurCalls, undefined);
+  assert.equal(body.__blurCalls, undefined);
+});
+
+test("a check left from an earlier start stops when Inspect Mode starts again", () => {
+  const p = page();
+  const frame = element("iframe");
+  focusIn(p, frame, false);
+  p.run("inspectController.start()");
+  p.runTimers();
+
+  p.run("inspectController.stop()");
+  p.run("inspectController.start()");
+  assert.deepEqual(p.timers.map(({ delay }) => delay), [100, 0]);
+  p.runTimers();
+  assert.deepEqual(p.timers.map(({ delay }) => delay), [100], "only the new start's check goes on");
+});
+
+test("when Inspect Mode starts with anything but a frame focused, nothing is given up and nothing repeats", () => {
+  for (const hasFocus of [true, false]) {
+    for (const active of [element("body"), element("a", { href: "/x" }), element("input"), null]) {
+      const p = page();
+      focusIn(p, active, hasFocus);
+
+      p.run("inspectController.start()");
+      p.runTimers();
+      assert.deepEqual(p.timers, [], `${active?.__tagName ?? "null"}, hasFocus ${hasFocus}`);
+      assert.equal(active?.__blurCalls, undefined);
+    }
+  }
+});
+
+test("once the frame held at start is given up, Esc stops Inspect Mode", () => {
+  const p = page();
+  const frame = element("iframe");
+  focusIn(p, frame, false);
+  p.run("inspectController.start()");
+  p.runTimers();
+  focusIn(p, frame, true);
+  p.runTimers();
+  focusIn(p, null);
+
+  const esc = p.dispatch("keydown", [element("body")], { key: "Escape" });
+  assert.equal(esc.defaultPrevented, true);
+  assert.equal(p.run("inspectController.active"), false);
 });

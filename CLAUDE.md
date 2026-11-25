@@ -316,6 +316,17 @@ establish.
     Hidden means no boxes, or the nearest element with a box failing
     `checkVisibility()`; code and a field's text are left out, and the walk
     stops after 2,000 pieces of text. CSS-drawn text stays out
+30. Esc after a press inside a frame (decision 0023, flag F26; no lesson
+    covers Esc) — built 2026-11-25; the first Brave check found Esc still
+    failed when a frame held focus as Inspect Mode started, so §3a (built
+    2026-11-25, the Brave check next) gives it back once the tab has focus,
+    checking every 100 ms for at most 5 seconds. A press inside
+    a frame gives the frame's page focus, and every key with it. While
+    Inspect Mode is on, when the window loses focus to one of its own
+    frames, the press guard gives it back one task later (`blur()`,
+    through `HTMLElement.prototype`), so Esc reaches the guard again.
+    The panel's opening instructions add that clicks inside a frame
+    aren't stopped: the press itself still reaches the frame's page
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

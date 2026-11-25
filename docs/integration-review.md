@@ -364,8 +364,15 @@ fixed.**
   whose keys don't reach the top window, and WebSentinel's scripts don't run
   in frames (no `all_frames`). With Inspect Mode on, `u5`'s and `u6`'s frame
   link could also be followed: that is the known gap (decision 0007 §10),
-  not this fault, but the panel says nothing about it. *Decision:* open (the
-  next number is 0023).
+  not this fault, but the panel says nothing about it. *Decision:* 0023,
+  built 2026-11-25: while Inspect Mode is on, focus that one of the page's
+  frames takes is given back one task later (`blur()`), so Esc reaches the
+  guard; and the panel's opening instructions say that clicks inside a
+  frame aren't stopped. Brave check 2026-11-25: works when the press in the
+  frame comes after Inspect Mode starts; not when a frame already holds
+  focus as it starts. §3a (approved, option A) built 2026-11-25: when
+  Inspect Mode starts, focus is given back from a frame once the tab has
+  focus. Brave check pending.
 - **F27. A finished download isn't placed on the page that started it, in
   headed Brave.** *Seen in Brave 2026-11-24, in decision 0018's step 5
   check, and measured 2026-11-25.* The page's own scan after `w1`, `w4`, `w5`
@@ -390,6 +397,18 @@ fixed.**
   2026-10-30's. Not known: why Brave delays the answers, whether Chrome
   does, and how much the delay varies. The Downloads section and every
   other finding are unaffected. *Decision:* open (0024, after F26's 0023).
+- **F28. With Inspect Mode on, a press inside a frame reaches the frame's
+  page.** *Seen in Brave 2026-11-25, in decision 0023's check.* On bbc.com,
+  an Inspect press on the advertisement above the header activated the ad,
+  and selected nothing. On the frames fixture, `u5`'s frame link was
+  followed (decision 0018's step 5 check). Inspect Mode's press guard runs
+  in the top document only (no `all_frames`), so the press never reaches
+  it (decision 0007 §10). Since decision 0023 the panel's instructions say
+  so, but nothing stops the press, and Inspect Mode exists to inspect "the
+  element without activating the element" (Lesson 10.7.3 §2). On real
+  sites advertisements are usually frames. The maintainer (2026-11-25):
+  the gap shouldn't be left as it is. Changing it changes decision 0007
+  §10's scope. *Decision:* open (0025, after 0024).
 - **F6 is now measured.** The page saw WebSentinel's elements and their
   classes, and could read neither the panel's inside nor its words.
 

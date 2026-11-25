@@ -30,14 +30,43 @@
 // sent. Untrusted events, which a page dispatches itself, are left alone:
 // they aren't the person's presses.
 //
+// A press inside a frame never reaches these listeners (no all_frames), and
+// it gives the frame's page focus, so every key goes there, Esc included
+// (decision 0023, flag F26). So while Inspect Mode is on, when the window
+// itself loses focus and what took it is one of this page's frames, focus is
+// given back to the page, one task later: blur() called inside the blur
+// event changed nothing (measured in Brave 156, 2026-11-25). Nothing is done
+// when the tab itself lost focus, to another window, DevTools or the popup.
+// What's read is whether the tab has focus and the focused element's tag
+// name, through the prototypes, as scanner/document-reads.js reads document.
+//
+// A frame can also hold focus before Inspect Mode starts, from a press made
+// with it off (decision 0023 §3a). The window's blur came before, so the
+// same check runs once Inspect Mode starts. The popup has the keyboard
+// then, and by the HTML Standard blur() does nothing while the tab lacks
+// focus, so the check waits for the tab: every 100 ms, at most 50 times.
+//
 // Classic script, in the document_start entry, before the new-tab
 // observer, so presses made to inspect never reach the observer either.
 
 const inspectPressGuard = (() => {
   const PRESS_EVENTS = ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "auxclick", "dblclick", "contextmenu"];
 
+  // The elements that can hold another page (decision 0023 §3).
+  const FRAME_TAGS = new Set(["IFRAME", "FRAME", "OBJECT", "EMBED"]);
+  const hasFocus = Document.prototype.hasFocus;
+  const readActiveElement = Object.getOwnPropertyDescriptor(Document.prototype, "activeElement").get;
+  const readTag = Object.getOwnPropertyDescriptor(Element.prototype, "tagName").get;
+  const blurElement = HTMLElement.prototype.blur;
+  // Decision 0023 §3a: the popup closes once the page has answered, so 5
+  // seconds is room to spare. Neither number was measured.
+  const START_CHECK_EVERY_MS = 100;
+  const START_CHECK_REPEATS = 50;
+
   // { isOwnUi(element), onSelect(element, point), onHover(element), onOwnUiClick(event), onEscape() }
   let handlers = null;
+  // Counts starts, so a check left from an earlier start stops.
+  let starts = 0;
 
   // The element the event started at. composedPath() rather than target,
   // so a press inside a page's open shadow root names what was pressed. A
@@ -94,15 +123,59 @@ const inspectPressGuard = (() => {
     handlers.onEscape();
   }
 
+  // The frame element that holds the page's focus, or null.
+  function frameHoldingFocus() {
+    const active = readActiveElement.call(document);
+    return active !== null && FRAME_TAGS.has(readTag.call(active)) ? active : null;
+  }
+
+  // Run one task after the window lost focus, so the move has finished.
+  function takeFocusBack() {
+    if (handlers === null || hasFocus.call(document) !== true) {
+      return;
+    }
+
+    const frame = frameHoldingFocus();
+    if (frame !== null) {
+      blurElement.call(frame);
+    }
+  }
+
+  // Decision 0023 §3a: one task after Inspect Mode starts, and again while
+  // the tab lacks focus and a frame holds the page's.
+  function checkAfterStart(start, repeatsLeft) {
+    if (handlers === null || start !== starts) {
+      return;
+    }
+
+    if (hasFocus.call(document) === true) {
+      takeFocusBack();
+    } else if (repeatsLeft > 0 && frameHoldingFocus() !== null) {
+      setTimeout(() => checkAfterStart(start, repeatsLeft - 1), START_CHECK_EVERY_MS);
+    }
+  }
+
+  function onWindowBlur(event) {
+    if (handlers === null || !event.isTrusted || event.target !== window) {
+      return;
+    }
+
+    setTimeout(takeFocusBack, 0);
+  }
+
   for (const type of PRESS_EVENTS) {
     window.addEventListener(type, onPress, { capture: true });
   }
   window.addEventListener("mouseover", onHover, { capture: true });
   window.addEventListener("keydown", onKey, { capture: true });
+  window.addEventListener("blur", onWindowBlur, { capture: true });
 
   return {
     enable(nextHandlers) {
       handlers = nextHandlers;
+      starts += 1;
+      const start = starts;
+      setTimeout(() => checkAfterStart(start, START_CHECK_REPEATS), 0);
     },
     disable() {
       handlers = null;

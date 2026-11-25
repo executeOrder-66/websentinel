@@ -4978,6 +4978,126 @@ panel, the landing pages, the full report page and the worker's console, at
 - **Not tried in Brave:** selecting a frame element by its border, so a
   srcdoc frame's "The address couldn't be read" wasn't seen.
 
+## Phase 30 — Esc after a press inside a frame (decision 0023), 2026-11-25
+
+Flag F26, from the Brave check of Phase 25's step 5: after an Inspect press
+inside a frame, Esc no longer stopped Inspect Mode. The press gave the
+frame's page focus, and every key went there.
+
+### Build, 2026-11-25
+
+- **Focus is given back.** While Inspect Mode is on, when the window loses
+  focus to one of its own frames (an `<iframe>`, `<frame>`, `<object>` or
+  `<embed>`) and the tab still has focus, the press guard calls `blur()` on
+  that frame one task later, so Esc reaches the guard again. Nothing is done
+  when the tab itself lost focus (another window, DevTools, the popup).
+- **Measured first** (decision 0023 §2): `blur()` inside the `blur` event
+  changes nothing; one task later it works in all five frame kinds tried. A
+  first run's stray key had made headless look different. Rerun without it,
+  all five showed the fault, as Brave had.
+- **The panel's opening instructions** now end "Clicks inside a frame (a
+  page shown within this page) aren't stopped: that page still gets them."
+  (decision 0023 §4, option B).
+- **Unchanged:** a press inside a frame still reaches the frame's page
+  (decision 0007 §10). No permission, no manifest change, no script in
+  frames, nothing stored or sent.
+- **Tests:** 1638 pass, 11 new. The 4 the change makes pass failed before
+  it. 9 of 9 mutation checks were caught, each as predicted. The real
+  content scripts in a headless Brave: Esc after a press in the frame
+  stopped Inspect Mode in `u5`, `v4`, `v5`, `f4` and `f8`, and before the
+  change in none.
+
+**For the Brave check.** Reload WebSentinel first (`brave://extensions`,
+the reload arrow on its card), then reload each fixture tab. Use the frames
+fixture, `http://localhost:8000/frames-page.html?case=v4` and so on, and
+start Inspect Mode from the popup each time.
+- **The instructions:** the panel opens with "Click an element to inspect
+  it. Press Esc to stop. Clicks inside a frame (a page shown within this
+  page) aren't stopped: that page still gets them."
+- **Esc after a press inside a frame,** in 8 states. Press once inside the
+  frame, then press Esc:
+  - `v4` and `v5`: inside the box;
+  - `f4`, `f6`, `f8` and `f9`: at Button A;
+  - `u5` and `u6`: on the strip's right end, away from its "Show details"
+    link.
+
+  Inspect Mode should stop: the panel and the highlight go. Before this
+  change it didn't. The page's effect lines are as before: "a frame
+  reported a click" on `v4`, `f4`, `f6` and `f9`.
+- **`u5`'s link with Inspect Mode on** still takes the tab to the landing
+  page. That's what the instructions' new sentence says, not a fault.
+- **Focus elsewhere,** on `v4`, with Inspect Mode on:
+  - press inside the box, switch to another window (Cmd+Tab) and back, then
+    Esc: it should stop;
+  - open WebSentinel's popup, close it with Esc or a click outside it, then
+    press Esc on the page: it should stop.
+- **Not predicted, worth one try:** on `v4` with Inspect Mode off, press
+  inside the box; then start Inspect Mode from the popup and press Esc
+  before anything else. Focus may go straight back into the frame when the
+  popup closes, with no `blur` on the page to react to. Say whether Esc
+  stops it.
+- **Inspect Mode off:** on `v4`, pressing the box still makes the page
+  write "a frame reported a click", as before.
+- **A real site with ad frames:** Inspect Mode on, press on an ad, then Esc.
+
+*Screenshots that settle it:* the panel's opening text; the page after Esc
+in `v4`, `f8` and `u6` (no panel); and anything that doesn't stop.
+
+### Brave check, 2026-11-25 (first): one gap
+
+- **Passed:** the new sentence shows. With Inspect Mode on, a press inside
+  the frame and then Esc stopped it on those pages, also after a window
+  switch or the popup. Inspect Mode off: unchanged.
+- **Failed, the unpredicted case:** a press inside the frame with Inspect
+  Mode off, then Inspect Mode started from the popup: Esc didn't stop it,
+  and a window switch or the popup didn't help. §3 reacts only to the
+  window's `blur`, which had already happened.
+- **bbc.com:** a press on the ad above the header activated it, and one on
+  the footer ad did nothing visible. Neither selected anything: presses
+  inside frames go to the frame's page (decision 0007 §10), as the new
+  sentence says. Esc then stopped Inspect Mode. The gap is flag F28, for
+  its own decision (0025): the maintainer said it shouldn't be left.
+- **Next:** decision 0023 §3a, accepted the same day (option A).
+
+### Build of §3a, 2026-11-25
+
+- **When Inspect Mode starts,** a frame that already holds the page's
+  focus is given it back, one task later, once the tab has focus. The
+  popup has the keyboard as Inspect Mode starts, and by the HTML Standard
+  `blur()` does nothing while the tab lacks focus, so the check comes back
+  every 100 ms, at most 50 times (5 seconds). It stops when Inspect Mode
+  stops or starts again, or when focus is no longer on a frame.
+- **Tests:** 1647 pass, 9 new. The sandbox now has the real `setTimeout`,
+  and §3's tests run the start check first. 5 of the new tests failed on
+  the §3 build, as predicted. 10 of 10 mutation checks were caught. One
+  also failed four §3 tests I hadn't predicted (decision 0023's build
+  notes). The real content scripts in a headless Brave, with a press in
+  the frame before Inspect Mode started: Esc stopped it in `u5`, `v4`,
+  `v5`, `f4` and `f8`, against none on the §3 build. The repeat can't be
+  shown headless.
+
+**For the Brave check.** Reload WebSentinel (`brave://extensions`, the
+reload arrow on its card), then reload each fixture tab.
+- **The failing order,** in the 8 frame states (`v4`, `v5` inside the box;
+  `f4`, `f6`, `f8`, `f9` at Button A; `u5`, `u6` on the strip's right end):
+  with Inspect Mode off, press inside the frame; start Inspect Mode from
+  the popup; press Esc without pressing anything else. Inspect Mode should
+  stop.
+- **The same, then a press inside the frame** with Inspect Mode on, then
+  Esc: it should stop (§3).
+- **After a window switch:** on `v4`, press inside the box with Inspect
+  Mode off, start Inspect Mode, switch to another window (Cmd+Tab) and
+  back, then Esc: it should stop.
+- **§3's order still works:** on `v4`, start Inspect Mode, press inside
+  the box, then Esc.
+- **Inspect Mode off:** on `v4`, a press in the box still makes the page
+  write "a frame reported a click"; typing in a frame works as before.
+- **bbc.com:** press on an ad with Inspect Mode off; then start Inspect
+  Mode and press Esc.
+
+*Screenshots that settle it:* the page after Esc in the failing order on
+`v4`, `f8` and `u6`, and anything that doesn't stop.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
