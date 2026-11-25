@@ -138,3 +138,26 @@ press in the 5 seconds before).
     1; no wait: 1; the tabs asked one after another: 1).
 - **Not verified:** the Brave check; how much the headed delay varies;
   Chrome.
+
+## Brave check, 2026-11-25
+
+The maintainer, Brave, WebSentinel reloaded, the downloads permission on,
+on the frames fixture (screenshots of the popup, its Downloads section and
+the full report for each):
+- **`w1`:** 50/100, "Download with a misleading file name" and
+  "Downloaded file doesn't match its name or address", with "It started
+  within 610 ms of a click on a link on this page."
+- **`w4`:** 50/100, the same two, "within 607 ms of a click on a link".
+- **`w5`:** 25/100, the download finding, "within 624 ms of a click on a
+  button"; the report counts 1 button and 1 embedded frame.
+- **`w8`:** 25/100, the download finding, "within 3528 ms of a click on
+  some text".
+- **The popup's Downloads section** counted 1, 2, 3 and 4 checked
+  downloads in turn, each with its finding, as before.
+
+All four were placed on their page, as predicted. The ages are the
+press's age when the page got the question. They were 607 to 624 ms here,
+against 53 to 55 ms in the headless check of decision 0018's step 5.
+F27's delay was on the answer's way back, and this one is before the page
+got the question, so they aren't the same measurement. Why headed Brave's
+ages are longer wasn't measured. F27 is resolved.

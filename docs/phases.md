@@ -5151,6 +5151,19 @@ with no other tab pressed in the last 5 seconds:
 
 *Screenshots that settle it:* each scan's findings after the download.
 
+### Brave check, 2026-11-25: Phase 31 done
+
+- **Placed on the page, all four:** `w1` and `w4` at 50/100 with the
+  link's finding and the download's; `w5` and `w8` at 25/100 with the
+  download's. The reasons: "within 610 ms" and "within 607 ms of a click
+  on a link", "within 624 ms of a click on a button", "within 3528 ms of
+  a click on some text".
+- **The Downloads section** counted 1 to 4 checked downloads, each with
+  its finding, as before.
+- **The ages** were 607 to 624 ms for a link or a button, against 53 to
+  55 ms headless (decision 0018's step 5). Not explained.
+- F27 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
