@@ -311,7 +311,10 @@ checks. Fixture: `tests/fixtures/inspect-page.html` with its test. Cases:
 
 - **Inside iframes.** Selecting an iframe inspects the iframe element (its
   source); its contents aren't reachable from the top frame (Lesson 10.7.3
-  §11).
+  §11). **Amended 2026-11-25** (decision 0025): while Inspect Mode is on, a
+  clear WebSentinel layer over each frame takes the press, so a press on a
+  frame selects the frame element and the frame's page gets nothing. Its
+  contents stay out of reach.
 - **Selecting by keyboard,** and blocking keyboard activation while
   inspecting.
 - **A history of inspections,** or showing them anywhere but the panel.

@@ -5,7 +5,8 @@
 the fix in §3, and §4's option B, the line in the opening instructions.
 §3a, for Inspect Mode started while a frame holds focus, proposed
 2026-11-25 after the first Brave check and accepted the same day, option A
-("3a: go with A (recommended)").
+("3a: go with A (recommended)"). §4's line was replaced by decision 0025
+§4 (2026-11-25), when presses on frames stopped reaching their pages.
 
 **What was found.** In the Brave check of decision 0018's step 5
 (2026-11-24 and 2026-11-25), after an Inspect press over a frame on the

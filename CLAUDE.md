@@ -332,6 +332,14 @@ establish.
     starts, the worker waits up to 2,000 ms for the tabs' answers, not
     500. Headed Brave took 550 to 561 ms, so no download was placed on
     its page
+32. Presses on frames while inspecting (decision 0025, flag F28; after
+    Lesson 10.7.3 §2) — built 2026-11-25, the Brave check next: while
+    Inspect Mode is on, a clear WebSentinel layer over each frame
+    (`inspect/frame-shields.js`), redrawn every animation frame, takes
+    the press, so the frame's page gets nothing and the frame element is
+    selected (the browser's hit test, past WebSentinel's own elements).
+    Nothing inside a frame is read. The panel says a click on a frame
+    inspects the frame, not the page inside it
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

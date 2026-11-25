@@ -413,6 +413,13 @@ FakeDocument.prototype.querySelectorAll = function (selector) {
   return this.__querySelectorAll(selector);
 };
 
+// Document.prototype.getElementsByTagName, as Inspect Mode's layers over
+// frames read it (decision 0025): the fake's __byTag[tag], or for "iframe"
+// the document's iframes (fakeDocument's `iframes`); otherwise none.
+FakeDocument.prototype.getElementsByTagName = function (tag) {
+  return this.__byTag?.[tag] ?? (tag === "iframe" ? this.__iframes : undefined) ?? [];
+};
+
 FakeDocument.prototype.querySelector = function (selector) {
   return this.__querySelector ? this.__querySelector(selector) : null;
 };
@@ -482,7 +489,8 @@ export function asFakeDocument(document) {
     __querySelectorAll: document.querySelectorAll?.bind(document),
     __querySelector: document.__querySelector ?? document.querySelector?.bind(document),
     __elementFromPoint: document.elementFromPoint?.bind(document),
-    __elementsFromPoint: document.elementsFromPoint?.bind(document)
+    __elementsFromPoint: document.elementsFromPoint?.bind(document),
+    __iframes: document.__iframes
   });
 }
 
@@ -857,6 +865,7 @@ export function fakeDocument({
     URL: url,
     elementFromPoint,
     elementsFromPoint,
+    __iframes: iframes,
     querySelectorAll(selector) {
       if (!(selector in bySelector)) {
         throw new Error(`fake document doesn't support selector ${JSON.stringify(selector)}`);

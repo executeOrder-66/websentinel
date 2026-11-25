@@ -21,6 +21,9 @@
 // reach the embedding one), so Inspect Mode, the press guard and the press
 // observer, which run in the top document only (the manifest has no
 // all_frames), get nothing. That is modelled here as not delivering the press.
+// While Inspect Mode is on, WebSentinel lays a clear layer over each frame
+// (decision 0025), above the page's elements: a press where a layer that takes
+// clicks lies goes to the layer, in this document.
 
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
@@ -189,7 +192,11 @@ export function scanState(state, { afterClick = false, downloads = [] } = {}) {
 // observation, selection, worker-side rules (collectFindings, and the file kind
 // the worker adds) and panel. The press goes to every listener in the order they
 // registered, and stops where the press guard stops it, as in a browser.
-export async function inspectPress(state, targetId) {
+// With `{ hitTest: true }` the press goes where the browser's hit test sends
+// it at the middle of `targetId`'s element: to a WebSentinel layer that takes
+// clicks if one lies there, else to the page's element on top; if that is a
+// frame, the press goes into the frame's page and `delivered` is "frame".
+export async function inspectPress(state, targetId, { hitTest = false } = {}) {
   const built = buildState(state);
   const listeners = [];
   const sent = [];
@@ -218,15 +225,28 @@ export async function inspectPress(state, targetId) {
 
   vm.runInContext("inspectController.start()", sandbox);
 
-  const target = built.byId.get(targetId);
-  const { x, y } = target.__rect ? built.centreOf(target) : { x: 0, y: 0 };
+  const aimed = built.byId.get(targetId);
+  const { x, y } = aimed.__rect ? built.centreOf(aimed) : { x: 0, y: 0 };
+  let path = built.pathOf(aimed);
+  if (hitTest) {
+    const root = sandbox.document.documentElement;
+    const holds = (rect, px, py) => px >= rect.left && px < rect.left + rect.width && py >= rect.top && py < rect.top + rect.height;
+    const layer = root.__children.find(
+      (child) => child.className === "websentinel-frame-shield" && child.style.declarations["pointer-events"]?.value !== "none" && holds(child.__rect, x, y)
+    );
+    const top = built.elementFromPoint(x, y);
+    if (!layer && top?.__tagName === "IFRAME") {
+      return { delivered: "frame" };
+    }
+    path = layer ? [layer, root, { nodeName: "#document" }, { window: true }] : built.pathOf(top);
+  }
   const event = Object.assign(new FakeEvent(), {
     type: "pointerdown",
     isTrusted: true,
     button: 0,
     clientX: x,
     clientY: y,
-    __path: built.pathOf(target),
+    __path: path,
     preventDefault() {},
     stopImmediatePropagation() {
       this.__stopped = true;
@@ -242,6 +262,7 @@ export async function inspectPress(state, targetId) {
   const selection = vm.runInContext("inspectController.selection", sandbox);
   const host = sandbox.document.documentElement.__children.find((child) => child.className === "websentinel-ui");
   return {
+    delivered: "document",
     result,
     sent: sent.join("\n"),
     panel: renderedText(host),

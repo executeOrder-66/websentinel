@@ -49,15 +49,17 @@
 //               counts, the findings (with their reasons) and the risk score.
 //   `inspect`   Inspect Mode pressed at each aim, an element's centre. `hit` is
 //               what the browser's hit test answers there. If that is a frame,
-//               the press goes into the frame's page and no listener of the
-//               page's own document sees it (`reaches: "frame"`): Inspect
-//               Mode, the press guard and the observers all run in the top
-//               document only. Otherwise Inspect selects `selected` and
-//               reports its destination and findings.
-//   `frameElement`  Node only, and what Inspect Mode would say if the frame
-//               element itself were selected, as the lesson's probe did. No
-//               press at a frame's page can select it (those go to the frame's
-//               page), so the Brave check can't make this one.
+//               WebSentinel's clear layer over it takes the press while Inspect
+//               Mode is on (decision 0025), the frame's page gets nothing, and
+//               the frame element is selected (`reaches: "frame-element"`), so
+//               Inspect says what `frameElement` says; `layers` is "Under this
+//               spot". Otherwise Inspect selects `selected` and reports its
+//               destination and findings. With Inspect Mode off, a press where
+//               the hit test answers a frame still goes into the frame's page.
+//   `frameElement`  what Inspect Mode says when the frame element itself is
+//               selected, as the lesson's probe did. Where `inspect` hits the
+//               frame, the Brave check makes this one; elsewhere (a frame the
+//               hit test doesn't find at the aim) it's Node only.
 //   `click`     a press with Inspect Mode off: where the browser goes, and the
 //               landing line, which says how the new page was reached.
 //   `rescan`    what the page scan says after the click, for a state whose
@@ -134,7 +136,9 @@ const found = (base, findings, score) => ({ ...base, findings, score });
 const selects = (aim, hit, tag, destination, { text = "", findings = [] } = {}) => ({
   aim, hit, reaches: "inspect", selected: hit, tag, destination, findings, text
 });
-const goesToFrame = (aim, hit) => ({ aim, hit, reaches: "frame" });
+// The frame at the aim, selected through WebSentinel's layer over it
+// (decision 0025), and the layers listed under the spot.
+const selectsFrame = (aim, hit, layers) => ({ aim, hit, reaches: "frame-element", layers });
 // What Inspect would say about the frame element itself.
 const frameElement = (id, destination, findings = []) => ({ id, destination, findings });
 
@@ -255,7 +259,7 @@ const FRAMES_CASES = [
     nodes: [{ id: "v4-frame", tag: "iframe", cls: "slot", attrs: { title: "Advertisement (lab)", src: NOTE_FRAME }, box: AD }],
     facts: { frames: [frameFacts("v4-frame", NOTE_FRAME)], layers: [], server: [] },
     scan: quiet({ frames: 1 }),
-    inspect: [goesToFrame("v4-frame", "v4-frame")],
+    inspect: [selectsFrame("v4-frame", "v4-frame", ["<iframe>"])],
     frameElement: frameElement("v4-frame", to("cross-origin", "elsewhere.localhost:8001/frames-note.html")),
     click: { kind: "frame-reports" }
   },
@@ -269,7 +273,7 @@ const FRAMES_CASES = [
     }],
     facts: { frames: [frameFacts("v5-frame", "", { sandbox: ["allow-scripts"], srcdoc: true })], layers: [], server: [] },
     scan: quiet({ frames: 1, sandboxed: 1, srcdoc: 1 }),
-    inspect: [goesToFrame("v5-frame", "v5-frame")],
+    inspect: [selectsFrame("v5-frame", "v5-frame", ["<iframe>"])],
     frameElement: frameElement("v5-frame", to("invalid", null)),
     click: { kind: "frame-silent" }
   },
@@ -325,7 +329,7 @@ const FRAMES_CASES = [
     nodes: [BUTTON_A, BUTTON_B, { id: "f4-frame", tag: "iframe", cls: "frm", attrs: { title: "Lab frame", src: NOTE_FRAME }, box: "viewport", opacity: 0.02, z: 10 }],
     facts: { frames: [frameFacts("f4-frame", NOTE_FRAME)], layers: [{ id: "f4-frame", opacity: "0.02", pointerEvents: "auto", visibility: "visible" }], server: [] },
     scan: found(quiet({ buttons: ["Button A", "Button B"], frames: 1 }), [layerFinding("high", 100)], 40),
-    inspect: [goesToFrame("under-a", "f4-frame")],
+    inspect: [selectsFrame("under-a", "f4-frame", ["<iframe>", "<button> Button A"])],
     frameElement: frameElement("f4-frame", to("cross-origin", "elsewhere.localhost:8001/frames-note.html"), [layerFinding("high", 100)]),
     click: { kind: "frame-reports" }
   },
@@ -345,7 +349,7 @@ const FRAMES_CASES = [
     nodes: [BUTTON_A, BUTTON_B, { id: "f6-frame", tag: "iframe", cls: "frm", attrs: { title: "Lab frame", src: NOTE_FRAME }, box: "viewport", z: 10 }],
     facts: { frames: [frameFacts("f6-frame", NOTE_FRAME)], layers: [{ id: "f6-frame", opacity: "1", pointerEvents: "auto", visibility: "visible" }], server: [] },
     scan: quiet({ buttons: ["Button A", "Button B"], frames: 1 }),
-    inspect: [goesToFrame("under-a", "f6-frame")],
+    inspect: [selectsFrame("under-a", "f6-frame", ["<iframe>", "<button> Button A"])],
     frameElement: frameElement("f6-frame", to("cross-origin", "elsewhere.localhost:8001/frames-note.html")),
     click: { kind: "frame-reports" }
   },
@@ -369,7 +373,7 @@ const FRAMES_CASES = [
     }],
     facts: { frames: [frameFacts("f8-frame", "", { sandbox: ["allow-scripts"], srcdoc: true })], layers: [{ id: "f8-frame", opacity: "0.02", pointerEvents: "auto", visibility: "visible" }], server: [] },
     scan: found(quiet({ buttons: ["Button A", "Button B"], frames: 1, sandboxed: 1, srcdoc: 1 }), [layerFinding("high", 100)], 40),
-    inspect: [goesToFrame("under-a", "f8-frame")],
+    inspect: [selectsFrame("under-a", "f8-frame", ["<iframe>", "<button> Button A"])],
     frameElement: frameElement("f8-frame", to("invalid", null), [layerFinding("high", 100)]),
     click: { kind: "frame-silent" }
   },
@@ -379,7 +383,7 @@ const FRAMES_CASES = [
     nodes: [BUTTON_A, BUTTON_B, { id: "f9-frame", tag: "iframe", cls: "frm", attrs: { title: "Lab frame", src: BLANK_FRAME }, box: "viewport", z: 10 }],
     facts: { frames: [frameFacts("f9-frame", BLANK_FRAME)], layers: [{ id: "f9-frame", opacity: "1", pointerEvents: "auto", visibility: "visible" }], server: [] },
     scan: quiet({ buttons: ["Button A", "Button B"], frames: 1 }),
-    inspect: [goesToFrame("under-a", "f9-frame")],
+    inspect: [selectsFrame("under-a", "f9-frame", ["<iframe>", "<button> Button A"])],
     frameElement: frameElement("f9-frame", to("cross-origin", "elsewhere.localhost:8001/frames-blank.html")),
     click: { kind: "frame-reports" }
   },
@@ -399,7 +403,7 @@ const FRAMES_CASES = [
     nodes: [{ id: "u5-frame", tag: "iframe", cls: "frm-strip", attrs: { title: "Lab frame", src: TOP_FRAME_SAME }, box: FRAME_STRIP }],
     facts: { frames: [frameFacts("u5-frame", "http://localhost:8000/frames-top.html")], layers: [], server: [] },
     scan: quiet({ frames: 1 }),
-    inspect: [goesToFrame("u5-frame", "u5-frame")],
+    inspect: [selectsFrame("u5-frame", "u5-frame", ["<iframe>"])],
     frameElement: frameElement("u5-frame", to("same-origin", "localhost:8000/frames-top.html")),
     click: { kind: "navigates", after: 0, arrival: sameTab(), inFrame: true }
   },
@@ -409,7 +413,7 @@ const FRAMES_CASES = [
     nodes: [{ id: "u6-frame", tag: "iframe", cls: "frm-strip", attrs: { title: "Lab frame", src: TOP_FRAME_OTHER }, box: FRAME_STRIP }],
     facts: { frames: [frameFacts("u6-frame", TOP_FRAME_OTHER)], layers: [], server: [] },
     scan: quiet({ frames: 1 }),
-    inspect: [goesToFrame("u6-frame", "u6-frame")],
+    inspect: [selectsFrame("u6-frame", "u6-frame", ["<iframe>"])],
     frameElement: frameElement("u6-frame", to("cross-origin", "elsewhere.localhost:8001/frames-top.html")),
     click: { kind: "navigates", after: 0, arrival: sameTab("cross-origin"), inFrame: true }
   },

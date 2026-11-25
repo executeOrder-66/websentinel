@@ -412,7 +412,10 @@ fixed.**
   element without activating the element" (Lesson 10.7.3 §2). On real
   sites advertisements are usually frames. The maintainer (2026-11-25):
   the gap shouldn't be left as it is. Changing it changes decision 0007
-  §10's scope. *Decision:* open (0025, after 0024).
+  §10's scope. *Decision:* 0025, built 2026-11-25: while Inspect Mode is
+  on, a clear WebSentinel layer over each frame, redrawn every animation
+  frame, takes the press, and the frame element is selected; the panel's
+  line says so. Brave check pending.
 - **F6 is now measured.** The page saw WebSentinel's elements and their
   classes, and could read neither the panel's inside nor its words.
 

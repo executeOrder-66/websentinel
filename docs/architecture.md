@@ -45,7 +45,7 @@ WebSentinel/                  (repo root)
 │   ├── risk/
 │   ├── models/
 │   ├── storage/
-│   ├── inspect/                (Inspect Mode: press guard, highlights, selection, controller, observation, analysis, panel; since Phases 13–15)
+│   ├── inspect/                (Inspect Mode: press guard, highlights, selection, layers over frames, controller, observation, analysis, panel; since Phases 13–15, layers since Phase 32)
 │   ├── warning/                (the blocked-sites warning page, since Phase 17)
 │   ├── settings/               (the settings page: blocked sites, since Phase 17; download checks, since Phase 19)
 │   ├── downloads/              (the worker's download checks, since Phase 19)
