@@ -5228,6 +5228,33 @@ fixture, start Inspect Mode from the popup each time.
 *Screenshots that settle it:* the panel after the press on `v4`, `f4`
 (with "Under this spot") and `u6`, and the panel on a bbc.com ad.
 
+### Brave check, 2026-11-26: Phase 32 done
+
+- **The 8 frame states:** each Inspect press selected the frame element,
+  and the page's effect line stayed "none". The panel matched the
+  predictions for `v4`, `v5`, `f4`, `f8`, `f9`, `u5` and `u6`. On `f4` and
+  `f8` that meant High, and on `f4`, `f8` and `f9` "Under this spot"
+  listed `<iframe>` and `<button> Button A`. `u5`'s and `u6`'s tab stayed.
+- **`f6`** showed the frame, "A different site" and no findings. A press
+  over the page's opening text under the frame listed `<iframe>` and
+  `<code> node tests/serve.js` in "Under this spot", and the `<code>` was
+  inspected when picked. The opaque frame hides Button A, so the list at
+  Button A's spot wasn't shown.
+- **Button A, picked under "Under this spot"** on `f4`, `f8` and `f9`, was
+  inspected and not pressed.
+- **Esc** stopped Inspect Mode in every case tried. With Inspect Mode off,
+  `v4`, `f4` and `f9` still wrote "a frame reported a click", and `u5`'s
+  link took the tab to the landing page, whose line was as predicted.
+- **bbc.com:** a press on the ad above the header selected its frame (a
+  `safeframe.googlesyndication.com` address) instead of activating it,
+  and a lower ad's frame was selected too. Scrolling over an ad scrolled
+  the page, before and after the press.
+- **F22 seen again:** a selected ad under the panel has its outline and
+  fill drawn over the panel's text.
+- **The panel's opening text** ends with §4 A's sentence, as predicted.
+- **Not shown:** `f6`'s list at Button A's spot.
+- F28 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

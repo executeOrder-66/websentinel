@@ -333,7 +333,7 @@ establish.
     500. Headed Brave took 550 to 561 ms, so no download was placed on
     its page
 32. Presses on frames while inspecting (decision 0025, flag F28; after
-    Lesson 10.7.3 §2) — built 2026-11-25, the Brave check next: while
+    Lesson 10.7.3 §2) — done, smoke-tested in Brave 2026-11-26: while
     Inspect Mode is on, a clear WebSentinel layer over each frame
     (`inspect/frame-shields.js`), redrawn every animation frame, takes
     the press, so the frame's page gets nothing and the frame element is

@@ -282,3 +282,60 @@ the only option measured to stop the press without a script in frames.
   - scrolling over a layer;
   - frames in shadow roots or the top layer;
   - Chrome.
+
+## Brave check, 2026-11-26
+
+The maintainer, Brave, WebSentinel reloaded, Inspect Mode started from the
+popup each time (screenshots of the panel and the page):
+- **The 8 frame states, Inspect Mode on:** each press selected the frame
+  element. The page's effect line stayed "none" and its "last click" line
+  "nothing yet":
+  - `v4`: "A different site", `elsewhere.localhost:8001/frames-note.html`,
+    no findings;
+  - `v5`: "The address couldn't be read", no findings;
+  - `f4` and `f8`: "Invisible layer may catch your clicks" (High) with its
+    four reasons, and "Under this spot" listing `<iframe>` (inspecting)
+    and `<button> Button A`. `f4` says "A different site", `f8` "The
+    address couldn't be read";
+  - `f9`: "A different site", `elsewhere.localhost:8001/frames-blank.html`,
+    no findings, and the same "Under this spot";
+  - `f6`: "A different site", no findings. A first press, where only the
+    frame lay, gave no "Under this spot". A second, over the page's
+    opening text under the frame, listed `<iframe>` (inspecting) and
+    `<code> node tests/serve.js`, and picking the `<code>` inspected it
+    (178 × 18, no findings) without a press reaching the page. The opaque
+    frame hides Button A, so neither press was at Button A's spot, where
+    `f9` listed `<iframe>` and `<button> Button A`;
+  - `u5` and `u6`: the tab stayed. "This same site",
+    `localhost:8000/frames-top.html`, and "A different site",
+    `elsewhere.localhost:8001/frames-top.html`.
+- **Button A, picked under "Under this spot"** on `f4`, `f8` and `f9`:
+  inspected (`<button> Button A`, no findings, "Clicking this doesn't lead
+  anywhere WebSentinel can tell.") and not pressed: the effect line stayed
+  "none".
+- **Esc** stopped Inspect Mode in every case tried.
+- **Inspect Mode off:** on `v4`, `f4` and `f9`, a press made the page write
+  "a frame reported a click", as before. On `u5` the frame's link took the
+  tab to the landing page, whose line was as predicted: no opener, a
+  same-origin referrer, no window name, `navigate`, no redirect.
+- **bbc.com:** an Inspect press on the advertisement above the header
+  selected its frame (`<iframe>`, 970 × 250, "A different site", a
+  `safeframe.googlesyndication.com` address, no findings), and the tab
+  stayed on bbc.com. Before this decision the same press activated the ad.
+  A frame is selected only when the press lands on WebSentinel's layer,
+  which the press guard cancels, so the ad's page didn't get it. An
+  advertisement lower on the page: `<iframe>`, 970 × 250, "The address
+  couldn't be read".
+- **Scrolling** with the pointer over an ad scrolled the page, before and
+  after the press on its frame, as §5 expected. An ad's frame doesn't
+  usually scroll its own page, so a frame that does wasn't tried: over
+  one, the page is expected to scroll, not the frame.
+- **F22, seen again:** the selected ad on bbc.com runs under the panel,
+  and the selection's outline and its light fill are drawn over the
+  panel's text. On `f9` the hover's outline crosses the panel's edge too.
+  Wide advertisements can now be selected, so this happens more often.
+
+The panel's opening text read "Click an element to inspect it. Press Esc
+to stop. A click on a frame (a page shown within this page) inspects the
+frame, not the page inside it.", as §4 A. Not shown: `f6`'s list at
+Button A's spot. F28 is resolved.
