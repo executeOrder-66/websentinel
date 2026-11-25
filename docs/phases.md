@@ -5112,6 +5112,58 @@ reload arrow on its card), then reload each fixture tab.
 - F26 is resolved. F28, a press inside a frame reaching the frame's page
   while inspecting, is open for decision 0025.
 
+## Phase 31 — Waiting for the tabs' answers (decision 0024), 2026-11-25
+
+Flag F27, from the Brave check of Phase 25's step 5: no download was placed
+on the page that started it. In headed Brave the tabs' answers took 550 to
+561 ms when a download had just started, and the worker waited 500.
+
+### Build, 2026-11-25
+
+- **The wait is 2,000 ms** (`TAB_REPLY_TIMEOUT_MS` in
+  `downloads/download-watch.js`), a little over 3.5 times the slowest
+  answer measured. A judgment from two downloads, not a measured bound.
+  The tabs are still asked all at once, so it's one wait. Nothing else
+  changes: the same question, the same answer, the same rule.
+- **Lesson 10.13.2 §7** set 500 ms from headless timings (1 to 40 ms), and
+  its §10 lists headed Chrome as not verified.
+- **Tests:** 1649 pass. The late-answer test moved from the real clock to
+  Node's mock timers, as three tests. 2 failed with the old wait, as
+  predicted. 5 of 5 mutation checks caught. No headless check: headless
+  answers in 2 to 12 ms.
+
+**For the Brave check.** Reload WebSentinel (`brave://extensions`, the
+reload arrow on its card), then reload each fixture tab. The downloads
+permission must be on (WebSentinel's settings page, under "Downloads").
+Never open a downloaded file. On the frames fixture, one state at a time,
+with no other tab pressed in the last 5 seconds:
+- **`w1` and `w4`:** press the link. When the file has finished, wait 3
+  seconds, then Scan Page in that tab. Expected 50/100: the link's
+  finding and "Downloaded file doesn't match its name or address", with
+  "It started within … ms of a click on a link on this page."
+- **`w5`:** press "Show details". When the file has finished, wait 3
+  seconds, then Scan Page: 25/100, the download finding, "… of a click on
+  a button …".
+- **`w8`:** press the text, then within 5 seconds open the address it
+  shows in another tab. Back on `w8`'s tab, Scan Page: 25/100, the
+  download finding, "… of a click on some text …".
+- **The popup's Downloads section** lists each file, as before.
+
+*Screenshots that settle it:* each scan's findings after the download.
+
+### Brave check, 2026-11-25: Phase 31 done
+
+- **Placed on the page, all four:** `w1` and `w4` at 50/100 with the
+  link's finding and the download's; `w5` and `w8` at 25/100 with the
+  download's. The reasons: "within 610 ms" and "within 607 ms of a click
+  on a link", "within 624 ms of a click on a button", "within 3528 ms of
+  a click on some text".
+- **The Downloads section** counted 1 to 4 checked downloads, each with
+  its finding, as before.
+- **The ages** were 607 to 624 ms for a link or a button, against 53 to
+  55 ms headless (decision 0018's step 5). Not explained.
+- F27 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

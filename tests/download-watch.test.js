@@ -175,17 +175,60 @@ test("tabs are asked active first, top frame only, at most 50, never in a privat
   }
 });
 
-test("a tab that can't answer, or answers late, is no answer", async () => {
+// The answers' wait (decision 0024: 2,000 ms, from 500) runs on Node's mock
+// timers, so these tests don't wait in real time. setImmediate stays real,
+// to let the worker's promises settle between ticks.
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+const answerAfter = (ms, reply) => () => new Promise((resolve) => setTimeout(() => resolve(reply), ms));
+
+test("a tab that can't be reached is no answer, at once", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const watch = await freshModule();
+  tabList = [{ id: 7, active: true }, { id: 9 }];
+  tabReplies = {
+    7: () => Promise.reject(new Error("Could not establish connection. Receiving end does not exist.")),
+    9: pressed(30)
+  };
+  const answers = await watch.askTabs();
+  assert.deepEqual(watch.choosePlacement(answers)?.tabId, 9);
+});
+
+test("an answer that takes 1,900 ms still counts (headed Brave took 550 to 561 ms)", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const watch = await freshModule();
+  tabReplies = { 7: answerAfter(1900, pressed(25)) };
+  const asking = watch.askTabs();
+  await settle();
+  t.mock.timers.tick(1900);
+  await settle();
+
+  assert.deepEqual(watch.choosePlacement(await asking)?.tabId, 7);
+});
+
+test("the question ends at 2,000 ms, for every tab at once, and a later answer is no answer", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const watch = await freshModule();
   tabList = [{ id: 7, active: true }, { id: 8 }, { id: 9 }];
   tabReplies = {
-    7: () => Promise.reject(new Error("Could not establish connection. Receiving end does not exist.")),
-    8: () => new Promise(() => {}),
+    7: () => new Promise(() => {}),
+    8: answerAfter(2100, pressed(40)),
     9: pressed(30)
   };
-  const started = Date.now();
-  const answers = await watch.askTabs();
-  assert.ok(Date.now() - started < 1500);
+  let done = false;
+  const asking = watch.askTabs().then((answers) => {
+    done = true;
+    return answers;
+  });
+  await settle();
+  t.mock.timers.tick(1999);
+  await settle();
+  assert.equal(done, false, "still waiting at 1,999 ms");
+
+  t.mock.timers.tick(1);
+  await settle();
+  assert.equal(done, true, "done at 2,000 ms");
+  const answers = await asking;
+  assert.deepEqual(answers.map(({ tabId, press }) => [tabId, press !== null]), [[7, false], [8, false], [9, true]]);
   assert.deepEqual(watch.choosePlacement(answers)?.tabId, 9);
 });
 

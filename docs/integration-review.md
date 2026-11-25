@@ -397,7 +397,10 @@ fixed.**
   Phase 19's check placed downloads on 2026-10-26, on the build before
   2026-10-30's. Not known: why Brave delays the answers, whether Chrome
   does, and how much the delay varies. The Downloads section and every
-  other finding are unaffected. *Decision:* open (0024, after F26's 0023).
+  other finding are unaffected. *Decision:* 0024, built 2026-11-25: the
+  worker waits up to 2,000 ms for the answers, from 500. **Resolved:**
+  checked in Brave 2026-11-25: `w1`, `w4`, `w5` and `w8` were placed on
+  their page.
 - **F28. With Inspect Mode on, a press inside a frame reaches the frame's
   page.** *Seen in Brave 2026-11-25, in decision 0023's check.* On bbc.com,
   an Inspect press on the advertisement above the header activated the ad,

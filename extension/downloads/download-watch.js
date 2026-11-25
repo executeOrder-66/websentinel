@@ -12,7 +12,8 @@
 //
 // For one download:
 //   onCreated  -> ask every open tab whether it had a click or key press in
-//                 the last 5 seconds (decision 0012 §4a; Lesson 10.13.2 §3).
+//                 the last 5 seconds (decision 0012 §4a; Lesson 10.13.2 §3),
+//                 waiting up to 2 seconds for the answers (decision 0024).
 //                 If exactly one did, keep which tab, until it finishes.
 //   onChanged  -> when it completes, read it once: its address and its
 //                 file name are reduced to three extensions from the
@@ -34,7 +35,10 @@ export const DOWNLOAD_FINDINGS_KEY = "downloads:findings";
 export const MAX_DOWNLOAD_FINDINGS = 20;
 const MAX_PENDING_DOWNLOADS = 20;
 const MAX_TABS_ASKED = 50;
-const TAB_REPLY_TIMEOUT_MS = 500;
+// Decision 0024: headed Brave took 550 to 561 ms to bring the answers back
+// when a download had just started, past Lesson 10.13.2 §7's 500 ms. The
+// tabs are asked all at once, so this is one wait, for the slowest.
+const TAB_REPLY_TIMEOUT_MS = 2000;
 const TAG_NAME = /^[a-z][a-z0-9-]{0,63}$/;
 
 // --- Reading one download ---------------------------------------------------
