@@ -423,3 +423,20 @@ The maintainer, Brave, WebSentinel reloaded, on the frames fixture:
   from the tab); whether Brave follows the standard's `blur()` while the
   tab lacks focus (option A doesn't depend on it); a frame whose own
   script takes focus back; Chrome.
+
+## Brave check of §3a, 2026-11-25
+
+The maintainer, Brave, WebSentinel reloaded: Esc stopped Inspect Mode in
+every case the check listed (the maintainer: "in all the cases you
+specified, including the multiple v4 cases"):
+- the order that failed: a press inside the frame with Inspect Mode off,
+  then Inspect Mode started from the popup, then Esc, in `v4`, `v5`, `f4`,
+  `f6`, `f8`, `f9`, `u5` and `u6` (screenshots after Esc on `v4`, `f8` and
+  `u6`, with no panel);
+- the same with a press inside the frame after Inspect Mode started;
+- on `v4`, with a window switch before Esc, and in §3's order;
+- bbc.com, after a press on an ad with Inspect Mode off.
+
+On `v4`, the page wrote "a frame reported a click" for the press made with
+Inspect Mode off, as before. Not checked: typing in a frame with Inspect
+Mode off. F26 is resolved.

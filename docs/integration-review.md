@@ -372,7 +372,8 @@ fixed.**
   frame comes after Inspect Mode starts; not when a frame already holds
   focus as it starts. §3a (approved, option A) built 2026-11-25: when
   Inspect Mode starts, focus is given back from a frame once the tab has
-  focus. Brave check pending.
+  focus. **Resolved:** checked in Brave 2026-11-25, on the frames
+  fixture's 8 frame states in both orders and on bbc.com.
 - **F27. A finished download isn't placed on the page that started it, in
   headed Brave.** *Seen in Brave 2026-11-24, in decision 0018's step 5
   check, and measured 2026-11-25.* The page's own scan after `w1`, `w4`, `w5`

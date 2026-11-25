@@ -5098,6 +5098,20 @@ reload arrow on its card), then reload each fixture tab.
 *Screenshots that settle it:* the page after Esc in the failing order on
 `v4`, `f8` and `u6`, and anything that doesn't stop.
 
+### Brave check, 2026-11-25: Phase 30 done
+
+- **Esc stopped Inspect Mode in every case listed:**
+  - the order that failed before, in all 8 frame states (screenshots
+    after Esc on `v4`, `f8` and `u6`, no panel);
+  - with a press inside the frame after starting;
+  - on `v4` after a window switch, and in §3's order;
+  - on bbc.com after a press on an ad.
+- **Inspect Mode off:** on `v4` the page wrote "a frame reported a click"
+  for the press made before starting, as before. Typing in a frame
+  wasn't tried.
+- F26 is resolved. F28, a press inside a frame reaching the frame's page
+  while inspecting, is open for decision 0025.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
