@@ -11,8 +11,8 @@
 // goes a view: what the panel draws and nothing more (inspect/side-panel-
 // view.js lists it), copied field by field from the observation, the
 // selection's layers and the worker's findings. No element, no full
-// address: an address's host and path, and whether it had a query, as the
-// panel showed before. The element's text goes to the panel only, never to
+// address: an http(s) address's host and path, and whether it had a query,
+// as the panel showed before; any other address's scheme alone. The element's text goes to the panel only, never to
 // the worker (decision 0011 §7): a port reaches only the page that opened
 // it.
 //
@@ -81,18 +81,26 @@ const inspectPanelLink = (() => {
       return null;
     }
     const { url } = destination;
+    const isHttp = destination.destination.isHttp === true;
     return {
       relation: destination.relation,
-      destination: { category: destination.destination.category, isHttp: destination.destination.isHttp },
-      url: url && {
-        protocol: url.protocol,
-        hostname: url.hostname,
-        port: url.port,
-        pathname: url.pathname,
-        hasQuery: url.hasQuery,
-        hasHash: url.hasHash,
-        hasUrlCredentials: url.hasUrlCredentials
-      },
+      destination: { category: destination.destination.category, isHttp },
+      // The panel draws an http(s) address's host and path, and only the
+      // scheme of any other: a javascript: link's path is its script, and a
+      // mailto: link's is the address (decision 0030, flag F31).
+      url:
+        url &&
+        (isHttp
+          ? {
+              protocol: url.protocol,
+              hostname: url.hostname,
+              port: url.port,
+              pathname: url.pathname,
+              hasQuery: url.hasQuery,
+              hasHash: url.hasHash,
+              hasUrlCredentials: url.hasUrlCredentials
+            }
+          : { protocol: url.protocol }),
       hasDownloadAttribute: destination.hasDownloadAttribute,
       pathExtension: destination.pathExtension,
       linkContainsInteractiveContent: destination.linkContainsInteractiveContent

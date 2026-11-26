@@ -5455,6 +5455,24 @@ press the links; open the popup and press Scan Page.
 - **Inspect Mode on n14:** the finding with the named-window reason.
 - n13, n14 and m3 are resolved; forms stay with F30.
 
+## Phase 36 — The panel's view of a non-web address (decision 0030), 2026-11-26
+
+Flag F31, found preparing release 1.0.2's leak test over the panel's views
+(decision 0029 §3 A): the view decision 0026 sends the side panel copied a
+destination's path for every scheme, and a `javascript:` link's path is its
+script. The panel draws only the scheme for such a link.
+
+### Build, 2026-11-26
+
+- **The view's address** keeps its host and path only for http(s); any
+  other address is sent as its scheme alone. Nothing the panel shows
+  changes.
+- **Tests:** 1700 pass, 1 new (`javascript:`, `mailto:` and `ftp:` links,
+  and an https one), as predicted on the first run. On `main`'s files
+  exactly the new test failed. 2 of 2 mutation checks caught.
+- **Brave:** none of its own, since nothing visible changes. Release
+  1.0.2's Brave pass inspects the release fixture's "Script link".
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

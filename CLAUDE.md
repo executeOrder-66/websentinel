@@ -363,6 +363,11 @@ establish.
     Standard: `_blank` in any case with `rel="opener"`, the `<base>`
     target, and a named window to another site without `noopener` or
     `noreferrer`. Forms stay unchecked (flag F30)
+36. The panel's view of a non-web address (decision 0030, flag F31) —
+    built 2026-11-26, checked in Brave with release 1.0.2: the view sent
+    to the side panel holds an http(s) address's host and path, and only
+    the scheme of any other, so a `javascript:` link's script stays in
+    the content script. Nothing the panel shows changes
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

@@ -202,6 +202,36 @@ test("an http link shows host and path, says the query was left out, and never s
   assert.doesNotMatch(text, /token=|abc|#frag|\bfrag\b|user:pw|\bpw\b/);
 });
 
+// Decision 0030 (F31): the panel draws only the scheme of an address that
+// isn't http(s), so the view carries only that. A javascript: link's path
+// is its script, a mailto: link's is the address, and an ftp: one has a
+// host as well.
+test("a non-web address is sent to the panel as its scheme alone", async () => {
+  const cases = [
+    ["javascript:void('MARKERSCRIPT')", "javascript:", ["MARKERSCRIPT"]],
+    ["mailto:someone@mail.example?subject=MARKERMAIL", "mailto:", ["someone@mail.example", "MARKERMAIL"]],
+    ["ftp://files.example/MARKERFTP/list.txt", "ftp:", ["files.example", "MARKERFTP"]]
+  ];
+  for (const [href, scheme, hidden] of cases) {
+    const link = element("a", { href }, { text: "A link" });
+    const page = inspectingPage({ anchors: [link] });
+    const port = page.connect();
+
+    await page.select(link);
+    assert.deepEqual(port.lastView.destination.url, { protocol: scheme }, href);
+    const sent = JSON.stringify(port.posted);
+    for (const text of hidden) assert.ok(!sent.includes(text), `${text} isn't sent to the panel`);
+    assert.match(page.text(), new RegExp(`Not an ordinary web address\n${scheme}\n`), href);
+  }
+
+  const web = element("a", { href: "https://site.example/manga/revenge" }, { text: "A link" });
+  const page = inspectingPage({ anchors: [web] });
+  const port = page.connect();
+  await page.select(web);
+  assert.equal(port.lastView.destination.url.hostname, "site.example");
+  assert.equal(port.lastView.destination.url.pathname, "/manga/revenge");
+});
+
 test("with no findings, the panel says what that doesn't mean", async () => {
   const button = element("button", {}, { type: "button", text: "Save" });
   const page = inspectingPage();
