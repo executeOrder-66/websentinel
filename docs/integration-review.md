@@ -450,8 +450,9 @@ fixed.**
   the panel draws, against decision 0026 §3. It stays inside the extension
   and is stored nowhere; the worker already gets it as a rule input.
   *Decision:* 0030, built 2026-11-26: a non-web address in the view is
-  its scheme alone. Nothing the panel shows changes; release 1.0.2's Brave
-  pass inspects the fixture's script link.
+  its scheme alone. **Resolved:** checked in Brave 2026-11-26, in release
+  1.0.2's pass: the release fixture's script link showed "Not an ordinary
+  web address" and `javascript:` only, as before.
 - **F30. A form's target isn't checked for opener access.** *Recorded
   2026-11-26, in decision 0028.* The HTML Standard's "get an element's
   noopener" covers forms as it covers links: a form sent to another site

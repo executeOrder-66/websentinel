@@ -162,3 +162,65 @@ pass (decisions 0002 and 0016 §10).
     tests (decision 0030 undone: 2; the whole observation added to the
     view: 3).
 - **Not verified yet:** the Brave pass (§4 A); Chrome.
+
+## Brave pass, 2026-11-26 (§4 A)
+
+The maintainer, Brave, a new profile, the release fixture's steps
+(screenshots, and the nine saved reports):
+- **Step 2:** the card read "WebSentinel 1.0.2", with no Errors button.
+  Details listed one permission line, "Block content on any page", and
+  site access "On all sites": the side panel permission adds no line.
+- **Steps 3 and 4:** 153 parts of the page, 11 links, 4 buttons, 2 forms and
+  1 embedded frame; "Highest severity: High", 65/100, "Unusual link
+  address" at High on 2 parts and "Password or payment form sends to
+  another site" at Medium on 1, in the popup and the full report.
+- **Step 5:** on `brave://newtab`, the popup's "Couldn't reach this page…"
+  sentence.
+- **Step 7,** in the side panel beside the page:
+  - the Password field: `<input> type="password"`, no finding, no
+    destination, and no `MARKERTYPED`;
+  - Sign in: the form finding at Medium, "A different site", "This is where
+    the button sends its form.", `127.0.0.1:8000/collect`, and nothing
+    about sending unencrypted;
+  - the Allow after "Click Allow to continue": the Allow finding at Low,
+    with its four reasons; the Allow after "Weather today": no finding;
+  - "Script link": "Unusual link address" at High, and the destination
+    "Not an ordinary web address", `javascript:` only (decision 0030);
+  - "Address with secrets": no finding, `other.example/p`, and the notes
+    about the left-out query and the user name or password; no word
+    starting `MARKER`;
+  - the page's table: 9 elements added, classes `websentinel-frame-shield`
+    and `websentinel-inspect-highlight`, 0 readable, "no".
+- **Step 8:** each of the three links opened the panel for that link
+  ("This same site", `localhost:8000/release-page.html`).
+- **Step 9:** after Esc, a click on "Stops the click" took the page to
+  `#stopped`, and the table read 1 navigation. Since each of the three
+  links goes to a fragment of its own and the count was 1 after the
+  control, none of the presses in step 8 navigated; the maintainer didn't
+  report a count of their own.
+- **Step 10:** `?veil` showed 156 parts and 12 links; the scan added
+  "Invisible layer may catch your clicks" at High ("Clicking the middle of
+  1 link on this page would hit this layer instead."), 100/100.
+- **Step 11, not as the step's numbers:** the Overview read 2 tabs, 4
+  scans, 22 elements inspected and 12 finding events (high 6, medium 5,
+  low 1), where the step says 2, 2, 15 and 8 (4, 3, 1). The reports'
+  breakdowns account for each difference: the first tab had 3 scans, not
+  1 ("In this tab you ran 3 scans"), and 22 inspections, of which 16 went
+  to links on this same site, where the steps make 9 (the three links,
+  three times each). With those, the finding events add up exactly: 6
+  from the first tab's scans and 3 from the veil's (9 "by scans"), 3 from
+  inspections (Sign in, the first Allow and the script link), so high
+  3 + 2 + 1, medium 3 + 1 + 1, low 1. The events add up too: 34 in the
+  first tab and 4 in the other, 38. So more scans and presses were made
+  than the steps ask for; nothing was counted wrongly. This is read from
+  the reports, not from a count the maintainer gave.
+- **Step 12:** the nine reports (Session Activity, and Tab Activity and
+  Page Scan for the first tab, each as plain text, Markdown and PDF) hold
+  no word starting `MARKER`. The Page Scan Report gives 153 parts, 65/100
+  and the two findings with their reasons, addresses defanged.
+- **Step 13:** a click on "Blocked site" opened WebSentinel's warning page
+  ("This site is on your blocked list", `blocked-release.localhost`,
+  `http:`, port 8000).
+
+All as predicted, apart from step 11's numbers, explained above. Release
+1.0.2 is ready to tag.

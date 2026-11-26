@@ -5510,6 +5510,23 @@ as step 1 says. In particular:
 *Screenshots that settle it:* the ones the page asks for, marked
 "(screenshot)".
 
+### Brave pass, 2026-11-26: Phase 37 done
+
+- **Steps 2 to 10 and 12 to 13 as predicted:** the card read WebSentinel
+  1.0.2 with no Errors button, and Details listed only "Block content on
+  any page"; the scan gave 65/100 with its two findings; Inspect Mode's
+  results showed in the side panel, with `javascript:` alone for the
+  script link and no `MARKERTYPED`; the page's table named the layer and
+  highlight classes, 0 readable and "no"; no press in step 8 navigated;
+  `?veil` reached 100/100; the nine reports held no `MARKER` word; the
+  blocked site opened the warning page.
+- **Step 11's numbers differed** (4 scans, 22 inspections, 12 finding
+  events, against 2, 15 and 8): the reports show the first tab was
+  scanned 3 times and 16 same-site link inspections were made, against
+  1 and 9, and with those every count adds up. More was pressed than the
+  steps ask; nothing was miscounted.
+- F31 is resolved. Release 1.0.2 is ready to tag.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

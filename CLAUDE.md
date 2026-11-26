@@ -364,16 +364,16 @@ establish.
     target, and a named window to another site without `noopener` or
     `noreferrer`. Forms stay unchecked (flag F30)
 36. The panel's view of a non-web address (decision 0030, flag F31) —
-    built 2026-11-26, checked in Brave with release 1.0.2: the view sent
+    done, smoke-tested in Brave 2026-11-26 with release 1.0.2: the view sent
     to the side panel holds an http(s) address's host and path, and only
     the scheme of any other, so a `javascript:` link's script stays in
     the content script. Nothing the panel shows changes
-37. Release 1.0.2 (decision 0029) — built 2026-11-26, the Brave pass on
-    the release fixture next: the version is `1.0.2`,
+37. Release 1.0.2 (decision 0029) — done, the release fixture passed in
+    Brave 2026-11-26: the version is `1.0.2`,
     `docs/release-1.0.2.md` lists decisions 0019 to 0028 and 0030, and
     the release fixture's leak test also checks what Inspect Mode sends
-    the side panel. The annotated tag `v1.0.2` goes on the merge commit,
-    after approval, locally
+    the side panel. Released as 1.0.2, the annotated tag `v1.0.2` on its
+    merge commit, made locally
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.
