@@ -251,7 +251,21 @@ fixed.**
   - a worker that never answers.
 
   The code paths answer (§3). *Decision:* a seeded-defect check in Brave,
-  if wanted.
+  if wanted. **Tried 2026-11-27,** headless Brave 1.98.62, a throwaway
+  profile, the popup, dashboard and warning pages opened as tabs, on two
+  scratch copies:
+  - **the worker's import broken (M1):** no worker started, and nothing
+    settled in 5½ minutes: the popup stayed on "Sending scan request..."
+    and "Checking…", the dashboard and the warning page stayed blank, with
+    no error in any page's console;
+  - **the worker's listener never answering (M2):** between 10 and 45
+    seconds the browser closed each request ("the message channel closed
+    before a response was received"). The popup then said "Unable to
+    request a scan.", blamed "The browser's own pages" for Inspect Mode and
+    for blocking, the warning page said it "was opened without a site to
+    show", and the dashboard showed its record.
+
+  F7 is done; what it found is F32.
 - **F8. `content/content.js` logs "WebSentinel content script loaded."**
   into every page's console. Page scripts can't read it, but anyone with
   DevTools open learns the extension is installed, and it's noise.
@@ -451,6 +465,17 @@ fixed.**
   line says so. **Resolved:** checked in Brave 2026-11-26: in the 8 frame
   states and on two bbc.com advertisements, an Inspect press selected the
   frame and the frame's page got nothing, and Esc stopped Inspect Mode.
+- **F32. A worker that fails or doesn't answer leaves the pages stuck or
+  wrong.** *Found 2026-11-27, trying F7.* No page that asks the worker has
+  a time limit (Lesson 10.18.2 §4, "Testing the Popup", measured the same
+  in the course's tree: "A person cannot tell 'slow' from 'broken'"). With
+  a worker that doesn't start, the popup, the dashboard and the warning
+  page wait for good. With one that doesn't answer, the browser ends the
+  wait after 10 to 45 seconds, and three pages then say something the
+  evidence doesn't support: Inspect Mode's and blocking's "The browser's own
+  pages can't be changed." about an ordinary page, and the warning page's
+  "opened without a site to show" for an address it was given. *Decision:*
+  0035, proposed.
 - **F31. The panel's view carries a `javascript:` link's code.** *Found
   2026-11-26, preparing release 1.0.2's leak test (decision 0029 §3 A).*
   Decision 0026's `panel-link.js` copies a destination's path into the view
