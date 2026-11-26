@@ -525,6 +525,22 @@ WebSentinel wasn't reloaded.
   image button shows a broken-image icon, since it has no `src`.
 - **Not tried in Brave:** the clicks, except `c14`'s button (the page stayed). The page-only check made all 46.
 
+### Where a form's answer opens (added, decision 0032)
+
+Each state sends to `links-landing.html` on `127.0.0.1:8001` (d7: on this page's own site), whose line says whether
+the page has an opener and its window name. Predictions follow decision 0032 §2's Brave measurement. Close each opened
+tab before the next state: a window keeps its name.
+
+| Case | Built as | Our code | Brave | Should be flagged (label) |
+| --- | --- | --- | --- | --- |
+| 11.2.4 d1 (added) | target `_blank` | no finding | 2026-11-27: no finding; a new tab, `"opener":false`. As predicted |  |
+| 11.2.4 d2 (added) | target `_blank`, rel `opener` | **finding: Form lets the new tab redirect this page (low)**, the new-tab reason | 2026-11-27: the finding, 10/100; `"opener":true`. As predicted |  |
+| 11.2.4 d3 (added) | a window named `pay-window` | **finding (low)**, the named-window reason | 2026-11-27: the finding naming "pay-window"; `"opener":true`, window `pay-window`. As predicted |  |
+| 11.2.4 d4 (added) | `pay-window`, rel `noopener` | no finding | 2026-11-27: no finding; `"opener":false`. As predicted |  |
+| 11.2.4 d5 (added) | no target; the button's `formtarget="pay-window"` | **finding (low)**, "One of the form's buttons sends it to 127.0.0.1 in a window named …" | 2026-11-27: the finding, from the button; `"opener":true`, window `pay-window`. As predicted |  |
+| 11.2.4 d6 (added) | target naming `<iframe name="pay-frame">` on the page | no finding: it loads in the frame | 2026-11-27: no finding; no new tab, the frame showed `"windowName":"pay-frame"`. As predicted |  |
+| 11.2.4 d7 (added) | `pay-window`, to this same site | no finding: same origin | 2026-11-27: no finding; a new tab, `"opener":true`, same-origin. As predicted |  |
+
 ### What our code doesn't say, from 11.2.4
 
 Inputs to Part 12. None is fixed here, and no detector was added (decision 0018 §8).

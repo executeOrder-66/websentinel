@@ -786,6 +786,7 @@ export function parseForms(html, { baseURI, documentURL }) {
       // isn't modelled.
       autocomplete: (attributes.get("autocomplete") ?? "").trim().toLowerCase().split(/\s+/).join(" "),
       hasAttribute: (name) => attributes.has(name),
+      getAttribute: (name) => (attributes.has(name) ? attributes.get(name) : null),
       get formAction() {
         const value = attributes.get("formaction");
         return value ? new URL(value, baseURI).href : documentURL;
@@ -827,6 +828,8 @@ export function parseIframes(html, { baseURI }) {
       src: src ? new URL(src, baseURI).href : "",
       title: attributes.get("title") ?? "",
       sandbox: (attributes.get("sandbox") ?? "").split(/\s+/).filter(Boolean),
+      // Read through Element.prototype by the scanners' frame names.
+      __attributes: attributes,
       hasAttribute: (name) => attributes.has(name)
     };
   });
@@ -873,6 +876,8 @@ export function fakeDocument({
     "base[target]": bases,
     form: forms,
     iframe: iframes,
+    // The frames a link's or form's target can name (decision 0032).
+    "iframe[name], frame[name]": iframes.filter((frame) => FakeElement.prototype.getAttribute.call(frame, "name") !== null),
     button: controls.filter((control) => control.tag === "button"),
     'button, input[type="submit" i], input[type="image" i]': submitControls,
     'a[href], button, input:not([type="hidden" i]), select, textarea': interactive

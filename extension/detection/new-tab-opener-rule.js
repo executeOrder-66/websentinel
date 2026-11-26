@@ -34,12 +34,11 @@
 // Only a link to another origin over http(s) is reported: a same-origin
 // page could already reach this one.
 //
-// Not covered, stated rather than guessed at:
-//   - a name that matches a frame on this page: the link loads in that
-//     frame, not a new window, and the reason still says "a window named";
-//   - <form target>: the form rules don't read a target, and the form
-//     scanner doesn't record a form's rel or a button's formtarget (flag
-//     F30).
+// A target that names a frame on this page (the scanner's targetsFrame)
+// loads there, with no new window and no access back: measured in Brave for
+// a form, and the same rules apply to links (decision 0032 §3b). It isn't
+// reported. Forms have a rule of their own that shares this logic
+// (form-new-tab-opener-rule.js, decision 0032).
 
 import { createFinding } from "./create-finding.js";
 import { getSeverityWeight } from "../risk/risk-engine.js";
@@ -56,27 +55,35 @@ function asciiLowercase(value) {
   return value.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
 }
 
-export function detectNewTabOpenerAccess(link) {
-  // An observation from before decision 0028 has only the raw target.
-  const target = link?.effectiveTarget !== undefined ? link.effectiveTarget : link?.target;
+// Whether a page opened at `target`, with these rel tokens, keeps access
+// back to this one: "blank" for _blank with rel="opener", "named" for a
+// named window without noopener or noreferrer, else null. HTML's "get an
+// element's noopener". Shared with the form rule (decision 0032).
+export function openerAccessKind(target, rel = []) {
   if (typeof target !== "string") {
     return null;
   }
-
   const keyword = asciiLowercase(target);
   if (THIS_TAB.includes(keyword)) {
     return null;
   }
-
-  const rel = link.rel ?? [];
   if (rel.includes("noopener") || rel.includes("noreferrer")) {
     return null;
   }
+  if (keyword === "_blank") {
+    return rel.includes("opener") ? "blank" : null;
+  }
+  return "named";
+}
 
-  const blank = keyword === "_blank";
-  if (blank && !rel.includes("opener")) {
+export function detectNewTabOpenerAccess(link) {
+  // An observation from before decision 0028 has only the raw target.
+  const target = link?.effectiveTarget !== undefined ? link.effectiveTarget : link?.target;
+  const kind = openerAccessKind(target, link?.rel ?? []);
+  if (kind === null || link.targetsFrame === true) {
     return null;
   }
+  const blank = kind === "blank";
 
   // A same-origin page could already reach this one; handing it
   // window.opener adds nothing. Only a different origin gains access it

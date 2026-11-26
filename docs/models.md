@@ -90,6 +90,8 @@ depend on it:
   effectiveTarget: "_blank",          // the target the browser uses: the link's own,
                                       // else the first <base target>; null = this tab
                                       // (decision 0028)
+  targetsFrame: false,                // that target is the name attribute of an
+                                      // <iframe>/<frame> on this page (decision 0032)
   rel: ["noopener"]                   // lowercase tokens, [] if absent
 }
 ```
@@ -248,6 +250,13 @@ matches it and drops it: no page text is in the result (Lesson 10.12.2 §8).
   destination: { category, isHttp, sameOrigin },
   submitters: [                              // submit controls overriding action or method
     { action: "https://collector.example/post", method: "post", destination: { ... } }
+  ],
+  rel: ["opener"],                           // the form's rel, lowercase tokens (decision 0032)
+  submissionTargets: [                       // where each submission opens (decision 0032): the
+    { action, method, destination,           // form's own first, then each submit control setting
+      effectiveTarget: "pay-window",         // formaction, formmethod or formtarget; its formtarget,
+      targetsFrame: false,                   // else the form's target, else <base target>, else null
+      viaSubmitButton: false }
   ]
 }
 ```

@@ -52,6 +52,13 @@
 // the target of the first <base> element that has one; else null, meaning
 // the link opens in this tab. A value holding an ASCII tab or newline and a
 // "<" becomes "_blank", as the standard says.
+//
+// `targetsFrame` says whether that target is the name of a frame on this
+// page (an <iframe> or <frame> with that name attribute, compared exactly).
+// A link or form aimed there loads in the frame, with no new window and no
+// access back: measured in Brave for a form (decision 0032 §2). Only this
+// page's own frames are seen, by their name attribute; a name a frame's own
+// script sets, or a tab another page named, isn't.
 
 // Depends on url-utils.js (parseUrl, toUrl), destination-classifier.js
 // (classifyDestination), and url-heuristics.js (analyzeUrl). These are
@@ -67,8 +74,10 @@ function pageBaseTarget() {
   return base ? base.getAttribute("target") : null;
 }
 
-function effectiveTargetOf(link, baseTarget) {
-  let target = link.getAttribute("target");
+// HTML's "get an element's target" from an element's own target (null when
+// it has none) and the page's <base target>. Shared with form-scanner.js.
+function effectiveTargetFrom(ownTarget, baseTarget) {
+  let target = ownTarget;
   if (target === null) {
     target = baseTarget;
   }
@@ -78,9 +87,25 @@ function effectiveTargetOf(link, baseTarget) {
   return target;
 }
 
+function effectiveTargetOf(link, baseTarget) {
+  return effectiveTargetFrom(link.getAttribute("target"), baseTarget);
+}
+
+// The names of this page's frames, from their name attribute. Shared with
+// form-scanner.js.
+function pageFrameNames() {
+  return new Set(
+    queryDocument("iframe[name], frame[name]").map((frame) => Element.prototype.getAttribute.call(frame, "name"))
+  );
+}
+
+function namesFrame(target, frameNames) {
+  return typeof target === "string" && target !== "" && frameNames.has(target);
+}
+
 // One link's observation. scanLinks() runs it on every link, and Inspect
 // Mode on a selected one (decision 0007 §4), so the two can't disagree.
-function observeLink(link, currentUrl, baseTarget = pageBaseTarget()) {
+function observeLink(link, currentUrl, baseTarget = pageBaseTarget(), frameNames = pageFrameNames()) {
   const href = link.getAttribute("href");
   const destinationUrl = toUrl(href, documentBaseURI());
 
@@ -95,6 +120,7 @@ function observeLink(link, currentUrl, baseTarget = pageBaseTarget()) {
     downloadFilename: downloadValue ? downloadValue : null,
     target: link.getAttribute("target"),
     effectiveTarget: effectiveTargetOf(link, baseTarget),
+    targetsFrame: namesFrame(effectiveTargetOf(link, baseTarget), frameNames),
     rel: (link.getAttribute("rel") ?? "")
       .toLowerCase()
       .split(/\s+/)
@@ -105,5 +131,6 @@ function observeLink(link, currentUrl, baseTarget = pageBaseTarget()) {
 function scanLinks() {
   const currentUrl = toUrl(location.href);
   const baseTarget = pageBaseTarget();
-  return queryDocument("a").map((link) => observeLink(link, currentUrl, baseTarget));
+  const frameNames = pageFrameNames();
+  return queryDocument("a").map((link) => observeLink(link, currentUrl, baseTarget, frameNames));
 }

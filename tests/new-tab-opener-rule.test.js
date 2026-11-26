@@ -11,7 +11,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { detectNewTabOpenerAccess } from "../extension/detection/new-tab-opener-rule.js";
+import { detectNewTabOpenerAccess, openerAccessKind } from "../extension/detection/new-tab-opener-rule.js";
 
 function link({ target = null, effectiveTarget = target, rel = [], sameOrigin = false, isHttp = true } = {}) {
   return {
@@ -151,4 +151,23 @@ test("an observation without target/rel fields is not a crash", () => {
   assert.equal(detectNewTabOpenerAccess(legacy), null);
   assert.equal(detectNewTabOpenerAccess({ ...link({ target: "_blank" }), rel: undefined }), null);
   assert.equal(detectNewTabOpenerAccess(undefined), null);
+});
+
+// Decision 0032 §3b: a link aimed at a frame on this page loads there, with
+// no new window and no access back.
+test("a link whose target names a frame on this page isn't reported", () => {
+  assert.equal(detectNewTabOpenerAccess({ ...link({ target: "pay-frame" }), targetsFrame: true }), null);
+  assert.equal(detectNewTabOpenerAccess({ ...link({ target: "pay-frame" }), targetsFrame: false })?.severity, "low");
+});
+
+test("openerAccessKind answers as the link rule always has", () => {
+  assert.equal(openerAccessKind("_blank", ["opener"]), "blank");
+  assert.equal(openerAccessKind("_BLANK", ["opener"]), "blank");
+  assert.equal(openerAccessKind("_blank", []), null);
+  assert.equal(openerAccessKind("pay-window", []), "named");
+  assert.equal(openerAccessKind("pay-window", ["opener", "noopener"]), null);
+  assert.equal(openerAccessKind("pay-window", ["noreferrer"]), null);
+  for (const target of [null, undefined, "", "_self", "_PARENT", "_top"]) {
+    assert.equal(openerAccessKind(target, ["opener"]), null, String(target));
+  }
 });

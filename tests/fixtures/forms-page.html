@@ -246,6 +246,9 @@ same states, so the predictions below and that test change together.</p>
       const form = document.getElementById(fact.id);
       check(`${fact.id}: its action, read past any field named action`, asFact(readAction.call(form)), fact.action);
       check(`${fact.id}: a field named action hides form.action`, form.action instanceof Element, fact.clobbered);
+      // Decision 0032: where the form's answer opens, read past any field.
+      if ("target" in fact) check(`${fact.id}: its target`, Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "target").get.call(form), fact.target);
+      if ("rel" in fact) check(`${fact.id}: its rel`, Array.from(Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "relList").get.call(form)), fact.rel);
     }
     for (const fact of state.facts.controls ?? []) {
       const control = document.getElementById(fact.id);
@@ -254,6 +257,7 @@ same states, so the predictions below and that test change together.</p>
       check(`${fact.id}: listed in its form's elements`, control.form ? Array.from(control.form.elements).includes(control) : false, fact.listed);
       if ("autocomplete" in fact) check(`${fact.id}: autocomplete`, control.autocomplete, fact.autocomplete);
       if ("formAction" in fact) check(`${fact.id}: formAction`, asFact(control.formAction), fact.formAction);
+      if ("formTarget" in fact) check(`${fact.id}: formTarget`, control.formTarget, fact.formTarget);
     }
     for (const fact of state.facts.allow ?? []) {
       const control = document.getElementById(fact.id);
@@ -296,7 +300,7 @@ same states, so the predictions below and that test change together.</p>
   const found = scan.findings.length
     ? scan.findings.map((finding) => `"${FORMS_FINDING_LABELS[finding.type]}" (${severity(finding)}, ${count(finding.count, "part")} of the page), with ${reasons(finding)}`).join("; ")
     : "no findings";
-  say("Scan Page:", `${found}, and "Risk score: ${scan.score}/100." The full report counts ${count(scan.links.length, "link")}, ${count(scan.buttons.length, "button")}, ${count(scan.forms, "form")} and 0 embedded frames.`);
+  say("Scan Page:", `${found}, and "Risk score: ${scan.score}/100." The full report counts ${count(scan.links.length, "link")}, ${count(scan.buttons.length, "button")}, ${count(scan.forms, "form")} and ${count(scan.frames ?? 0, "embedded frame")}.`);
 
   for (const aim of state.inspect) {
     const destination = aim.destination;
@@ -318,7 +322,10 @@ same states, so the predictions below and that test change together.</p>
       nothing: () => "nothing is requested and the page stays",
       post: () => `the browser sends a POST to ${click.host}, which answers ${click.status} ("Method not allowed")`,
       fetch: () => `the page stays and writes "${click.effect}"; the browser's own log shows a POST fetch to ${click.host}, answered ${click.status}`,
-      stays: () => "the page stays and nothing else changes"
+      stays: () => "the page stays and nothing else changes",
+      // Decision 0032: links-landing.html's line, which says whether the page has an opener.
+      opens: () => `a new tab opens links-landing.html, whose line reads ${JSON.stringify(click.arrival)}. Close that tab before the next state: a window keeps its name`,
+      frame: () => `no new tab opens: the frame on this page loads links-landing.html, whose line reads ${JSON.stringify(click.arrival)}`
     }[click.kind]();
     say(`Click on ${click.press}, with Inspect Mode off:`, `${outcome}.`);
   }
