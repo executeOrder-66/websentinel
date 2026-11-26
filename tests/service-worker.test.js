@@ -393,6 +393,46 @@ test("an unreachable page suggests reloading and names what can't be scanned", a
   assert.match(response.message, /browser's own pages/);
 });
 
+// Decision 0027, F19: a page with no content script, such as the browser's
+// own settings, is expected, and the popup says why. It's logged as info,
+// not as an error or a warning, which Brave showed as "Errors".
+test("an unreachable page is logged as info, not as an error or a warning", async () => {
+  const logged = { error: [], info: [] };
+  console.error = (...args) => logged.error.push(args);
+  const originalInfo = console.info;
+  console.info = (...args) => logged.info.push(args.map(String).join(" "));
+  tabs.sendMessage = async () => {
+    throw new Error("Could not establish connection. Receiving end does not exist.");
+  };
+
+  try {
+    const response = await scan();
+    assert.equal(response.type, "scan-error");
+    assert.match(response.message, /browser's own pages/);
+  } finally {
+    console.info = originalInfo;
+  }
+  assert.deepEqual(logged.error, []);
+  assert.deepEqual(warnings, []);
+  assert.deepEqual(logged.info, ["WebSentinel couldn't reach this page's content script: Could not establish connection. Receiving end does not exist."]);
+});
+
+// The scan's other failures keep their logs.
+test("a detection failure is still logged as an error", async () => {
+  const errors = [];
+  console.error = (...args) => errors.push(args[0]);
+  tabs.sendMessage = async () => ({
+    type: "scan-response",
+    observations: {
+      page: { host: "site.example", protocol: "https:" }, elementCount: 1, viewport: { width: 1280, height: 720 },
+      links: [{ get url() { throw new Error("boom"); } }], buttons: [], forms: [], iframes: [], overlays: [], hitTests: [], newTabs: [], notificationRequests: []
+    }
+  });
+
+  await scan();
+  assert.deepEqual(errors, ["Detection or risk scoring failed:"]);
+});
+
 // Before the split, this surfaced as "Unable to contact the page" and sent
 // the user to reload a tab that was fine.
 test("a detection failure is reported as a WebSentinel bug, not a page problem", async () => {

@@ -89,3 +89,20 @@ test("inspect-stop switches Inspect Mode off, and says so when it was already of
   assert.deepEqual(ask({ type: "inspect-stop" }), { type: "inspect-state", active: false });
   assert.deepEqual(ask({ type: "inspect-toggle" }), { type: "inspect-state", active: true });
 });
+
+// Decision 0027, F8: nothing in the page's console when the script loads.
+test("loading the content script writes nothing to the page's console", () => {
+  const written = [];
+  const spy = Object.fromEntries(["log", "info", "warn", "error", "debug"].map((name) => [name, (...args) => written.push([name, ...args])]));
+  const context = vm.createContext({
+    console: spy,
+    location: new URL("https://www.example.com/"),
+    performance: { timeOrigin: 1 },
+    scanPage: () => ({}),
+    inspectController: { active: false, toggle() {}, stop() {} },
+    chrome: { runtime: { onMessage: { addListener() {} } } }
+  });
+
+  vm.runInContext(SOURCE, context);
+  assert.deepEqual(written, []);
+});

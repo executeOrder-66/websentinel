@@ -208,7 +208,8 @@ fixed.**
 - **F2. `describeHeadline()`** in `popup/presentation.js` has had no
   caller since 2026-10-18, when the popup's headline became a badge. Its
   comment says it "stays the plain-text form", but nothing uses it, not
-  even a test. *Decision:* remove it, or use it.
+  even a test. *Decision:* remove it, or use it. Decision 0027, built
+  2026-11-26: removed. Brave check pending.
 - **F3. No cap on tabs or on a scan record.** A record keeps every
   distinct reason (decision 0015 §2), and nothing caps the number of tabs.
   The session quota's use was never measured here. A failed write is
@@ -244,7 +245,8 @@ fixed.**
 - **F8. `content/content.js` logs "WebSentinel content script loaded."**
   into every page's console. Page scripts can't read it, but anyone with
   DevTools open learns the extension is installed, and it's noise.
-  *Decision:* remove the log.
+  *Decision:* remove the log. Decision 0027, built 2026-11-26: removed
+  (Lesson 9.3.2 §3 adds it as a load check). Brave check pending.
 
 **Found in decision 0016's Brave pass, 2026-11-01:**
 
@@ -273,7 +275,10 @@ fixed.**
   as on the browser's own pages. With Developer mode on, Brave shows it as
   an Errors entry on the card, which reads as a fault. The popup already
   says why in a fixed sentence. *Decision:* log it as a warning, or not at
-  all (found in decision 0017's Brave check, 2026-11-03).
+  all (found in decision 0017's Brave check, 2026-11-03). Decision 0027,
+  built 2026-11-26: logged with `console.info`, since Chrome's debugging
+  guide says warnings are recorded on the extensions page too. Brave check
+  pending.
 - **F20. The full report page shows a reason's page text as it is.**
   *Resolved 2026-11-05 (decision 0019): reasons on the full report page
   and in the panel write every character outside printable ASCII as its
@@ -455,7 +460,10 @@ fixed.**
 - **F10. A long reason cut at 300 loses its own words** (decision 0015's
   build notes).
 - **F11. "by severity" on the full report page, "by level" in reports**
-  (`docs/phases.md`, Phase 22).
+  (`docs/phases.md`, Phase 22). *Closed 2026-11-26, kept* (decision 0027
+  §3 A): each surface uses one word throughout. "Severity" is the badge's
+  word on the popup, the Inspect panel and the full report page; "level"
+  is the dashboard's and the reports'.
 - **F12. Pop-up blocking reacts after the tab opens,** and its request
   has already gone out (decision 0009).
 - **F13. Same-tab navigations aren't paired with presses, and presses

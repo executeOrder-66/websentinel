@@ -447,7 +447,11 @@ async function answerScan(sendResponse) {
       type: "scan-page"
     });
   } catch (error) {
-    console.error("Failed to contact content script:", error);
+    // Expected on the browser's own pages, which have no content script,
+    // and the popup says why. Logged as info: as an error it showed under
+    // "Errors" on Brave's extension card, and Chrome's debugging guide says
+    // warnings are recorded there too (decision 0027, F19).
+    console.info("WebSentinel couldn't reach this page's content script:", error?.message);
     sendResponse({ type: "scan-error", message: UNREACHABLE_PAGE_MESSAGE });
     return;
   }

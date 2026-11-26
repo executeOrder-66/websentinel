@@ -351,6 +351,11 @@ establish.
     (`inspect/panel-link.js`), never through the worker. The popup opens
     it inside the press; stopping, closing it or leaving the page closes
     it. `inspect/panel.js` is gone. Needs `"sidePanel"`
+34. Tidy-ups after the integration review (decision 0027, flags F2, F8,
+    F19, F11) — built 2026-11-26, the Brave check next: the unused
+    `describeHeadline()` removed (F2); no "content script loaded" line in
+    pages' consoles (F8); a page Scan Page can't reach logged as info,
+    not as an error (F19); F11 closed as kept
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.
