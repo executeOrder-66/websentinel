@@ -390,6 +390,10 @@ establish.
     2026-11-27: the version is `1.0.3`, and `docs/release-1.0.3.md` lists
     decisions 0031 and 0032. Released as 1.0.3, the annotated tag `v1.0.3`
     on its merge commit, made locally
+41. Three open flags closed as accepted limits (decision 0034) — done
+    2026-11-27, documents only: F6, F12 and F13, each with its reason and
+    reopen condition. §5 records the agreed order for the rest, with both
+    unmet MVP lines (6 shortened links, 10 iframe analysis) to be closed
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

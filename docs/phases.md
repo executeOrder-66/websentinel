@@ -5676,6 +5676,16 @@ with secrets".
   `MARKER` word.
 - Release 1.0.3 is ready to tag.
 
+## Phase 41 — Three open flags closed as accepted limits (decision 0034), 2026-11-27
+
+Documents only. F6 (a page can tell Inspect Mode is on), F12 (pop-ups closed
+after they open) and F13 (same-tab navigations not paired, presses in frames
+not seen) are closed as accepted limits, each with its reason and what
+would reopen it. The README's "Known limitations" already listed all three.
+No extension file or test changed, so there was no Brave check. Decision
+0034 §5 records the order agreed for the remaining flags, and that the
+maintainer wants both unmet MVP lines (6 and 10) closed.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
