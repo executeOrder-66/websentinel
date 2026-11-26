@@ -92,7 +92,8 @@ predictions for the browser are on the page.
 
 **Changed by decision 0028 (2026-11-26):** n13 and n14 are now reported ("Link lets the new tab redirect this page",
 low; the group's count is 3 with n12), and so is m3 below (count 1). The "Our code" cells record step 1's build;
-`links-cases.js` holds the current predictions.
+`links-cases.js` holds the current predictions. Checked in Brave 2026-11-26: both groups' popups and reports as
+predicted, and Inspect Mode on n14 gave the named-window reason.
 
 ### New-tab links set by a base element
 

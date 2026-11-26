@@ -357,7 +357,7 @@ establish.
     pages' consoles (F8); a page Scan Page can't reach logged as info,
     not as an error (F19); F11 closed as kept
 35. The new-tab opener rule's three gaps (decision 0028; after Lesson
-    10.14.1 §6) — built 2026-11-26, the Brave check next: the scanner
+    10.14.1 §6) — done, smoke-tested in Brave 2026-11-26: the scanner
     records each link's effective target (its own, else `<base target>`),
     and "Link lets the new tab redirect this page" follows the HTML
     Standard: `_blank` in any case with `rel="opener"`, the `<base>`

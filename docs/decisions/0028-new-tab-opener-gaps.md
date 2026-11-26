@@ -201,3 +201,26 @@ own n05 (a named target to this same site) had one too. n08 (`_BLANK`, no
     didn't predict.
 - **Not verified:** the Brave check (the links fixture's two groups and the
   smoke page); Chrome.
+
+## Brave check, 2026-11-26
+
+The maintainer, Brave, WebSentinel reloaded (screenshots of each popup,
+the full reports and the Inspect panel):
+- **`links-page.html?group=new-tab`:** "Link lets the new tab redirect this
+  page", Low, 3 parts of the page, "Risk score: 10/100." The full report
+  ("including 13 links, 1 button, 0 forms and 0 embedded frames") gave two
+  reasons: the new-tab sentence for `elsewhere.localhost`, and "The link
+  opens elsewhere.localhost in a window named "other-window", …".
+- **`links-page.html?group=base-target`:** the same finding, Low, 1 part,
+  10/100, with the new-tab sentence (3 links).
+- **`smoke-page.html`:** the popup's six findings, with "Link lets the new
+  tab redirect this page" at Low, 2 parts, and "Risk score: 100/100." The
+  full report gave its two reasons, the second naming the window
+  "checkout". It counted 335 parts of the page, from 329: moving the
+  named-target link into Group 4's table added a row of cells and code
+  elements. 40 links, 7 buttons, 16 forms and 1 embedded frame, as before.
+- **Inspect Mode on n14** ("other origin, named target"): the side panel
+  showed `<a>`, the finding at Low with the named-window reason, and "A
+  different site", `elsewhere.localhost:8001/links-landing.html`.
+
+All as predicted. n13, n14 and m3 are resolved.

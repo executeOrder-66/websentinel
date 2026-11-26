@@ -5444,6 +5444,17 @@ press the links; open the popup and press Scan Page.
 
 *Screenshots that settle it:* each popup, and the full report's finding.
 
+### Brave check, 2026-11-26: Phase 35 done
+
+- **The new-tab group:** Low, 3 parts, 10/100; the full report's two
+  reasons, the second for the window named "other-window".
+- **The `<base target>` group:** Low, 1 part, 10/100.
+- **The smoke page:** Low, 2 parts, 100/100, the second reason naming
+  "checkout". It now counts 335 parts of the page, from 329, since the
+  moved link sits in a table row.
+- **Inspect Mode on n14:** the finding with the named-window reason.
+- n13, n14 and m3 are resolved; forms stay with F30.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
