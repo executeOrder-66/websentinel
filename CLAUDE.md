@@ -368,6 +368,12 @@ establish.
     to the side panel holds an http(s) address's host and path, and only
     the scheme of any other, so a `javascript:` link's script stays in
     the content script. Nothing the panel shows changes
+37. Release 1.0.2 (decision 0029) — built 2026-11-26, the Brave pass on
+    the release fixture next: the version is `1.0.2`,
+    `docs/release-1.0.2.md` lists decisions 0019 to 0028 and 0030, and
+    the release fixture's leak test also checks what Inspect Mode sends
+    the side panel. The annotated tag `v1.0.2` goes on the merge commit,
+    after approval, locally
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

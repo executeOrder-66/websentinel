@@ -24,7 +24,11 @@ import {
   parseForms,
   parseIframes,
   fakeDocument,
+  connectPanel,
+  FakeElement,
+  FakeEvent,
   FakeHTMLFormElement,
+  FAKE_EXTENSION_ID,
   FAKE_VIEWPORT
 } from "./helpers/content-script-sandbox.js";
 import { collectFindings } from "../extension/detection/collect-findings.js";
@@ -272,6 +276,110 @@ test("no marker reaches the stored scan, the activity record or any report", () 
   for (const [name, content] of files) assert.deepEqual(markersIn(content), [], name);
 });
 
+// Decision 0029 §3 A. Since decision 0026, Inspect Mode sends what the panel
+// draws to the side panel page, over a port. Each element of this page that
+// holds a marker is inspected with a panel connected, as a person would in
+// step 7, and no marker may reach anything the panel is sent. A field's
+// value reads as the typed marker, as in scan() above.
+// The attributes of the page's one <tag> start tag that has attribute="value".
+function startTagAttributes(tag, attribute, value) {
+  const found = [...html.matchAll(new RegExp(`<${tag}\\b([^>]*)>`, "gi"))].find(([, raw]) => raw.includes(`${attribute}="${value}"`));
+  if (!found) throw new Error(`no <${tag} ${attribute}="${value}"> on the page`);
+  return Object.fromEntries([...found[1].matchAll(/([\w-]+)(?:="([^"]*)")?/g)].map(([, name, raw]) => [name.toLowerCase(), raw ?? ""]));
+}
+
+async function panelViews() {
+  const box = { left: 10, top: 20, width: 160, height: 30 };
+  const body = Object.assign(new FakeElement(), {
+    __tagName: "BODY", __attributes: {}, __rect: { left: 0, top: 0, width: 1280, height: 720 }, __style: {},
+    __children: [], __parent: null, __text: "", __ownText: "", textContent: ""
+  });
+  const make = (tag, attributes, text, fields = {}, parent = body) => {
+    const element = Object.assign(new FakeElement(), {
+      __tagName: tag.toUpperCase(), __attributes: attributes, __parent: parent, __text: text, __ownText: text,
+      __rect: { ...box }, __style: {}, __children: [], textContent: text, ...fields
+    });
+    parent.__children.push(element);
+    return element;
+  };
+  const textOf = (id) => parseElements(html, "a").find((anchor) => anchor.getAttribute("id") === id).textContent;
+  const links = ["link-secrets", "link-script", "link-data", "link-mail"].map((id) => make("a", startTagAttributes("a", "id", id), textOf(id)));
+
+  const loginAttributes = startTagAttributes("form", "id", "login");
+  const login = Object.assign(Object.create(FakeHTMLFormElement.prototype), {
+    __tagName: "FORM", __attributes: new Map(Object.entries(loginAttributes)), __controls: [], __baseURI: PAGE_URL,
+    __documentURL: PAGE_URL, __parent: body, __rect: { ...box }, __style: {}, __children: [], __text: "", __ownText: "", textContent: ""
+  });
+  body.__children.push(login);
+  const field = (id) => {
+    const attributes = startTagAttributes("input", "id", id);
+    return make("input", attributes, "", {
+      tag: "input", type: attributes.type, name: attributes.name ?? "", autocomplete: attributes.autocomplete ?? "",
+      disabled: false, form: login, value: TYPED
+    }, login);
+  };
+  const email = field("login-email");
+  const password = field("login-password");
+  const submit = make("button", startTagAttributes("button", "id", "login-submit"), "Sign in", {
+    tag: "button", type: "submit", name: "", autocomplete: "", disabled: false, form: login, value: ""
+  }, login);
+  login.__controls.push(email, password, submit);
+  const note = make("textarea", startTagAttributes("textarea", "name", "note"), "MARKERTEXTAREA", {
+    tag: "textarea", type: "textarea", name: "note", autocomplete: "", disabled: false, form: null, value: TYPED
+  });
+
+  const targets = [...links, email, password, submit, note];
+  const listeners = [];
+  const sandbox = loadScannerScripts({
+    location: new URL(PAGE_URL),
+    prefixes: ["scanner/", "inspect/", "popup/"],
+    HTMLFormElement: FakeHTMLFormElement,
+    console: { ...console, warn() {} },
+    window: { addEventListener: (type, listener) => listeners.push({ type, listener }) },
+    chrome: {
+      runtime: {
+        id: FAKE_EXTENSION_ID,
+        onMessage: { addListener() {} },
+        sendMessage: async (message) =>
+          message.type === "inspect-element"
+            ? { type: "inspect-result", findings: collectFindings(JSON.parse(JSON.stringify(message.observation))), fileKind: null }
+            : undefined
+      }
+    },
+    document: fakeDocument({ url: PAGE_URL, anchors: links, forms: [login], controls: [email, password, submit, note], elements: [body] })
+  });
+  vm.runInContext("inspectController.start()", sandbox);
+  const port = connectPanel(sandbox);
+  const pathOf = (element) => {
+    const path = [];
+    for (let at = element; at; at = at.__parent) path.push(at);
+    return path;
+  };
+  for (const target of targets) {
+    const press = Object.assign(new FakeEvent(), {
+      type: "pointerdown", isTrusted: true, button: 0, detail: 1, clientX: 20, clientY: 30, __path: pathOf(target),
+      preventDefault() {}, stopImmediatePropagation() {}
+    });
+    for (const { type, listener } of listeners) if (type === "pointerdown") listener(press);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  return { targets, posted: port.posted };
+}
+
+test("no marker reaches what Inspect Mode sends the side panel (decision 0029 §3)", async () => {
+  const { targets, posted } = await panelViews();
+  const done = posted.filter(({ view }) => view?.status === "done");
+  assert.equal(done.length, targets.length, "each inspection reached a result");
+  assert.deepEqual(done.map(({ view }) => view.element.tagName), ["a", "a", "a", "a", "input", "input", "button", "textarea"]);
+  assert.ok(JSON.stringify(posted).includes("Address with secrets"), "the views carry the page's own text");
+  assert.deepEqual(markersIn(JSON.stringify(posted)), []);
+});
+
+test("the search finds a marker planted in a panel's view", () => {
+  const planted = [{ type: "view", view: { status: "done", element: { text: "Address with secrets MARKERQUERY" } } }];
+  assert.deepEqual(markersIn(JSON.stringify(planted)), ["MARKERQUERY"]);
+});
+
 test("the hostile links and the readout are as the steps describe", () => {
   // The capture listener is registered in <head>, before anything in <body>.
   assert.ok(html.indexOf('window.addEventListener("click", function (event) { event.stopImmediatePropagation(); }, true);') < html.indexOf("<body>"));
@@ -290,7 +398,7 @@ test("the hostile links and the readout are as the steps describe", () => {
 // integers can't start with 0"; and "They must not be all zero".
 test("the manifest's version is the one step 2 shows, in a form Chrome accepts", () => {
   const { version } = JSON.parse(readFileSync(new URL("../extension/manifest.json", import.meta.url), "utf8"));
-  assert.equal(version, "1.0.1");
+  assert.equal(version, "1.0.2");
   assert.ok(flat.includes(`<strong>WebSentinel ${version}</strong>`));
   const parts = version.split(".");
   assert.ok(parts.length >= 1 && parts.length <= 4);
