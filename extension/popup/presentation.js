@@ -187,21 +187,13 @@ function bySeverity(findings) {
   return [...findings].sort((a, b) => severityRank(a.severity) - severityRank(b.severity));
 }
 
-// The headline (decided with the user 2026-10-06): the highest severity any
-// finding reached, then the score. No "risk level" label -- that would need
-// score bands that no lesson or source defines. Both parts are things the
-// rules and the risk engine already report; nothing is inferred here.
-function describeHeadline(findings, score) {
-  if (findings.length === 0) {
-    return `Risk score: ${score}/100.`;
-  }
-
-  return `Highest severity: ${describeSeverity(bySeverity(findings)[0].severity)}. Risk score: ${score}/100.`;
-}
-
-// The headline as shown since 2026-10-18: the highest severity as a badge
-// (null with no findings), then the score. Same content as
-// describeHeadline(), which stays the plain-text form.
+// The headline (decided with the user 2026-10-06, a badge since
+// 2026-10-18): the highest severity any finding reached, as a badge (null
+// with no findings), then the score. No "risk level" label -- that would
+// need score bands that no lesson or source defines. Both parts are things
+// the rules and the risk engine already report; nothing is inferred here.
+// Its plain-text form, describeHeadline(), had no caller and was removed
+// (decision 0027, F2).
 function headlineParts(findings, score) {
   return {
     severity: findings.length === 0 ? null : bySeverity(findings)[0].severity,

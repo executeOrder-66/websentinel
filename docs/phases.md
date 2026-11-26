@@ -5351,6 +5351,55 @@ the pick, and on bbc.com; `m5` with the dialog open.
   whether Inspect Mode was off in the page wasn't reported.
 - F29, F22 and F23 are resolved.
 
+## Phase 34 — Tidy-ups after the integration review (decision 0027), 2026-11-26
+
+Flags F2, F8, F19 and F11, small items from the integration review.
+
+### Build, 2026-11-26
+
+- **F2:** `describeHeadline()`, unused since the popup's headline became a
+  badge, is removed from `popup/presentation.js`.
+- **F8:** the content script no longer writes "WebSentinel content script
+  loaded." into every page's console (Lesson 9.3.2 §3 has it as a load
+  check; the lesson map records the difference).
+- **F19:** a Scan Page on a page WebSentinel can't reach, such as the
+  browser's settings, is logged with `console.info`, not `console.error`.
+  Chrome's debugging guide says errors and warnings are recorded on the
+  extensions page, so a warning wouldn't have helped. The popup's sentence
+  is unchanged.
+- **F11:** closed as kept: "severity" on the badges, "level" on the
+  dashboard and in reports, each surface consistent with itself.
+- **Tests:** 1692 pass, 4 new, as predicted on the first run. On `main`'s
+  files the 3 predicted failed. 6 of 6 mutation checks were caught, each
+  as predicted.
+
+**For the Brave check.** Reload WebSentinel (`brave://extensions`, the
+reload arrow on its card). Developer mode stays on.
+- **F19:** if WebSentinel's card shows "Errors", clear them (open Errors,
+  then "Clear all"). Open `brave://settings`, open the popup and press
+  Scan Page. The popup says "Couldn't reach this page. If it's a web page,
+  reload the tab and scan again. The browser's own pages, such as
+  settings, can't be scanned." Back on `brave://extensions`, the card
+  shows no "Errors".
+- **F8:** on any fixture page, open the developer tools' Console. Reload
+  the page: no "WebSentinel content script loaded." line.
+- **Scan Page** on a fixture page, such as `smoke-page.html`, works as
+  before.
+
+*Screenshots that settle it:* the card after the settings scan, and a
+fixture page's console after a reload.
+
+### Brave check, 2026-11-26: Phase 34 done
+
+- **F19:** after Scan Page on `brave://settings`, with the popup's
+  "Couldn't reach this page…" sentence, WebSentinel's card showed no
+  "Errors".
+- **F8:** `f4`'s console was empty in the page's context and in
+  WebSentinel's.
+- **Scan Page on `smoke-page.html`:** "Highest severity: High", 100/100,
+  the six findings as the page lists them, and the full report as before.
+- F2, F8 and F19 are resolved; F11 was closed as kept.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

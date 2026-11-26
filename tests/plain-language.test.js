@@ -157,3 +157,11 @@ test("the reasons' note is the saved reports' own sentence", () => {
   const note = vm.runInContext("REASON_CODES_NOTE", presentation);
   assert.ok(SCAN_SENTENCES.pageTextCodes.startsWith(`${note} `));
 });
+
+// Decision 0027, F2: the headline's plain-text form had no caller and was
+// removed; the badge form stays.
+test("presentation.js has no describeHeadline(), and headlineParts() still gives the badge and the score", () => {
+  assert.equal(vm.runInContext("typeof describeHeadline", presentation), "undefined");
+  assert.deepEqual(read('headlineParts([{ severity: "low" }, { severity: "high" }], 50)'), { severity: "high", text: "Risk score: 50/100." });
+  assert.deepEqual(read("headlineParts([], 0)"), { severity: null, text: "Risk score: 0/100." });
+});

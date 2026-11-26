@@ -12,7 +12,10 @@
 // "Cannot use import statement outside a module" and the listener below
 // never registers.
 
-console.log("WebSentinel content script loaded.");
+// No "loaded" line in the page's console, which Lesson 9.3.2 §3 adds as a
+// first check: it told anyone with the page's developer tools open that
+// WebSentinel is installed (decision 0027, F8). A scan answering shows it
+// loaded.
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message.type !== "string") {
