@@ -152,12 +152,14 @@ own n05 (a named target to this same site) had one too. n08 (`_BLANK`, no
 
 - A name that matches a frame on the page loads the link in that frame,
   not a new window. The reason would still say "a window named …". Not
-  checked.
+  checked. **Covered since decision 0032 §3b:** the link scanner records
+  `targetsFrame`, and the rule skips such a link.
 - `<form target>`: the form rules don't read a target, and the form
   scanner doesn't record a form's `rel` or a button's `formtarget`. The
   standard covers forms the same way, but nothing here measured them, and
-  forms often target a frame on the page. Recorded as flag F30, for its
-  own decision with fixture states and a Brave measurement first (the
+  forms often target a frame on the page. Recorded as flag F30 (decision
+  0032), for its own decision with fixture states and a Brave measurement
+  first (the
   maintainer, 2026-11-26). The rule's comment, which said no form rules
   existed, now says so.
 - The press observer's target (decision 0004) doesn't apply the

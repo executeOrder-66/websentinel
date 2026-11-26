@@ -379,6 +379,13 @@ establish.
     address" reports a user name, or a name and password, before an
     http(s) link's site on its own, at Medium, from the scanner's
     `hasUrlCredentials`, and never shows them
+39. Forms that open a page with access back (decision 0032, flag F30) —
+    built 2026-11-26, the Brave check next: "Form lets the new tab
+    redirect this page", Low, for a form submission to another origin that
+    opens a new tab with `rel="opener"` or a named window without
+    `noopener` (its `formtarget`, else its target, else `<base target>`);
+    a target naming a frame on the page gives no finding, for forms and
+    links. Measured in Brave first
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

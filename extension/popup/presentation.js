@@ -19,6 +19,7 @@ const FINDING_TYPE_LABELS = {
   "text-destination-mismatch": "Link text names a different site",
   "download-indicator-link": "Download with a misleading file name",
   "new-tab-opener-access": "Link lets the new tab redirect this page",
+  "form-new-tab-opener-access": "Form lets the new tab redirect this page",
   "unencrypted-form-submission": "Form sends information unencrypted",
   "sensitive-form-other-host": "Password or payment form sends to another site",
   "possible-click-interception": "Invisible layer may catch your clicks",
@@ -39,6 +40,8 @@ const FINDING_CONTEXT = {
     "Links that show one site and go to another can be used to trick people into trusting the wrong page.",
   "download-indicator-link": "A program named to look like a document is a common way to get one opened by mistake.",
   "new-tab-opener-access":
+    "A new tab with this access can quietly replace this page with another one while you're looking at the new tab.",
+  "form-new-tab-opener-access":
     "A new tab with this access can quietly replace this page with another one while you're looking at the new tab.",
   "unencrypted-form-submission": "Anything sent unencrypted can be read by others on the same network.",
   "sensitive-form-other-host": "A form can send details anywhere; this one sends them away from the site you're on.",

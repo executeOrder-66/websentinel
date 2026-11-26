@@ -167,6 +167,90 @@ function scanFormsIn(html, pageUrl = PAGE_URL) {
   return evaluate(sandbox, "scanForms()");
 }
 
+// Decision 0032 (F30): where each submission opens. A <base target> and the
+// page's frames come from the fake page.
+function scanFormsWith(html, { baseTarget } = {}) {
+  const { forms, controls } = parseForms(html, { baseURI: PAGE_URL, documentURL: PAGE_URL });
+  const iframes = parseIframes(html, { baseURI: PAGE_URL });
+  const bases = baseTarget === undefined ? [] : [{ getAttribute: (name) => (name === "target" ? baseTarget : null) }];
+  const sandbox = loadScannerScripts({
+    HTMLFormElement: FakeHTMLFormElement,
+    location: new URL(PAGE_URL),
+    document: fakeDocument({ url: PAGE_URL, forms, controls, iframes, bases })
+  });
+  return evaluate(sandbox, "scanForms()");
+}
+const opening = (entry) => [entry.viaSubmitButton, entry.action, entry.method, entry.effectiveTarget, entry.targetsFrame];
+
+test("a form's rel and where its own submission opens are recorded", () => {
+  const [form] = scanFormsWith('<form action="https://other.example/s" target="pay-window" rel=" NoOpener  OPENER"><input name="q"></form>');
+  assert.deepEqual(form.rel, ["noopener", "opener"]);
+  assert.deepEqual(form.submissionTargets.map(opening), [[false, "https://other.example/s", "get", "pay-window", false]]);
+  assert.equal(form.submissionTargets[0].destination.category, "cross-origin");
+
+  const [plain] = scanFormsWith('<form action="https://other.example/s"><input name="q"></form>');
+  assert.deepEqual(plain.rel, []);
+  assert.deepEqual(plain.submissionTargets.map(opening), [[false, "https://other.example/s", "get", null, false]]);
+});
+
+test("a form with no target takes the page's <base target>; its own target, even empty, wins", () => {
+  const [none, own, empty] = scanFormsWith(
+    '<form action="/a"><input name="q"></form><form action="/b" target="pay-window"><input name="q"></form><form action="/c" target=""><input name="q"></form>',
+    { baseTarget: "_blank" }
+  );
+  assert.equal(none.submissionTargets[0].effectiveTarget, "_blank");
+  assert.equal(own.submissionTargets[0].effectiveTarget, "pay-window");
+  assert.equal(empty.submissionTargets[0].effectiveTarget, "");
+});
+
+test("a button's formtarget is a submission of its own, with the form's action, and a button changing nothing isn't", () => {
+  const [form] = scanFormsWith(
+    '<form action="https://other.example/s" target="_self"><input name="q">' +
+      '<button type="submit">Plain</button>' +
+      '<button type="submit" formtarget="pay-window">To a window</button>' +
+      '<button type="submit" formtarget="pay-window">Same again</button>' +
+      '<button type="submit" formaction="https://collector.example/p">Elsewhere</button></form>'
+  );
+  assert.deepEqual(form.submissionTargets.map(opening), [
+    [false, "https://other.example/s", "get", "_self", false],
+    [true, "https://other.example/s", "get", "pay-window", false],
+    [true, "https://collector.example/p", "get", "_self", false]
+  ]);
+  // The two form rules' list is as before: only the formaction button.
+  assert.deepEqual(form.submitters.map((entry) => entry.action), ["https://collector.example/p"]);
+});
+
+test("a target naming a frame on this page is marked, compared exactly", () => {
+  const [framed, other] = scanFormsWith(
+    '<iframe name="pay-frame" src="about:blank"></iframe>' +
+      '<form action="https://other.example/s" target="pay-frame"><input name="q"></form>' +
+      '<form action="https://other.example/s" target="Pay-Frame"><input name="q"><button formtarget="pay-frame">Into the frame</button></form>'
+  );
+  assert.equal(framed.submissionTargets[0].targetsFrame, true);
+  assert.deepEqual(other.submissionTargets.map((entry) => entry.targetsFrame), [false, true]);
+});
+
+test("controls named rel or target don't hide the form's own attributes", () => {
+  const [form] = scanFormsWith('<form action="https://other.example/s" target="pay-window" rel="opener"><input name="rel"><input name="target"></form>');
+  assert.deepEqual(form.rel, ["opener"]);
+  assert.equal(form.submissionTargets[0].effectiveTarget, "pay-window");
+});
+
+test("a link's target naming a frame on this page is marked", () => {
+  const anchors = parseElements('<a href="https://x.example/" target="pay-frame">a</a><a href="https://x.example/" target="pay-window">b</a><a href="/">c</a>', "a");
+  const frames = [{ __attributes: new Map([["name", "pay-frame"]]) }];
+  const sandbox = loadScannerScripts({
+    location: new URL(PAGE_URL),
+    document: {
+      baseURI: PAGE_URL,
+      URL: PAGE_URL,
+      querySelectorAll: (selector) => (selector === "a" ? anchors : selector === "iframe[name], frame[name]" ? frames : [])
+    }
+  });
+  const links = evaluate(sandbox, "scanLinks()");
+  assert.deepEqual(links.map((link) => link.targetsFrame), [true, false, false]);
+});
+
 test("a form's action, method, and target are recorded and classified", () => {
   const [form] = scanFormsIn(
     '<form action="https://other.example/submit" method="POST" target="_blank"><input name="q"></form>'
@@ -294,6 +378,8 @@ test("scanning a form never reads what is typed into it", () => {
     "hasPasswordField",
     "hasPaymentCardField",
     "method",
+    "rel",
+    "submissionTargets",
     "submitters",
     "target"
   ]);

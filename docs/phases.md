@@ -5582,6 +5582,54 @@ the panel on c1, and the address bar after the click.
   65/100, with the name sentence for `other.example`.
 - F4 is resolved.
 
+## Phase 39 — Forms that open a page with access back (decision 0032), 2026-11-26
+
+Flag F30: a form can open the page it sends to in a new tab or a named
+window with access back to this one, as a link can, and only links were
+checked.
+
+### Build, 2026-11-26
+
+- **Measured first** in headless Brave (decision 0032 §2): forms follow the
+  link rules. `_blank` with `rel="opener"`, a named window without
+  `noopener` or `noreferrer`, a button's `formtarget` and `<base
+  target="_blank">` with `rel="opener"` each opened a page with an opener;
+  a target naming a frame on the page loaded inside it.
+- **"Form lets the new tab redirect this page",** Low, its own finding
+  (the maintainer's 3a A), for a submission to another origin whose
+  target opens a page with access back, by the link rule's own test. A
+  reason per submission, naming the site and, for a named window, its name.
+- **A target naming a frame on the page** gives no finding, for forms and
+  now for links (3b A, closing decision 0028 §8's first item).
+- **The form scanner records** each form's `rel` and where each submission
+  opens; the link scanner whether a link's target names a frame.
+- **Fixtures:** the forms fixture's new group `d` (d1 to d7).
+- **Tests:** 1770 pass, 60 new. On `main`'s files 20 failed. 6 of 6
+  mutation checks caught. Three predictions missed, each recorded: the
+  test count, and one test that reads the fixture rather than a scan.
+
+**For the Brave check.** Reload WebSentinel, then the forms fixture's tab.
+For each state, `http://localhost:8000/forms-page.html?case=d1` to `d7`:
+Scan Page, then (Inspect Mode off) press "Send (fictional)", read the
+opened page's line, and close that tab before the next state.
+- **d1:** no finding; a new tab whose line has `"opener":false`.
+- **d2:** "Form lets the new tab redirect this page", Low, 10/100, the
+  new-tab reason; `"opener":true`.
+- **d3:** the finding, with the window named "pay-window"; `"opener":true`,
+  `"windowName":"pay-window"`.
+- **d4:** no finding; `"opener":false`.
+- **d5:** the finding, "One of the form's buttons sends it to 127.0.0.1 in a
+  window named "pay-window" …"; `"opener":true`.
+- **d6:** no finding; no new tab: the frame on the page shows the landing
+  line, `"windowName":"pay-frame"`.
+- **d7:** no finding (same site); a new tab with `"opener":true`,
+  `"referrer":"same-origin"`.
+- **Inspect Mode on d3's button:** the panel shows the finding.
+- The page's status lines (target, rel, formTarget) read "as predicted".
+
+*Screenshots that settle it:* d2, d3, d5 and d6, each popup and landing
+line, and the panel on d3.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

@@ -92,6 +92,7 @@ export function buildState(state) {
   const stageSpec = { id: "stage", tag: "div", box: WINDOW_BOX, children: state.nodes };
   const everything = [body];
   const anchors = [];
+  const iframes = [];
   const forms = [];
   const controls = [];
   const others = [body];
@@ -169,6 +170,12 @@ export function buildState(state) {
       });
       controls.push(element);
       if (fact.type !== "hidden") interactive.push(element);
+    } else if (tag === "IFRAME") {
+      // A frame the state's form can name (decision 0032): what the frame
+      // scanner reads, and its name attribute.
+      Object.assign(element, { src: attributes.src ?? "", sandbox: [] });
+      iframes.push(element);
+      others.push(element);
     } else if (tag !== "FORM") {
       others.push(element);
     }
@@ -210,7 +217,7 @@ export function buildState(state) {
   };
 
   return {
-    body, stage, everything, anchors, forms, controls, others, interactive, byId, specs, stackAt, pointOf, pathOf,
+    body, stage, everything, anchors, iframes, forms, controls, others, interactive, byId, specs, stackAt, pointOf, pathOf,
     elementFromPoint: (x, y) => stackAt(x, y)[0] ?? null
   };
 }
@@ -221,6 +228,7 @@ function documentOf(state, built) {
     anchors: built.anchors,
     forms: built.forms,
     controls: built.controls,
+    iframes: built.iframes,
     elements: built.others,
     interactive: built.interactive,
     elementFromPoint: built.elementFromPoint,
@@ -245,7 +253,13 @@ export function modelFacts(state) {
   if (state.facts.forms) {
     result.forms = state.facts.forms.map(({ id }) => {
       const form = built.byId.get(id);
-      return { id, action: asFact(actionGetter.call(form)), clobbered: form.action instanceof FakeElement };
+      const fact = state.facts.forms.find((entry) => entry.id === id);
+      const modelled = { id, action: asFact(actionGetter.call(form)), clobbered: form.action instanceof FakeElement };
+      // Decision 0032: the form's target and rel, as form.target and
+      // form.relList give them.
+      if ("target" in fact) modelled.target = form.__attributes.get("target") ?? "";
+      if ("rel" in fact) modelled.rel = (form.__attributes.get("rel") ?? "").split(/\s+/).filter(Boolean);
+      return modelled;
     });
   }
   if (state.facts.controls) {
@@ -254,6 +268,7 @@ export function modelFacts(state) {
       const modelled = { id: fact.id, type: element.type, form: element.form ? element.form.__id : null, listed: element.form ? element.form.__controls.includes(element) : false };
       if ("autocomplete" in fact) modelled.autocomplete = element.autocomplete;
       if ("formAction" in fact) modelled.formAction = asFact(element.formAction);
+      if ("formTarget" in fact) modelled.formTarget = element.getAttribute("formtarget") ?? "";
       return { ...fact, ...modelled };
     });
   }

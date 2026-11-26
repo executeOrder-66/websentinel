@@ -186,9 +186,72 @@ function describeOverridingSubmitters(form, formAction, formMethod, submitContro
   return submitters;
 }
 
-// Depends on url-utils.js (toUrl) and destination-classifier.js
-// (classifyDestination), loaded earlier by manifest.json's content_scripts
-// "js" array. Classic script, not an ES module -- see link-scanner.js.
+// Where each submission opens (decision 0032, flag F30): the form's own, and
+// each of its submit controls that sets formaction, formmethod or
+// formtarget, each with its effective action, method, destination and
+// target, and whether that target names a frame on this page. HTML's form
+// submission: "If the submitter element is a submit button and it has a
+// formtarget attribute, then set formTarget to the formtarget attribute
+// value", then "get an element's target given submitter's form owner and
+// formTarget", the form's own target else the page's <base target>
+// (link-scanner.js's effectiveTargetFrom()). The form's rel applies to every
+// one. Kept apart from `submitters`, which the two form rules read, so a
+// button that sets only a target adds no destination to them. A control's
+// target duplicating the form's own submission is left out. Attributes are
+// read through the prototype, past any control named "target" or "rel".
+function describeSubmissionTargets(form, formAction, formMethod, submitControls, currentUrl, baseTarget, frameNames) {
+  const formTarget = effectiveTargetFrom(Element.prototype.getAttribute.call(form, "target"), baseTarget);
+  const own = submissionTarget(formAction, formMethod, formTarget, false, currentUrl, frameNames);
+  const seen = new Set([own.key]);
+  const targets = [own.entry];
+
+  for (const control of submitControls) {
+    if (control.form !== form) {
+      continue;
+    }
+    const setsAction = control.hasAttribute("formaction");
+    const setsMethod = control.hasAttribute("formmethod");
+    const setsTarget = control.hasAttribute("formtarget");
+    if (!setsAction && !setsMethod && !setsTarget) {
+      continue;
+    }
+    const target = setsTarget ? effectiveTargetFrom(control.getAttribute("formtarget"), baseTarget) : formTarget;
+    const next = submissionTarget(
+      setsAction ? control.formAction : formAction,
+      setsMethod ? control.formMethod : formMethod,
+      target,
+      true,
+      currentUrl,
+      frameNames
+    );
+    if (!seen.has(next.key)) {
+      seen.add(next.key);
+      targets.push(next.entry);
+    }
+  }
+  return targets;
+}
+
+function submissionTarget(action, method, effectiveTarget, viaSubmitButton, currentUrl, frameNames) {
+  const url = toUrl(action, documentBaseURI());
+  return {
+    key: JSON.stringify([method, url ? url.href : "", effectiveTarget]),
+    entry: {
+      action: url ? sanitizedHref(url) : null,
+      method,
+      destination: classifyDestination(currentUrl, url),
+      effectiveTarget,
+      targetsFrame: namesFrame(effectiveTarget, frameNames),
+      viaSubmitButton
+    }
+  };
+}
+
+// Depends on url-utils.js (toUrl), destination-classifier.js
+// (classifyDestination) and link-scanner.js (effectiveTargetFrom,
+// pageBaseTarget, pageFrameNames, namesFrame), loaded earlier by
+// manifest.json's content_scripts "js" array. Classic script, not an ES
+// module -- see link-scanner.js.
 
 // The page's submit controls. A submitter can sit outside its form and
 // name it with form="...", so they're gathered page-wide.
@@ -200,7 +263,7 @@ function submitControlsOnPage() {
 
 // One form's observation. scanForms() runs it on every form, and Inspect
 // Mode on a selected one (decision 0007 §4), so the two can't disagree.
-function observeForm(form, currentUrl, submitControls) {
+function observeForm(form, currentUrl, submitControls, baseTarget = pageBaseTarget(), frameNames = pageFrameNames()) {
   const formAction = readFormProperty(form, "action");
   const formMethod = readFormProperty(form, "method");
   const destinationUrl = toUrl(formAction, documentBaseURI());
@@ -209,17 +272,22 @@ function observeForm(form, currentUrl, submitControls) {
     action: destinationUrl ? sanitizedHref(destinationUrl) : null,
     method: formMethod,
     target: readFormProperty(form, "target"),
+    // The form's rel, as lowercase tokens, as links have (decision 0032).
+    rel: (Element.prototype.getAttribute.call(form, "rel") ?? "").toLowerCase().split(/\s+/).filter(Boolean),
     controlCount: controls.length,
     hasPasswordField: controls.some(isPasswordField),
     hasPaymentCardField: controls.some(isPaymentCardField),
     hasOneTimeCodeField: controls.some(isOneTimeCodeField),
     destination: classifyDestination(currentUrl, destinationUrl),
-    submitters: describeOverridingSubmitters(form, formAction, formMethod, submitControls, currentUrl)
+    submitters: describeOverridingSubmitters(form, formAction, formMethod, submitControls, currentUrl),
+    submissionTargets: describeSubmissionTargets(form, formAction, formMethod, submitControls, currentUrl, baseTarget, frameNames)
   };
 }
 
 function scanForms() {
   const currentUrl = toUrl(location.href);
   const submitControls = submitControlsOnPage();
-  return queryDocument("form").map((form) => observeForm(form, currentUrl, submitControls));
+  const baseTarget = pageBaseTarget();
+  const frameNames = pageFrameNames();
+  return queryDocument("form").map((form) => observeForm(form, currentUrl, submitControls, baseTarget, frameNames));
 }

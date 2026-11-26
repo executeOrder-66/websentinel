@@ -21,6 +21,7 @@ import { detectDownloadIndicator } from "./download-indicator-rule.js";
 import { detectNewTabOpenerAccess } from "./new-tab-opener-rule.js";
 import { detectUnencryptedFormSubmission } from "./unencrypted-form-rule.js";
 import { detectSensitiveFormOtherHost } from "./sensitive-form-other-host-rule.js";
+import { detectFormNewTabOpenerAccess } from "./form-new-tab-opener-rule.js";
 import { detectClickInterception } from "./click-interception-rule.js";
 import { detectNewTabAfterPress } from "./new-tab-after-press-rule.js";
 import { detectNotificationRequest } from "./notification-request-rule.js";
@@ -43,7 +44,8 @@ export const LINK_RULES = [
 // between the two. Link rules don't take it: none needs it yet.
 export const FORM_RULES = [
   detectUnencryptedFormSubmission,
-  detectSensitiveFormOtherHost
+  detectSensitiveFormOtherHost,
+  detectFormNewTabOpenerAccess
 ];
 
 // Every detection rule that takes a single overlay observation

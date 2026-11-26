@@ -7,8 +7,15 @@
 // The ids are the lesson's: a1 to a14 (where a form sends), b1 to b14 (what a
 // field declares) and c1 to c16 (wording near an Allow-type control; c4 has two
 // controls). The lesson puts them on three pages; here each state has its own
-// address. One state is added (`added: true`): a15. Every state is fictional:
+// address. Eight states are added (`added: true`): a15, and d1 to d7, where a
+// form's answer opens (decision 0032, flag F30). Every state is fictional:
 // fields are empty, text says so, and every address is this machine.
+//
+// The d states send to links-landing.html, whose line says whether the page
+// has an opener and its window name. A press with Inspect Mode off opens a
+// new tab, or loads in the state's frame (d6). Close the opened tab before
+// the next state: a window keeps its name, and the next "pay-window" would
+// load there.
 //
 // Where a form sends. The page is served at localhost, port 8000. The
 // lesson's "other origin" is elsewhere.localhost:8001, but our form rule
@@ -60,19 +67,24 @@ const ADDRESSES = {
   otherHost: `http://127.0.0.1:8001/${FORMS_LANDING}`,
   otherHostSamePort: `http://127.0.0.1:8000/${FORMS_LANDING}`,
   sameHostOtherPort: `http://localhost:8001/${FORMS_LANDING}`,
-  subdomain: `http://elsewhere.localhost:8001/${FORMS_LANDING}`
+  subdomain: `http://elsewhere.localhost:8001/${FORMS_LANDING}`,
+  // The d states' landing, which reports an opener (decision 0032).
+  openerOther: "http://127.0.0.1:8001/links-landing.html",
+  openerHere: "http://localhost:8000/links-landing.html"
 };
 
 const FORMS_GROUPS = [
   { id: "a", title: "Where a form sends (a1 to a15)" },
   { id: "b", title: "What a field declares (b1 to b14)" },
-  { id: "c", title: "Wording near an Allow button (c1 to c16)" }
+  { id: "c", title: "Wording near an Allow button (c1 to c16)" },
+  { id: "d", title: "Where a form's answer opens (d1 to d7, added)" }
 ];
 
 // The popup's names for the findings predicted here (popup/presentation.js;
 // tests/forms-page.test.js checks they agree).
 const FORMS_FINDING_LABELS = {
   "sensitive-form-other-host": "Password or payment form sends to another site",
+  "form-new-tab-opener-access": "Form lets the new tab redirect this page",
   "notification-allow-pretext": '"Allow" button next to "continue", "verify" or "download" wording'
 };
 
@@ -289,12 +301,62 @@ const stays = (press) => ({ press, kind: "stays" });
 
 const FETCH_EFFECT = "the page's own script cancelled the submission and sent the fields with fetch";
 
-const scanOf = (forms, buttons, findings = [], links = []) => ({
+const scanOf = (forms, buttons, findings = [], links = [], frames = 0) => ({
   forms,
   links,
   buttons,
+  frames,
   findings,
   score: findings.reduce((total, finding) => total + { low: 10, medium: 25, high: 40 }[finding.severity], 0)
+});
+
+// --- Where a form's answer opens (decision 0032) ---------------------------------------
+
+// One field, named f, and a submit button; an optional frame under the form.
+function dNodes(id, { action = ADDRESSES.openerOther, target, rel, buttonAttrs = {}, frame }) {
+  const attrs = { action, method: "get" };
+  if (target !== undefined) attrs.target = target;
+  if (rel !== undefined) attrs.rel = rel;
+  return [
+    {
+      id: `${id}-form`,
+      tag: "form",
+      attrs,
+      box: FORM_B,
+      cls: "form",
+      children: [field(`${id}-f`, "Fictional field ", { type: "text", name: "f" }, LABEL_1), submitButton(`${id}-go`, GO_B, "Send (fictional)", buttonAttrs)]
+    },
+    ...(frame ? [{ id: `${id}-frame`, tag: "iframe", attrs: { name: frame, src: "about:blank", title: "Fictional frame" }, box: box(0, 124, 460, 90) }] : [])
+  ];
+}
+
+function dFacts(id, { action = ADDRESSES.openerOther, target = "", rel = [], formTarget }) {
+  const form = `${id}-form`;
+  return {
+    forms: [{ id: form, action, clobbered: false, target, rel }],
+    controls: [control(`${id}-f`, "text", form), control(`${id}-go`, "submit", form, formTarget === undefined ? {} : { formTarget })]
+  };
+}
+
+const toOpenerOther = dest("cross-origin", shown(ADDRESSES.openerOther));
+const toOpenerHere = dest("same-origin", shown(ADDRESSES.openerHere));
+const dAims = (id, destination, findings) => [formAim(id, destination, findings, B_TEXT), submitAim(`${id}-go`, destination, findings)];
+
+const formOpener = (reason) => ({ type: "form-new-tab-opener-access", severity: "low", reasons: [reason] });
+const D_NEW_TAB = 'The form sends what\'s typed into it to 127.0.0.1 in a new tab and lets that site change what this tab shows. Browsers block this by default; this page turned it back on (rel="opener").';
+const dNamed = (sends) =>
+  `${sends} in a window named "pay-window", and that site can change what this tab shows. Browsers block this by default only for target="_blank", and this form has no rel="noopener".`;
+
+// links-landing.html's line, for a press with Inspect Mode off.
+const opened = (press, opener, windowName = "", referrer = "cross-origin") => ({
+  press,
+  kind: "opens",
+  arrival: { opener, referrer, windowName, type: "navigate", redirectCount: 0 }
+});
+const inFrame = (press, windowName) => ({
+  press,
+  kind: "frame",
+  arrival: { opener: false, referrer: "cross-origin", windowName, type: "navigate", redirectCount: 0 }
 });
 
 // --- The states ----------------------------------------------------------------------
@@ -872,5 +934,85 @@ const FORM_CASES = [
     scan: scanOf(0, ["Allow"]),
     inspect: [allowAim("c16-allow", "Allow", [])],
     clicks: [stays("c16-allow")]
+  },
+
+  // Where a form's answer opens (decision 0032, flag F30). The press
+  // predictions follow decision 0032 §2's Brave measurement.
+  {
+    id: "d1",
+    group: "d",
+    added: true,
+    built: "target _blank, to another site",
+    nodes: dNodes("d1", { target: "_blank" }),
+    facts: dFacts("d1", { target: "_blank" }),
+    scan: scanOf(1, ["Send (fictional)"]),
+    inspect: dAims("d1", toOpenerOther, []),
+    clicks: [opened("d1-go", false)]
+  },
+  {
+    id: "d2",
+    group: "d",
+    added: true,
+    built: "target _blank with rel opener, to another site",
+    nodes: dNodes("d2", { target: "_blank", rel: "opener" }),
+    facts: dFacts("d2", { target: "_blank", rel: ["opener"] }),
+    scan: scanOf(1, ["Send (fictional)"], [counted(formOpener(D_NEW_TAB))]),
+    inspect: dAims("d2", toOpenerOther, [formOpener(D_NEW_TAB)]),
+    clicks: [opened("d2-go", true)]
+  },
+  {
+    id: "d3",
+    group: "d",
+    added: true,
+    built: "a window named pay-window, to another site",
+    nodes: dNodes("d3", { target: "pay-window" }),
+    facts: dFacts("d3", { target: "pay-window" }),
+    scan: scanOf(1, ["Send (fictional)"], [counted(formOpener(dNamed("The form sends what's typed into it to 127.0.0.1")))]),
+    inspect: dAims("d3", toOpenerOther, [formOpener(dNamed("The form sends what's typed into it to 127.0.0.1"))]),
+    clicks: [opened("d3-go", true, "pay-window")]
+  },
+  {
+    id: "d4",
+    group: "d",
+    added: true,
+    built: "a window named pay-window with rel noopener, to another site",
+    nodes: dNodes("d4", { target: "pay-window", rel: "noopener" }),
+    facts: dFacts("d4", { target: "pay-window", rel: ["noopener"] }),
+    scan: scanOf(1, ["Send (fictional)"]),
+    inspect: dAims("d4", toOpenerOther, []),
+    clicks: [opened("d4-go", false)]
+  },
+  {
+    id: "d5",
+    group: "d",
+    added: true,
+    built: "no target on the form, and the button sets a window named pay-window with formtarget",
+    nodes: dNodes("d5", { buttonAttrs: { formtarget: "pay-window" } }),
+    facts: dFacts("d5", { formTarget: "pay-window" }),
+    scan: scanOf(1, ["Send (fictional)"], [counted(formOpener(dNamed("One of the form's buttons sends it to 127.0.0.1")))]),
+    inspect: dAims("d5", toOpenerOther, [formOpener(dNamed("One of the form's buttons sends it to 127.0.0.1"))]),
+    clicks: [opened("d5-go", true, "pay-window")]
+  },
+  {
+    id: "d6",
+    group: "d",
+    added: true,
+    built: "the target names a frame on this page, pay-frame",
+    nodes: dNodes("d6", { target: "pay-frame", frame: "pay-frame" }),
+    facts: dFacts("d6", { target: "pay-frame" }),
+    scan: scanOf(1, ["Send (fictional)"], [], [], 1),
+    inspect: dAims("d6", toOpenerOther, []),
+    clicks: [inFrame("d6-go", "pay-frame")]
+  },
+  {
+    id: "d7",
+    group: "d",
+    added: true,
+    built: "a window named pay-window, to this same site",
+    nodes: dNodes("d7", { action: ADDRESSES.openerHere, target: "pay-window" }),
+    facts: dFacts("d7", { action: ADDRESSES.openerHere, target: "pay-window" }),
+    scan: scanOf(1, ["Send (fictional)"]),
+    inspect: dAims("d7", toOpenerHere, []),
+    clicks: [opened("d7-go", true, "pay-window", "same-origin")]
   }
 ];

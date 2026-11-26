@@ -64,11 +64,11 @@ test("the stage is a child of the body, apart from the page's own text", () => {
   assert.match(html, /document\.body\.insertBefore\(stage, after\)/);
 });
 
-test("the states are the lesson's 44 ids, with a15 added", () => {
+test("the states are the lesson's 44 ids, with a15 and d1 to d7 added", () => {
   const ids = CASES.map((state) => state.id);
   assert.equal(new Set(ids).size, ids.length, "every state has its own address");
   assert.deepEqual(CASES.filter((state) => !state.added).map((state) => state.id), LESSON_IDS);
-  assert.deepEqual(CASES.filter((state) => state.added).map((state) => state.id), ["a15"]);
+  assert.deepEqual(CASES.filter((state) => state.added).map((state) => state.id), ["a15", "d1", "d2", "d3", "d4", "d5", "d6", "d7"]);
   for (const state of CASES) {
     assert.ok(GROUPS.some((group) => group.id === state.group), state.id);
   }
@@ -110,6 +110,8 @@ test("the page scan finds the form rule in nine form states and eight field stat
   assert.deepEqual(flagged("a"), ["a3", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a13"]);
   assert.deepEqual(flagged("b"), ["b1", "b2", "b3", "b5", "b6", "b8", "b9", "b12"]);
   assert.deepEqual(flagged("c"), []);
+  // Decision 0032: a form that opens another site's page with access back.
+  assert.deepEqual(flagged("d"), ["d2", "d3", "d5"]);
 });
 
 test("Inspect Mode finds the Allow rule on eight controls, all of page C", () => {
@@ -140,6 +142,7 @@ for (const state of CASES) {
     const { scan, findings, risk } = scanState(state);
 
     assert.equal(scan.forms.length, state.scan.forms);
+    assert.equal(scan.iframes.length, state.scan.frames);
     assert.deepEqual(scan.links.map((link) => link.text), state.scan.links);
     assert.deepEqual(scan.buttons.map((button) => button.text), state.scan.buttons);
     assert.deepEqual(summary(findings), state.scan.findings);
