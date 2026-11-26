@@ -5,9 +5,12 @@
 // here and both follow.
 //
 // The case ids are the lesson's, so a row of docs/test-cases.md can be
-// cited as "11.2.1 n05". Four cases are added here (`added: true`): n12 to
-// n14 and m3. The lesson's opener cases are all same-origin, where our
-// opener rule never fires, so these are the cross-origin ones it's about.
+// cited as "11.2.1 n05". Seven cases are added here (`added: true`): n12 to
+// n14 and m3, since the lesson's opener cases are all same-origin, where
+// our opener rule never fires; and c1 to c3, a name before a link's site
+// (decision 0031). The lesson says such a link "cannot be a test page",
+// since its guard refuses any user name before a host (Lesson 11.2.1 §4);
+// ours allows one on a reserved host (decision 0018 §3).
 //
 // A group's `base` is the <base> element the page adds before its links
 // ({ href } or { target }). `findings` is the popup's prediction, each
@@ -15,7 +18,8 @@
 //
 // A case's `attrs` and `text` build an <a> (`tag: "button"` for the one
 // case that isn't a link). `record` is what scanLinks() should hold for it.
-// Its defaults: no query or fragment, `target` null, `rel` [], and the
+// Its defaults: no query or fragment, no name before the site
+// (`credentials`), `target` null, `rel` [], and the
 // signal explicit-port, which every address with this lab's port trips
 // (Lesson 11.1.1 §3). `click`, where given, predicts what the browser does:
 // whether a new tab opens, and the line the landing page writes. Those
@@ -277,6 +281,40 @@ const LINK_GROUPS = (() => {
           text: "other origin, no target attribute, rel opener",
           record: { category: "cross-origin", href: OTHER, rel: ["opener"], effectiveTarget: "_blank" },
           click: newTab(true, "cross-origin")
+        }
+      ]
+    },
+    {
+      id: "credentials",
+      title: "A name before a link's site (added, decision 0031)",
+      note: "Three links whose address puts a user name, or a name and a password, before the site, ending in \"@\". The link goes to the site after the \"@\". The label says how the address is written; the name isn't shown.",
+      base: null,
+      findings: [{ type: "suspicious-url-structure", severity: "medium", count: 3 }],
+      score: 25,
+      cases: [
+        {
+          id: "c1",
+          added: true,
+          attrs: { href: "http://bank.example@elsewhere.localhost:8001/links-landing.html" },
+          text: "a name before another site's address",
+          record: { category: "cross-origin", href: OTHER, credentials: true },
+          click: sameTab("cross-origin")
+        },
+        {
+          id: "c2",
+          added: true,
+          attrs: { href: "http://bank.example:PLAB@elsewhere.localhost:8001/links-landing.html" },
+          text: "a name and a password before another site's address",
+          record: { category: "cross-origin", href: OTHER, credentials: true },
+          click: sameTab("cross-origin")
+        },
+        {
+          id: "c3",
+          added: true,
+          attrs: { href: "http://visitor@localhost:8000/links-landing.html" },
+          text: "a name before this same site's address",
+          record: { category: "same-origin", href: LANDING, credentials: true },
+          click: sameTab()
         }
       ]
     },

@@ -103,6 +103,18 @@ predicted, and Inspect Mode on n14 gave the named-window reason.
 | 11.2.1 m2 | target `_self` under the same base | same-origin; target `_self`; no finding | not tried |  |
 | 11.2.1 m3 (added) | other origin, no target, rel `opener`, under the same base | cross-origin; no target in the record; rel `opener`; no finding | new tab: **opener**, cross-origin. As predicted |  |
 
+### A name before a link's site (added, decision 0031)
+
+Lesson 11.2.1 §4 says a link with a user name before its host "cannot be a test page", since the lesson's guard refuses
+one; ours allows it on a reserved host (decision 0018 §3). The group's popup: "Unusual link address", Medium, 3 parts
+of the page, 25/100.
+
+| Case | Built as | Our code | Brave | Should be flagged (label) |
+| --- | --- | --- | --- | --- |
+| 11.2.1 c1 (added) | a name before another site's address | cross-origin; a name before the site, not kept; **finding: Unusual link address (medium)**, reasons: the port, and the site after the "@" | 2026-11-26: the group's popup and report as predicted; Inspect Mode showed the finding; a click went to `elsewhere.localhost:8001` with no warning, the address bar showing no name, and the landing line as predicted |  |
+| 11.2.1 c2 (added) | a name and a password before another site's address | the same | 2026-11-26: in the group's scan; not clicked |  |
+| 11.2.1 c3 (added) | a name before this same site's address | same-origin; a name before the site, not kept; **finding: Unusual link address (medium)** | 2026-11-26: in the group's scan; not clicked |  |
+
 ### Shortened address simulation
 
 | Case | Built as | Our code | Brave | Should be flagged (label) |

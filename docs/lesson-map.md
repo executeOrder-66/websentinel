@@ -47,7 +47,7 @@ code hasn't been compared with its text yet.
 | 10.3.4 Form and Iframe Scanner | `scanner/form-scanner.js`, `scanner/iframe-scanner.js` | Checked (§2–§4) |
 | 10.4.1 JavaScript URL API | `scanner/url-utils.js` | Checked (§3, §6, §7). Sanitized `href` implemented 2026-10-01. |
 | 10.4.2 Destination Classification | `scanner/destination-classifier.js` | Checked (§2, §3, §6, §7). Since 2026-10-04 the scanners also compare against `location.href`, as the lesson's `scanLinks()` does; they had used `document.baseURI` (`docs/phases.md`). |
-| 10.4.3 Suspicious URL Heuristics | `scanner/url-heuristics.js` | Checked (§1–§6, §8). Same detectors, same order. |
+| 10.4.3 Suspicious URL Heuristics | `scanner/url-heuristics.js` | Checked (§1–§6, §8). Same detectors, same order. **Decision 0031 (2026-11-26, F4):** §4 ("Two Cases Handled by Existing Work, Not New Code") says a heuristic that needs a link's credentials reads `hasUrlCredentials`; "Unusual link address" now does, and reports a user name before an http(s) link's site on its own, at Medium, without showing it. Lesson 12.3.1 §6's `x27` (`http://example.test@partner.test/`), there unread by any detector, is reported by this repo's rule |
 | 10.5.1 Detection Engineering Fundamentals | principles across `detection/` | Checked (§3–§6). See the open tension below. |
 | 10.5.2 Risk Scoring | `risk/risk-engine.js` | Checked in full |
 | 10.5.3 Creating Findings | `detection/create-finding.js`, `detection/collect-findings.js` | Checked (§1–§6) |
