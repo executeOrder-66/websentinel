@@ -37,6 +37,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendResponse({ type: "inspect-state", active: inspectController.toggle() });
   }
 
+  // Inspect Mode off, from the worker when the person closed its side panel
+  // (decision 0026 §4b). Already off is answered the same.
+  if (message.type === "inspect-stop") {
+    inspectController.stop();
+    sendResponse({ type: "inspect-state", active: false });
+  }
+
   // The site the per-site blocking switch acts on (decision 0005): the
   // hostname only, no port or path. And when this page started, so the
   // popup's summary counts only this page's blocked requests (Phase 12).

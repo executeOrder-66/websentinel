@@ -38,7 +38,11 @@ import { formatReportAsText, formatReportAsMarkdown, formatReportAsPdf } from ".
 
 const PAGE_URL = "http://localhost:8000/release-page.html";
 const html = readFileSync(new URL("./fixtures/release-page.html", import.meta.url), "utf8");
-const panelSource = readFileSync(new URL("../extension/inspect/panel.js", import.meta.url), "utf8");
+// Inspect Mode's panel, in the browser's side panel (decision 0026): its
+// page holds the title, and its renderer the rest.
+const panelSource = ["../extension/inspect/side-panel.html", "../extension/inspect/side-panel-view.js"]
+  .map((file) => readFileSync(new URL(file, import.meta.url), "utf8"))
+  .join("\n");
 const flat = html.replace(/\s+/g, " ");
 
 const presentation = vm.createContext({ document: {} });
@@ -275,7 +279,7 @@ test("the hostile links and the readout are as the steps describe", () => {
   assert.match(html, /id="hostile-mousedown" href="#pressed" onmousedown="location\.hash = 'mousedown'"/);
   // The readout looks for the panel's title and a section title, joined at
   // run time so that its own source can't match.
-  assert.ok(panelSource.includes('"WebSentinel Inspection"') && panelSource.includes('section("What WebSentinel found")'));
+  assert.ok(panelSource.includes(">WebSentinel Inspection<") && panelSource.includes('section("What WebSentinel found")'));
   assert.ok(!html.includes("WebSentinel Inspection") && !html.includes("What WebSentinel found"));
   assert.match(html, /\[\["WebSentinel", "Inspection"\], \["What WebSentinel", "found"\]\]/);
   assert.match(html, /href="http:\/\/blocked-release\.localhost:8000\/release-page\.html"/);

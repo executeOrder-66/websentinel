@@ -104,7 +104,6 @@ function page() {
 }
 
 const highlightBoxes = (p) => p.document.documentElement.__children.filter((child) => child.className === "websentinel-inspect-highlight");
-const panelHosts = (p) => p.document.documentElement.__children.filter((child) => child.className === "websentinel-ui");
 
 test("the guard listens on window, in the capture phase, before anything else", () => {
   const p = page();

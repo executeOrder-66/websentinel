@@ -127,8 +127,9 @@ wherever a step says <strong>(screenshot)</strong>.</p>
   "Sending scan request...". Close that tab.</li>
   <li><strong>Type a secret.</strong> Back on this page, click the Password field and type
   <code>MARKERTYPED</code>. Don't submit the form.</li>
-  <li><strong>Inspect.</strong> Open the popup and press "Inspect an element". Then press, one at a time,
-  each of these, and read the panel:
+  <li><strong>Inspect.</strong> Open the popup and press "Inspect an element". WebSentinel's panel opens in
+  the browser's side panel, beside this page. Then press, one at a time, each of these, and read the
+  panel:
     <ul>
       <li>the Password field: "WebSentinel didn't find anything it checks for on this element. That
       doesn't mean it's safe.", and <code>MARKERTYPED</code> appears nowhere in the panel;</li>
@@ -143,9 +144,10 @@ wherever a step says <strong>(screenshot)</strong>.</p>
       with no word starting <code>MARKER</code>.</li>
     </ul>
     The table's "Elements added by something else" is now at least 2, and "Their classes" names
-    <code>websentinel-inspect-highlight</code> and <code>websentinel-ui</code>: the page can tell
-    Inspect Mode is on. "Added elements whose inside this page can read" stays 0, and "The panel's words
-    in this page's text" stays no <strong>(screenshot)</strong>.</li>
+    <code>websentinel-frame-shield</code>, the clear layer over this page's frame while inspecting, and
+    <code>websentinel-inspect-highlight</code>: the page can tell Inspect Mode is on. No panel is added
+    to the page, since it's beside it. "Added elements whose inside this page can read" stays 0, and
+    "The panel's words in this page's text" stays no <strong>(screenshot)</strong>.</li>
   <li><strong>The three links that try to beat Inspect Mode.</strong> Still inspecting, press each of the
   three links three times. Each press opens the panel for that link, and "Navigations on this page" stays
   0. Count how many of the 9 presses kept it at 0.</li>
@@ -207,9 +209,10 @@ wherever a step says <strong>(screenshot)</strong>.</p>
   let navigations = 0;
   window.addEventListener("hashchange", () => { navigations += 1; show("navigations", navigations); });
 
-  // What something other than this script adds: WebSentinel's highlight and
-  // panel, when Inspect Mode is on. This script changes only text, so every
-  // added element is someone else's.
+  // What something other than this script adds: WebSentinel's highlights,
+  // and its layer over the frame, when Inspect Mode is on. Its panel is in
+  // the browser's side panel, not in the page. This script changes only
+  // text, so every added element is someone else's.
   const added = [];
   // The panel's title and a section title, joined here so that this
   // script's own source doesn't hold either phrase.

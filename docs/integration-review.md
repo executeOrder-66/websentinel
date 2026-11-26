@@ -231,7 +231,10 @@ fixed.**
   classes. The closed shadow root hides only the panel's contents.
   Measured in decision 0016's Brave pass (the fixture's readout).
   *Decision:* accept it as the cost of an on-page panel, or move the panel
-  out of the page.
+  out of the page. Decision 0026 (built 2026-11-26, F29) moved the panel
+  out of the page. The page still sees the highlights, the layers over
+  frames (decision 0025) and a narrower window, so it can still tell; the
+  release fixture's readout names those classes now.
 - **F7. Never tried in a browser:**
   - a broken worker import;
   - a worker that never answers.
@@ -306,7 +309,9 @@ fixed.**
   bbc.com a selected advertisement runs under the panel, and the outline
   and the box's light fill cross the panel's text. Since decision 0025 a
   frame can be selected, and advertisements are often wide, so this
-  happens more often.
+  happens more often. Decision 0026 (built 2026-11-26, F29) takes the panel
+  out of the page, so the outline has nothing to cross; the Brave check
+  confirms or not.
 - **F23. The Inspect panel can't be clicked while a page's modal dialog
   is open.** *Measured in Brave 2026-11-16, on the overlay fixture's m5.*
   A modal `<dialog>` makes the rest of the page inert and is drawn above
@@ -327,6 +332,9 @@ fixed.**
   Esc to stop." *Decision:* none needed now. Keeping the panel clickable
   there needs its own look, since everything outside a modal dialog is
   inert (first seen as a stand-in panel in decision 0020's measurement).
+  Decision 0026 (built 2026-11-26, F29) moves the panel to the browser's
+  side panel, outside the page, which a dialog can't make inert. Expected,
+  not measured; the Brave check tries `m5` again.
 - **F24. The popup has no space between "Open dashboard" and "Status".**
   *Seen in Brave 2026-11-16, in every screenshot of decision 0018's step 3
   check.* In `popup/popup.css` every `section` has 16 px below it, and the
@@ -422,6 +430,16 @@ fixed.**
   line says so. **Resolved:** checked in Brave 2026-11-26: in the 8 frame
   states and on two bbc.com advertisements, an Inspect press selected the
   frame and the frame's page got nothing, and Esc stopped Inspect Mode.
+- **F29. The Inspect panel covers the right side of the page.** *Seen in
+  Brave 2026-11-26, in decision 0025's check.* The panel is a 340 px
+  element fixed to the page's right edge, over the page (Lesson 10.9.1
+  §3). While Inspect Mode is on, what's under it can't be seen or pressed,
+  and a selected element under it has its outline drawn over the panel's
+  text (F22). Advertisements and other wide elements often reach under
+  it. The maintainer (2026-11-26): the covering is the central issue, not
+  the outline. *Decision:* 0026, built 2026-11-26: the results in an
+  extension page in the browser's side panel, beside the page, which
+  narrows; measured in headed Brave first. Brave check pending.
 - **F6 is now measured.** The page saw WebSentinel's elements and their
   classes, and could read neither the panel's inside nor its words.
 

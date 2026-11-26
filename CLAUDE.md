@@ -104,7 +104,9 @@ so shapes stay consistent across phases. Keep the pipeline separation:
   project's core differentiator (see `README.md`).
 - **The popup presents. It does not scan, score, or detect.** If popup.js grows a
   DOM-scanning function, that's a sign it drifted from its job. The same holds
-  for the full-report page (`report/`), which reads the stored scan and shows it.
+  for the full-report page (`report/`), which reads the stored scan and shows it,
+  and for Inspect Mode's side panel page (`inspect/side-panel.html`), which
+  draws what the content script sends it.
 
 ## Build phases
 
@@ -340,6 +342,15 @@ establish.
     selected (the browser's hit test, past WebSentinel's own elements).
     Nothing inside a frame is read. The panel says a click on a frame
     inspects the frame, not the page inside it
+33. Inspect Mode's results in the browser's side panel (decision 0026,
+    flag F29; after Lesson 10.9.1 §3) — built 2026-11-26, the Brave check
+    next: the panel is an extension page (`inspect/side-panel.html`)
+    beside the page, which narrows, so nothing is covered, and the page
+    can't cover, remove or read it. Measured in headed Brave first. It
+    gets its results over a port it opens to its tab's top frame
+    (`inspect/panel-link.js`), never through the worker. The popup opens
+    it inside the press; stopping, closing it or leaving the page closes
+    it. `inspect/panel.js` is gone. Needs `"sidePanel"`
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

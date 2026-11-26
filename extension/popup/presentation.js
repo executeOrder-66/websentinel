@@ -6,9 +6,9 @@
 // detect).
 //
 // A classic script, loaded with a <script> tag before each page's own
-// script; its functions are globals on that page. It's also a content
-// script (manifest.json), so Inspect Mode's panel (inspect/panel.js) words
-// findings the same way; none of its names clash with the scanners'.
+// script; its functions are globals on that page. Inspect Mode's panel in
+// the browser's side panel (inspect/side-panel.html, decision 0026) loads
+// it too, so it words findings the same way.
 
 // Human-readable labels for finding types. Falls back to the raw type
 // string for any type not in this map, so a future finding type doesn't
@@ -150,10 +150,10 @@ const UNKNOWN_SEVERITY_COLORS = { background: "#d0d7de", color: "#1f2328" };
 // A badge element: "Severity: High" in a red pill; the popup's and the
 // report's headline pass "Highest severity". The word stays in the badge
 // (the maintainer, 2026-10-18): a bare "High" doesn't say high what.
-// `createElement` is the page's document.createElement, or Inspect Mode's
-// prototype-read equivalent.
-// Styles are inline, so the popup, the report and the panel's closed
-// shadow root all draw it the same way without sharing a stylesheet.
+// `createElement` is the page's document.createElement unless a caller
+// passes its own.
+// Styles are inline, so the popup, the report and Inspect Mode's panel all
+// draw it the same way without sharing a stylesheet.
 function createSeverityBadge(severity, createElement = (tag) => document.createElement(tag), label = "Severity") {
   const badge = createElement("span");
   const { background, color } = SEVERITY_BADGE_COLORS[severity] ?? UNKNOWN_SEVERITY_COLORS;

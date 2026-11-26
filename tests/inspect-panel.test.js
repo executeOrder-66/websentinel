@@ -1,7 +1,11 @@
-// Tests for Inspect Mode's panel (decision 0007 §5–§6, Phase 15):
-// inspect/panel.js with the rest of Inspect Mode, in the content-script
-// sandbox. A press is dispatched to the guard's own listeners; the worker's
-// reply is the real collectFindings() result for the observation sent.
+// Tests for Inspect Mode's panel (decision 0007 §5–§6, Phase 15), in the
+// browser's side panel since decision 0026: inspect/panel-link.js with the
+// rest of Inspect Mode, in the content-script sandbox, and the view it
+// sends a connected panel, drawn by the panel page's own renderer
+// (inspect/side-panel-view.js). A press is dispatched to the guard's own
+// listeners; the worker's reply is the real collectFindings() result for
+// the observation sent. The panel page's own script is tested in
+// tests/side-panel-page.test.js.
 //
 // Run with: node --test "tests/**/*.test.js"
 
@@ -13,6 +17,9 @@ import {
   evaluate,
   fakeDocument,
   renderedText,
+  connectPanel,
+  renderPanelView,
+  PANEL_PAGE_URL,
   FakeElement,
   FakeEvent,
   FakeHTMLFormElement,
@@ -45,6 +52,8 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function inspectingPage({ anchors = [], interactive = [], elementFromPoint, elements = [], worker } = {}) {
   const listeners = [];
+  // Every message to the worker, as sent (decision 0011 §7 is checked on it).
+  const toWorker = [];
   const document = fakeDocument({ url: PAGE_URL, anchors, interactive, elementFromPoint, elements });
   const sandbox = loadScannerScripts({
     location: new URL(PAGE_URL),
@@ -57,14 +66,17 @@ function inspectingPage({ anchors = [], interactive = [], elementFromPoint, elem
         id: FAKE_EXTENSION_ID,
         onMessage: { addListener() {} },
         // The worker's own analysis, run on what was sent.
-        sendMessage: async (message) =>
-          worker
+        sendMessage: async (message) => {
+          toWorker.push(JSON.parse(JSON.stringify(message)));
+          if (message.type !== "inspect-element") return undefined;
+          return worker
             ? worker(message)
             : {
                 type: "inspect-result",
                 findings: collectFindings(JSON.parse(JSON.stringify(message.observation))),
                 fileKind: describeFileKind(message.observation.destination?.pathExtension)
-              }
+              };
+        }
       }
     },
     document
@@ -94,11 +106,19 @@ function inspectingPage({ anchors = [], interactive = [], elementFromPoint, elem
     sandbox,
     document,
     dispatch,
+    listeners,
+    toWorker,
     run: (code) => vm.runInContext(code, sandbox),
     value: (code) => evaluate(sandbox, code),
-    host: () => document.documentElement.__children.find((child) => child.className === "websentinel-ui"),
+    // A panel connecting now, as the side panel page does when it opens.
+    connect: (options) => connectPanel(sandbox, options),
+    // What a panel connecting now is sent, drawn as the panel draws it.
+    body() {
+      const port = connectPanel(sandbox);
+      return renderPanelView(port.lastView);
+    },
     text() {
-      return renderedText(this.host());
+      return renderedText(this.body());
     },
     async select(target) {
       dispatch("pointerdown", target);
@@ -107,23 +127,34 @@ function inspectingPage({ anchors = [], interactive = [], elementFromPoint, elem
   };
 }
 
-test("starting opens the panel: a closed shadow root on a host WebSentinel owns, with instructions", () => {
-  const page = inspectingPage();
-  const host = page.host();
+// Nodes of a drawn panel, found by a test of their own.
+const findNodes = (root, matches) => {
+  const found = [];
+  const walk = (node) => {
+    if (matches(node)) found.push(node);
+    (node.__children ?? []).forEach(walk);
+  };
+  walk(root);
+  return found;
+};
+const inPage = (page) => page.document.documentElement.__children.filter((child) => child.className === "websentinel-ui");
 
-  assert.ok(host, "the panel is on the page");
-  assert.equal(host.__shadow.mode, "closed");
-  assert.equal(page.run("(element) => isExtensionElement(element)")(host), true);
-  assert.ok(Object.values(host.style.declarations).every(({ priority }) => priority === "important"));
-  assert.match(page.text(), /WebSentinel Inspection/);
-  assert.match(page.text(), /Click an element to inspect it\. Press Esc to stop\./);
+test("starting puts no panel in the page; a panel that connects is sent the opening instructions", () => {
+  const page = inspectingPage();
+  assert.deepEqual(inPage(page), [], "nothing of the panel is in the page");
+
+  const port = page.connect();
+  assert.deepEqual(port.posted, [{ type: "view", view: null }]);
+  assert.match(renderedText(renderPanelView(port.lastView)), /^Click an element to inspect it\. Press Esc to stop\./);
 });
 
-test("the opening instructions say a click on a frame inspects the frame (decision 0025 §4)", () => {
+test("the opening instructions say a click on a frame inspects the frame (decision 0025 §4), and the page narrows (decision 0026 §4c)", () => {
   const page = inspectingPage();
 
-  assert.match(page.text(), /Press Esc to stop\. A click on a frame \(a page shown within this page\) inspects the frame, not the page inside it\./);
-  assert.doesNotMatch(page.text(), /aren't stopped/);
+  assert.equal(
+    page.text(),
+    "Click an element to inspect it. Press Esc to stop. A click on a frame (a page shown within this page) inspects the frame, not the page inside it. While this panel is open, the page is narrower, so its layout may change."
+  );
 });
 
 test("a transparent overlay is reported with the popup's label, its severity and reasons", async () => {
@@ -136,7 +167,7 @@ test("a transparent overlay is reported with the popup's label, its severity and
 
   assert.match(text, /Invisible layer may catch your clicks/);
   assert.match(text, /\nSeverity: High\n/);
-  const badge = page.host().__shadow.__children[1].__children[1].__children[1].__children[1].__children[0].__children[0];
+  const [badge] = findNodes(page.body(), (node) => String(node.className).startsWith("severity-badge"));
   assert.equal(badge.className, "severity-badge severity-high");
   assert.match(text, /would hit this layer instead/);
   assert.match(text, /Clicking this doesn't lead anywhere WebSentinel can tell\./);
@@ -200,52 +231,125 @@ test("a failed analysis, and an element that left the page, say so", async () =>
   assert.match(gone.text(), /left the page before it could be inspected/);
 });
 
-test("the Stop button, pressed or reached by keyboard, ends Inspect Mode and removes the panel", async () => {
-  for (const fields of [{ detail: 1, clientX: 300, clientY: 20 }, { detail: 0 }]) {
+test("the panel's stop ends Inspect Mode: the panel is told, and the worker is asked to close it", async () => {
+  const page = inspectingPage();
+  const port = page.connect();
+
+  port.send({ type: "stop" });
+  await settle();
+  assert.equal(page.run("inspectController.active"), false);
+  assert.deepEqual(port.posted.at(-1), { type: "view", view: { status: "stopped" } });
+  assert.deepEqual(page.toWorker, [{ type: "inspect-stopped" }]);
+  assert.equal(page.document.documentElement.__children.length, 0, "nothing is left in the page");
+});
+
+test("a port from anything but WebSentinel's panel page is ignored", () => {
+  const otherPath = PANEL_PAGE_URL.replace("inspect/side-panel.html", "popup/popup.html");
+  const others = [
+    { name: "something-else" },
+    { sender: { id: "ponmlkjihgfedcbaponmlkjihgfedcba", url: PANEL_PAGE_URL } },
+    { sender: { id: FAKE_EXTENSION_ID, url: otherPath } },
+    { sender: { id: FAKE_EXTENSION_ID, url: "https://site.example/inspect/side-panel.html" } },
+    { sender: { id: FAKE_EXTENSION_ID } }
+  ];
+  for (const options of others) {
     const page = inspectingPage();
-    const host = page.host();
-    const stop = host.__shadow.__children[1].__children[0].__children[1];
-    assert.equal(stop.dataset.action, "stop");
-    // A pointer click finds the button under the pointer; a keyboard click
-    // (detail 0) has no position and acts on the focused element.
-    if (fields.detail === 0) {
-      host.__shadow.elementFromPoint = () => null;
-      host.__shadow.activeElement = stop;
-    } else {
-      host.__shadow.elementFromPoint = () => stop;
-      host.__shadow.activeElement = null;
-    }
-
-    page.dispatch("click", host, fields);
-
-    assert.equal(page.run("inspectController.active"), false, JSON.stringify(fields));
-    assert.equal(page.host(), undefined);
+    const port = page.connect(options);
+    assert.deepEqual(port.posted, [], JSON.stringify(options));
+    port.send({ type: "stop" });
+    port.close();
+    assert.equal(page.run("inspectController.active"), true, JSON.stringify(options));
   }
 });
 
-test("a click elsewhere on the panel does nothing", () => {
+test("a connected panel is sent each result as it comes, and a new panel replaces the old", async () => {
   const page = inspectingPage();
-  const host = page.host();
-  host.__shadow.elementFromPoint = () => host.__shadow.__children[1];
+  const first = page.connect();
 
-  page.dispatch("click", host, { clientX: 100, clientY: 400 });
-  assert.equal(page.run("inspectController.active"), true);
+  await page.select(element("button", {}, { type: "button", text: "Save" }));
+  assert.deepEqual(first.posted.map(({ view }) => view?.status ?? null), [null, "analysing", "done"]);
+
+  const second = page.connect();
+  assert.equal(first.disconnected, true, "the old port is closed");
+  assert.equal(second.lastView.status, "done", "the new panel gets the result shown now");
+  first.close();
+  assert.equal(page.run("inspectController.active"), true, "the old port closing doesn't stop Inspect Mode");
 });
 
-test("a panel the page removed is put back at the next result", async () => {
+// Decision 0026 §4b.
+test("the panel's port closing, as when the person closes the panel, stops Inspect Mode", () => {
   const page = inspectingPage();
-  page.host().remove();
-  assert.equal(page.host(), undefined);
+  const port = page.connect();
 
-  await page.select(element("button", {}, { type: "button" }));
-  assert.ok(page.host());
+  port.close();
+  assert.equal(page.run("inspectController.active"), false);
 });
 
-test("Esc removes the panel along with the highlights", () => {
+// Decision 0026 §2: a page left for the back/forward cache loses its port.
+test("leaving the page stops Inspect Mode", () => {
   const page = inspectingPage();
+  const port = page.connect();
+  const pagehide = page.listeners.filter(({ type }) => type === "pagehide");
+  assert.equal(pagehide.length, 1);
+
+  pagehide[0].listener({ type: "pagehide", persisted: true });
+  assert.equal(page.run("inspectController.active"), false);
+  assert.deepEqual(port.posted.at(-1), { type: "view", view: { status: "stopped" } });
+});
+
+test("Esc stops Inspect Mode, tells the panel, and leaves nothing in the page", async () => {
+  const page = inspectingPage();
+  const port = page.connect();
   page.dispatch("keydown", element("body"), { key: "Escape" });
-  assert.equal(page.host(), undefined);
+  await settle();
+
+  assert.equal(page.run("inspectController.active"), false);
+  assert.deepEqual(port.posted.at(-1), { type: "view", view: { status: "stopped" } });
+  assert.deepEqual(page.toWorker, [{ type: "inspect-stopped" }]);
   assert.equal(page.document.documentElement.__children.length, 0);
+});
+
+// Decision 0026 §3, and decision 0011 §7: the panel is sent what it draws,
+// field by field, over its port, and the worker isn't sent the element's
+// own text. (A link's text is a rule input, for "Link text names a
+// different site", and reaches the worker in the link observations, as it
+// always has; a button's isn't.)
+test("the panel is sent only what it draws, and the worker isn't sent the element's own text", async () => {
+  const link = element(
+    "a",
+    { href: "https://user:MARKERUSER@files.example.net/a.zip?token=MARKERQUERY#MARKERHASH" },
+    { text: "Get MARKERTEXT now" }
+  );
+  const page = inspectingPage({ anchors: [link] });
+  const port = page.connect();
+
+  await page.select(link);
+  const view = port.lastView;
+  // No field outside what the panel draws. (A field the fake page leaves
+  // undefined, such as zIndex here, isn't carried at all.)
+  const within = (object, allowed) => Object.keys(object).filter((key) => !allowed.includes(key));
+  assert.deepEqual(within(view, ["destination", "element", "fileKind", "findings", "layers", "status"]), []);
+  assert.deepEqual(within(view.element, [
+    "hiddenText", "hiddenTextLimitReached", "inputType", "isHiddenTextTruncated", "isTruncated", "opacity",
+    "pointerEvents", "position", "rect", "tagName", "text", "visibility", "zIndex"
+  ]), []);
+  assert.deepEqual(within(view.destination, [
+    "destination", "hasDownloadAttribute", "linkContainsInteractiveContent", "pathExtension", "relation", "url"
+  ]), []);
+  assert.deepEqual(within(view.destination.url, ["hasHash", "hasQuery", "hasUrlCredentials", "hostname", "pathname", "port", "protocol"]), []);
+  assert.equal(view.element.text, "Get MARKERTEXT now");
+  assert.equal(view.destination.url.hostname, "files.example.net");
+  const sentToPanel = JSON.stringify(port.posted);
+  assert.ok(sentToPanel.includes("MARKERTEXT"), "the panel shows the element's text");
+  for (const marker of ["MARKERUSER", "MARKERQUERY", "MARKERHASH"]) {
+    assert.ok(!sentToPanel.includes(marker), `${marker} isn't sent to the panel`);
+  }
+  assert.deepEqual([...new Set(page.toWorker.map(({ type }) => type))], ["inspect-element"], "results don't travel as runtime messages");
+
+  const other = inspectingPage();
+  await other.select(element("button", {}, { type: "button", text: "Save MARKERBUTTON" }));
+  assert.ok(JSON.stringify(other.connect().posted).includes("MARKERBUTTON"), "the panel shows the button's text");
+  assert.ok(!JSON.stringify(other.toWorker).includes("MARKERBUTTON"), "the worker isn't sent it");
 });
 
 // Lesson 10.9.3 §3: WebSentinel's own UI isn't part of the page.
@@ -282,15 +386,7 @@ function coveredCard() {
   return { body, card, link, cover, layer, stack: [layer, cover, link, card, body] };
 }
 
-const layerButtons = (page) => {
-  const found = [];
-  const walk = (node) => {
-    if (node.dataset?.action === "layer") found.push(node);
-    (node.__children ?? []).forEach(walk);
-  };
-  walk(page.host().__shadow);
-  return found;
-};
+const layerButtons = (page) => findNodes(page.body(), (node) => node.dataset?.action === "layer");
 
 test("a press on a covering layer lists the layers under that spot, top first, one per layer", async () => {
   const { layer, stack } = coveredCard();
@@ -316,9 +412,8 @@ test("picking a layer inspects it, and keeps the list to move back", async () =>
   page.dispatch("pointerdown", layer, { clientX: 300, clientY: 200 });
   await new Promise((resolve) => setTimeout(resolve, 0));
 
-  const host = page.host();
-  host.__shadow.elementFromPoint = () => layerButtons(page)[1];
-  page.dispatch("click", host, { clientX: 1100, clientY: 300 });
+  assert.equal(layerButtons(page)[1].dataset.index, "1");
+  page.connect().send({ type: "layer", index: 1 });
   await new Promise((resolve) => setTimeout(resolve, 0));
 
   assert.equal(page.run("inspectController.selection.selectedTarget") === link, true);
