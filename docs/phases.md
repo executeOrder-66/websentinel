@@ -5643,6 +5643,31 @@ line, and the panel on d3.
   `rel` and d5's `formTarget` among them.
 - F30 is resolved.
 
+## Phase 40 — Release 1.0.3 (decision 0033), 2026-11-27
+
+### Build, 2026-11-27
+
+- **The version is 1.0.3,** with the release fixture's step 2 and its test;
+  `docs/release-1.0.3.md` lists decisions 0031 and 0032, no new
+  permission, and what's still open.
+- **Tests:** 1770 pass. On `main`'s files only the version test failed, as
+  predicted.
+
+**For the short Brave pass (decision 0033 §3 A).** Reload WebSentinel
+(`brave://extensions`, the reload arrow on its card), then reload
+`http://localhost:8000/release-page.html`.
+- **Step 2:** the card reads WebSentinel 1.0.3, with no Errors button.
+- **Step 7, "Address with secrets" only:** start Inspect Mode from the
+  popup and press "Address with secrets". The side panel shows "Unusual
+  link address" at Medium, with one reason, "The address has a
+  user name or password before the site's name, ending in "@". The link
+  goes to other.example, not to whatever comes before the "@".", the
+  destination `other.example/p`, the notes about the left-out query and
+  the user name or password, and no word starting `MARKER`.
+
+*Screenshots that settle it:* the card, and the side panel on "Address
+with secrets".
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

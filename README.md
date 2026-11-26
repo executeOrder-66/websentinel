@@ -129,9 +129,10 @@ plain "opens a new tab" finding. Both describe ordinary links rather than
 evidence; see `docs/models.md`. Not yet done: no rule consumes the button or
 iframe observations the scanners already collect.
 
-**Version 1.0.2** is 1.0.1 (`docs/release-1.0.1.md`) with eleven decisions
-since, chief among them Inspect Mode's results in the browser's side panel
-(`docs/release-1.0.2.md`). It's checked in Brave, not in Chrome, and
+**Version 1.0.3** is 1.0.2 (`docs/release-1.0.2.md`, chief among its changes
+Inspect Mode's results in the browser's side panel) with two checks since: a
+fake name in front of a link's site, and forms that open a page with access
+back (`docs/release-1.0.3.md`). It's checked in Brave, not in Chrome, and
 installed unpacked. Of the proposal's 23 essential MVP lines, 15 are met, 6
 in part and 2 not built (`docs/release-1.0.0.md`).
 
