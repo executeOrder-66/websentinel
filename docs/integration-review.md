@@ -209,7 +209,8 @@ fixed.**
   caller since 2026-10-18, when the popup's headline became a badge. Its
   comment says it "stays the plain-text form", but nothing uses it, not
   even a test. *Decision:* remove it, or use it. Decision 0027, built
-  2026-11-26: removed. Brave check pending.
+  2026-11-26: removed. **Resolved:** checked in Brave 2026-11-26: the popup
+  and the full report drew as before.
 - **F3. No cap on tabs or on a scan record.** A record keeps every
   distinct reason (decision 0015 §2), and nothing caps the number of tabs.
   The session quota's use was never measured here. A failed write is
@@ -246,7 +247,9 @@ fixed.**
   into every page's console. Page scripts can't read it, but anyone with
   DevTools open learns the extension is installed, and it's noise.
   *Decision:* remove the log. Decision 0027, built 2026-11-26: removed
-  (Lesson 9.3.2 §3 adds it as a load check). Brave check pending.
+  (Lesson 9.3.2 §3 adds it as a load check). **Resolved:** checked in
+  Brave 2026-11-26: a fixture page's console was empty in the page's
+  context and in WebSentinel's.
 
 **Found in decision 0016's Brave pass, 2026-11-01:**
 
@@ -277,8 +280,9 @@ fixed.**
   says why in a fixed sentence. *Decision:* log it as a warning, or not at
   all (found in decision 0017's Brave check, 2026-11-03). Decision 0027,
   built 2026-11-26: logged with `console.info`, since Chrome's debugging
-  guide says warnings are recorded on the extensions page too. Brave check
-  pending.
+  guide says warnings are recorded on the extensions page too.
+  **Resolved:** checked in Brave 2026-11-26: after Scan Page on
+  `brave://settings`, WebSentinel's card showed no "Errors".
 - **F20. The full report page shows a reason's page text as it is.**
   *Resolved 2026-11-05 (decision 0019): reasons on the full report page
   and in the panel write every character outside printable ASCII as its

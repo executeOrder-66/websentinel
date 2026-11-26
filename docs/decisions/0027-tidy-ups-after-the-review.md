@@ -147,3 +147,24 @@ departs from a lesson.
 - **Not verified:** the Brave check: whether WebSentinel's card stays
   clear of "Errors" after Scan Page on a browser page, which is the point
   of F19; and Chrome.
+
+## Brave check, 2026-11-26
+
+The maintainer, Brave, WebSentinel reloaded, Developer mode on
+(screenshots):
+- **F19:** Scan Page on `brave://settings` showed the popup's "Couldn't
+  reach this page. If it's a web page, reload the tab and scan again. The
+  browser's own pages, such as settings, can't be scanned." Afterwards
+  WebSentinel's card on `brave://extensions` (1.0.1, "service worker
+  (Inactive)") showed no "Errors".
+- **F8:** on the frames fixture's `f4`, the developer tools' Console was
+  empty, both in the page's own context ("top") and in WebSentinel's
+  ("WebSentinel").
+- **Scan Page on `smoke-page.html`** worked as before: "Highest severity:
+  High", "Risk score: 100/100.", and the six findings the page lists, with
+  their levels and counts. The full report showed them, and its "How the
+  score adds up" still says "by severity" (F11, kept).
+- **F2** has nothing to see in the browser; the popup and the full report,
+  which load `presentation.js`, drew as before.
+
+F2, F8 and F19 are resolved.

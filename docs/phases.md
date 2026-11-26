@@ -5389,6 +5389,17 @@ reload arrow on its card). Developer mode stays on.
 *Screenshots that settle it:* the card after the settings scan, and a
 fixture page's console after a reload.
 
+### Brave check, 2026-11-26: Phase 34 done
+
+- **F19:** after Scan Page on `brave://settings`, with the popup's
+  "Couldn't reach this page…" sentence, WebSentinel's card showed no
+  "Errors".
+- **F8:** `f4`'s console was empty in the page's context and in
+  WebSentinel's.
+- **Scan Page on `smoke-page.html`:** "Highest severity: High", 100/100,
+  the six findings as the page lists them, and the full report as before.
+- F2, F8 and F19 are resolved; F11 was closed as kept.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
