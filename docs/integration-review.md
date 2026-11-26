@@ -442,6 +442,16 @@ fixed.**
   line says so. **Resolved:** checked in Brave 2026-11-26: in the 8 frame
   states and on two bbc.com advertisements, an Inspect press selected the
   frame and the frame's page got nothing, and Esc stopped Inspect Mode.
+- **F31. The panel's view carries a `javascript:` link's code.** *Found
+  2026-11-26, preparing release 1.0.2's leak test (decision 0029 §3 A).*
+  Decision 0026's `panel-link.js` copies a destination's path into the view
+  for every scheme, and a `javascript:` link's path is its script. The
+  panel draws only the scheme for such a link, so the view holds more than
+  the panel draws, against decision 0026 §3. It stays inside the extension
+  and is stored nowhere; the worker already gets it as a rule input.
+  *Decision:* 0030, built 2026-11-26: a non-web address in the view is
+  its scheme alone. Nothing the panel shows changes; release 1.0.2's Brave
+  pass inspects the fixture's script link.
 - **F30. A form's target isn't checked for opener access.** *Recorded
   2026-11-26, in decision 0028.* The HTML Standard's "get an element's
   noopener" covers forms as it covers links: a form sent to another site
