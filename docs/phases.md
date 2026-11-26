@@ -5473,6 +5473,60 @@ script. The panel draws only the scheme for such a link.
 - **Brave:** none of its own, since nothing visible changes. Release
   1.0.2's Brave pass inspects the release fixture's "Script link".
 
+## Phase 37 — Release 1.0.2 (decision 0029), 2026-11-26
+
+### Build, 2026-11-26
+
+- **The version is 1.0.2,** with the release fixture's step 2 and its
+  test; `docs/release-1.0.2.md` lists the eleven decisions since 1.0.1
+  (0019 to 0028, and 0030), the new `"sidePanel"` permission and what's
+  still open.
+- **The leak test covers the side panel:** the release fixture's
+  marker-holding elements are inspected with a panel connected, and no
+  marker reaches anything it's sent. Preparing it found F31 (decision
+  0030, merged first).
+- **Tests:** 1702 pass, 2 new. On the first run the new test failed on the
+  textarea, because the test sandbox gave a textarea's own `innerText` as
+  its text. Brave gives `""` (measured), and the fake now does too. On
+  `main`'s files only the version test failed, as predicted. 2 of 2
+  mutation checks caught.
+
+**For the Brave pass (decision 0029 §4).** Follow the release fixture's
+steps, `http://localhost:8000/release-page.html`, in a new Brave profile,
+as step 1 says. In particular:
+- **Step 2:** the card reads WebSentinel 1.0.2, with no Errors button.
+  Open Details and screenshot how Brave words the permissions, which now
+  include the side panel.
+- **Step 5:** after Scan Page on a browser page, the popup's "Couldn't
+  reach this page…" sentence, and still no Errors on the card.
+- **Step 7:** the panel opens in the browser's side panel, beside the
+  page. The results are the ones the step lists, `MARKERTYPED` appears
+  nowhere in the panel, and the "Script link" shows "Not an ordinary web
+  address" and `javascript:` only (decision 0030). The table names
+  `websentinel-frame-shield` and `websentinel-inspect-highlight`, 0
+  readable and "no".
+- **Steps 8 to 13** as the page says.
+
+*Screenshots that settle it:* the ones the page asks for, marked
+"(screenshot)".
+
+### Brave pass, 2026-11-26: Phase 37 done
+
+- **Steps 2 to 10 and 12 to 13 as predicted:** the card read WebSentinel
+  1.0.2 with no Errors button, and Details listed only "Block content on
+  any page"; the scan gave 65/100 with its two findings; Inspect Mode's
+  results showed in the side panel, with `javascript:` alone for the
+  script link and no `MARKERTYPED`; the page's table named the layer and
+  highlight classes, 0 readable and "no"; no press in step 8 navigated;
+  `?veil` reached 100/100; the nine reports held no `MARKER` word; the
+  blocked site opened the warning page.
+- **Step 11's numbers differed** (4 scans, 22 inspections, 12 finding
+  events, against 2, 15 and 8): the reports show the first tab was
+  scanned 3 times and 16 same-site link inspections were made, against
+  1 and 9, and with those every count adds up. More was pressed than the
+  steps ask; nothing was miscounted.
+- F31 is resolved. Release 1.0.2 is ready to tag.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

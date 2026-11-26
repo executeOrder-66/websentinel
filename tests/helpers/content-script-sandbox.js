@@ -317,6 +317,10 @@ function fakeRenderedText(element) {
 Object.defineProperty(FakeElement.prototype, "innerText", {
   get() {
     if (this.__hidden) return "";
+    // A <textarea>'s own innerText is "", untouched or after a new value:
+    // measured in Brave 1.98.62 (Chromium 156), 2026-11-26, decision 0029's
+    // build notes. Its textContent stays its default text.
+    if (this.__tagName === "TEXTAREA") return "";
     if (this.__innerText !== undefined) return this.__innerText;
     const own = fakeRendering.isInvisible(this) ? "" : this.__ownText ?? "";
     const parts = [own, ...(this.__children ?? []).map((child) => (child instanceof FakeElement ? fakeRenderedText(child) : ""))];
