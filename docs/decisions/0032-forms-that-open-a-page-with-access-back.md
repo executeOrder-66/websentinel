@@ -184,3 +184,33 @@ tab, Chrome.
     predictions file shows its arithmetic being worked out, and its
     mutation list numbers two mutants M3.
 - **Not verified:** the Brave check, a headed window, Chrome.
+
+## Brave check, 2026-11-27
+
+The maintainer, Brave, WebSentinel reloaded, the forms fixture's d1 to d7
+(screenshots of each popup, three full reports, each landing line and the
+Inspect panel on every state):
+
+| State | Popup | Landing line after a press, Inspect Mode off |
+| --- | --- | --- |
+| d1 | 0/100, no findings | a new tab on `127.0.0.1:8001`, `"opener":false`, `"windowName":""` |
+| d2 | "Form lets the new tab redirect this page", Low, 1 part, 10/100; the report gives the new-tab reason | `"opener":true`, `"windowName":""` |
+| d3 | the finding, Low, 10/100; the report names the window "pay-window" | `"opener":true`, `"windowName":"pay-window"` |
+| d4 | 0/100, no findings | `"opener":false`, `"windowName":""` |
+| d5 | the finding, Low, 10/100; "One of the form's buttons sends it to 127.0.0.1 in a window named "pay-window" …" | `"opener":true`, `"windowName":"pay-window"` |
+| d6 | 0/100, no findings | no new tab: the frame on the page showed `"opener":false`, `"windowName":"pay-frame"` |
+| d7 | 0/100, no findings | a new tab on `localhost:8000`, `"opener":true`, `"referrer":"same-origin"`, `"windowName":"pay-window"` |
+
+- **Inspect Mode on each state's button:** the side panel showed the
+  finding with its reason on d2, d3 and d5, and none on d1, d4, d6 and
+  d7; the destination "A different site" (d7: "This same site"), "This is
+  where the button sends its form.", and the landing address.
+- **The page's status lines,** in a second set of screenshots, were all
+  "as predicted" on d1 to d7: the page's host, each press point, each
+  form's action, `target` and `rel` (`relList`), each control's type,
+  owner and listing, and d5's button `formTarget` ("pay-window"). Each
+  state's prediction text matched its landing line.
+- d5's report counted 65 parts of the page where d2's and d3's counted 64:
+  d5's page adds one status line, for the button's formTarget.
+
+All as predicted. F30 is resolved.

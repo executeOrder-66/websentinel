@@ -5630,6 +5630,19 @@ opened page's line, and close that tab before the next state.
 *Screenshots that settle it:* d2, d3, d5 and d6, each popup and landing
 line, and the panel on d3.
 
+### Brave check, 2026-11-27: Phase 39 done
+
+- **Findings:** d2, d3 and d5 gave "Form lets the new tab redirect this
+  page", Low, 10/100, with the new-tab, named-window and button reasons;
+  d1, d4, d6 and d7 gave none.
+- **Landing lines:** an opener on d2, d3, d5 and d7 (d3 and d5 in a window
+  named "pay-window", d7 same-origin), none on d1 and d4; d6 opened no tab
+  and loaded inside its frame, named "pay-frame".
+- **Inspect Mode** showed the same on each state's button.
+- **The page's status lines** were all "as predicted", the form's target,
+  `rel` and d5's `formTarget` among them.
+- F30 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

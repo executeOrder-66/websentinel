@@ -380,7 +380,7 @@ establish.
     http(s) link's site on its own, at Medium, from the scanner's
     `hasUrlCredentials`, and never shows them
 39. Forms that open a page with access back (decision 0032, flag F30) —
-    built 2026-11-26, the Brave check next: "Form lets the new tab
+    done, smoke-tested in Brave 2026-11-27: "Form lets the new tab
     redirect this page", Low, for a form submission to another origin that
     opens a new tab with `rel="opener"` or a named window without
     `noopener` (its `formtarget`, else its target, else `<base target>`);

@@ -473,7 +473,9 @@ fixed.**
   0032, built 2026-11-26, after the measurement (Brave treats forms as the
   standard says, like links): "Form lets the new tab redirect this page",
   Low, and a target naming a frame on the page, form or link, isn't
-  reported. Brave check pending.
+  reported. **Resolved:** checked in Brave 2026-11-27: the forms fixture's
+  d1 to d7 gave the predicted findings, and each opened page reported the
+  predicted opener.
 - **F29. The Inspect panel covers the right side of the page.** *Seen in
   Brave 2026-11-26, in decision 0025's check.* The panel is a 340 px
   element fixed to the page's right edge, over the page (Lesson 10.9.1
