@@ -1,8 +1,8 @@
 # WebSentinel 1.0.3
 
-**Release date:** pending the short Brave pass and the maintainer's
-approval (decision 0033). The annotated tag `v1.0.3` goes on the merge
-commit that brings this version to `main`. `v1.0.0`, `v1.0.1` and `v1.0.2`
+**Release date:** 2026-11-27, after the short Brave pass (decision 0033
+§3). The annotated tag `v1.0.3` is on the merge commit that brings this
+version to `main`. `v1.0.0`, `v1.0.1` and `v1.0.2`
 stay where they are (Lesson 10.18.3 §4, "The Git Tag": a later change gets
 a new tag, never a moved one).
 

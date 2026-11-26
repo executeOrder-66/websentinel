@@ -5668,6 +5668,14 @@ line, and the panel on d3.
 *Screenshots that settle it:* the card, and the side panel on "Address
 with secrets".
 
+### Brave pass, 2026-11-27: Phase 40 done
+
+- **Step 2:** the card read WebSentinel 1.0.3, with no Errors button.
+- **Step 7, "Address with secrets":** "Unusual link address" at Medium, the
+  name reason naming `other.example`, `other.example/p`, both notes, and no
+  `MARKER` word.
+- Release 1.0.3 is ready to tag.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

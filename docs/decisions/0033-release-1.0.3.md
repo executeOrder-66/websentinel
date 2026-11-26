@@ -119,3 +119,19 @@ pass, and `docs/how-websentinel-works.md`, an untracked walkthrough of
 - **No mutation checks:** the release changes one value, which the control
   shows the version test reads.
 - **Not verified yet:** §3's short Brave pass; Chrome.
+
+## Brave pass, 2026-11-27 (§3 A)
+
+The maintainer, Brave, WebSentinel reloaded (screenshots):
+- **Step 2:** the card read "WebSentinel 1.0.3", with no Errors button.
+- **Step 7, "Address with secrets":** the side panel showed `<a>` "Address
+  with secrets", "Unusual link address" at Medium with the one reason
+  "The address has a user name or password before the site's name, ending
+  in "@". The link goes to other.example, not to whatever comes before the
+  "@".", "A different site", `other.example/p`, and the notes about the
+  left-out query and the user name or password. No word starting `MARKER`
+  appeared in the panel. The page's table read 153 parts, 3 elements added
+  (`websentinel-frame-shield`, `websentinel-inspect-highlight`), 0
+  readable and "no".
+
+As predicted. Release 1.0.3 is ready to tag.

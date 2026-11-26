@@ -386,10 +386,10 @@ establish.
     `noopener` (its `formtarget`, else its target, else `<base target>`);
     a target naming a frame on the page gives no finding, for forms and
     links. Measured in Brave first
-40. Release 1.0.3 (decision 0033) — built 2026-11-27, the short Brave pass
-    next: the version is `1.0.3`, and `docs/release-1.0.3.md` lists
-    decisions 0031 and 0032. The annotated tag `v1.0.3` goes on the merge
-    commit, after approval, locally
+40. Release 1.0.3 (decision 0033) — done, the short Brave pass passed
+    2026-11-27: the version is `1.0.3`, and `docs/release-1.0.3.md` lists
+    decisions 0031 and 0032. Released as 1.0.3, the annotated tag `v1.0.3`
+    on its merge commit, made locally
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.
