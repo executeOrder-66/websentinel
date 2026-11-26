@@ -5686,6 +5686,21 @@ No extension file or test changed, so there was no Brave check. Decision
 0034 §5 records the order agreed for the remaining flags, and that the
 maintainer wants both unmet MVP lines (6 and 10) closed.
 
+## Check: F7, the two failure paths, 2026-11-27
+
+No extension file changed. Two scratch copies of the extension, in headless
+Brave with a throwaway profile, the popup, dashboard and warning pages
+opened as tabs, Scan Page and Inspect pressed:
+- **The worker's import broken:** nothing settled in 5½ minutes. The popup
+  stayed on "Sending scan request..." and "Checking…", and the dashboard
+  and the warning page stayed blank. No error showed in any page.
+- **The worker never answering:** the browser closed each request between 10
+  and 45 seconds in. Then the popup blamed "The browser's own pages" for
+  Inspect Mode and for blocking, and the warning page said it "was opened
+  without a site to show".
+
+F7 is done. What it found is flag F32, for decision 0035.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
