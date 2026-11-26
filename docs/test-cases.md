@@ -90,6 +90,10 @@ predictions for the browser are on the page.
 | 11.2.1 n13 (added) | other origin, target `_BLANK`, rel `opener` | cross-origin; target `_BLANK`; rel `opener`; no finding | new tab: **opener**, cross-origin. As predicted |  |
 | 11.2.1 n14 (added) | other origin, named target | cross-origin; target `other-window`; no finding | new tab: **opener**, cross-origin, window `other-window`. As predicted |  |
 
+**Changed by decision 0028 (2026-11-26):** n13 and n14 are now reported ("Link lets the new tab redirect this page",
+low; the group's count is 3 with n12), and so is m3 below (count 1). The "Our code" cells record step 1's build;
+`links-cases.js` holds the current predictions.
+
 ### New-tab links set by a base element
 
 | Case | Built as | Our code | Brave | Should be flagged (label) |
@@ -116,9 +120,9 @@ Inputs to Part 12. None is fixed here, and no detector was added (decision 0018 
 | --- | --- | --- |
 | A label can name another address on a name with no real top-level domain | e08: the mismatch rule reads only names under IANA's top-level domains, and `localhost` isn't one | The lesson's scan compared nothing; ours compares names like `paypal.com` only |
 | A `<base href>` can move every relative link to another origin | b1 to b3: only the category shows it | The same |
-| The opener rule matches only the exact `_blank` | n13: Brave gave the new tab an opener (2026-11-14), and no finding | The lesson had no opener rule |
-| A named target keeps the opener with no `rel` | n14: Brave gave the new tab an opener (2026-11-14), and no finding | The lesson measured it same-origin (n05) |
-| The opener rule reads the link's own `target`, not the effective one | m3 under `<base target="_blank">`: no target in the record, and Brave gave the new tab an opener (2026-11-14). The press observer does resolve the effective target (decision 0004) | The lesson recorded no `rel` at all |
+| The opener rule matches only the exact `_blank` (**fixed by decision 0028**, 2026-11-26: any case) | n13: Brave gave the new tab an opener (2026-11-14), and no finding | The lesson had no opener rule |
+| A named target keeps the opener with no `rel` (**fixed by decision 0028**: a named window to another site is reported unless `rel` has `noopener` or `noreferrer`) | n14: Brave gave the new tab an opener (2026-11-14), and no finding | The lesson measured it same-origin (n05) |
+| The opener rule reads the link's own `target`, not the effective one (**fixed by decision 0028**: the scanner records `effectiveTarget`) | m3 under `<base target="_blank">`: no target in the record, and Brave gave the new tab an opener (2026-11-14). The press observer does resolve the effective target (decision 0004) | The lesson recorded no `rel` at all |
 | A tab opened by a script has no link record | n11 | The same |
 | No signal for a shortened address, and no resolution | s1 to s4. Scanning made no request to a route (the server's log, 2026-11-14); only a click did | The same |
 | A category is the address's, not the destination's | s2 and s5: s5's record is same-origin, and Brave landed on `elsewhere.localhost:8001` | The same |

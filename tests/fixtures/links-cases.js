@@ -176,7 +176,7 @@ const LINK_GROUPS = (() => {
       title: "New-tab links (Lesson 11.2.1 §4)",
       note: "Thirteen links and one button that ask for a place to open in. n12 to n14 are added here: they go to another origin, where the opener rule applies.",
       base: null,
-      findings: [{ type: "new-tab-opener-access", severity: "low", count: 1 }],
+      findings: [{ type: "new-tab-opener-access", severity: "low", count: 3 }],
       score: 10,
       cases: [
         { id: "n01", attrs: { href: "links-landing.html", target: "_blank" }, text: "target _blank", record: { category: "same-origin", href: LANDING, target: "_blank" }, click: newTab(false) },
@@ -263,10 +263,10 @@ const LINK_GROUPS = (() => {
       title: "New-tab links set by a base element (Lesson 11.2.1 §4)",
       note: "The page adds <base target=\"_blank\"> before these links, which gives every link without its own target a new tab. m3 is added here.",
       base: { target: "_blank" },
-      findings: [],
-      score: 0,
+      findings: [{ type: "new-tab-opener-access", severity: "low", count: 1 }],
+      score: 10,
       cases: [
-        { id: "m1", attrs: { href: "links-landing.html" }, text: "no target attribute", record: { category: "same-origin", href: LANDING }, click: newTab(false) },
+        { id: "m1", attrs: { href: "links-landing.html" }, text: "no target attribute", record: { category: "same-origin", href: LANDING, effectiveTarget: "_blank" }, click: newTab(false) },
         { id: "m2", attrs: { href: "links-landing.html", target: "_self" }, text: "target _self", record: { category: "same-origin", href: LANDING, target: "_self" }, click: sameTab() },
         // The record holds the link's own target, none, so the opener rule
         // can't see the base's.
@@ -275,7 +275,7 @@ const LINK_GROUPS = (() => {
           added: true,
           attrs: { href: OTHER, rel: "opener" },
           text: "other origin, no target attribute, rel opener",
-          record: { category: "cross-origin", href: OTHER, rel: ["opener"] },
+          record: { category: "cross-origin", href: OTHER, rel: ["opener"], effectiveTarget: "_blank" },
           click: newTab(true, "cross-origin")
         }
       ]

@@ -39,7 +39,7 @@ the explicit-port heuristic's count changes.</p>
   Exactly <strong>6 finding lines</strong>, highest severity first. Each is its label over one line such as "Severity: High · 3 parts of the page", with no reasons:
   Unusual link address (High, 3), Form sends information unencrypted (High, 3),
   Link text names a different site (Medium, 3), Download with a misleading file name (Medium, 2),
-  Password or payment form sends to another site (Medium, 8), Link lets the new tab redirect this page (Low, 1).
+  Password or payment form sends to another site (Medium, 8), Link lets the new tab redirect this page (Low, 2).
   Under them: "These are patterns in the page's code, not proof of harm…" and an <strong>Open full report</strong> button.
   <p><strong>Expected full report</strong> (press that button; it opens in a new tab):
   the heading reads <strong>localhost:8000</strong>, with "Scanned" and the time under it, the same headline, and
@@ -50,7 +50,7 @@ the explicit-port heuristic's count changes.</p>
     <li><strong>Link text names a different site</strong> — Medium — "Found on 3 parts of this page." — 3 reason bullets</li>
     <li><strong>Download with a misleading file name</strong> — Medium — "Found on 2 parts of this page." — 2 reason bullets: "The file name "invoice.pdf.exe" ends in ".exe"…" and "The suggested file name "statement.pdf.exe" ends in ".exe"…"</li>
     <li><strong>Password or payment form sends to another site</strong> — Medium — "Found on 8 parts of this page." — 8 bullets: <code>login.example</code>, <code>accounts.example</code>, three "one of its buttons" bullets naming <code>collector.example</code>, <code>images.example</code> and <code>detached.example</code>, then <code>signin.example</code>, then "a field marked for a card number" naming <code>pay.example</code> and "a field marked for a one-time code" naming <code>verify.example</code></li>
-    <li><strong>Link lets the new tab redirect this page</strong> — Low — "Found on 1 part of this page." — 1 bullet naming <code>partner.example</code></li>
+    <li><strong>Link lets the new tab redirect this page</strong> — Low — "Found on 2 parts of this page." — 2 bullets naming <code>partner.example</code>: one for the new tab, one for the window named "checkout"</li>
   </ol>
   <p>"How the score adds up" lists the six types with their points (40, 40, 25, 25, 25, 10)
   and ends "<strong>Total: 165 points, capped at 100.</strong>" Each <em>type</em> counts once however many elements match it.</p>
@@ -136,6 +136,8 @@ server. A port alone is a single signal, so they add nothing to Group 1.</p>
   <tbody>
     <tr><td><a href="https://partner.example/" target="_blank" rel="opener">partner site, opener re-enabled</a></td>
         <td><code>target="_blank"</code> + <code>rel="opener"</code>, cross-origin</td></tr>
+    <tr><td><a href="https://partner.example/d" target="checkout" rel="opener">named target with opener</a></td>
+        <td><code>target="checkout"</code>, a named window, cross-origin: a named window keeps the opener unless <code>rel</code> has <code>noopener</code> or <code>noreferrer</code>. A control until decision 0028</td></tr>
   </tbody>
 </table>
 
@@ -254,7 +256,6 @@ form rules (unencrypted: HIGH because of the code field; other host: MEDIUM):</p
   <li><a data-control href="https://partner.example/a" target="_blank">plain new-tab link</a> — <code>_blank</code> implies noopener, so not reported</li>
   <li><a data-control href="https://partner.example/b" target="_blank" rel="noopener noreferrer">new tab, explicit noopener</a></li>
   <li><a data-control href="https://partner.example/c" target="_blank" rel="opener noreferrer">opener + noreferrer</a> — conflicting tokens; the rule declines to fire</li>
-  <li><a data-control href="https://partner.example/d" target="checkout" rel="opener">named target with opener</a> — named targets not covered (unverified behavior)</li>
 </ul>
 
 <h2>Non-link elements</h2>
