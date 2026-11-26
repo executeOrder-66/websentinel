@@ -72,6 +72,48 @@ test("target is recorded raw and rel is split into lowercase tokens", () => {
   assert.deepEqual(without.rel, []);
 });
 
+// Decision 0028: HTML's "get an element's target" (WHATWG, "The base
+// element"), recorded as effectiveTarget beside the raw target.
+function scanAnchorsUnderBase(anchors, baseTarget) {
+  const bases = baseTarget === undefined ? [] : [{ getAttribute: (name) => (name === "target" ? baseTarget : null) }];
+  const sandbox = loadScannerScripts({
+    location: new URL(PAGE_URL),
+    document: {
+      baseURI: PAGE_URL,
+      URL: PAGE_URL,
+      querySelectorAll: (selector) => (selector === "a" ? anchors : selector === "base[target]" ? bases : [])
+    }
+  });
+  return evaluate(sandbox, "scanLinks()");
+}
+
+test("the effective target is the link's own target, even an empty one, else the first base element's, else null", () => {
+  const anchors = parseElements('<a href="/" target="other-window">a</a><a href="/" target="">b</a><a href="/">c</a>', "a");
+  const [own, empty, none] = scanAnchorsUnderBase(anchors, "_blank");
+  assert.deepEqual([own.target, own.effectiveTarget], ["other-window", "other-window"]);
+  assert.deepEqual([empty.target, empty.effectiveTarget], ["", ""]);
+  assert.deepEqual([none.target, none.effectiveTarget], [null, "_blank"]);
+
+  const [alone] = scanAnchorsUnderBase(parseElements('<a href="/">d</a>', "a"));
+  assert.deepEqual([alone.target, alone.effectiveTarget], [null, null]);
+});
+
+test("a target holding an ASCII tab or newline and a \"<\" becomes _blank", () => {
+  const [tab, lf, cr] = [9, 10, 13].map((code) => String.fromCodePoint(code));
+  const anchor = (target) => ({
+    getAttribute: (name) => ({ href: "/", target })[name] ?? null,
+    hasAttribute: (name) => name === "href" || name === "target",
+    textContent: "x"
+  });
+  const values = [`w${tab}<x`, `w${lf}<x`, `w${cr}<x`, `w${lf}x`, "w<x"];
+  const links = scanAnchorsUnderBase(values.map(anchor));
+  assert.deepEqual(
+    links.map((link) => link.effectiveTarget),
+    ["_blank", "_blank", "_blank", `w${lf}x`, "w<x"]
+  );
+  assert.deepEqual(links.map((link) => link.target), values, "the raw target is kept");
+});
+
 test("observations carry facts, never verdicts", () => {
   const [link] = scanLinksIn('<a href="http://192.0.2.1:8080/x">x</a>');
 

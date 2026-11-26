@@ -62,7 +62,7 @@ test("findings match what the popup showed, type by type", () => {
       { type: "suspicious-url-structure", severity: "high", count: 3, reasonCount: 4 },
       { type: "text-destination-mismatch", severity: "medium", count: 3, reasonCount: 3 },
       { type: "download-indicator-link", severity: "medium", count: 2, reasonCount: 2 },
-      { type: "new-tab-opener-access", severity: "low", count: 1, reasonCount: 1 },
+      { type: "new-tab-opener-access", severity: "low", count: 2, reasonCount: 2 },
       { type: "unencrypted-form-submission", severity: "high", count: 3, reasonCount: 5 },
       { type: "sensitive-form-other-host", severity: "medium", count: 8, reasonCount: 8 }
     ]
@@ -96,7 +96,8 @@ test("no control link trips any rule", () => {
     .map((anchor, index) => ({ anchor, link: links[index] }))
     .filter(({ anchor }) => anchor.hasAttribute("data-control"));
 
-  assert.equal(controls.length, 31);
+  // 30 since decision 0028 moved the named-target link into Group 4.
+  assert.equal(controls.length, 30);
 
   for (const { link } of controls) {
     for (const rule of LINK_RULES) {

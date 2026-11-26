@@ -30,8 +30,8 @@ const POPUP_LABELS = JSON.parse(JSON.stringify(vm.runInContext("FINDING_TYPE_LAB
 const pageUrl = (group) => `http://localhost:8000/links-page.html?group=${group.id}`;
 const isLink = (entry) => (entry.tag ?? "a") === "a";
 
-// The group's scan: its links as fake elements, under its <base href> if it
-// has one, scanned by the real scanner files.
+// The group's scan: its links as fake elements, under its <base href> or
+// <base target> if it has one, scanned by the real scanner files.
 function scanGroup(group) {
   const url = pageUrl(group);
   const anchors = group.cases.filter(isLink).map((entry) => ({
@@ -40,7 +40,8 @@ function scanGroup(group) {
     textContent: entry.text
   }));
   const baseURI = group.base?.href ? new URL(group.base.href, url).href : url;
-  const sandbox = loadScannerScripts({ location: new URL(url), document: fakeDocument({ url, baseURI, anchors }) });
+  const bases = group.base?.target ? [{ getAttribute: (name) => (name === "target" ? group.base.target : null) }] : [];
+  const sandbox = loadScannerScripts({ location: new URL(url), document: fakeDocument({ url, baseURI, anchors, bases }) });
   const links = evaluate(sandbox, "scanLinks()");
   const findings = collectFindings({ page: { host: "localhost:8000", protocol: "http:" }, links, forms: [] });
   return { links, findings, risk: calculateRisk(findings) };
@@ -49,7 +50,10 @@ function scanGroup(group) {
 // A record's fields, with links-cases.js's defaults filled in.
 function expectedRecord(entry) {
   const { category, href, query = false, hash = false, target = null, rel = [], signals = ["explicit-port"] } = entry.record;
-  return { text: entry.text, category, href, query, hash, target, rel, signals };
+  // The target the browser uses (decision 0028): the raw one unless the case
+  // says otherwise, as under a <base target>.
+  const effectiveTarget = Object.hasOwn(entry.record, "effectiveTarget") ? entry.record.effectiveTarget : target;
+  return { text: entry.text, category, href, query, hash, target, effectiveTarget, rel, signals };
 }
 
 function actualRecord(link) {
@@ -60,6 +64,7 @@ function actualRecord(link) {
     query: link.url?.hasQuery ?? false,
     hash: link.url?.hasHash ?? false,
     target: link.target,
+    effectiveTarget: link.effectiveTarget,
     rel: link.rel,
     signals: link.signals.map((signal) => signal.type)
   };
@@ -122,7 +127,10 @@ test("the two findings' reasons name what the page holds", () => {
     "The link goes to a numeric address (127.0.0.1) instead of a named site.",
     "The address names a port (8000), which ordinary site addresses usually don't."
   ]);
+  // n12 and n13 give the same sentence, so it's kept once; n14 names its
+  // window (decision 0028).
   assert.deepEqual(scanGroup(byId["new-tab"]).findings[0].reasons, [
-    'The link opens elsewhere.localhost in a new tab and lets that site change what this tab shows. Browsers block this by default; this page turned it back on (rel="opener").'
+    'The link opens elsewhere.localhost in a new tab and lets that site change what this tab shows. Browsers block this by default; this page turned it back on (rel="opener").',
+    'The link opens elsewhere.localhost in a window named "other-window", and that site can change what this tab shows. Browsers block this by default only for target="_blank" links, and this link has no rel="noopener".'
   ]);
 });

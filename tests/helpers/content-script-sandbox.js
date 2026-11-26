@@ -844,6 +844,9 @@ export function parseIframes(html, { baseURI }) {
 export function fakeDocument({
   url,
   baseURI = url,
+  // <base> elements with a target attribute, for the link scanner's
+  // effective target (decision 0028).
+  bases = [],
   anchors = [],
   forms = [],
   controls = [],
@@ -863,6 +866,7 @@ export function fakeDocument({
     // scanPage() only takes the length, for its element count.
     "*": [...anchors, ...forms, ...controls, ...iframes, ...elements],
     a: anchors,
+    "base[target]": bases,
     form: forms,
     iframe: iframes,
     button: controls.filter((control) => control.tag === "button"),

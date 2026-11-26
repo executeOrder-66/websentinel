@@ -45,6 +45,13 @@
 // matched case-insensitively and are whitespace-separated, so this is
 // normalisation, not judgement. Whether a combination of the two means the
 // opened page can reach back to this one is detection's call.
+//
+// `effectiveTarget` is the target the browser uses (decision 0028): HTML's
+// "get an element's target" (WHATWG, "The base element", read 2026-11-26).
+// The link's own target attribute if it has one, even an empty one; else
+// the target of the first <base> element that has one; else null, meaning
+// the link opens in this tab. A value holding an ASCII tab or newline and a
+// "<" becomes "_blank", as the standard says.
 
 // Depends on url-utils.js (parseUrl, toUrl), destination-classifier.js
 // (classifyDestination), and url-heuristics.js (analyzeUrl). These are
@@ -52,9 +59,28 @@
 // has no module option -- so manifest.json's "js" array loads them in
 // dependency order into one shared isolated-world scope.
 
+const TAB_OR_NEWLINE = /[\t\n\r]/;
+
+// The first <base> element's target, or null when no <base> has one.
+function pageBaseTarget() {
+  const [base] = queryDocument("base[target]");
+  return base ? base.getAttribute("target") : null;
+}
+
+function effectiveTargetOf(link, baseTarget) {
+  let target = link.getAttribute("target");
+  if (target === null) {
+    target = baseTarget;
+  }
+  if (target !== null && TAB_OR_NEWLINE.test(target) && target.includes("<")) {
+    target = "_blank";
+  }
+  return target;
+}
+
 // One link's observation. scanLinks() runs it on every link, and Inspect
 // Mode on a selected one (decision 0007 §4), so the two can't disagree.
-function observeLink(link, currentUrl) {
+function observeLink(link, currentUrl, baseTarget = pageBaseTarget()) {
   const href = link.getAttribute("href");
   const destinationUrl = toUrl(href, documentBaseURI());
 
@@ -68,6 +94,7 @@ function observeLink(link, currentUrl) {
     hasDownloadAttribute: link.hasAttribute("download"),
     downloadFilename: downloadValue ? downloadValue : null,
     target: link.getAttribute("target"),
+    effectiveTarget: effectiveTargetOf(link, baseTarget),
     rel: (link.getAttribute("rel") ?? "")
       .toLowerCase()
       .split(/\s+/)
@@ -77,5 +104,6 @@ function observeLink(link, currentUrl) {
 
 function scanLinks() {
   const currentUrl = toUrl(location.href);
-  return queryDocument("a").map((link) => observeLink(link, currentUrl));
+  const baseTarget = pageBaseTarget();
+  return queryDocument("a").map((link) => observeLink(link, currentUrl, baseTarget));
 }

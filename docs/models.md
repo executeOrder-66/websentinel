@@ -87,6 +87,9 @@ depend on it:
   hasDownloadAttribute: false,        // <a download> present at all
   downloadFilename: null,             // its value if non-empty, else null
   target: "_blank",                   // raw attribute, or null
+  effectiveTarget: "_blank",          // the target the browser uses: the link's own,
+                                      // else the first <base target>; null = this tab
+                                      // (decision 0028)
   rel: ["noopener"]                   // lowercase tokens, [] if absent
 }
 ```

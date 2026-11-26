@@ -442,6 +442,18 @@ fixed.**
   line says so. **Resolved:** checked in Brave 2026-11-26: in the 8 frame
   states and on two bbc.com advertisements, an Inspect press selected the
   frame and the frame's page got nothing, and Esc stopped Inspect Mode.
+- **F30. A form's target isn't checked for opener access.** *Recorded
+  2026-11-26, in decision 0028.* The HTML Standard's "get an element's
+  noopener" covers forms as it covers links: a form sent to another site
+  in a named window, or with `_blank` and `rel="opener"`, gives that site
+  access back to the page. The opener rule reads links only. The form
+  scanner records a form's `target`, but not its `rel` or each submit
+  button's `formtarget`, which overrides it, and no fixture state has a
+  form targeting another site, so Brave's behaviour is unmeasured. Forms
+  also often target a named frame on the same page, such as a payment
+  check, where a check that doesn't look at the page's frame names would
+  say "a window named" wrongly. *Decision:* its own, with fixture states
+  and a Brave measurement first (the maintainer, 2026-11-26).
 - **F29. The Inspect panel covers the right side of the page.** *Seen in
   Brave 2026-11-26, in decision 0025's check.* The panel is a 340 px
   element fixed to the page's right edge, over the page (Lesson 10.9.1

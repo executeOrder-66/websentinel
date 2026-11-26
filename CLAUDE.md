@@ -356,6 +356,13 @@ establish.
     `describeHeadline()` removed (F2); no "content script loaded" line in
     pages' consoles (F8); a page Scan Page can't reach logged as info,
     not as an error (F19); F11 closed as kept
+35. The new-tab opener rule's three gaps (decision 0028; after Lesson
+    10.14.1 §6) — done, smoke-tested in Brave 2026-11-26: the scanner
+    records each link's effective target (its own, else `<base target>`),
+    and "Link lets the new tab redirect this page" follows the HTML
+    Standard: `_blank` in any case with `rel="opener"`, the `<base>`
+    target, and a named window to another site without `noopener` or
+    `noreferrer`. Forms stay unchecked (flag F30)
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

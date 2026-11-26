@@ -5400,6 +5400,61 @@ fixture page's console after a reload.
   the six findings as the page lists them, and the full report as before.
 - F2, F8 and F19 are resolved; F11 was closed as kept.
 
+## Phase 35 — The new-tab opener rule's three gaps (decision 0028), 2026-11-26
+
+The links fixture's n13, n14 and m3 (decision 0018's step 1) opened a new
+tab with access back to the page in Brave (2026-11-14), and the rule
+"Link lets the new tab redirect this page" didn't report them.
+
+### Build, 2026-11-26
+
+- **The scanner records each link's effective target:** its own target,
+  else the page's `<base target>`, as the HTML Standard's "get an
+  element's target" says.
+- **The rule follows the standard's "get an element's noopener":** `_blank`
+  in any case with `rel="opener"` (n13), the `<base>` target (m3), and a
+  named window to another site unless `rel` has `noopener` or
+  `noreferrer` (n14, the maintainer's choice A), with its own sentence:
+  "The link opens … in a window named "…", and that site can change what
+  this tab shows. Browsers block this by default only for target="_blank"
+  links, and this link has no rel="noopener"." Still Low, still only
+  links to another site.
+- **Forms** stay unchecked, recorded as flag F30 for their own decision.
+- **Fixtures:** the links fixture's new-tab group predicts 3 links and its
+  `<base>` group 1; the smoke page's named-target link moves from the
+  controls into Group 4, so the popup's count is 2.
+- **Tests:** 1699 pass, 7 new. 2 tests I hadn't predicted failed first,
+  both asserting the old behaviour; updated and recorded. On `main`'s
+  files the predicted failed. 9 of 9 mutation checks caught.
+
+**For the Brave check.** Reload WebSentinel, then each fixture tab. Never
+press the links; open the popup and press Scan Page.
+- **`links-page.html?group=new-tab`:** "Link lets the new tab redirect this
+  page", Low, 3 parts of the page, "Risk score: 10/100." The full report
+  lists two reasons: the new-tab sentence for `elsewhere.localhost`, and
+  the window named "other-window".
+- **`links-page.html?group=base-target`:** the same finding, Low, 1 part,
+  10/100, with the new-tab sentence.
+- **`smoke-page.html`:** the popup shows "Link lets the new tab redirect
+  this page", Low, 2 parts, and the score is still 100/100. The full report
+  gives the two reasons, the second naming the window "checkout".
+- **Inspect Mode on the new-tab group's n14 link** (the one named "other
+  origin, named target"): the panel shows the same finding with the
+  named-window reason.
+
+*Screenshots that settle it:* each popup, and the full report's finding.
+
+### Brave check, 2026-11-26: Phase 35 done
+
+- **The new-tab group:** Low, 3 parts, 10/100; the full report's two
+  reasons, the second for the window named "other-window".
+- **The `<base target>` group:** Low, 1 part, 10/100.
+- **The smoke page:** Low, 2 parts, 100/100, the second reason naming
+  "checkout". It now counts 335 parts of the page, from 329, since the
+  moved link sits in a table row.
+- **Inspect Mode on n14:** the finding with the named-window reason.
+- n13, n14 and m3 are resolved; forms stay with F30.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
