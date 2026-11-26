@@ -104,7 +104,9 @@ page shows hidden characters as their code and site names as
 **Inspect Mode** (popup → "Inspect an element") lets you point at one element
 and see what WebSentinel observes about it: its destination, which of the
 page scan's checks match it, and its layout. Presses don't reach the page
-while you inspect, so selecting a link or button doesn't activate it.
+while you inspect, so selecting a link or button doesn't activate it. The
+results show in the browser's side panel, beside the page, so they cover
+nothing; the page is narrower while the panel is open (decision 0026).
 
 Findings are aggregated to one per type. A tested risk engine
 (`extension/risk/`) combines them into a bounded 0–100 score with its full
@@ -146,8 +148,9 @@ The full list, with sources, is in `docs/release-1.0.0.md`. In short:
   - buttons other than "Allow"-style ones (in Inspect Mode).
 - **Blocking uses lists bundled with the extension,** updated only by a
   maintainer. A pop-up is closed after it opens.
-- **A page can tell you're inspecting it,** though the panel's contents are
-  kept from the page's scripts.
+- **A page can tell you're inspecting it:** WebSentinel's outlines and its
+  layers over frames are on the page, and the page gets narrower. The panel
+  itself is beside the page, out of the page's reach.
 - **Download checks are off until you turn them on,** and look only at
   finished downloads.
 - **Records last one browser session.** Only your blocked sites and

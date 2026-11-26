@@ -47,7 +47,7 @@ Esc, the panel's Stop button, or the popup → inspect mode off
 | Selection | 10.7.3 | `inspect/selection.js`: raw target and selected target, nearest interactive ancestor, WebSentinel's own UI excluded. Without activation: §3 |
 | Element observation | 10.8.1–10.8.2 | `inspect/element-observation.js`: the profile, the destination carrier, and the observations the rules take, from the scanners' own per-element functions (§4) |
 | Analysis | 10.8.3 | In the service worker, not the content script (§4) |
-| Panel | 10.9.1–10.9.2 | `inspect/panel.js`: a closed shadow root (§5), rendered with `textContent` |
+| Panel | 10.9.1–10.9.2 | `inspect/panel.js`: a closed shadow root (§5), rendered with `textContent`. Since decision 0026: `inspect/side-panel.html` in the browser's side panel, drawn by `inspect/side-panel-view.js`, sent its view by `inspect/panel-link.js` |
 | Exclusions | 10.9.3 | `scanner/extension-ui.js`: `isExtensionElement()` through `Element.prototype.closest`, used by the overlay scan, the hit tests, hover and selection |
 
 **Starting and stopping.**
@@ -191,6 +191,11 @@ text.
 
 ## 5. The panel's shadow root is closed (departs from Lesson 10.9.1 §2)
 
+**Superseded 2026-11-26 by decision 0026:** the panel is no longer in the
+page. It's an extension page in the browser's side panel, beside the page,
+so there's no shadow root, and the page can't cover, remove or read it. This
+section is kept as the record of the in-page panel.
+
 Lesson 10.9.1 §2 chooses `"open"`: it reasons that the page "is never a peer
 whose access to the extension's own injected structure needs hiding". For
 WebSentinel that's the wrong threat model. The page being inspected is the
@@ -278,7 +283,8 @@ already held.
 - **`chrome.sidePanel`** would put the results in extension-owned UI beside
   the page. It needs the `"sidePanel"` permission (Chrome 114+). Whether
   Brave supports it is unverified, so it's recorded as an alternative, not
-  proposed.
+  proposed. **Taken 2026-11-26** (decision 0026, flag F29): measured in
+  Brave 1.98.62, the page narrows beside it.
 
 ---
 

@@ -5255,6 +5255,102 @@ fixture, start Inspect Mode from the popup each time.
 - **Not shown:** `f6`'s list at Button A's spot.
 - F28 is resolved.
 
+## Phase 33 — Inspect Mode's results in the browser's side panel (decision 0026), 2026-11-26
+
+Flag F29, from the Brave check of Phase 32: the Inspect panel, 340 px fixed
+over the page's right edge, hid whatever lay under it, and a selection
+there had its outline drawn over the panel's text (F22). The maintainer:
+the covering is the central issue.
+
+### Build, 2026-11-26
+
+- **Measured first,** in headed Brave with throwaway extensions (decision
+  0026 §2 and §2a): beside an extension's side panel the page narrows
+  (1430 to 1012 px), nothing is covered, and the panel can belong to one
+  tab. `open()` needs the person's press; the popup kept it through its
+  wait for the worker, and the worker's own waits lost it. Switching a
+  tab's panel off closes it at once.
+- **The panel is an extension page** in the browser's side panel
+  (`inspect/side-panel.html`), drawn by `inspect/side-panel-view.js` with
+  the old panel's words, plus the opening line "While this panel is open,
+  the page is narrower, so its layout may change." (§4c).
+- **It gets its results over a port** it opens to its tab's top frame,
+  where `inspect/panel-link.js` answers only WebSentinel's panel page. The
+  view holds what the panel draws, copied field by field. Nothing goes
+  through the worker, so the element's own text still doesn't (decision
+  0011 §7).
+- **Starting:** the popup's Inspect button switches Inspect Mode on through
+  the worker, which sets the tab's panel; the popup then opens it.
+- **Stopping:** Esc in the page or in the panel, "Stop inspecting", the
+  popup's button, closing the panel (§4b) or leaving the page all stop
+  Inspect Mode and close the panel.
+- **Removed:** `inspect/panel.js`, and `popup/presentation.js` from the
+  content scripts. **Added:** the `"sidePanel"` permission, with its
+  ledger row. The highlights and the layers over frames stay in the page.
+- **Tests:** 1688 pass, 19 new. The tests read the panel's text from the
+  view the page sends, drawn by the panel page's own renderer. 3 tests
+  failed on the first run, each a fault of the test, and one of my
+  assertions claimed too much about what reaches the worker; all are fixed
+  and recorded in the decision. On `main`'s files the new tests failed as
+  predicted. 16 of 16 mutation checks were caught, each as predicted. A
+  headed check with the real extension on `f4` did what §3 says: opened,
+  narrowed, showed "Under this spot", picked Button A, followed a tab
+  switch, and closed on Esc in either place and when the tab loaded
+  another page.
+
+**For the Brave check.** Reload WebSentinel (`brave://extensions`, the
+reload arrow on its card), then reload each fixture tab. Start Inspect Mode
+from the popup each time.
+- **The panel opens beside the page,** in Brave's side panel, and the page
+  gets narrower. Its opening text ends "While this panel is open, the page
+  is narrower, so its layout may change." Say where Brave puts it, and how
+  it sits with Brave's own sidebar.
+- **On the frames fixture's `f4`:** press at Button A. The panel shows
+  `<iframe>`, "Invisible layer may catch your clicks" (High), and "Under
+  this spot" with `<iframe>` and `<button> Button A`. Pick Button A in the
+  panel: it's inspected, and the page's effect line stays "none".
+- **Esc:** with the pointer on the page, Esc stops Inspect Mode and the
+  panel closes. Start again, press once in the panel, and Esc there does
+  the same. Start again, press on the page after the panel opened, then
+  Esc.
+- **"Stop inspecting"** in the panel, the popup's button, and the panel's
+  own close button (Brave's) each stop Inspect Mode: a press at Button A
+  then reaches the frame ("a frame reported a click").
+- **Another tab:** the panel isn't there; back, it is, with its result.
+- **Load another page in the tab** while inspecting: the panel closes.
+- **`overlay-states-page.html?case=m5`** (F23): with the modal dialog open, the
+  panel isn't greyed, and "Stop inspecting" works.
+- **bbc.com:** an ad that ran under the old panel is now beside it, and its
+  outline doesn't cross the panel (F22). Say whether the narrower page
+  changed the layout.
+
+*Screenshots that settle it:* the panel beside `f4` after the press, after
+the pick, and on bbc.com; `m5` with the dialog open.
+
+### Brave check, 2026-11-26: Phase 33 done
+
+- **The panel opened beside the page,** on the right, and the frames
+  fixture's window went from 1430 to 1012 px wide. The opening text ended
+  with §4c's sentence.
+- **`f4`:** the press showed the frame, "Under this spot" and the High
+  finding; picking Button A inspected it. The effect line stayed "none",
+  and with Inspect Mode off a press reached the frame.
+- **The fixture's own hit-test line** read `"<div>"`, NOT as predicted,
+  while inspecting: the narrower window made the page recheck while
+  decision 0025's layer lay over the frame. As predicted with Inspect Mode
+  off. Not a fault; recorded in `docs/test-cases.md`.
+- **Esc and "Stop inspecting"** worked in every case listed. Switching tabs
+  hid the panel, and coming back restored it with its findings.
+- **`m5`:** the panel wasn't greyed under the dialog, the dialog's text and
+  Close button were inspected without closing it, and "Stop inspecting"
+  worked (F23).
+- **bbc.com:** advertisements were selected beside the panel, their
+  outlines clear of it (F22).
+- **Brave's close button on the panel, the popup's Inspect button, and
+  loading another page** each closed the panel. After the close button,
+  whether Inspect Mode was off in the page wasn't reported.
+- F29, F22 and F23 are resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

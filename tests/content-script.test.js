@@ -21,11 +21,15 @@ function loadContentScript(pageUrl) {
     location: new URL(pageUrl),
     performance: { timeOrigin: 1760600000123.4 },
     scanPage: () => ({ page: { host: "stub" } }),
+    // A stand-in with the real controller's toggle() and stop().
     inspectController: {
       active: false,
       toggle() {
         this.active = !this.active;
         return this.active;
+      },
+      stop() {
+        this.active = false;
       }
     },
     chrome: { runtime: { onMessage: { addListener: (listener) => listeners.push(listener) } } }
@@ -73,4 +77,15 @@ test("inspect-toggle switches Inspect Mode and says which it is now", () => {
 
   assert.deepEqual(ask({ type: "inspect-toggle" }), { type: "inspect-state", active: true });
   assert.deepEqual(ask({ type: "inspect-toggle" }), { type: "inspect-state", active: false });
+});
+
+// Decision 0026 §4b: the worker stops Inspect Mode when the person closes
+// its panel. Already off is answered the same.
+test("inspect-stop switches Inspect Mode off, and says so when it was already off", () => {
+  const ask = loadContentScript("https://www.example.com/");
+
+  assert.deepEqual(ask({ type: "inspect-toggle" }), { type: "inspect-state", active: true });
+  assert.deepEqual(ask({ type: "inspect-stop" }), { type: "inspect-state", active: false });
+  assert.deepEqual(ask({ type: "inspect-stop" }), { type: "inspect-state", active: false });
+  assert.deepEqual(ask({ type: "inspect-toggle" }), { type: "inspect-state", active: true });
 });

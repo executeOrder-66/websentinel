@@ -17,11 +17,11 @@ import vm from "node:vm";
 import {
   loadScannerScripts,
   fakeDocument,
-  renderedText,
   FakeElement,
   FakeEvent,
   FakeHTMLFormElement,
-  FAKE_EXTENSION_ID
+  FAKE_EXTENSION_ID,
+  panelText
 } from "./helpers/content-script-sandbox.js";
 import { collectFindings } from "../extension/detection/collect-findings.js";
 
@@ -160,8 +160,8 @@ async function inspect(testCase) {
   await new Promise((resolve) => setTimeout(resolve, 0));
 
   const result = JSON.parse(JSON.stringify(vm.runInContext("inspectAnalysis.last", sandbox)));
-  const host = document.documentElement.__children.find((child) => child.className === "websentinel-ui");
-  return { result, sent: sent.join("\n"), panel: renderedText(host) };
+  // The panel, in the browser's side panel (decision 0026).
+  return { result, sent: sent.join("\n"), panel: panelText(sandbox) };
 }
 
 test("the page loads the case definitions before its own script", () => {

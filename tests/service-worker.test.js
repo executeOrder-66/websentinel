@@ -59,6 +59,16 @@ const dnr = { getDynamicRules: async () => [], updateDynamicRules: async () => {
 const scripting = {};
 const installedListeners = [];
 const startupListeners = [];
+// Inspect Mode's panel in the browser's side panel (decision 0026): the
+// options set for each tab, in order, and the listener for its closing.
+const sidePanel = {
+  calls: [],
+  setOptions: async (options) => {
+    sidePanel.calls.push(structuredClone(options));
+  },
+  onClosed: { addListener: (listener) => sidePanelClosedListeners.push(listener) }
+};
+const sidePanelClosedListeners = [];
 
 globalThis.chrome = {
   runtime: {
@@ -71,7 +81,8 @@ globalThis.chrome = {
   tabs,
   storage: { session, local, onChanged: { addListener: (listener) => storageListeners.push(listener) } },
   declarativeNetRequest: dnr,
-  scripting
+  scripting,
+  sidePanel
 };
 
 // The worker reads its own packaged hiding data with fetch().
@@ -113,6 +124,10 @@ let openTabs;
 beforeEach(() => {
   // The worker logs failures; the tests assert on what the user is shown.
   console.error = () => {};
+  sidePanel.calls = [];
+  sidePanel.setOptions = async (options) => {
+    sidePanel.calls.push(structuredClone(options));
+  };
   warnings = [];
   console.warn = (...args) => warnings.push(args.join(" "));
   stored = {};
@@ -1031,19 +1046,46 @@ test("a failed reload is reported, and the switch still holds", async () => {
   assert.equal(dynamicRules.length, 1);
 });
 
-// Decision 0007: the popup switches Inspect Mode in the active tab's top frame.
-test("inspect-toggle goes to the active tab's top frame and relays its state", async () => {
+// Decision 0007: the popup switches Inspect Mode in the active tab's top
+// frame. Decision 0026: when it's on, the tab's side panel is set to the
+// panel page, for the popup to open; when it's off, the panel is closed.
+test("inspect-toggle goes to the active tab's top frame, sets the tab's panel, and relays its state with the tab", async () => {
   const sent = [];
   tabs.sendMessage = async (...args) => {
     sent.push(args);
     return { type: "inspect-state", active: true };
   };
 
-  assert.deepEqual(await askBlocking({ type: "inspect-toggle" }), { type: "inspect-state", active: true });
+  assert.deepEqual(await askBlocking({ type: "inspect-toggle" }), { type: "inspect-state", active: true, tabId: 7 });
   assert.deepEqual(sent, [[7, { type: "inspect-toggle" }, { frameId: 0 }]]);
+  assert.deepEqual(sidePanel.calls, [{ tabId: 7, path: "inspect/side-panel.html?tab=7", enabled: true }]);
 });
 
-test("inspect-toggle without a reachable page, or with an odd reply, is unavailable", async () => {
+test("inspect-toggle switching it off closes the tab's panel by switching it off", async () => {
+  tabs.sendMessage = async () => ({ type: "inspect-state", active: false });
+
+  assert.deepEqual(await askBlocking({ type: "inspect-toggle" }), { type: "inspect-state", active: false });
+  assert.deepEqual(sidePanel.calls, [{ tabId: 7, enabled: false }]);
+});
+
+test("when the tab's panel can't be set, Inspect Mode is stopped again and the popup is told", async () => {
+  const sent = [];
+  tabs.sendMessage = async (...args) => {
+    sent.push(args);
+    return { type: "inspect-state", active: true };
+  };
+  sidePanel.setOptions = async () => {
+    throw new Error("No side panel");
+  };
+
+  assert.deepEqual(await askBlocking({ type: "inspect-toggle" }), { type: "inspect-panel-failed" });
+  assert.deepEqual(sent, [
+    [7, { type: "inspect-toggle" }, { frameId: 0 }],
+    [7, { type: "inspect-stop" }, { frameId: 0 }]
+  ]);
+});
+
+test("inspect-toggle without a reachable page, or with an odd reply, is unavailable, and sets no panel", async () => {
   tabs.query = async () => [];
   assert.deepEqual(await askBlocking({ type: "inspect-toggle" }), { type: "inspect-unavailable" });
 
@@ -1057,6 +1099,72 @@ test("inspect-toggle without a reachable page, or with an odd reply, is unavaila
     tabs.sendMessage = async () => reply;
     assert.deepEqual(await askBlocking({ type: "inspect-toggle" }), { type: "inspect-unavailable" }, JSON.stringify(reply));
   }
+  assert.deepEqual(sidePanel.calls, []);
+});
+
+const settleWorker = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test("Inspect Mode stopping in a tab's top frame closes that tab's panel; from a frame or another extension, nothing", async () => {
+  assert.equal(onMessage({ type: "inspect-stopped" }, CONTENT_SCRIPT_SENDER, () => assert.fail("no answer")), undefined);
+  await settleWorker();
+  assert.deepEqual(sidePanel.calls, [{ tabId: 3, enabled: false }]);
+
+  sidePanel.calls = [];
+  for (const sender of [
+    { ...CONTENT_SCRIPT_SENDER, frameId: 2 },
+    { ...CONTENT_SCRIPT_SENDER, id: "ponmlkjihgfedcbaponmlkjihgfedcba" },
+    POPUP_SENDER
+  ]) {
+    onMessage({ type: "inspect-stopped" }, sender, () => assert.fail("no answer"));
+  }
+  await settleWorker();
+  assert.deepEqual(sidePanel.calls, []);
+});
+
+test("the panel page losing its page closes the panel of the tab its own address names; anyone else, nothing", async () => {
+  const panelSender = { id: "abcdefghijklmnopabcdefghijklmnop", url: `${EXTENSION_ORIGIN}/inspect/side-panel.html?tab=12` };
+  onMessage({ type: "inspect-panel-closed", tabId: 99 }, panelSender, () => assert.fail("no answer"));
+  await settleWorker();
+  assert.deepEqual(sidePanel.calls, [{ tabId: 12, enabled: false }], "the tab in the page's address, not the message's");
+
+  sidePanel.calls = [];
+  for (const sender of [
+    POPUP_SENDER,
+    CONTENT_SCRIPT_SENDER,
+    { ...panelSender, url: `${EXTENSION_ORIGIN}/inspect/side-panel.html` },
+    { ...panelSender, url: `${EXTENSION_ORIGIN}/inspect/side-panel.html?tab=` },
+    { ...panelSender, url: `${EXTENSION_ORIGIN}/inspect/side-panel.html?tab=x1` },
+    { ...panelSender, id: "ponmlkjihgfedcbaponmlkjihgfedcba" },
+    { ...panelSender, url: "chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba/inspect/side-panel.html?tab=12" },
+    { ...panelSender, tab: { id: 12 } }
+  ]) {
+    onMessage({ type: "inspect-panel-closed" }, sender, () => assert.fail("no answer"));
+  }
+  await settleWorker();
+  assert.deepEqual(sidePanel.calls, []);
+});
+
+// Decision 0026 §4b.
+test("the person closing the panel stops Inspect Mode in its tab and switches its panel off; another panel, nothing", async () => {
+  const [onClosed] = sidePanelClosedListeners;
+  const sent = [];
+  tabs.sendMessage = async (...args) => {
+    sent.push(args);
+    return { type: "inspect-state", active: false };
+  };
+
+  onClosed({ tabId: 5, path: "/inspect/side-panel.html", windowId: 1 });
+  await settleWorker();
+  assert.deepEqual(sent, [[5, { type: "inspect-stop" }, { frameId: 0 }]]);
+  assert.deepEqual(sidePanel.calls, [{ tabId: 5, enabled: false }]);
+
+  sent.length = 0;
+  sidePanel.calls = [];
+  onClosed({ path: "/inspect/side-panel.html", windowId: 1 });
+  onClosed({ tabId: 5, path: "/other.html", windowId: 1 });
+  onClosed(undefined);
+  await settleWorker();
+  assert.deepEqual([sent, sidePanel.calls], [[], []]);
 });
 
 test("inspect-toggle from anything but the popup is ignored", () => {

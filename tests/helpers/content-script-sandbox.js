@@ -545,6 +545,14 @@ function inertChrome() {
 // `prefixes` chooses which of the manifest's content-script files load:
 // the scanners by default, and Inspect Mode's files when a test asks.
 export function loadScannerScripts({ window: windowGlobals, prefixes = ["scanner/"], ...globals } = {}) {
+  // Inspect Mode's panel connects from the browser's side panel (decision
+  // 0026): the content script's onConnect listeners are kept here for
+  // connectPanel(), and getURL gives the extension's own addresses.
+  const panelConnects = [];
+  const chrome = globals.chrome ?? inertChrome();
+  chrome.runtime ??= {};
+  chrome.runtime.onConnect ??= { addListener: (listener) => panelConnects.push(listener) };
+  chrome.runtime.getURL ??= (file) => `chrome-extension://${FAKE_EXTENSION_ID}/${file}`;
   const context = vm.createContext({
     console,
     URL,
@@ -563,6 +571,8 @@ export function loadScannerScripts({ window: windowGlobals, prefixes = ["scanner
     // press guard's checks, decision 0023). A test can pass its own.
     setTimeout,
     ...globals,
+    chrome,
+    __panelConnects: panelConnects,
     document: asFakeDocument(globals.document),
     window: {
       ...FAKE_VIEWPORT,
@@ -873,6 +883,66 @@ export function fakeDocument({
       return bySelector[selector];
     }
   });
+}
+
+// Inspect Mode's panel page connecting to the page (decision 0026): a fake
+// port, given to the content script's onConnect listeners as the browser
+// would. What the page posts is kept, as plain data, in `posted`; `send()`
+// delivers a message from the panel, and `close()` closes the port from
+// the panel's side. A sender other than the panel page can be passed.
+export const PANEL_PORT_NAME = "websentinel-inspect-panel";
+export const PANEL_PAGE_URL = `chrome-extension://${FAKE_EXTENSION_ID}/inspect/side-panel.html?tab=1`;
+
+export function connectPanel(context, { name = PANEL_PORT_NAME, sender = { id: FAKE_EXTENSION_ID, url: PANEL_PAGE_URL } } = {}) {
+  const messageListeners = [];
+  const disconnectListeners = [];
+  const port = {
+    name,
+    sender,
+    posted: [],
+    disconnected: false,
+    postMessage(message) {
+      port.posted.push(JSON.parse(JSON.stringify(message)));
+    },
+    onMessage: { addListener: (listener) => messageListeners.push(listener) },
+    onDisconnect: { addListener: (listener) => disconnectListeners.push(listener) },
+    disconnect() {
+      port.disconnected = true;
+    },
+    send(message) {
+      for (const listener of messageListeners) listener(message);
+    },
+    close() {
+      for (const listener of disconnectListeners) listener();
+    },
+    get lastView() {
+      return port.posted.at(-1)?.view;
+    }
+  };
+  for (const listener of context.__panelConnects ?? []) listener(port);
+  return port;
+}
+
+// The panel page's renderer (inspect/side-panel-view.js, with
+// popup/presentation.js) drawing a view into a created <main>, as
+// side-panel.html does.
+export function renderPanelView(view) {
+  const context = vm.createContext({ console, document: { createElement: (tag) => createdElement(tag) } });
+  for (const file of ["popup/presentation.js", "inspect/side-panel-view.js"]) {
+    vm.runInContext(readFileSync(path.join(EXTENSION_ROOT, file), "utf8"), context, { filename: file });
+  }
+  const body = createdElement("main");
+  context.__body = body;
+  context.__view = view === undefined ? null : JSON.parse(JSON.stringify(view));
+  vm.runInContext("inspectView.render(__body, __view)", context);
+  return body;
+}
+
+// What the panel shows now: a panel connects, and the page's first answer
+// is drawn. Empty when the page sent nothing.
+export function panelText(context) {
+  const port = connectPanel(context);
+  return port.posted.length === 0 ? "" : renderedText(renderPanelView(port.lastView));
 }
 
 // All the text inside a created element, its shadow root included, as the

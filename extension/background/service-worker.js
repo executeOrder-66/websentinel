@@ -934,34 +934,111 @@ function answerInspection(message, sender, sendResponse) {
   return false;
 }
 
-// Inspect Mode on or off in the active tab's top frame (decision 0007). The
-// popup closes when it's on, so the person can press on the page.
-//   { type: "inspect-state", active }
-//   { type: "inspect-unavailable" }   (no tab, or no content script there)
-async function answerInspectToggle(sendResponse) {
+// Inspect Mode's panel, in the browser's side panel (decision 0026): an
+// extension page beside the page, for the inspected tab only. Its address
+// carries the tab's id, so the page knows which tab to ask for results.
+// The manifest names no default side panel, so WebSentinel is in the side
+// panel only for a tab being inspected.
+const INSPECT_PANEL_PATH = "inspect/side-panel.html";
+const INSPECT_PANEL_PAGE = new URL(chrome.runtime.getURL(INSPECT_PANEL_PATH));
+
+// Closes a tab's panel by switching it off for that tab. Measured in Brave
+// (decision 0026 §2): that closes it at once, and close() alone left it
+// mid-animation. Already off, or a tab that's gone, is fine.
+async function closeInspectPanel(tabId) {
   try {
-    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    await chrome.sidePanel.setOptions({ tabId, enabled: false });
+  } catch {
+    // The tab is gone.
+  }
+}
+
+// Inspect Mode on or off in the active tab's top frame (decision 0007).
+// When it's on, the tab's side panel is set to WebSentinel's panel, and the
+// popup opens it: open() is refused outside the person's press, and the
+// worker's own waits lose the press (decision 0026 §2). When it's off, the
+// panel is closed.
+//   { type: "inspect-state", active: true, tabId }
+//   { type: "inspect-state", active: false }
+//   { type: "inspect-unavailable" }     (no tab, or no content script there)
+//   { type: "inspect-panel-failed" }    (the panel couldn't be set; Inspect
+//                                        Mode is stopped again)
+async function answerInspectToggle(sendResponse) {
+  let tab;
+  try {
+    [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     if (!tab?.id) {
       sendResponse({ type: "inspect-unavailable" });
       return;
     }
 
     const reply = await chrome.tabs.sendMessage(tab.id, { type: "inspect-toggle" }, { frameId: 0 });
-    sendResponse(
-      reply?.type === "inspect-state" && typeof reply.active === "boolean"
-        ? { type: "inspect-state", active: reply.active }
-        : { type: "inspect-unavailable" }
-    );
+    if (reply?.type !== "inspect-state" || typeof reply.active !== "boolean") {
+      sendResponse({ type: "inspect-unavailable" });
+      return;
+    }
+    if (!reply.active) {
+      await closeInspectPanel(tab.id);
+      sendResponse({ type: "inspect-state", active: false });
+      return;
+    }
   } catch {
     sendResponse({ type: "inspect-unavailable" });
+    return;
+  }
+
+  try {
+    await chrome.sidePanel.setOptions({ tabId: tab.id, path: `${INSPECT_PANEL_PATH}?tab=${tab.id}`, enabled: true });
+    sendResponse({ type: "inspect-state", active: true, tabId: tab.id });
+  } catch (error) {
+    console.warn("WebSentinel couldn't set the inspection panel:", error?.message);
+    try {
+      await chrome.tabs.sendMessage(tab.id, { type: "inspect-stop" }, { frameId: 0 });
+    } catch {
+      // The page is gone.
+    }
+    sendResponse({ type: "inspect-panel-failed" });
   }
 }
 
+// The panel page itself, by scheme, host and path (as the popup is), and
+// the tab its address names. Null for anything else.
+function inspectPanelTab(sender) {
+  if (sender?.id !== chrome.runtime.id || sender.tab !== undefined || typeof sender.url !== "string") {
+    return null;
+  }
+  try {
+    const url = new URL(sender.url);
+    if (url.protocol !== INSPECT_PANEL_PAGE.protocol || url.host !== INSPECT_PANEL_PAGE.host || url.pathname !== INSPECT_PANEL_PAGE.pathname) {
+      return null;
+    }
+    // Digits only: Number() would read a missing or empty value as tab 0.
+    const tabParam = url.searchParams.get("tab") ?? "";
+    const tabId = /^\d+$/.test(tabParam) ? Number(tabParam) : null;
+    return Number.isSafeInteger(tabId) ? tabId : null;
+  } catch {
+    return null;
+  }
+}
+
+// The person closed the panel with the browser's own button: Inspect Mode
+// stops in its tab (decision 0026 §4b). Also fired when WebSentinel closes
+// it, where the tab's Inspect Mode is already off.
+chrome.sidePanel?.onClosed?.addListener((info) => {
+  if (!Number.isInteger(info?.tabId) || typeof info.path !== "string" || !info.path.replace(/^\//, "").startsWith(INSPECT_PANEL_PATH)) {
+    return;
+  }
+  chrome.tabs.sendMessage(info.tabId, { type: "inspect-stop" }, { frameId: 0 }).catch(() => {});
+  closeInspectPanel(info.tabId);
+});
+
 // Every message this worker answers comes from the popup (isFromPopup),
-// except two from the content script and one from the warning page, each
-// checked where it's answered: a page's request for its hiding rules
-// (answerHiding), Inspect Mode's observations of a selected element
-// (answerInspection), and the warning page's buttons (answerWarning).
+// except three from the content script, one from the warning page and one
+// from Inspect Mode's panel page, each checked where it's answered: a
+// page's request for its hiding rules (answerHiding), Inspect Mode's
+// observations of a selected element (answerInspection), Inspect Mode
+// stopping in a tab (inspect-stopped), the warning page's buttons
+// (answerWarning), and the panel page losing its page (inspectPanelTab).
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message.type !== "string") {
     return;
@@ -974,6 +1051,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.type === "inspect-element") {
     answerInspection(message, sender, sendResponse);
+    return;
+  }
+
+  // Inspect Mode stopped in a tab's top frame (Esc, the panel's button, the
+  // page left), or its panel page lost the page: the tab's panel is closed
+  // (decision 0026). Neither carries anything but its sender.
+  if (message.type === "inspect-stopped") {
+    if (sender?.id === chrome.runtime.id && sender.frameId === 0 && Number.isInteger(sender.tab?.id)) {
+      closeInspectPanel(sender.tab.id);
+    }
+    return;
+  }
+  if (message.type === "inspect-panel-closed") {
+    const tabId = inspectPanelTab(sender);
+    if (tabId !== null) {
+      closeInspectPanel(tabId);
+    }
     return;
   }
 

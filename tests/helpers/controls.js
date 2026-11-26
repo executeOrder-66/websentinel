@@ -15,7 +15,7 @@
 
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
-import { loadScannerScripts, evaluate, fakeDocument, renderedText, FakeElement, FakeEvent, FAKE_EXTENSION_ID } from "./content-script-sandbox.js";
+import { loadScannerScripts, evaluate, fakeDocument, FakeElement, FakeEvent, FAKE_EXTENSION_ID, panelText } from "./content-script-sandbox.js";
 import { collectFindings } from "../../extension/detection/collect-findings.js";
 import { describeFileKind } from "../../extension/detection/download-indicator-rule.js";
 import { calculateRisk } from "../../extension/risk/risk-engine.js";
@@ -197,11 +197,12 @@ export async function inspectState(state) {
 
   const result = JSON.parse(JSON.stringify(vm.runInContext("inspectAnalysis.last", sandbox)));
   const selection = vm.runInContext("inspectController.selection", sandbox);
-  const host = sandbox.document.documentElement.__children.find((child) => child.className === "websentinel-ui");
   return {
     result,
     sent: sent.join("\n"),
-    panel: renderedText(host),
+    // The panel, in the browser's side panel (decision 0026): what the page
+    // sends a panel that connects now, drawn by the panel's own renderer.
+    panel: panelText(sandbox),
     selectedId: selection.selectedTarget.__id,
     // Copied out of the sandbox's realm, so deepStrictEqual sees a plain array.
     layers: Array.from(selection.layers, (layer) => `<${layer.tagName}>${layer.text ? ` ${layer.text}` : ""}`),

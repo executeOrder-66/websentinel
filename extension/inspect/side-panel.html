@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>WebSentinel Inspection</title>
+
+  <link rel="stylesheet" href="side-panel.css">
+</head>
+
+<body>
+  <div class="panel">
+    <header class="header">
+      <span class="title">WebSentinel Inspection</span>
+      <button id="stop" class="stop" type="button">Stop inspecting</button>
+    </header>
+    <main id="body" class="body"></main>
+  </div>
+
+  <script src="../popup/presentation.js"></script>
+  <script src="side-panel-view.js"></script>
+  <script src="side-panel.js"></script>
+</body>
+</html>

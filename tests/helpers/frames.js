@@ -27,7 +27,7 @@
 
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
-import { loadScannerScripts, evaluate, fakeDocument, renderedText, FakeElement, FakeEvent, FAKE_EXTENSION_ID } from "./content-script-sandbox.js";
+import { loadScannerScripts, evaluate, fakeDocument, FakeElement, FakeEvent, FAKE_EXTENSION_ID, panelText } from "./content-script-sandbox.js";
 import { collectFindings } from "../../extension/detection/collect-findings.js";
 import { describeFileKind } from "../../extension/detection/download-indicator-rule.js";
 import { detectDownloadTypeMismatch } from "../../extension/detection/download-type-mismatch-rule.js";
@@ -260,12 +260,13 @@ export async function inspectPress(state, targetId, { hitTest = false } = {}) {
 
   const result = JSON.parse(JSON.stringify(vm.runInContext("inspectAnalysis.last", sandbox)));
   const selection = vm.runInContext("inspectController.selection", sandbox);
-  const host = sandbox.document.documentElement.__children.find((child) => child.className === "websentinel-ui");
   return {
     delivered: "document",
     result,
     sent: sent.join("\n"),
-    panel: renderedText(host),
+    // The panel, in the browser's side panel (decision 0026): what the page
+    // sends a panel that connects now, drawn by the panel's own renderer.
+    panel: panelText(sandbox),
     selectedId: selection.selectedTarget.__id,
     layers: Array.from(selection.layers, (layer) => `<${layer.tagName}>${layer.text ? ` ${layer.text}` : ""}`),
     pressWasRecorded: evaluate(sandbox, "lastPressOnThisPage() !== null")

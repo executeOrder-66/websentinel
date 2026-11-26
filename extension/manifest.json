@@ -3,7 +3,7 @@
   "name": "WebSentinel",
   "version": "1.0.1",
   "description": "Explainable, privacy-conscious browser interaction security.",
-  "permissions": ["storage", "declarativeNetRequest", "scripting", "activeTab"],
+  "permissions": ["storage", "declarativeNetRequest", "scripting", "activeTab", "sidePanel"],
   "optional_permissions": ["downloads"],
   "host_permissions": ["<all_urls>"],
   "action": {
@@ -62,8 +62,7 @@
         "inspect/inspect-controller.js",
         "inspect/element-observation.js",
         "inspect/inspect-analysis.js",
-        "popup/presentation.js",
-        "inspect/panel.js",
+        "inspect/panel-link.js",
         "content/content.js"
       ]
     }
