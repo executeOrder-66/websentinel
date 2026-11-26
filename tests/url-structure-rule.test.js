@@ -255,3 +255,58 @@ test("severity doesn't climb with signal count beyond two", () => {
 
   assert.equal(result.severity, "medium");
 });
+
+// Decision 0031 (F4): a user name, or a name and password, before an
+// http(s) link's site is reported on its own, at Medium. The scanner keeps
+// only whether there was one (hasUrlCredentials), so no reason can hold it.
+function namedLink({ hostname = "other.example", sameOrigin = false, signals = [], protocol = "https:", isHttp = true } = {}) {
+  return link({
+    url: { href: `${protocol}//${hostname}/`, protocol, hostname, hasUrlCredentials: true },
+    destination: { category: sameOrigin ? "same-origin" : "cross-origin", isHttp, sameOrigin },
+    signals
+  });
+}
+const NAME_REASON = (host) =>
+  `The address has a user name or password before the site's name, ending in "@". The link goes to ${host}, not to whatever comes before the "@".`;
+
+test("a name before an http(s) link's site is reported alone, at medium, with a reason that names only the site", () => {
+  const result = detectSuspiciousUrlStructure(namedLink());
+  assert.equal(result.type, "suspicious-url-structure");
+  assert.equal(result.severity, "medium");
+  assert.equal(result.score, 25);
+  assert.deepEqual(result.reasons, [NAME_REASON("other.example")]);
+});
+
+test("a name before this same site's address is reported too", () => {
+  const result = detectSuspiciousUrlStructure(namedLink({ hostname: "site.example", sameOrigin: true }));
+  assert.equal(result?.severity, "medium");
+  assert.deepEqual(result.reasons, [NAME_REASON("site.example")]);
+});
+
+test("a name with another signal gives one finding, the signal's reason first, still medium", () => {
+  const port = { type: "explicit-port", reason: "The address names a port (8443), which ordinary site addresses usually don't." };
+  const result = detectSuspiciousUrlStructure(namedLink({ signals: [port] }));
+  assert.equal(result.severity, "medium");
+  assert.deepEqual(result.reasons, [port.reason, NAME_REASON("other.example")]);
+
+  const ip = { type: "ip-address-hostname", reason: "The link goes to a numeric address (192.0.2.10) instead of a named site." };
+  assert.equal(detectSuspiciousUrlStructure(namedLink({ hostname: "192.0.2.10", signals: [port, ip] })).severity, "medium");
+});
+
+test("without a name, or on an address that isn't http(s), nothing changes", () => {
+  assert.equal(detectSuspiciousUrlStructure(link({ url: { href: "https://other.example/", protocol: "https:", hostname: "other.example", hasUrlCredentials: false } })), null);
+  assert.equal(detectSuspiciousUrlStructure(link({ url: { href: "https://other.example/", protocol: "https:", hostname: "other.example" } })), null);
+  const ftp = namedLink({ protocol: "ftp:", isHttp: false });
+  assert.equal(detectSuspiciousUrlStructure(ftp), null);
+});
+
+test("the name and password never reach the finding", () => {
+  // The scanner drops them before a rule sees the link; a rule handed them
+  // anyway doesn't repeat them.
+  const leaky = namedLink();
+  leaky.url.username = "MARKERNAME";
+  leaky.url.password = "MARKERPASS";
+  leaky.url.href = "https://MARKERNAME:MARKERPASS@other.example/";
+  const text = JSON.stringify(detectSuspiciousUrlStructure(leaky));
+  assert.ok(!text.includes("MARKERNAME") && !text.includes("MARKERPASS"), text);
+});

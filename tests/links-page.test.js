@@ -49,11 +49,11 @@ function scanGroup(group) {
 
 // A record's fields, with links-cases.js's defaults filled in.
 function expectedRecord(entry) {
-  const { category, href, query = false, hash = false, target = null, rel = [], signals = ["explicit-port"] } = entry.record;
+  const { category, href, query = false, hash = false, credentials = false, target = null, rel = [], signals = ["explicit-port"] } = entry.record;
   // The target the browser uses (decision 0028): the raw one unless the case
   // says otherwise, as under a <base target>.
   const effectiveTarget = Object.hasOwn(entry.record, "effectiveTarget") ? entry.record.effectiveTarget : target;
-  return { text: entry.text, category, href, query, hash, target, effectiveTarget, rel, signals };
+  return { text: entry.text, category, href, query, hash, credentials, target, effectiveTarget, rel, signals };
 }
 
 function actualRecord(link) {
@@ -63,6 +63,7 @@ function actualRecord(link) {
     href: link.url?.href ?? null,
     query: link.url?.hasQuery ?? false,
     hash: link.url?.hasHash ?? false,
+    credentials: link.url?.hasUrlCredentials ?? false,
     target: link.target,
     effectiveTarget: link.effectiveTarget,
     rel: link.rel,
@@ -74,14 +75,14 @@ test("the page loads the case definitions before its own script", () => {
   assert.ok(html.indexOf('src="links-cases.js"') < html.indexOf("const chosen ="));
 });
 
-test("the cases are the lesson's 45 links and one button, with four added, under unique ids", () => {
+test("the cases are the lesson's 45 links and one button, with seven added, under unique ids", () => {
   const cases = LINK_GROUPS.flatMap((group) => group.cases);
   const ids = cases.map((entry) => entry.id);
   assert.equal(new Set(ids).size, ids.length);
   const lessons = cases.filter((entry) => !entry.added);
   assert.equal(lessons.filter(isLink).length, 45);
   assert.deepEqual(lessons.filter((entry) => !isLink(entry)).map((entry) => entry.id), ["n11"]);
-  assert.deepEqual(cases.filter((entry) => entry.added).map((entry) => entry.id), ["n12", "n13", "n14", "m3"]);
+  assert.deepEqual(cases.filter((entry) => entry.added).map((entry) => entry.id), ["n12", "n13", "n14", "m3", "c1", "c2", "c3"]);
   for (const entry of cases.filter((c) => c.click)) {
     assert.equal(typeof entry.click.newTab, "boolean", entry.id);
     assert.deepEqual(Object.keys(entry.click.arrival), ["opener", "referrer", "windowName", "type", "redirectCount"], entry.id);
@@ -132,5 +133,24 @@ test("the two findings' reasons name what the page holds", () => {
   assert.deepEqual(scanGroup(byId["new-tab"]).findings[0].reasons, [
     'The link opens elsewhere.localhost in a new tab and lets that site change what this tab shows. Browsers block this by default; this page turned it back on (rel="opener").',
     'The link opens elsewhere.localhost in a window named "other-window", and that site can change what this tab shows. Browsers block this by default only for target="_blank" links, and this link has no rel="noopener".'
+  ]);
+});
+
+// Decision 0031: a name before a link's site. The name and password are on
+// the page, and never reach a record or a finding.
+test("the credentials group: no name or password reaches the scan, and the reasons name only the sites", () => {
+  const credentials = LINK_GROUPS.find((group) => group.id === "credentials");
+  const scanned = scanGroup(credentials);
+  const text = JSON.stringify(scanned);
+  for (const secret of ["bank.example", "PLAB", "visitor"]) {
+    assert.match(casesSource, new RegExp(secret.replace(".", "\\.")));
+    assert.ok(!text.includes(secret), `${secret} reaches the scan`);
+  }
+  const name = (host) => `The address has a user name or password before the site's name, ending in "@". The link goes to ${host}, not to whatever comes before the "@".`;
+  assert.deepEqual(scanned.findings[0].reasons, [
+    "The address names a port (8001), which ordinary site addresses usually don't.",
+    name("elsewhere.localhost"),
+    "The address names a port (8000), which ordinary site addresses usually don't.",
+    name("localhost")
   ]);
 });

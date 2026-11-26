@@ -119,7 +119,7 @@ wherever a step says <strong>(screenshot)</strong>.</p>
   <li><strong>Scan.</strong> Open the popup and press Scan Page <strong>(screenshot)</strong>. The popup
   says "Checked 153 parts of the page, including 11 links, 4 buttons, 2 forms and 1 embedded
   frame.", the same numbers as the table. It shows "Highest severity: High" and "Risk score: 65/100.",
-  and two findings: "Unusual link address" at High, on 2 parts of the page, and "Password or payment form
+  and two findings: "Unusual link address" at High, on 3 parts of the page, and "Password or payment form
   sends to another site" at Medium, on 1 part of the page.</li>
   <li><strong>A page that can't be scanned.</strong> Open a new tab (<code>brave://newtab</code>), open the
   popup there and press Scan Page. It says "Couldn't reach this page. If it's a web page, reload the tab
@@ -140,8 +140,9 @@ wherever a step says <strong>(screenshot)</strong>.</p>
       wording", at Low;</li>
       <li>the Allow after "Weather today": no finding;</li>
       <li>"Script link": "Unusual link address", at High;</li>
-      <li>"Address with secrets": no finding, and its destination shows <code>other.example/p</code>
-      with no word starting <code>MARKER</code>.</li>
+      <li>"Address with secrets": "Unusual link address", at Medium, because its address puts a user name and
+      password before the site (decision 0031); its destination shows <code>other.example/p</code>, with no
+      word starting <code>MARKER</code>.</li>
     </ul>
     The table's "Elements added by something else" is now at least 2, and "Their classes" names
     <code>websentinel-frame-shield</code>, the clear layer over this page's frame while inspecting, and
@@ -161,7 +162,7 @@ wherever a step says <strong>(screenshot)</strong>.</p>
   the risk score is 100/100 (the total, 105, capped). Leave the tab open.</li>
   <li><strong>The dashboard.</strong> From the popup, press "Open dashboard" <strong>(screenshot of
   Overview)</strong>. Tabs with recorded activity: 2. Scans: 2. Elements inspected: 15 (six in step 7 and nine in
-  step 8). Finding events: 8, of which high 4, medium 3 and low 1.</li>
+  step 8). Finding events: 9, of which high 4, medium 4 and low 1.</li>
   <li><strong>Reports.</strong> In Reports, save all nine files: Session Activity Report, then Tab
   Activity Report and Page Scan Report for the first tab (the one without <code>?veil</code>), each as
   Plain text, Markdown and PDF. Send all nine. None should hold a word starting <code>MARKER</code>.</li>

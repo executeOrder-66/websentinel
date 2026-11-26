@@ -139,12 +139,12 @@ test("the counts the page predicts are its own elements, by the scanner's defini
 test("the scan finds what step 4 predicts", () => {
   const found = plain.findings.map(({ type, severity, count }) => [type, severity, count]);
   assert.deepEqual(found, [
-    ["suspicious-url-structure", "high", 2],
+    ["suspicious-url-structure", "high", 3],
     ["sensitive-form-other-host", "medium", 1]
   ]);
   assert.equal(plain.risk.score, 65);
   assert.ok(flat.includes('"Highest severity: High" and "Risk score: 65/100."'));
-  assert.ok(flat.includes(`"${LABELS["suspicious-url-structure"]}" at High, on 2 parts of the page`));
+  assert.ok(flat.includes(`"${LABELS["suspicious-url-structure"]}" at High, on 3 parts of the page`));
   assert.ok(flat.includes(`"${LABELS["sensitive-form-other-host"]}" at Medium, on 1 part of the page`));
   assert.ok(!plain.findings.some((finding) => finding.type === "unencrypted-form-submission"), "127.0.0.1 is a loopback address");
 });
@@ -230,9 +230,9 @@ function tally() {
 
 test("the dashboard holds what step 11 predicts", () => {
   const totals = summarizeOverview(readAllActivity(tally(), LABELS));
-  assert.deepEqual([totals.tabs, totals.scans, totals.inspections, totals.findings, totals.high, totals.medium, totals.low], [2, 2, 15, 8, 4, 3, 1]);
+  assert.deepEqual([totals.tabs, totals.scans, totals.inspections, totals.findings, totals.high, totals.medium, totals.low], [2, 2, 15, 9, 4, 4, 1]);
   assert.ok(flat.includes("Tabs with recorded activity: 2. Scans: 2. Elements inspected: 15"));
-  assert.ok(flat.includes("Finding events: 8, of which high 4, medium 3 and low 1."));
+  assert.ok(flat.includes("Finding events: 9, of which high 4, medium 4 and low 1."));
 });
 
 // Every report the Reports section can make from the tally, in every format.

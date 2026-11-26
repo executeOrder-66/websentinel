@@ -30,8 +30,9 @@ const FINDING_TYPE = "suspicious-url-structure";
 
 export function detectSuspiciousUrlStructure(link) {
   const signals = link?.signals ?? [];
+  const hasName = hasNameBeforeSite(link);
 
-  if (signals.length === 0) {
+  if (signals.length === 0 && !hasName) {
     return null;
   }
 
@@ -87,6 +88,26 @@ export function detectSuspiciousUrlStructure(link) {
     ]);
   }
 
+  // A user name, or a name and password, before an http(s) link's site is
+  // the second case reported on its own (decision 0031, flag F4). In
+  // https://bank.example@other.example/ everything before the "@" is a user
+  // name, and the link goes to other.example: read from the left, the
+  // address looks like bank.example's. Measured in headless Brave
+  // (2026-11-26): a click goes where the part after the "@" says, with no
+  // warning. The scanner keeps only whether the address had one
+  // (hasUrlCredentials, Lesson 10.4.1 §3), and this reads that field, as
+  // Lesson 10.4.3 §4 says a heuristic should. The reason never holds the
+  // name or password, which WebSentinel doesn't keep. Reported whether the
+  // link leaves this site or not: a page that puts a bank's name before its
+  // own address is the trick itself. Medium: it misleads about where a
+  // link goes, and runs nothing.
+  if (hasName) {
+    return createFinding(FINDING_TYPE, "medium", getSeverityWeight("medium"), [
+      ...reasons,
+      `The address has a user name or password before the site's name, ending in "@". The link goes to ${link.url.hostname}, not to whatever comes before the "@".`
+    ]);
+  }
+
   // Every other signal needs company. Lesson 10.5.1 §4 ("Why One Signal Is
   // Rarely Enough"): "A rule that fires on one signal alone is usually a
   // rule that will fire constantly on ordinary pages." The 2026-09-30 scans
@@ -102,6 +123,17 @@ export function detectSuspiciousUrlStructure(link) {
   }
 
   return createFinding(FINDING_TYPE, "medium", getSeverityWeight("medium"), reasons);
+}
+
+// Whether an http(s) link's address had a user name or password before its
+// site (the scanner's hasUrlCredentials, decision 0031).
+function hasNameBeforeSite(link) {
+  return (
+    link?.destination?.isHttp === true &&
+    link.url?.hasUrlCredentials === true &&
+    typeof link.url.hostname === "string" &&
+    link.url.hostname !== ""
+  );
 }
 
 // A javascript: URL that runs nothing: empty, ";", "void(0)" or "void 0",

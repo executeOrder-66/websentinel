@@ -5527,6 +5527,47 @@ as step 1 says. In particular:
   steps ask; nothing was miscounted.
 - F31 is resolved. Release 1.0.2 is ready to tag.
 
+## Phase 38 — A name before a link's site (decision 0031), 2026-11-26
+
+Flag F4: in `https://bank.example@other.example/` everything before the
+`@` is a user name, and the link goes to `other.example`. The scanner
+recorded whether an address had one, and no rule reported it.
+
+### Build, 2026-11-26
+
+- **Measured first** in headless Brave: a click on such a link goes where
+  the part after the `@` says, with no warning or prompt, with or without
+  a password.
+- **"Unusual link address" reports it on its own,** at Medium, for an
+  http(s) link to any site, with "The address has a user name or password
+  before the site's name, ending in "@". The link goes to …, not to
+  whatever comes before the "@"." The name and password are never shown;
+  WebSentinel doesn't keep them.
+- **Fixtures:** the links fixture's new group `credentials` (three links);
+  the release fixture's "Address with secrets" now gives the finding
+  (step 4's count 3, step 11's finding events 9).
+- **Tests:** 1710 pass, 8 new. 2 tests I hadn't predicted failed first,
+  from an extra element I put in a fixture line; fixed and recorded. On
+  `main`'s files the 7 predicted failed. 5 of 5 mutation checks caught.
+
+**For the Brave check.** Reload WebSentinel, then each fixture tab.
+- **`links-page.html?group=credentials`:** Scan Page gives "Unusual link
+  address", Medium, 3 parts of the page, "Risk score: 25/100." The full
+  report's reasons name `elsewhere.localhost` and `localhost` after the
+  "@" and never `bank.example`, the password, or `visitor`.
+- **Inspect Mode on c1** ("a name before another site's address"): the
+  panel shows the finding at Medium, "A different site",
+  `elsewhere.localhost:8001/links-landing.html`, and its note about the
+  user name or password.
+- **Click c1** with Inspect Mode off: the tab goes to the landing page on
+  `elsewhere.localhost:8001`, which writes its line (as the page says).
+  Say what the address bar shows, and whether Brave warns.
+- **`release-page.html`:** Scan Page gives "Unusual link address" at High
+  on 3 parts, 65/100.
+
+*Screenshots that settle it:* the popup and full report for the group,
+the panel on c1, and the address bar after the click.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
