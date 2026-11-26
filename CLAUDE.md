@@ -375,7 +375,7 @@ establish.
     the side panel. Released as 1.0.2, the annotated tag `v1.0.2` on its
     merge commit, made locally
 38. A name before a link's site (decision 0031, flag F4; after Lesson
-    10.4.3 §4) — built 2026-11-26, the Brave check next: "Unusual link
+    10.4.3 §4) — done, smoke-tested in Brave 2026-11-26: "Unusual link
     address" reports a user name, or a name and password, before an
     http(s) link's site on its own, at Medium, from the scanner's
     `hasUrlCredentials`, and never shows them

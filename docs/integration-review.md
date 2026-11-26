@@ -224,7 +224,9 @@ fixed.**
   *Decision:* a rule, through the detection process. Decision 0031,
   built 2026-11-26: "Unusual link address" reports a name before an
   http(s) link's site on its own, at Medium, and never shows the name.
-  Brave check pending.
+  **Resolved:** checked in Brave 2026-11-26: the links fixture's
+  `credentials` group and the release fixture's "Address with secrets"
+  gave the finding, with no name or password in any reason.
 - **F5. Three pages have no page-level CSP.** *Resolved 2026-11-03
   (decision 0017 C).* The dashboard and the
   report page add a `<meta>` policy with `connect-src 'none'`. The popup,

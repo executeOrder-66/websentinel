@@ -158,3 +158,28 @@ Showing the name, forms' and frames' addresses (§3), and Chrome.
     a non-web address counted: 1).
 - **Not verified:** the Brave check; what a headed Brave's address bar
   shows for such a link; Chrome.
+
+## Brave check, 2026-11-26
+
+The maintainer, Brave, WebSentinel reloaded (screenshots):
+- **`links-page.html?group=credentials`:** the popup gave "Highest
+  severity: Medium", "Risk score: 25/100.", and "Unusual link address" at
+  Medium on 3 parts of the page. The full report ("including 3 links, 0
+  buttons, 0 forms and 0 embedded frames") gave four reasons: the ports
+  8001 and 8000, and the name sentence for `elsewhere.localhost` and for
+  `localhost`. No reason held `bank.example`, the password or `visitor`.
+- **Inspect Mode on c1:** the side panel showed `<a>` "a name before
+  another site's address", the finding at Medium with the port and the
+  name reasons, "A different site",
+  `elsewhere.localhost:8001/links-landing.html`, and "The address included
+  a username or password, which WebSentinel doesn't show."
+- **A click on c1, Inspect Mode off:** Brave went to
+  `elsewhere.localhost:8001/links-landing.html` without a warning (the
+  maintainer). The address bar showed that address with no name in it,
+  and the landing page wrote `{"opener":false,"referrer":"cross-origin",
+  "windowName":"","type":"navigate","redirectCount":0}`, as predicted.
+- **`release-page.html`:** "Unusual link address" at High on 3 parts,
+  65/100, and the full report's reasons include the name sentence for
+  `other.example`, with no word starting `MARKER`.
+
+All as predicted. F4 is resolved.

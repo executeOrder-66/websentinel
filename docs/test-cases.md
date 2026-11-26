@@ -111,9 +111,9 @@ of the page, 25/100.
 
 | Case | Built as | Our code | Brave | Should be flagged (label) |
 | --- | --- | --- | --- | --- |
-| 11.2.1 c1 (added) | a name before another site's address | cross-origin; a name before the site, not kept; **finding: Unusual link address (medium)**, reasons: the port, and the site after the "@" | not yet tried |  |
-| 11.2.1 c2 (added) | a name and a password before another site's address | the same | not yet tried |  |
-| 11.2.1 c3 (added) | a name before this same site's address | same-origin; a name before the site, not kept; **finding: Unusual link address (medium)** | not yet tried |  |
+| 11.2.1 c1 (added) | a name before another site's address | cross-origin; a name before the site, not kept; **finding: Unusual link address (medium)**, reasons: the port, and the site after the "@" | 2026-11-26: the group's popup and report as predicted; Inspect Mode showed the finding; a click went to `elsewhere.localhost:8001` with no warning, the address bar showing no name, and the landing line as predicted |  |
+| 11.2.1 c2 (added) | a name and a password before another site's address | the same | 2026-11-26: in the group's scan; not clicked |  |
+| 11.2.1 c3 (added) | a name before this same site's address | same-origin; a name before the site, not kept; **finding: Unusual link address (medium)** | 2026-11-26: in the group's scan; not clicked |  |
 
 ### Shortened address simulation
 

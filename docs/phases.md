@@ -5568,6 +5568,20 @@ recorded whether an address had one, and no rule reported it.
 *Screenshots that settle it:* the popup and full report for the group,
 the panel on c1, and the address bar after the click.
 
+### Brave check, 2026-11-26: Phase 38 done
+
+- **The `credentials` group:** Medium, 3 parts, 25/100; the report's
+  reasons name `elsewhere.localhost` and `localhost`, never the name or
+  password.
+- **Inspect Mode on c1:** the finding at Medium, "A different site", and
+  the note about the user name or password.
+- **A click on c1:** Brave went to `elsewhere.localhost:8001` without a
+  warning, the address bar showing no name, and the landing line as
+  predicted.
+- **The release fixture:** "Unusual link address" at High on 3 parts,
+  65/100, with the name sentence for `other.example`.
+- F4 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
