@@ -241,7 +241,11 @@ fixed.**
   out of the page. Decision 0026 (built 2026-11-26, F29) moved the panel
   out of the page. The page still sees the highlights, the layers over
   frames (decision 0025) and a narrower window, so it can still tell; the
-  release fixture's readout names those classes now.
+  release fixture's readout names those classes now. **Closed, accepted
+  limit (decision 0034, 2026-11-27):** each is part of how Inspect Mode
+  works, and a content script shares the page's document. The page learns
+  that it's being inspected, not what WebSentinel found. Reopen if the
+  browser offers a way to draw over a page from outside its document.
 - **F7. Never tried in a browser:**
   - a broken worker import;
   - a worker that never answers.
@@ -503,9 +507,17 @@ fixed.**
   word on the popup, the Inspect panel and the full report page; "level"
   is the dashboard's and the reports'.
 - **F12. Pop-up blocking reacts after the tab opens,** and its request
-  has already gone out (decision 0009).
+  has already gone out (decision 0009). **Closed, accepted limit (decision
+  0034, 2026-11-27):** `declarativeNetRequest` has no pop-up type,
+  blocking `webRequest` isn't available, and a page-world wrapper is a
+  scriptlet. Reopen if Chrome adds a way to match a pop-up, or scriptlets
+  come into scope.
 - **F13. Same-tab navigations aren't paired with presses, and presses
-  inside iframes aren't seen** (decision 0004).
+  inside iframes aren't seen** (decision 0004). **Closed, accepted as out
+  of scope (decision 0034, 2026-11-27):** same-tab pairing is where Lesson
+  10.14.2 measured most false pairs and would likely need `webNavigation`;
+  presses in frames need observers in every frame. Reopen by a decision
+  bringing either into scope.
 - **F14. Tested in Brave only, never in Chrome** (decision 0002 §1).
 
 **Not flags, checked and as designed:**
