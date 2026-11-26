@@ -5327,6 +5327,30 @@ from the popup each time.
 *Screenshots that settle it:* the panel beside `f4` after the press, after
 the pick, and on bbc.com; `m5` with the dialog open.
 
+### Brave check, 2026-11-26: Phase 33 done
+
+- **The panel opened beside the page,** on the right, and the frames
+  fixture's window went from 1430 to 1012 px wide. The opening text ended
+  with §4c's sentence.
+- **`f4`:** the press showed the frame, "Under this spot" and the High
+  finding; picking Button A inspected it. The effect line stayed "none",
+  and with Inspect Mode off a press reached the frame.
+- **The fixture's own hit-test line** read `"<div>"`, NOT as predicted,
+  while inspecting: the narrower window made the page recheck while
+  decision 0025's layer lay over the frame. As predicted with Inspect Mode
+  off. Not a fault; recorded in `docs/test-cases.md`.
+- **Esc and "Stop inspecting"** worked in every case listed. Switching tabs
+  hid the panel, and coming back restored it with its findings.
+- **`m5`:** the panel wasn't greyed under the dialog, the dialog's text and
+  Close button were inspected without closing it, and "Stop inspecting"
+  worked (F23).
+- **bbc.com:** advertisements were selected beside the panel, their
+  outlines clear of it (F22).
+- **Brave's close button on the panel, the popup's Inspect button, and
+  loading another page** each closed the panel. After the close button,
+  whether Inspect Mode was off in the page wasn't reported.
+- F29, F22 and F23 are resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

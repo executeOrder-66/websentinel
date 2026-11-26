@@ -345,3 +345,46 @@ panel off closed it every time, so stopping does that.
   - F23's modal dialog;
   - real advertisements, and a page that changes layout when narrower;
   - Chrome.
+
+## Brave check, 2026-11-26
+
+The maintainer, Brave, WebSentinel reloaded, Inspect Mode started from the
+popup each time (screenshots of the page and the panel):
+- **The panel opened beside the page,** on the right, and the page
+  narrowed: the frames fixture's window line read "Window: 1012 by 703."
+  The opening text ended "While this panel is open, the page is narrower,
+  so its layout may change."
+- **`f4`:** a press at Button A showed `<iframe>`, "Under this spot" with
+  `<iframe>` (inspecting) and `<button> Button A`, "Invisible layer may
+  catch your clicks" (High) with its four reasons, and "A different site",
+  `elsewhere.localhost:8001/frames-note.html`, 1012 × 703 px. Picking
+  `<button> Button A` in the panel inspected it ("Clicking this doesn't
+  lead anywhere WebSentinel can tell."). The page's effect line stayed
+  "none" throughout. With Inspect Mode off, a press there made the page
+  write "a frame reported a click", at 1430 px wide.
+- **The fixture's own hit-test line,** while inspecting, read `"<div>"`:
+  NOT as predicted (predicted `"f4-frame"`), and "as predicted" again with
+  Inspect Mode off. The page reruns its checks on every resize, and the
+  narrower window made it recheck while decision 0025's clear layer lay
+  over the frame; the browser's hit test answers that layer. The page's
+  checks describe it with Inspect Mode off. Not a fault, and the page
+  wasn't changed; recorded in `docs/test-cases.md`.
+- **Esc and "Stop inspecting"** stopped Inspect Mode in every case listed.
+- **Switching tabs** hid the panel, and coming back showed it again with
+  its findings.
+- **`m5`** (F23): with the modal dialog open, the panel wasn't greyed.
+  Presses on the dialog's text and its Close button inspected them
+  (`<p>` "Example dialog (fictional)", `<button>` "Close") without
+  closing the dialog, and "Stop inspecting" worked.
+- **bbc.com:** three advertisements' frames were selected, at 970 × 250
+  px, each beside the panel: the selection's outline didn't cross it
+  (F22). The page kept its layout at the narrower width, with the header's
+  "Register" and "Sign In" in view.
+
+- **Brave's own close button on the panel, the popup's Inspect button, and
+  loading another page while inspecting** each closed the panel (the
+  maintainer, reported after the screenshots). After the close button,
+  whether Inspect Mode was off in the page (a press reaching it) wasn't
+  reported; the Node tests cover that path (`onClosed`).
+
+F29, F22 and F23 are resolved.

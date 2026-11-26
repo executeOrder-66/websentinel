@@ -310,8 +310,9 @@ fixed.**
   and the box's light fill cross the panel's text. Since decision 0025 a
   frame can be selected, and advertisements are often wide, so this
   happens more often. Decision 0026 (built 2026-11-26, F29) takes the panel
-  out of the page, so the outline has nothing to cross; the Brave check
-  confirms or not.
+  out of the page, so the outline has nothing to cross. **Resolved:**
+  checked in Brave 2026-11-26: three bbc.com advertisements' outlines lay
+  beside the panel.
 - **F23. The Inspect panel can't be clicked while a page's modal dialog
   is open.** *Measured in Brave 2026-11-16, on the overlay fixture's m5.*
   A modal `<dialog>` makes the rest of the page inert and is drawn above
@@ -333,8 +334,10 @@ fixed.**
   there needs its own look, since everything outside a modal dialog is
   inert (first seen as a stand-in panel in decision 0020's measurement).
   Decision 0026 (built 2026-11-26, F29) moves the panel to the browser's
-  side panel, outside the page, which a dialog can't make inert. Expected,
-  not measured; the Brave check tries `m5` again.
+  side panel, outside the page, which a dialog can't make inert.
+  **Resolved:** checked in Brave 2026-11-26 on `m5`: with the dialog open
+  the panel wasn't greyed, the dialog's text and Close button were
+  inspected without closing it, and "Stop inspecting" worked.
 - **F24. The popup has no space between "Open dashboard" and "Status".**
   *Seen in Brave 2026-11-16, in every screenshot of decision 0018's step 3
   check.* In `popup/popup.css` every `section` has 16 px below it, and the
@@ -439,7 +442,9 @@ fixed.**
   it. The maintainer (2026-11-26): the covering is the central issue, not
   the outline. *Decision:* 0026, built 2026-11-26: the results in an
   extension page in the browser's side panel, beside the page, which
-  narrows; measured in headed Brave first. Brave check pending.
+  narrows; measured in headed Brave first. **Resolved:** checked in Brave
+  2026-11-26: the panel opened beside the page, which narrowed to 1012 px,
+  and bbc.com's advertisements were selected beside it.
 - **F6 is now measured.** The page saw WebSentinel's elements and their
   classes, and could read neither the panel's inside nor its words.
 

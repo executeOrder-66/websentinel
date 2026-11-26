@@ -591,6 +591,13 @@ Inspect press now selects the frame element, the frame's page gets nothing, and 
 (and `<button> Button A` under `f4` to `f9`'s frame). The rows below record step 5's build and its Brave check, before
 that change; `frames-cases.js` and the page hold the current predictions.
 
+**Seen in decision 0026's Brave check (2026-11-26):** the page's own checks against the browser describe it with
+Inspect Mode off. Since decision 0026 the side panel narrows the window when Inspect Mode starts, and the page
+reruns its checks on every resize. On `f4`, while inspecting, its hit-test line read `"<div>"`: NOT as predicted
+(predicted `"f4-frame"`). The `<div>` is WebSentinel's clear layer over the frame (decision 0025), which the browser's
+hit test answers, as it answers Inspect presses. With Inspect Mode off the line was as predicted again. Read the
+page's check lines with Inspect Mode off.
+
 ### Advertisement-looking boxes
 
 | Case | Built as | Our code | Brave | Should be flagged (label) |

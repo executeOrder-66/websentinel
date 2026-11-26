@@ -343,8 +343,8 @@ establish.
     Nothing inside a frame is read. The panel says a click on a frame
     inspects the frame, not the page inside it
 33. Inspect Mode's results in the browser's side panel (decision 0026,
-    flag F29; after Lesson 10.9.1 §3) — built 2026-11-26, the Brave check
-    next: the panel is an extension page (`inspect/side-panel.html`)
+    flag F29; after Lesson 10.9.1 §3) — done, smoke-tested in Brave
+    2026-11-26: the panel is an extension page (`inspect/side-panel.html`)
     beside the page, which narrows, so nothing is covered, and the page
     can't cover, remove or read it. Measured in headed Brave first. It
     gets its results over a port it opens to its tab's top frame
