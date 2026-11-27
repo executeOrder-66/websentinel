@@ -365,6 +365,29 @@ test("a finding with more than 25 reasons is kept with its first 25 and a count;
   assert.equal(finding.reasonsNotKept, 5);
 });
 
+// Decision 0038: a link to a listed link-shortening service, through the
+// worker: Low in the popup, the reason in the stored record.
+test("a link to a link-shortening service is a low finding in the popup and the record", async () => {
+  const observations = observationsWithOneFinding();
+  observations.links = [
+    {
+      text: "Read more",
+      url: { href: "https://bit.ly/3AbCdEf", protocol: "https:", hostname: "bit.ly", pathname: "/3AbCdEf" },
+      destination: { category: "cross-origin", isHttp: true, sameOrigin: false },
+      signals: []
+    }
+  ];
+  tabs.sendMessage = async () => ({ type: "scan-response", observations });
+
+  const response = await scan();
+
+  assert.deepEqual(response.findings, [{ type: "shortened-link", severity: "low", count: 1 }]);
+  assert.equal(response.score, 10);
+  assert.deepEqual(stored["scan:7"].findings[0].reasons, [
+    "The link goes to bit.ly, which is on a public list of link-shortening services. Its address doesn't name the page it leads to."
+  ]);
+});
+
 // Lesson 10.10.3 §4: one shared store would otherwise mix private-window
 // activity into a normal window's.
 test("an incognito tab is scanned but its report is not kept", async () => {

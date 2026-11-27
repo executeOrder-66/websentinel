@@ -20,6 +20,7 @@ const FINDING_TYPE_LABELS = {
   "download-indicator-link": "Download with a misleading file name",
   "new-tab-opener-access": "Link lets the new tab redirect this page",
   "form-new-tab-opener-access": "Form lets the new tab redirect this page",
+  "shortened-link": "Link goes through a link shortener",
   "unencrypted-form-submission": "Form sends information unencrypted",
   "sensitive-form-other-host": "Password or payment form sends to another site",
   "possible-click-interception": "Invisible layer may catch your clicks",
@@ -44,6 +45,8 @@ const FINDING_CONTEXT = {
     "A new tab with this access can quietly replace this page with another one while you're looking at the new tab.",
   "form-new-tab-opener-access":
     "A new tab with this access can quietly replace this page with another one while you're looking at the new tab.",
+  "shortened-link":
+    "A short link takes you on to an address you see only once it opens. They're common in posts and newsletters, and companies use their own; they can also hide a page you wouldn't trust. WebSentinel doesn't open one, which would tell the service you'd seen it.",
   "unencrypted-form-submission": "Anything sent unencrypted can be read by others on the same network.",
   "sensitive-form-other-host": "A form can send details anywhere; this one sends them away from the site you're on.",
   "possible-click-interception": "A layer like this can make a click do something other than what you see.",

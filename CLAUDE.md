@@ -417,6 +417,14 @@ establish.
     0.1 or more, taking clicks, over at least one of the page's links,
     buttons or fields. Inspect Mode runs it on a selected frame. Nothing
     inside a frame is read. Measured on 15 front pages first
+45. Shortened links (decision 0038, MVP line 6; after Lesson 11.2.1 §5) —
+    built 2026-11-27, awaiting the Brave check: "Link goes through a link
+    shortener", Low, for an http(s) link with a path whose host is on
+    PeterDaveHello/url-shorteners' list (1,454 domains, bundled under CC
+    BY-SA 4.0 in `detection/shortener-hosts.js`, refreshed on the
+    maintainer's machine by `tools/shortener-list/`), or a subdomain of a
+    listed one, and isn't the page's own site. No short link is resolved
+    or fetched. A report section may now hold 100 facts, not 80
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.
@@ -465,7 +473,11 @@ decided in decision 0005: the filter-list rulesets are generated data, made
 by `tools/filter-lists/convert.js` and committed; the extension still loads
 plain files. `tools/filter-lists/refresh.js` downloads newer lists on the
 maintainer's machine and reconverts them (decision 0005 §6's 2026-10-20
-amendment). The extension itself never fetches them. Tests use Node's
+amendment). The extension itself never fetches them. Decision 0038 adds a
+second: the list of link-shortening services,
+`extension/detection/shortener-hosts.js`, made by
+`tools/shortener-list/convert.js` from the bundled download and refreshed
+the same way, by `tools/shortener-list/refresh.js`. Tests use Node's
 built-in test runner — a testing-only dependency, not a build step for the extension
 itself. `detection/` and `risk/` are tested directly as pure functions. `scanner/` and
 `popup/` are tested by running the real files in a `node:vm` sandbox against a

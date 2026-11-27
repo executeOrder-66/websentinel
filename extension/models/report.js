@@ -38,16 +38,18 @@ export const REPORT_KINDS = Object.freeze([
 ]);
 
 // From the data: the largest section a builder can write is Findings with
-// every name the reader can give (11 known, "Other finding type", "Not
-// recorded") at every level (3, "Other level", "Not recorded"): 65 rows and
-// 3 totals. The lesson's 40 would refuse such a report.
-// A Page Scan Report has a section per kind of finding (11), and four more.
+// every name the reader can give (14 known since decision 0038, "Other
+// finding type", "Not recorded") at every level (3, "Other level", "Not
+// recorded"): 80 rows and 3 totals. The lesson's 40 would refuse such a
+// report, and so did 80 once there were 14 kinds (decision 0038's build
+// notes): 100 leaves room for three more.
+// A Page Scan Report has a section per kind of finding (14), and four more.
 export const MAX_REPORT_SECTIONS = 20;
 // Reasons shown per finding (decision 0015 §3).
 export const MAX_EVIDENCE_PER_SECTION = 10;
-export const MAX_FACTS_PER_SECTION = 80;
+export const MAX_FACTS_PER_SECTION = 100;
 export const MAX_SUMMARY_PER_SECTION = 6;
-// A finding section's notes: one plain explanation per kind of finding (11)
+// A finding section's notes: one plain explanation per kind of finding (14)
 // and the note on what a count is.
 export const MAX_NOTES_PER_SECTION = 16;
 export const MAX_REPORT_HEADING_LENGTH = 80;

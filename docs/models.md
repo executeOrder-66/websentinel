@@ -423,6 +423,7 @@ Current status:
 | `possible-click-interception` | `detection/click-interception-rule.js` | implemented in Phase 8 (decision 0003): three signals and not `visibility: hidden` give medium; high when the browser's hit test sends a link's, button's or form field's click to it |
 | `new-tab-after-press` | `detection/new-tab-after-press-rule.js` | implemented in Phase 9 (decision 0004): a tab opened within 1,000 ms of a plain press; medium on nothing interactive, low on a same-tab link, nothing for new-tab links and submissions, other form controls, modifier keys or other buttons. Its `count` counts tabs, not elements |
 | `other-site-frame-over-page` | `detection/frame-over-page-rule.js` | implemented in Phase 44 (decision 0037, MVP line 10): a frame from another site's http(s) address (not srcdoc), more than 70% of the window inside it, opacity 0.1 or more, taking clicks, with at least one link's, button's or field's centre sent to it by the hit test; medium. Also run on a frame selected in Inspect Mode |
+| `shortened-link` | `detection/shortened-link-rule.js` | implemented in Phase 45 (decision 0038, MVP line 6): an http(s) link with a path, whose host is on PeterDaveHello/url-shorteners' list (bundled as `detection/shortener-hosts.js`) or a subdomain of a listed domain, and isn't the page's own site; low. Nothing is resolved or fetched |
 | external destination | — | **not planned as its own rule** |
 
 `external-destination` is deliberately not on the roadmap as a standalone
@@ -743,8 +744,10 @@ preparing it again and requiring nothing to change. Prepared text is:
 
 The Markdown format escapes every ASCII punctuation character in it.
 
-**Limits:** 20 sections, and per section 6 summaries, 80 facts, 10
-evidence items and 16 notes; headings of 80 characters, texts of 300.
+**Limits:** 20 sections, and per section 6 summaries, 100 facts (80 until
+decision 0038, whose 14th kind of finding made the largest Findings section
+83), 10 evidence items and 16 notes; headings of 80 characters, texts of
+300.
 
 **Built** in the dashboard from its snapshot (`dashboard/report-builders.js`),
 through `dashboard-summaries.js`. The activity reports hold the dashboard's

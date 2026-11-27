@@ -19,6 +19,7 @@ import { detectSuspiciousUrlStructure } from "./url-structure-rule.js";
 import { detectTextDestinationMismatch } from "./text-destination-mismatch-rule.js";
 import { detectDownloadIndicator } from "./download-indicator-rule.js";
 import { detectNewTabOpenerAccess } from "./new-tab-opener-rule.js";
+import { detectShortenedLink } from "./shortened-link-rule.js";
 import { detectUnencryptedFormSubmission } from "./unencrypted-form-rule.js";
 import { detectSensitiveFormOtherHost } from "./sensitive-form-other-host-rule.js";
 import { detectFormNewTabOpenerAccess } from "./form-new-tab-opener-rule.js";
@@ -36,13 +37,16 @@ export const LINK_RULES = [
   detectSuspiciousUrlStructure,
   detectTextDestinationMismatch,
   detectDownloadIndicator,
-  detectNewTabOpenerAccess
+  detectNewTabOpenerAccess,
+  detectShortenedLink
 ];
 
 // Every detection rule that takes a single form observation. Form rules
 // also receive the page the form came from, because some questions --
 // "does this post somewhere other than here?" -- are about the relationship
-// between the two. Link rules don't take it: none needs it yet.
+// between the two. Link rules get it too; the shortened-link rule
+// (decision 0038) is the first to read it, to leave a service's own links
+// on its own site unreported.
 export const FORM_RULES = [
   detectUnencryptedFormSubmission,
   detectSensitiveFormOtherHost,

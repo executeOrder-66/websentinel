@@ -17,6 +17,7 @@ import vm from "node:vm";
 import { loadScannerScripts, evaluate, fakeDocument } from "./helpers/content-script-sandbox.js";
 import { collectFindings } from "../extension/detection/collect-findings.js";
 import { calculateRisk } from "../extension/risk/risk-engine.js";
+import { listedShortenerDomain } from "../extension/detection/shortened-link-rule.js";
 
 const html = readFileSync(new URL("./fixtures/links-page.html", import.meta.url), "utf8");
 const casesSource = readFileSync(new URL("./fixtures/links-cases.js", import.meta.url), "utf8");
@@ -110,6 +111,23 @@ for (const group of LINK_GROUPS) {
     assert.equal(risk.score, group.score);
   });
 }
+
+// Decision 0038 §3e: the lab's short links are on go.localhost, which no real
+// list of link-shortening services holds, so s1 to s5 stay without the
+// shortened-link finding, as the group's predictions say.
+test("the shortened address group gets no shortened-link finding: go.localhost isn't on the bundled list", () => {
+  const group = LINK_GROUPS.find((entry) => entry.id === "short");
+  assert.deepEqual(group.cases.map((entry) => entry.id), ["s1", "s2", "s3", "s4", "s5"]);
+  const { findings } = scanGroup(group);
+  assert.deepEqual(findings, []);
+  for (const entry of group.cases) {
+    assert.equal(listedShortenerDomain(new URL(entry.attrs.href).hostname), null, entry.id);
+  }
+  // Nor does any other group's link name a listed host.
+  for (const other of LINK_GROUPS) {
+    assert.ok(!scanGroup(other).findings.some((finding) => finding.type === "shortened-link"), other.id);
+  }
+});
 
 // Lesson 11.2.1 §2: the query and fragment never reach the record. The
 // markers are in the cases, so the search can find them.

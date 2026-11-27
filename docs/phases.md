@@ -5922,6 +5922,69 @@ as the saved reports write every address.
   show, so it was seen only in the headed measurement.
 - MVP line 10 is met; F9's buttons half stays open.
 
+## Phase 45 — Shortened links (decision 0038), 2026-11-27
+
+MVP line 6, "Shortened URL detection": no code did it. A short link's
+destination is known only to its service, and asking would tell the
+service the link was seen (Lesson 11.2.1 §5), so WebSentinel recognises one
+by its host alone, from a public list it carries. Measured first: of 9,596
+links on 25 front pages, 3 went to a listed host, all companies' own
+(`cnn.it` on CNN, `amzn.to` on Forbes).
+
+### Build, 2026-11-27
+
+- **The list:** PeterDaveHello/url-shorteners' 1,454 domains (CC BY-SA 4.0),
+  downloaded once into `tools/shortener-list/sources/`, converted into
+  `extension/detection/shortener-hosts.js`, credited in
+  `extension/detection/LICENSE-shortener-hosts.md`, and refreshed on the
+  maintainer's machine by `tools/shortener-list/refresh.js`. The extension
+  never fetches it, and no short link is resolved.
+- **"Link goes through a link shortener"**, Low
+  (`detection/shortened-link-rule.js`, one of the link rules, so Inspect
+  Mode runs it too): an http(s) link with a path, whose host is a listed
+  domain or a subdomain of one, and isn't the page's own site. Reason: "The
+  link goes to cnn.it, which is on a public list of link-shortening
+  services. Its address doesn't name the page it leads to."
+- **Two faults the first run found:** the decision's context line was too
+  long for the reports (351 characters with the name; 300 allowed), and a
+  fourteenth kind of finding made the largest Findings section 83 facts,
+  over the report model's 80. The line is shorter, and the limit is 100.
+- **Tests:** 1872 pass; 24 new. The control on `main`'s files failed the 5
+  predicted; 16 of 16 mutants caught.
+- **Measured again:** CNN (2 links) and Forbes (1) have the finding, the
+  other 23 front pages don't; a scratch page of real services' addresses
+  gave 5 of its 8 links, as predicted, and its server saw one request.
+
+**For the Brave check.**
+1. **Reload WebSentinel** in `brave://extensions`.
+2. **Start the scratch page** in a terminal (it serves this machine only, on
+   port 19311; stop it with Ctrl+C):
+   `node /private/tmp/claude-501/-Users-udayanshakya-websentinel/1d90e4be-c9a7-409e-9888-554b4c559334/scratchpad/d0038/short-links-server.mjs`
+3. **Open `http://127.0.0.1:19311/short-links.html`.** Don't click its links
+   with Inspect Mode off: they're real services' addresses. Scan Page:
+   "Highest severity: Low", "Risk score: 10/100.", and one line, "Link goes
+   through a link shortener", "Low · 5 parts of the page".
+4. **Open full report:** five reasons, naming `bit.ly`, `tinyurl.com`,
+   `www.bit.ly`, `amzn.to` and `wa.me`, each "... which is on a public list
+   of link-shortening services. Its address doesn't name the page it leads
+   to.", and the line "A short link takes you on to an address you see only
+   once it opens. ..."
+5. **Inspect Mode:** press "Inspect an element", then press the first link,
+   "A general service". The page stays (the press doesn't reach it). The
+   side panel: `<a>`, "A different site", `bit.ly/3AbCdEf`, and "Link goes
+   through a link shortener" (Low) with its reason. Press "A service's home
+   page (not a short link)": `bit.ly/`, no finding. Press Stop inspecting.
+6. **The lab's short links:** `http://localhost:8000/links-page.html?group=short`,
+   Scan Page: no findings, as before.
+7. **A real page:** `https://edition.cnn.com/`, Scan Page: "Link goes through
+   a link shortener" (Low, 2 parts, `cnn.it` in the full report) if CNN still
+   has those links; `https://www.bbc.com/`: none.
+8. Stop the scratch server with Ctrl+C.
+
+*Screenshots that settle it:* the scratch page's popup and the end of its
+full report, the side panel on the first link, the short group's popup,
+and CNN's popup.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
