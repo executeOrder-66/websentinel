@@ -153,3 +153,41 @@ the Popup") measured the same in the course's tree: "A person cannot tell
 - **Not verified:** the Brave check, including whether Brave's card shows
   "Errors" for a worker that didn't start; the blocking switch's and the
   warning buttons' timing; Chrome.
+
+## Brave check, 2026-11-27
+
+The maintainer, Brave, screenshots:
+- **The real WebSentinel, reloaded,** on `smoke-page.html`: the popup's
+  lines filled at once ("On for localhost.", "No requests on this page
+  matched the filter lists.", "1 site on your list.", "This page's address
+  can't be added to the list.", Downloads "Off. …"); Scan Page gave
+  "Highest severity: High", 100/100 and the six findings; the dashboard's
+  Overview showed the scan's counts (1 scan, 6 finding events: high 2,
+  medium 3, low 1), with "Loaded at …" at the foot of the page. Inspect
+  Mode and a blocked site's warning page weren't shown.
+- **A copy whose worker fails to load** (its import broken on purpose),
+  loaded unpacked beside the real one, which was off:
+  - **its card showed an Errors button**, and the Errors view read
+    "Service worker registration failed. Status code: 3" and "An unknown
+    error occurred when fetching the script.", which headless Brave
+    couldn't show;
+  - **its popup** first showed "Checking…" for blocking, blocked sites and
+    downloads; after the wait, blocking said "WebSentinel didn't answer.
+    Reloading it from the browser's extensions page may help.", Downloads
+    "WebSentinel couldn't read its download checks.", and Blocked sites
+    "None yet. Add sites you never want to open." and "WebSentinel can't
+    tell which site this page is on.";
+  - **Scan Page** showed "Sending scan request...", then the sentence, with
+    Current Page "Not scanned"; **Inspect an element** showed the sentence
+    under its button, and no side panel opened;
+  - **Open dashboard** opened a tab that showed the copy's empty record
+    ("The activity record is empty. …"), "Loaded at …" at its foot.
+
+  The wait itself wasn't timed in Brave; the headless run timed it (settled
+  between 10 and 17 seconds).
+- **One line not in the decision:** with no answer, the Blocked sites line
+  says "WebSentinel can't tell which site this page is on." It reads the
+  same reply as blocking, and it's true then: without the worker it can't.
+  Left as it is.
+
+As predicted. F32 is resolved.

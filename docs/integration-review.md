@@ -478,7 +478,11 @@ fixed.**
   0035, built 2026-11-27: every page's request to the worker has a
   15-second limit, after which it says "WebSentinel didn't answer.
   Reloading it from the browser's extensions page may help."; the old
-  sentences stay only for the worker's own answers. Brave check pending.
+  sentences stay only for the worker's own answers. **Resolved:** checked
+  in Brave 2026-11-27 with a copy whose worker fails to load: the card
+  showed "Errors" ("Service worker registration failed. Status code: 3"),
+  and the popup and the dashboard settled with the new sentences and the
+  record.
 - **F31. The panel's view carries a `javascript:` link's code.** *Found
   2026-11-26, preparing release 1.0.2's leak test (decision 0029 §3 A).*
   Decision 0026's `panel-link.js` copies a destination's path into the view

@@ -5741,6 +5741,20 @@ and three pages blamed the wrong thing when it failed.
 *Screenshots that settle it:* the copy's card, its popup after 15 seconds,
 and its dashboard.
 
+### Brave check, 2026-11-27: Phase 42 done
+
+- **The real WebSentinel:** the popup's lines filled at once, Scan Page gave
+  100/100 with the six findings, and the dashboard showed the scan.
+  Inspect Mode and the warning page weren't shown.
+- **The broken copy:** its card showed "Errors" ("Service worker
+  registration failed. Status code: 3"). Its popup waited on "Checking…"
+  and "Sending scan request...", then said "WebSentinel didn't answer. …"
+  for Scan Page, Inspect and blocking, and "couldn't read its download
+  checks" for Downloads; the dashboard showed its empty record.
+- The Blocked sites line then says "WebSentinel can't tell which site this
+  page is on.", which is true without the worker; left as it is.
+- F32 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
