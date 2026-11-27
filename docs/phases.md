@@ -6048,6 +6048,19 @@ does. Predictions hashed first (SHA-256 beginning `d62e9b90`); 1873 pass;
 against `main`'s step 4, only the new test fails. No extension file
 changes.
 
+## Phase 47 — No page-scan rule for buttons (decision 0040), 2026-11-28
+
+Documents only. F9's second half, buttons, is closed as an accepted limit:
+a page scan sees a control's words and kind, not what its script does.
+Lessons 13.2.1 and 13.2.2 measured that a play or close control's shape
+and marks don't tell misleading controls from ordinary ones, and chose
+display only. On 25 front pages, 15 of 6,091 drawn controls had a close,
+play or download label, all links, and the two that went to another site
+were ordinary: TechCrunch's link to X (the platform's name is "X") and
+NPR's podcast download through a tracker. MVP line 11 stays met in part.
+No extension file or test changed, so there was no Brave check. F9 is
+closed; next in decision 0034 §5's order are F10, F17 and F33.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
