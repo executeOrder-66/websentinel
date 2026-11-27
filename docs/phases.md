@@ -5985,6 +5985,19 @@ links on 25 front pages, 3 went to a listed host, all companies' own
 full report, the side panel on the first link, the short group's popup,
 and CNN's popup.
 
+### Brave check, 2026-11-27: Phase 45 done
+
+- **The scratch page:** Low, 10/100, "Link goes through a link shortener"
+  on 5 parts; the full report's five reasons as predicted, in order, and the
+  context line. Inspect Mode on the first link: the page stayed, and the
+  side panel showed the finding and `bit.ly/3AbCdEf`; on the home-page link,
+  no finding.
+- **The lab's short group:** no findings, as before.
+- **edition.cnn.com:** Low, 2 parts, `cnn.it`, with the site's blocking on
+  and off. **bbc.com:** none.
+- MVP line 6 is met. Both missing MVP lines are now closed; release 1.0.4
+  is next in decision 0034 §5's order.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

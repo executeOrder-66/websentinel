@@ -275,6 +275,31 @@ an innocent cause of a mismatch stays true.
   whether the browser itself looks up the names on a page; pages where
   short links are common; Chrome.
 
+## Brave check, 2026-11-27
+
+By the maintainer, in Brave with this branch's extension reloaded, read from
+screenshots:
+
+- **The scratch page** (`http://127.0.0.1:19311/short-links.html`): the popup
+  "Highest severity: Low", "Risk score: 10/100.", "Link goes through a link
+  shortener", "Low · 5 parts of the page". The full report: "Checked 25
+  parts of the page, including 8 links, 0 buttons, 0 forms and 0 embedded
+  frames.", the context line as built, and the five reasons word for word,
+  naming `bit.ly`, `tinyurl.com`, `www.bit.ly`, `amzn.to` and `wa.me` in
+  that order.
+- **Inspect Mode on the scratch page:** a press on "A general service"
+  selected the link and the page stayed; the side panel showed `<a>` "A
+  general service", "Link goes through a link shortener" (Low) with its
+  reason, and "A different site" `bit.ly/3AbCdEf`. A press on "A service's
+  home page (not a short link)": no finding, "A different site" `bit.ly/`.
+- **The lab's short group** (`links-page.html?group=short`): no findings,
+  0/100, as before.
+- **edition.cnn.com:** "Link goes through a link shortener", Low, 2 parts,
+  10/100, with the reason naming `cnn.it` in the full report; the same with
+  WebSentinel's blocking on for the site (3 requests blocked) and off.
+- **bbc.com:** no findings, 0/100.
+- **Not seen:** a Page Scan Report of these pages; Chrome.
+
 ## Sources
 
 - PeterDaveHello/url-shorteners, https://github.com/PeterDaveHello/url-shorteners,

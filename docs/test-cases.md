@@ -118,7 +118,8 @@ of the page, 25/100.
 ### Shortened address simulation
 
 Since decision 0038 (2026-11-27), a link to a host on a public list of link-shortening services is reported. The rows
-below don't change: `go.localhost` is the lab's own name and on no such list, so "no finding" still holds for each.
+below don't change: `go.localhost` is the lab's own name and on no such list, so "no finding" still holds for each
+(Brave, 2026-11-27: the group's scan had no findings, 0/100).
 
 | Case | Built as | Our code | Brave | Should be flagged (label) |
 | --- | --- | --- | --- | --- |

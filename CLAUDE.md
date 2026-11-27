@@ -418,7 +418,7 @@ establish.
     buttons or fields. Inspect Mode runs it on a selected frame. Nothing
     inside a frame is read. Measured on 15 front pages first
 45. Shortened links (decision 0038, MVP line 6; after Lesson 11.2.1 §5) —
-    built 2026-11-27, awaiting the Brave check: "Link goes through a link
+    done, smoke-tested in Brave 2026-11-27: "Link goes through a link
     shortener", Low, for an http(s) link with a path whose host is on
     PeterDaveHello/url-shorteners' list (1,454 domains, bundled under CC
     BY-SA 4.0 in `detection/shortener-hosts.js`, refreshed on the
