@@ -117,6 +117,10 @@ of the page, 25/100.
 
 ### Shortened address simulation
 
+Since decision 0038 (2026-11-27), a link to a host on a public list of link-shortening services is reported. The rows
+below don't change: `go.localhost` is the lab's own name and on no such list, so "no finding" still holds for each
+(Brave, 2026-11-27: the group's scan had no findings, 0/100).
+
 | Case | Built as | Our code | Brave | Should be flagged (label) |
 | --- | --- | --- | --- | --- |
 | 11.2.1 s1 | short-looking host that redirects to another origin | cross-origin; no finding | same tab; `/s/a1` 302, then `elsewhere.localhost:8001`: cross-origin, 0 redirects. As predicted |  |
@@ -137,7 +141,7 @@ Inputs to Part 12. None is fixed here, and no detector was added (decision 0018 
 | A named target keeps the opener with no `rel` (**fixed by decision 0028**: a named window to another site is reported unless `rel` has `noopener` or `noreferrer`) | n14: Brave gave the new tab an opener (2026-11-14), and no finding | The lesson measured it same-origin (n05) |
 | The opener rule reads the link's own `target`, not the effective one (**fixed by decision 0028**: the scanner records `effectiveTarget`) | m3 under `<base target="_blank">`: no target in the record, and Brave gave the new tab an opener (2026-11-14). The press observer does resolve the effective target (decision 0004) | The lesson recorded no `rel` at all |
 | A tab opened by a script has no link record | n11 | The same |
-| No signal for a shortened address, and no resolution | s1 to s4. Scanning made no request to a route (the server's log, 2026-11-14); only a click did | The same |
+| No signal for a shortened address, and no resolution | s1 to s4. Scanning made no request to a route (the server's log, 2026-11-14); only a click did. **Decision 0038 (2026-11-27):** a link to a host on a public list of link-shortening services is now "Link goes through a link shortener" (Low), still without resolution; `go.localhost` isn't on the list, so s1 to s4 stay without it | The same |
 | A category is the address's, not the destination's | s2 and s5: s5's record is same-origin, and Brave landed on `elsewhere.localhost:8001` | The same |
 | The lab creates signals | explicit-port on 45 of 49 links, and e02's finding | The lesson counted 41 of 45; ours calls the heuristics in every scan |
 

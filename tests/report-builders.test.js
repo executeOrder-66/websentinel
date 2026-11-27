@@ -294,9 +294,15 @@ test("the largest finding section the reader can give still builds", () => {
   }
   const snapshot = snapshotWith({ activity: [{ tabId: 1, items }] });
   const findings = buildSessionActivityReport(snapshot, words).sections.find((section) => section.id === "findings");
-  // 13 finding types since decision 0037, plus an unknown and a missing one.
-  assert.equal(findings.facts.length, 3 + 15 * 5);
+  // 14 finding types since decision 0038, plus an unknown and a missing one.
+  assert.equal(findings.facts.length, 3 + 16 * 5);
   assert.notEqual(buildTabActivityReport(snapshot, 1, words), null);
+  // Decision 0038 raised the limit to 100 facts: the largest section is
+  // written in every format.
+  const report = buildSessionActivityReport(snapshot, words);
+  assert.match(formatReportAsText(report), /Other finding type, Other level: 1/);
+  assert.match(formatReportAsMarkdown(report), /Link goes through a link shortener, Low/);
+  assert.match(formatReportAsPdf(report), /^%PDF-/);
 });
 
 test("hostile tab ids, snapshots and words give null; a tab two lists claim isn't offered", () => {

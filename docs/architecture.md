@@ -127,6 +127,16 @@ files, and a reviewer sees what ships. `tests/blocking-rulesets.test.js`
 fails if the committed rules aren't exactly what the converter makes from
 the committed sources.
 
+**The list of link-shortening services (decision 0038)** is generated the
+same way: `extension/detection/shortener-hosts.js` is made by
+`tools/shortener-list/convert.js` from PeterDaveHello/url-shorteners'
+list, pinned in `tools/shortener-list/sources/url-shorteners.txt`, and
+`tools/shortener-list/refresh.js` downloads a newer one on the maintainer's
+machine. The extension never fetches it. `tests/shortener-list.test.js`
+fails if the committed module isn't exactly what the converter makes from
+the committed source. Its licence is in
+`extension/detection/LICENSE-shortener-hosts.md`.
+
 **Test runner (decided in Phase 6):** Node's built-in `node:test` and
 `node:assert/strict` modules — no npm dependency, no `package.json`, no
 test framework to install. `risk/` and `detection/` are pure functions over
