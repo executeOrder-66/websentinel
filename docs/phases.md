@@ -6023,6 +6023,17 @@ and CNN's popup.
 
 *Screenshots that settle it:* the card, and the popup after Scan Page.
 
+### Brave pass, 2026-11-27: Phase 46 done
+
+- **Step 2:** the card read WebSentinel 1.0.4, with no Errors button.
+- **Step 4:** High, 65/100, and the two findings as predicted, and no other.
+- **Not as written:** the popup has no "Checked 153 parts ..." sentence;
+  only the full report page does, since 2026-10-06, and there it read the
+  predicted 153 parts, 11 links, 4 buttons, 2 forms and 1 embedded frame.
+  The release fixture's step 4, and these steps, say the popup. Not
+  changed here (decision 0039's Brave pass).
+- Release 1.0.4 is ready to tag.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

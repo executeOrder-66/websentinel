@@ -136,3 +136,25 @@ this decision doesn't touch.
   shows the version test reads.
 - **Not verified yet:** §3's short Brave pass; Chrome.
 
+## Brave pass, 2026-11-27 (§3 A)
+
+The maintainer, Brave, WebSentinel reloaded (screenshots):
+- **Step 2:** the card read "WebSentinel 1.0.4", with no Errors button.
+- **Step 4:** after Scan Page the popup showed "Highest severity: High",
+  "Risk score: 65/100.", "Unusual link address" at High on 3 parts of the
+  page and "Password or payment form sends to another site" at Medium on 1
+  part, and no other finding. The page's own table read 153 parts, 11
+  links, 4 buttons, 2 forms and 1 embedded frame.
+- **Found, not as written:** step 4 says the popup says "Checked 153 parts
+  of the page, including 11 links, 4 buttons, 2 forms and 1 embedded
+  frame." The popup doesn't show that sentence: only the full report page
+  does (`report/report.js`), since the popup became a summary on
+  2026-10-06 (commit `40c5d52`), before the fixture was written. My
+  prediction and Phase 46's steps repeated the fixture's words. Not an
+  extension fault. The maintainer then scanned again and opened the full
+  report: the popup again had no such sentence, and the full report page
+  read "Checked 153 parts of the page, including 11 links, 4 buttons, 2
+  forms and 1 embedded frame.", the predicted numbers, with the same
+  65/100 and two findings. The fixture's wording isn't changed here.
+
+As predicted otherwise. Release 1.0.4 is ready to tag.
