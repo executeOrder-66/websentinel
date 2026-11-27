@@ -280,3 +280,44 @@ The choices:
   frame clipped by its parent; pages past the front page, consent dialogs
   shown in other regions, and ad interstitials; Chrome.
 
+## Brave check, 2026-11-27
+
+By the maintainer, in Brave with this branch's extension reloaded, at 1430 by
+703 (1012 by 703 with the side panel open), read from screenshots:
+
+- **`o1`:** with Inspect Mode off, every status line as predicted, the frame's
+  "100.0% of the window inside it ... 2 controls whose middle goes to it".
+  The popup: "Highest severity: Medium", "Risk score: 25/100.", "Another
+  site's frame covers this page", "Medium · 1 part of the page". The full
+  report: "Checked 27 parts of the page, including 0 links, 2 buttons, 0
+  forms and 1 embedded frame.", the context line, and the two reasons word
+  for word. Inspect Mode, a press on Button A: `<iframe>`, "Under this spot"
+  `<iframe>` (inspecting) and `<button> Button A`, the finding (Medium) with
+  both reasons, "A different site" `127.0.0.1:8001/frames-note.html`, 1012 ×
+  703 px, fixed to the window. Picking `<button> Button A` in "Under this
+  spot": the button, no finding, no destination. With Inspect Mode off, a
+  click on Button A: "a frame reported a click", and "last click" "nothing
+  yet".
+- **`o2`:** the same, with `frames-blank.html`; the buttons showed through the
+  frame.
+- **`o3`:** no findings, 0/100; the frame line "75.0% ... 0 controls ... no
+  finding is expected: as predicted". Inspect Mode, a press on Button A: the
+  button, no finding. A click: "last click" `under-a`.
+- **`o4`:** no findings, 0/100; the frame line "60.0% ... 2 controls ... no
+  finding is expected: as predicted". Inspect Mode, a press on Button A:
+  `<iframe>`, 1012 × 422 px, "A different site", no finding.
+- **`f4`, `f6` and `f9`:** as predicted, by the maintainer's account; no
+  screenshots.
+- **Seen, as decision 0026's check recorded:** while Inspect Mode was on, the
+  page's own hit-test line read `"<div>"`: NOT as predicted on `o1`, `o2` and
+  `o4`. The `<div>` is WebSentinel's clear layer over the frame (decision
+  0025). With Inspect Mode off, the line was as predicted.
+- **theguardian.com and bbc.com:** no findings, 0/100. WebSentinel's ad and
+  tracker blocking was off for both in this profile, so their ads loaded.
+  The Guardian's consent dialog didn't show (its "Support the Guardian"
+  banner is a `<div>`), so §2's consent frame was seen only in the headed
+  measurement above. Inspect Mode on other sites' frames: Google's ad
+  frames (`safeframe.googlesyndication.com`, 970 × 250) on both pages and a
+  `piano.io` frame (965 × 64) on the BBC's: no finding, as the share of the
+  window predicts.
+- **Not seen:** the Page Scan Report of `o1` (optional); Chrome.

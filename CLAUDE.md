@@ -409,8 +409,8 @@ establish.
     reasons. N more like these weren't kept." No tab limit. Measured in
     headed Brave: pages that made records of megabytes keep 28,464 bytes
 44. Another site's frame over the page (decision 0037, flag F9's frames,
-    MVP line 10; after Lesson 11.2.5 §3) — built 2026-11-27, awaiting the
-    Brave check: the frame list records each frame's box, three styles and
+    MVP line 10; after Lesson 11.2.5 §3) — done, smoke-tested in Brave
+    2026-11-27: the frame list records each frame's box, three styles and
     the controls the hit tests send to it, and "Another site's frame
     covers this page", Medium, reports a frame on another site's http(s)
     address (no srcdoc) with more than 70% of the window inside it, opacity

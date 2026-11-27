@@ -5905,6 +5905,23 @@ panel, the `o4` side panel, and the Guardian's popup. Optional: a Page
 Scan Report of `o1`, whose reason writes the address as "127[.]0[.]0[.]1",
 as the saved reports write every address.
 
+### Brave check, 2026-11-27: Phase 44 done
+
+- **`o1` and `o2`:** status lines as predicted with Inspect Mode off; the
+  popup Medium, 25/100, "Another site's frame covers this page"; the full
+  report with the two reasons and the context line; Inspect Mode on Button
+  A selected the frame, with the finding, "A different site" and
+  `127.0.0.1:8001`; a click told the page "a frame reported a click".
+- **`o3` and `o4`:** no findings, 0/100, the frame lines at 75.0% (0 controls)
+  and 60.0% (2 controls); Inspect Mode selected the button on `o3` and the
+  frame, with no finding, on `o4`. `f4`, `f6` and `f9` as before.
+- **While inspecting,** the page's own hit-test line read `"<div>"`,
+  WebSentinel's layer over the frame, as decision 0026's check recorded.
+- **theguardian.com and bbc.com:** no findings; Inspect Mode on their ad
+  frames from other sites gave none. The Guardian's consent dialog didn't
+  show, so it was seen only in the headed measurement.
+- MVP line 10 is met; F9's buttons half stays open.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
