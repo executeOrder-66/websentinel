@@ -47,13 +47,36 @@ test("addresses are defanged so no reader turns them into links", () => {
   for (const kept of ["opacity 0.02", "within 250 ms", '".exe"', "localhost:8000", "e g"]) assert.equal(preparePageText(kept), kept, kept);
 });
 
-test("cut to 300 characters, ending in ..., never leaving half a code", () => {
-  const long = preparePageText("x".repeat(5000));
+// Decision 0041 (F10): a long text keeps its start and its end, so a
+// reason's explanation, which comes last, stays.
+test("over 300 characters, shortened in the middle: the first 148 and the last 149, with ... between", () => {
+  const long = preparePageText(`${"s".repeat(2000)}${"e".repeat(3000)}`);
+  assert.equal(long, `${"s".repeat(148)}...${"e".repeat(149)}`);
   assert.equal(long.length, MAX_PAGE_TEXT_LENGTH);
-  assert.ok(long.endsWith("x..."));
+  assert.equal(preparePageText("y".repeat(300)), "y".repeat(300), "300 is kept whole");
+  assert.equal(preparePageText("y".repeat(301)), `${"y".repeat(148)}...${"y".repeat(149)}`, "301 is shortened");
+});
+
+test("a long file name's reason keeps its explanation", () => {
+  const reason = `The suggested file name "${"a".repeat(400)}.pdf.exe" ends in ".exe", which is a program or installer, though the ".pdf" before it makes it look like a document.`;
+  const shown = preparePageText(reason);
+  assert.equal(shown.length, MAX_PAGE_TEXT_LENGTH);
+  assert.ok(shown.startsWith('The suggested file name "aaa'));
+  assert.ok(shown.endsWith('aaa[.]pdf[.]exe" ends in ".exe", which is a program or installer, though the ".pdf" before it makes it look like a document.'));
+  assert.match(shown, /a\.\.\.a/);
+});
+
+test("neither side of the cut keeps half a code or a defanged dot", () => {
   const codes = preparePageText("\u202E".repeat(100));
   assert.ok(codes.length <= MAX_PAGE_TEXT_LENGTH);
-  assert.match(codes, /^(\[U\+202E\])+\.\.\.$/, "whole codes only");
+  assert.match(codes, /^(\[U\+202E\])+\.\.\.(\[U\+202E\])+$/, "whole codes only");
+  // "[.]" pieces across both cuts: "a.b" defangs to "a[.]b".
+  const dots = preparePageText("a.b".repeat(200));
+  assert.doesNotMatch(dots, /^\.|\[\.$|\[\.\.\.|\.\.\.\.\]|\.\.\.\]/, dots.slice(140, 160));
+  for (const piece of dots.split("...")) assert.match(piece, /^(a\[\.\]b|b|a|\[\.\]b)*$/);
+  // A literal bracket far from the cut is the page's own text and stays.
+  const literal = preparePageText(`[${"q".repeat(400)}]`);
+  assert.ok(literal.startsWith("[q") && literal.endsWith("q]"));
 });
 
 test("nothing, or something that isn't text, is null", () => {

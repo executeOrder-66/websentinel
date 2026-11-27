@@ -84,6 +84,9 @@ test("the saved plain text: In short, the page, the ten reasons and what's left,
     assert.ok(html.includes(`<code>${shown}</code>`), `the page names ${shown}`);
   }
   assert.match(html, /"Note: 3 more reasons are shown on the full\s+report page\."/);
+  // Decision 0041: the 400-character name's reason keeps its start and its end.
+  assert.match(flat, /Reason: The suggested file name "a+\.\.\.a+\[\.\]pdf\[\.\]exe" ends in "\.exe", which is a program or installer, though the "\.pdf" before it makes it look like a document\./);
+  assert.match(html.replace(/\s+/g, " "), /still ends "pdf\[\.\]exe" ends in "\.exe", which is a program or installer, though the "\.pdf" before it makes it look like a document\." \(decision 0041\)/);
 });
 
 test("no format holds a link, an image, HTML, a hidden character or an address", () => {

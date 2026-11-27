@@ -11,12 +11,21 @@
 //      "[@]", so no reader turns them into links. GitHub-flavoured
 //      Markdown links "www." and "http(s)://" only before a domain with a
 //      period, and an email only with one;
-//   4. cut to MAX_PAGE_TEXT_LENGTH characters, ending in "...".
+//   4. if longer than MAX_PAGE_TEXT_LENGTH characters, shortened in the
+//      middle to that length: its start and its end, with "..." between
+//      (decision 0041). A rule writes the page's words in the middle of a
+//      reason and its own explanation last, so the explanation stays.
 // What comes out is printable ASCII. Markdown escapes it further
 // (report-formats.js). Pure.
 
 export const MAX_PAGE_TEXT_LENGTH = 300;
 export const PAGE_TEXT = /^[\x20-\x7e]+$/;
+// What a long text keeps of its start and its end: 148 + "..." + 149.
+const KEPT_START = 148;
+const KEPT_END = MAX_PAGE_TEXT_LENGTH - KEPT_START - 3;
+// The longest bracketed piece the preparation writes, "[U+10FFFF]", less
+// one: the most of one that can lie on either side of a cut.
+const MAX_BRACKET_PIECE = 9;
 
 // "[U+202E]", "[U+1F600]": uppercase, at least four digits.
 function codeOf(character) {
@@ -43,12 +52,25 @@ export function preparePageText(raw) {
   }
   text = defang(text);
   if (text.length > MAX_PAGE_TEXT_LENGTH) {
-    let cut = text.slice(0, MAX_PAGE_TEXT_LENGTH - 3);
-    // Don't leave half a "[U+202E]" or "[.]" before the dots.
-    if (cut.lastIndexOf("[") > cut.lastIndexOf("]")) cut = cut.slice(0, cut.lastIndexOf("["));
-    text = `${cut.trimEnd()}...`;
+    text = shortenInTheMiddle(text);
   }
   return text === "" ? null : text;
+}
+
+// Its first KEPT_START and last KEPT_END characters, with "..." between.
+// Neither side keeps half of a "[U+202E]", "[.]" or "[@]": a piece cut in
+// two is left out, so the text can be shorter than the limit.
+function shortenInTheMiddle(text) {
+  let start = text.slice(0, KEPT_START);
+  const open = start.lastIndexOf("[");
+  if (open > start.lastIndexOf("]") && start.length - open <= MAX_BRACKET_PIECE) start = start.slice(0, open);
+
+  let end = text.slice(text.length - KEPT_END);
+  const close = end.indexOf("]");
+  const firstOpen = end.indexOf("[");
+  if (close !== -1 && (firstOpen === -1 || close < firstOpen) && close < MAX_BRACKET_PIECE) end = end.slice(close + 1);
+
+  return `${start.trimEnd()}...${end.trimStart()}`;
 }
 
 export function isPageText(value) {

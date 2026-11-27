@@ -88,8 +88,8 @@ What this report can't say
         chat apps are unlikely to turn them into links.
   Note: Characters outside plain ASCII are written as their Unicode code point,
         so hidden and lookalike characters show. Runs of spaces and line breaks
-        become one space, and anything longer than 300 characters is cut short,
-        ending in three dots.
+        become one space, and anything longer than 300 characters is shortened
+        in the middle, keeping its start and its end, with three dots between.
   Note: WebSentinel keeps no full page address, query or page title, so this
         report has none.
 `;
@@ -170,11 +170,13 @@ test("a hostile scan: no link, image, HTML, hidden character or address survives
   assert.ok(text.includes("Note: 2 more reasons are shown on the full report page."));
   assert.ok(!text.includes("Eleventh reason"));
   // The plain text keeps one long word whole on its line (report-formats.js),
-  // so the 5,000-character name is one line, cut with the rest of its
-  // reason to 300 characters.
+  // so the 5,000-character name is one line, shortened with the rest of its
+  // reason to 300 characters in the middle (decision 0041): the reason's
+  // explanation, after the name, stays.
   const longest = text.split("\n").find((line) => line.includes("aaaa"));
   assert.ok(longest.trim().length <= 300, "cut to 300");
-  assert.ok(longest.endsWith("a..."), "and ends in ...");
+  assert.match(longest, /a\.\.\.a/, "shortened in the middle");
+  assert.ok(text.replace(/\n +/g, " ").includes('[.]pdf[.]exe" ends in ".exe"'), "the end of the name and the explanation stay");
 });
 
 test("the reader: shape gates, labels from the tables, page text prepared, nothing raw", () => {
