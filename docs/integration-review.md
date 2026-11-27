@@ -475,7 +475,10 @@ fixed.**
   evidence doesn't support: Inspect Mode's and blocking's "The browser's own
   pages can't be changed." about an ordinary page, and the warning page's
   "opened without a site to show" for an address it was given. *Decision:*
-  0035, proposed.
+  0035, built 2026-11-27: every page's request to the worker has a
+  15-second limit, after which it says "WebSentinel didn't answer.
+  Reloading it from the browser's extensions page may help."; the old
+  sentences stay only for the worker's own answers. Brave check pending.
 - **F31. The panel's view carries a `javascript:` link's code.** *Found
   2026-11-26, preparing release 1.0.2's leak test (decision 0029 §3 A).*
   Decision 0026's `panel-link.js` copies a destination's path into the view

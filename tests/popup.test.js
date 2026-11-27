@@ -14,8 +14,9 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import path from "node:path";
 import { EXTENSION_ROOT } from "./helpers/content-script-sandbox.js";
+import { limitClock } from "./helpers/ask-worker.js";
 
-const POPUP_SOURCES = ["popup/presentation.js", "popup/popup.js"].map((file) =>
+const POPUP_SOURCES = ["popup/presentation.js", "popup/ask-worker.js", "popup/popup.js"].map((file) =>
   readFileSync(path.join(EXTENSION_ROOT, file), "utf8")
 );
 const POPUP_HTML = readFileSync(path.join(EXTENSION_ROOT, "popup/popup.html"), "utf8");
@@ -39,7 +40,7 @@ function fakeElement() {
 
 // Loads the popup's scripts, clicks Scan Page, and returns the DOM it
 // rendered into plus the tabs it asked to open.
-async function scanWith(sendMessage) {
+async function scanWith(sendMessage, clock = { setTimeout, clearTimeout }) {
   const nodes = {
     "scan-button": fakeElement(),
     "page-status": fakeElement(),
@@ -56,6 +57,9 @@ async function scanWith(sendMessage) {
 
   const opened = [];
   const context = vm.createContext({
+    // ask-worker.js's time limit (decision 0035).
+    setTimeout: clock.setTimeout,
+    clearTimeout: clock.clearTimeout,
     console: { ...console, error() {} },
     document: { getElementById: (id) => nodes[id], createElement: fakeElement },
     chrome: {
@@ -68,7 +72,9 @@ async function scanWith(sendMessage) {
     vm.runInContext(source, context);
   }
 
-  await nodes["scan-button"].handlers.click();
+  const clicked = nodes["scan-button"].handlers.click();
+  if (clock.onClick) clock.onClick(nodes);
+  await clicked;
   return { ...nodes, opened };
 }
 
@@ -251,10 +257,26 @@ test("pages with no host fall back to their protocol, never a blank line", async
 test("a failed scan says so on both lines, and offers no report", async () => {
   const errorNodes = await scanWith(async () => ({ type: "scan-error", message: "Unable to contact the page." }));
   const thrownNodes = await scanWith(async () => { throw new Error("no receiver"); });
+  const silentNodes = await scanWith(async () => undefined);
 
   assert.equal(errorNodes["page-status"].textContent, "Not scanned");
   assert.equal(errorNodes.status.textContent, "Unable to contact the page.");
   assert.equal(errorNodes["report-button"].hidden, true);
-  assert.equal(thrownNodes["page-status"].textContent, "Not scanned");
-  assert.equal(thrownNodes.status.textContent, "Unable to request a scan.");
+  // No answer, or a failed request, is said as such (decision 0035).
+  for (const nodes of [thrownNodes, silentNodes]) {
+    assert.equal(nodes["page-status"].textContent, "Not scanned");
+    assert.equal(nodes.status.textContent, "WebSentinel didn't answer. Reloading it from the browser's extensions page may help.");
+  }
+});
+
+// Decision 0035: a worker that never answers. After 15 seconds, and not
+// before, the popup says WebSentinel didn't answer.
+test("Scan Page with no answer says so after 15 seconds, and not before", async () => {
+  const clock = limitClock((nodes) => nodes.status.textContent);
+  const nodes = await scanWith(() => new Promise(() => {}), clock);
+  await clock.done;
+  assert.deepEqual(clock.seen, { ms: [15000], before: "Sending scan request..." });
+  assert.equal(nodes.status.textContent, "WebSentinel didn't answer. Reloading it from the browser's extensions page may help.");
+  assert.equal(nodes["page-status"].textContent, "Not scanned");
+  assert.equal(nodes["report-button"].hidden, true);
 });

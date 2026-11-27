@@ -91,4 +91,7 @@ export function renderDownloads(reply) {
 
 settingsButton.addEventListener("click", () => chrome.runtime.openOptionsPage());
 
-export const downloadsLineShown = chrome.runtime.sendMessage({ type: "download-checks" }).then(renderDownloads, () => renderDownloads(null));
+// ask-worker.js (decision 0035): no answer in time shows the failed line.
+export const downloadsLineShown = requestFromWorker({ type: "download-checks" }).then((result) =>
+  renderDownloads(result.answered ? result.reply : null)
+);

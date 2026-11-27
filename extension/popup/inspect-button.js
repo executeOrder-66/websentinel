@@ -10,7 +10,7 @@
 // (measured, decision 0026 §2). If the panel can't open, Inspect Mode is
 // switched off again: with no panel there's nowhere to show a result.
 //
-// Classic script, loaded after popup.js by popup.html.
+// Classic script, loaded after popup.js and ask-worker.js by popup.html.
 
 const inspectButton = document.getElementById("inspect-button");
 const inspectStatus = document.getElementById("inspect-status");
@@ -27,12 +27,9 @@ function showInspectStatus(text) {
 }
 
 inspectButton.addEventListener("click", async () => {
-  let reply;
-  try {
-    reply = await chrome.runtime.sendMessage({ type: "inspect-toggle" });
-  } catch (error) {
-    console.error("Inspect request failed:", error);
-  }
+  // ask-worker.js (decision 0035): no answer in time is said as such.
+  const result = await requestFromWorker({ type: "inspect-toggle" });
+  const reply = result.answered ? result.reply : null;
 
   if (reply?.type === "inspect-state" && reply.active) {
     try {
@@ -41,21 +38,20 @@ inspectButton.addEventListener("click", async () => {
       return;
     } catch (error) {
       console.error("Inspection panel failed to open:", error);
-      try {
-        await chrome.runtime.sendMessage({ type: "inspect-toggle" });
-      } catch {
-        // Reported below either way.
-      }
+      await requestFromWorker({ type: "inspect-toggle" });
       showInspectStatus(INSPECT_TEXT.noPanel);
       return;
     }
   }
 
+  // The "browser's own pages" sentence only when the worker said so.
   showInspectStatus(
     reply?.type === "inspect-state"
       ? INSPECT_TEXT.stopped
       : reply?.type === "inspect-panel-failed"
         ? INSPECT_TEXT.noPanel
-        : INSPECT_TEXT.unavailable
+        : reply?.type === "inspect-unavailable"
+          ? INSPECT_TEXT.unavailable
+          : WORKER_NO_ANSWER_TEXT
   );
 });

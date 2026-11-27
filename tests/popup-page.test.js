@@ -16,6 +16,7 @@ import vm from "node:vm";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { POPUP_RULES_FILE, compilePopupRules, popupListFor } from "../extension/blocking/popup-rules.js";
+import { ASK_WORKER_SOURCE } from "./helpers/ask-worker.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FIXTURES = path.join(ROOT, "tests/fixtures");
@@ -73,6 +74,8 @@ test("the page's expected summary is what the panel would say for its closed cas
   const nodes = { "blocking-status": element(), "blocking-summary": element(), "blocking-button": element(), "blocking-note": element() };
   const context = vm.createContext({
     console,
+    setTimeout,
+    clearTimeout,
     document: { getElementById: (id) => nodes[id] },
     chrome: {
       runtime: {
@@ -86,6 +89,7 @@ test("the page's expected summary is what the panel would say for its closed cas
       }
     }
   });
+  vm.runInContext(ASK_WORKER_SOURCE, context);
   vm.runInContext(readFileSync(path.join(ROOT, "extension/popup/blocking-panel.js"), "utf8"), context);
   await vm.runInContext("blockingPanelShown", context);
 
