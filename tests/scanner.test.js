@@ -529,6 +529,98 @@ test("an iframe's src is stored without credentials, query, or fragment; no src 
   assert.equal(inline.hasSrcdoc, true);
 });
 
+// Decision 0037: each frame's place on the screen and where clicks go. A
+// fake frame describes itself as the overlay fakes do (__rect, __style).
+const sized = (width, height) => ({ left: 0, top: 0, width, height });
+
+function fakeFrame(src, { rect, style = {}, parent = null, title = "" } = {}) {
+  const attributes = new Map(src ? [["src", src]] : []);
+  return {
+    __tagName: "IFRAME",
+    __parent: parent,
+    ...(rect ? { __rect: rect } : {}),
+    __style: style,
+    __attributes: attributes,
+    src: src ?? "",
+    title,
+    sandbox: [],
+    hasAttribute: (name) => attributes.has(name)
+  };
+}
+
+test("a frame's box, opacity, visibility and pointer-events are recorded; a hidden one has a box of nothing", () => {
+  const shown = fakeFrame("https://consent.example/dialog?id=SECRET", {
+    rect: { left: -10, top: 20, width: 1300, height: 700 },
+    style: { opacity: "0.5", visibility: "visible", pointerEvents: "auto" }
+  });
+  const hidden = fakeFrame("https://pixel.example/p", { style: { display: "none", visibility: "hidden", pointerEvents: "none" } });
+  const sandbox = loadScannerScripts({ location: new URL(PAGE_URL), document: fakeDocument({ url: PAGE_URL, iframes: [shown, hidden] }) });
+
+  const [first, second] = evaluate(sandbox, "scanIframes()");
+  assert.deepEqual(first, {
+    src: "https://consent.example/dialog",
+    title: "",
+    sandbox: [],
+    hasSrcdoc: false,
+    rect: { left: -10, top: 20, width: 1300, height: 700 },
+    opacity: "0.5",
+    visibility: "visible",
+    pointerEvents: "auto",
+    coveredControls: []
+  });
+  assert.deepEqual([second.rect, second.opacity, second.visibility, second.pointerEvents], [{ left: 0, top: 0, width: 0, height: 0 }, "1", "hidden", "none"]);
+});
+
+test("a frame's covered controls are the hit tests' controls whose click goes to it", () => {
+  const body = { __tagName: "BODY", __rect: sized(1280, 720) };
+  // A fixed wrapper with the frame inside, over two buttons.
+  const wrapper = { __tagName: "DIV", __parent: body, __rect: sized(1280, 720) };
+  const over = fakeFrame("https://consent.example/", { parent: wrapper, rect: sized(1280, 600), style: { opacity: "1" } });
+  const beside = fakeFrame("https://video.example/", { parent: body, rect: { left: 0, top: 650, width: 300, height: 60 } });
+  const hidden = fakeFrame("https://pixel.example/", { parent: body });
+  const buttonA = { __tagName: "BUTTON", __parent: body, __rect: { left: 80, top: 100, width: 120, height: 36 } };
+  const buttonB = { __tagName: "BUTTON", __parent: body, __rect: { left: 240, top: 100, width: 120, height: 36 } };
+  const link = { __tagName: "A", __parent: body, __rect: { left: 900, top: 680, width: 80, height: 20 } };
+
+  const scan = scanHitTestsIn({
+    elements: [body, wrapper, buttonA, buttonB, link],
+    interactive: [buttonA, buttonB, link],
+    hitAt: (x, y) => (y < 600 ? over : link),
+    frames: [over, beside, hidden]
+  });
+
+  assert.deepEqual(scan.iframes.map((frame) => frame.coveredControls), [["button", "button"], [], []]);
+  // The hit tests themselves are as before: the frame and the wrapper.
+  assert.deepEqual(scan.hitTests.map((hitTest) => hitTest.tagName), ["button", "button", "a"]);
+  assert.equal(JSON.stringify(scan).includes("controlsCovering"), false, "the lookup isn't part of the scan");
+});
+
+test("a frame no hit test could reach, or a scan whose hit tests found nothing, covers no control", () => {
+  const body = { __tagName: "BODY", __rect: sized(1280, 720) };
+  const frame = fakeFrame("https://consent.example/", { parent: body, rect: sized(1280, 720) });
+  const button = { __tagName: "BUTTON", __parent: body, __rect: { left: 80, top: 100, width: 120, height: 36 } };
+
+  const nothing = scanHitTestsIn({ elements: [body, button], interactive: [button], hitAt: () => null, frames: [frame] });
+  assert.deepEqual(nothing.hitTests, [{ tagName: "button", coveredBy: null }]);
+  assert.deepEqual(nothing.iframes[0].coveredControls, []);
+
+  const toButton = scanHitTestsIn({ elements: [body, button], interactive: [button], hitAt: () => button, frames: [frame] });
+  assert.deepEqual(toButton.iframes[0].coveredControls, []);
+});
+
+test("a frame observation holds its address, title, sandbox, srcdoc, box, three styles and covered controls, nothing else", () => {
+  const frame = fakeFrame("https://user:pw@consent.example/d?token=SECRET#SECRET", { rect: sized(10, 10), title: "Consent" });
+  frame.id = "SECRET-ID";
+  frame.className = "SECRET";
+  frame.textContent = "SECRET fallback text";
+  const sandbox = loadScannerScripts({ location: new URL(PAGE_URL), document: fakeDocument({ url: PAGE_URL, iframes: [frame] }) });
+  const [observed] = evaluate(sandbox, "scanIframes()");
+
+  assert.deepEqual(Object.keys(observed).sort(), ["coveredControls", "hasSrcdoc", "opacity", "pointerEvents", "rect", "sandbox", "src", "title", "visibility"]);
+  assert.equal(JSON.stringify(observed).includes("SECRET"), false);
+  assert.equal(JSON.stringify(observed).includes("pw"), false);
+});
+
 // The whole-page version of hard boundary #1: put a marker in every place a
 // URL can carry one -- the page's own address, link credentials, query and
 // fragment, a form action, a submit-button override, an iframe src -- and
@@ -726,11 +818,11 @@ test("controls shadowing getBoundingClientRect or tagName don't stop the scan", 
 // __parent; elementFromPoint is the test's own stand-in for the browser.
 // `stackAt` stands in for elementsFromPoint(), and `ownUi` lists the elements
 // WebSentinel made itself (marked as the panel's host is, by identity).
-function scanHitTestsIn({ elements, interactive, hitAt, stackAt, ownUi = [] }) {
+function scanHitTestsIn({ elements, interactive, hitAt, stackAt, ownUi = [], frames = [] }) {
   const sandbox = loadScannerScripts({
     location: new URL(PAGE_URL),
     window: { innerWidth: 1280, innerHeight: 720 },
-    document: fakeDocument({ url: PAGE_URL, elements, interactive, elementFromPoint: hitAt, elementsFromPoint: stackAt })
+    document: fakeDocument({ url: PAGE_URL, elements, interactive, iframes: frames, elementFromPoint: hitAt, elementsFromPoint: stackAt })
   });
 
   sandbox.__ownUi = ownUi;

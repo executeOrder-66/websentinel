@@ -553,6 +553,15 @@ fixed.**
 
 - **F9. No rule reads the button or iframe observations** (`CLAUDE.md`,
   Phase 6). It's behind two MVP lines (`docs/release-1.0.0.md`).
+  **Frames, measured 2026-11-27** (decision 0037 §2): on 15 front pages in
+  Brave, 23 of 25 frames were hidden or tiny, and one covered most of the
+  window (theguardian.com's consent dialog, from its own subdomain).
+  **Frames built 2026-11-27, awaiting the Brave check** (decision 0037,
+  Phase 44): "Another site's frame covers this page", Medium, for a frame
+  on another site's address with more than 70% of the window inside it,
+  opacity 0.1 or more, over at least one of the page's links, buttons or
+  fields by the hit test; Inspect Mode runs it on a selected frame. The
+  buttons half stays open, later in decision 0034 §5's order.
 - **F10. A long reason cut at 300 loses its own words** (decision 0015's
   build notes).
 - **F11. "by severity" on the full report page, "by level" in reports**

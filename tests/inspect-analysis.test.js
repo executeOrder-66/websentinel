@@ -200,6 +200,54 @@ test("a transparent overlay: its observation and the controls whose clicks it wo
   assert.deepEqual([finding.type, finding.severity], ["possible-click-interception", "high"]);
 });
 
+// Decision 0037 §3d: a selected frame gets the page scan's frame rule, with
+// its own hit tests, as an overlay does.
+function frameElement({ src = "https://consent.example/dialog?id=SECRET", title = "", style = { opacity: "1" }, rect = { left: 0, top: 0, width: 1280, height: 720 } } = {}) {
+  return element("iframe", src ? { src, title } : { title }, { rect, style, src: src ?? "", title, sandbox: [] });
+}
+
+test("a selected frame: its observation, with the controls its own hit tests send to it, and the frame rule's finding", () => {
+  const frame = frameElement();
+  const buttons = [590, 700].map((left) => element("button", {}, { rect: { left, top: 340, width: 100, height: 40 }, type: "button" }));
+  const page = inspector({ interactive: buttons, elementFromPoint: () => frame });
+
+  const observation = page.observe(frame);
+  assert.deepEqual(observation.iframes, [
+    {
+      src: "https://consent.example/dialog",
+      title: "",
+      sandbox: [],
+      hasSrcdoc: false,
+      rect: { left: 0, top: 0, width: 1280, height: 720 },
+      opacity: "1",
+      visibility: "visible",
+      pointerEvents: "auto",
+      coveredControls: ["button", "button"]
+    }
+  ]);
+  assert.deepEqual(observation.hitTests, [{ tagName: "button", coveredBy: [0] }, { tagName: "button", coveredBy: [0] }]);
+
+  const findings = collectFindings(observation);
+  assert.deepEqual(findings.map(({ type, severity, reasons }) => [type, severity, reasons]), [
+    [
+      "other-site-frame-over-page",
+      "medium",
+      ["A frame from consent.example covers 100% of the window.", "Clicking the middle of 2 buttons on this page would hit the frame instead."]
+    ]
+  ]);
+});
+
+test("a selected frame with no box covers nothing, and anything that isn't a frame has no frame observation", () => {
+  const hidden = frameElement({ rect: { left: 0, top: 0, width: 0, height: 0 } });
+  const button = element("button", {}, { rect: { left: 590, top: 340, width: 100, height: 40 }, type: "button" });
+  const page = inspector({ interactive: [button], elementFromPoint: () => hidden });
+
+  const observation = page.observe(hidden);
+  assert.deepEqual([observation.overlays, observation.hitTests, observation.iframes[0].coveredControls], [[], [], []]);
+  assert.deepEqual(collectFindings(observation), []);
+  assert.deepEqual(page.observe(button).iframes, []);
+});
+
 test("text is capped at 200 characters, with a flag; a detached element isn't observed", () => {
   const long = element("button", {}, { text: `  ${"x".repeat(5000)}`, type: "button" });
   const observation = inspector().observe(long);
@@ -264,12 +312,29 @@ test("only what the rules read goes to the worker; the element's text stays in t
   await settle();
 
   assert.deepEqual(Object.keys(page.sent[0].observation).sort(), [
-    "allowControls", "destination", "element", "forms", "hitTests", "links", "notificationPermission", "overlays", "page", "viewport"
+    "allowControls", "destination", "element", "forms", "hitTests", "iframes", "links", "notificationPermission", "overlays", "page", "viewport"
   ]);
+  assert.deepEqual(page.sent[0].observation.iframes, []);
   // Two labels for the activity record (decision 0013 §4), never the text.
   assert.deepEqual(page.sent[0].observation.element, { tagName: "button", destinationCategory: null });
   assert.doesNotMatch(JSON.stringify(page.sent), /MARKER-TEXT/);
   assert.match(page.value("results")[1].observation.profile.text, /MARKER-TEXT/);
+});
+
+test("of a selected frame, only the frame rule's inputs go to the worker: not its title or sandbox", async () => {
+  const frame = frameElement({ title: "MARKER-TITLE" });
+  frame.sandbox = ["allow-scripts"];
+  const button = element("button", {}, { rect: { left: 590, top: 340, width: 100, height: 40 }, type: "button" });
+  const page = analysisPage({ interactive: [button], elementFromPoint: () => frame });
+
+  press(page, frame);
+  await settle();
+
+  const [sentFrame] = page.sent[0].observation.iframes;
+  assert.deepEqual(Object.keys(sentFrame).sort(), ["coveredControls", "hasSrcdoc", "opacity", "pointerEvents", "rect", "src", "visibility"]);
+  assert.deepEqual(sentFrame.coveredControls, ["button"]);
+  assert.doesNotMatch(JSON.stringify(page.sent), /MARKER-TITLE|allow-scripts|SECRET/);
+  assert.equal(page.value("results")[1].observation.iframes[0].title, "MARKER-TITLE", "the page keeps it");
 });
 
 test("of the destination, only its path extension goes to the worker", async () => {

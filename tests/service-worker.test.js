@@ -1245,6 +1245,7 @@ const overlayObservation = () => ({
   forms: [],
   overlays: [{ tagName: "div", opacity: "0.02", pointerEvents: "auto", visibility: "visible", rect: { left: 0, top: 0, width: 1280, height: 720 } }],
   hitTests: [{ tagName: "button", coveredBy: [0] }],
+  iframes: [],
   allowControls: [],
   notificationPermission: null
 });
@@ -1286,12 +1287,45 @@ test("a malformed or oversized inspection report is refused", () => {
     { ...valid, hitTests: [5] },
     { ...valid, allowControls: undefined },
     { ...valid, allowControls: [{}, {}] },
-    { ...valid, allowControls: ["button"] }
+    { ...valid, allowControls: ["button"] },
+    { ...valid, iframes: undefined },
+    { ...valid, iframes: [{}, {}] },
+    { ...valid, iframes: ["iframe"] }
   ];
 
   for (const observation of malformed) {
     assert.deepEqual(inspect(observation).reply, { type: "inspect-error" }, JSON.stringify(observation)?.slice(0, 80));
   }
+});
+
+// Decision 0037 §3d: a selected frame gets the page scan's frame rule.
+test("inspect-element runs the frame rule on a selected frame", () => {
+  const observation = {
+    ...overlayObservation(),
+    overlays: [{ tagName: "iframe", opacity: "1", pointerEvents: "auto", visibility: "visible", rect: { left: 0, top: 0, width: 1280, height: 720 } }],
+    iframes: [
+      {
+        src: "https://consent.example/dialog",
+        hasSrcdoc: false,
+        rect: { left: 0, top: 0, width: 1280, height: 720 },
+        opacity: "1",
+        visibility: "visible",
+        pointerEvents: "auto",
+        coveredControls: ["button"]
+      }
+    ]
+  };
+
+  const { reply } = inspect(observation);
+
+  assert.deepEqual(reply.findings.map(({ type, severity, reasons }) => ({ type, severity, reasons })), [
+    {
+      type: "other-site-frame-over-page",
+      severity: "medium",
+      reasons: ["A frame from consent.example covers 100% of the window.", "Clicking the middle of 1 button on this page would hit the frame instead."]
+    }
+  ]);
+  assert.deepEqual(stored, {}, "nothing is stored");
 });
 
 // Decision 0012 §5: the popup's Downloads section asks the worker. Without

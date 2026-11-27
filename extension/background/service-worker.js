@@ -898,6 +898,7 @@ function isInspectionReport(observation) {
     isObjectList(observation.forms, 1) &&
     isObjectList(observation.overlays, 1) &&
     isObjectList(observation.hitTests, Infinity) &&
+    isObjectList(observation.iframes, 1) &&
     isObjectList(observation.allowControls, 1) &&
     (observation.element === undefined || isObject(observation.element))
   );
@@ -914,7 +915,7 @@ function answerInspection(message, sender, sendResponse) {
   }
 
   try {
-    const { page, viewport, links, forms, overlays, hitTests, allowControls, notificationPermission } = message.observation;
+    const { page, viewport, links, forms, overlays, hitTests, iframes, allowControls, notificationPermission } = message.observation;
     const findings = collectFindings({
       page,
       viewport,
@@ -922,6 +923,7 @@ function answerInspection(message, sender, sendResponse) {
       forms,
       overlays,
       hitTests,
+      iframes,
       allowControls,
       notificationPermission
     });

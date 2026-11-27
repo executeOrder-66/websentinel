@@ -192,8 +192,20 @@ function withPaint(overlays, elements, hitTests) {
   return overlays;
 }
 
+// The tags of the controls whose hit test names overlay `index`: the click
+// at their centre would go to that element, or into it. [] for an element
+// that isn't an overlay (no box).
+function controlsCoveredBy(index, hitTests) {
+  if (!Number.isInteger(index)) {
+    return [];
+  }
+  return hitTests.filter((hitTest) => Array.isArray(hitTest.coveredBy) && hitTest.coveredBy.includes(index)).map((hitTest) => hitTest.tagName);
+}
+
 // Returns both lists: `overlays`, one observation per element with a box,
-// and `hitTests`, which refer to overlays by position.
+// and `hitTests`, which refer to overlays by position. `controlsCovering`
+// gives an element's covered controls from those hit tests, for the frame
+// list (decision 0037); it holds the page's elements, so it's never sent.
 function scanOverlays(elements) {
   const overlays = [];
   const observed = [];
@@ -212,7 +224,11 @@ function scanOverlays(elements) {
   }
 
   const hitTests = scanHitTests(indexOf);
-  return { overlays: withPaint(overlays, observed, hitTests), hitTests };
+  return {
+    overlays: withPaint(overlays, observed, hitTests),
+    hitTests,
+    controlsCovering: (element) => controlsCoveredBy(indexOf.get(element), hitTests)
+  };
 }
 
 // The page's hit tests with one element as overlay 0: which controls'

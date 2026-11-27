@@ -33,28 +33,12 @@
 import { createFinding } from "./create-finding.js";
 import { getSeverityWeight } from "../risk/risk-engine.js";
 import { analyzeOverlaySignals } from "../analyzer/overlay-analyzer.js";
-import { describeElement } from "./element-words.js";
+import { describeElement, describeControls, controlTagsOnly } from "./element-words.js";
 
 const FINDING_TYPE = "possible-click-interception";
 
 function isViewport(viewport) {
   return Number.isFinite(viewport?.width) && Number.isFinite(viewport?.height);
-}
-
-const CONTROL_KINDS = [
-  ["link", "links", (tag) => tag === "a"],
-  ["button", "buttons", (tag) => tag === "button"],
-  ["form field", "form fields", (tag) => tag === "input" || tag === "select" || tag === "textarea"]
-];
-
-// ["a", "a", "button"] -> "2 links and 1 button".
-function describeControls(tags) {
-  const parts = CONTROL_KINDS.map(([singular, plural, matches]) => {
-    const count = tags.filter(matches).length;
-    return count === 0 ? null : `${count} ${count === 1 ? singular : plural}`;
-  }).filter(Boolean);
-
-  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }
 
 function describeOpacity(opacity) {
@@ -72,9 +56,7 @@ export function detectClickInterception(overlay, context, index) {
 
   // Only tags the hit tests name as links, buttons or form fields are
   // counted; the scanner's selector allows nothing else.
-  const intercepted = signals.interceptedControls.filter((tag) =>
-    CONTROL_KINDS.some(([, , matches]) => matches(tag))
-  );
+  const intercepted = controlTagsOnly(signals.interceptedControls);
 
   // Invisible by opacity, or (decision 0003 §5a) by drawing nothing at all,
   // and the latter only when the hit test confirms it takes a control's

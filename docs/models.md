@@ -114,6 +114,33 @@ The whole scan result (`scanner/scanner.js`'s `scanPage()`) wraps these:
 }
 ```
 
+**Iframe observation, as implemented** (`scanner/iframe-scanner.js`). One per
+`<iframe>` in the document, hidden ones included. The frame's own page is
+never read. The box, the three styles and `coveredControls` were added with
+decision 0037, for the frame rule (`detection/frame-over-page-rule.js`):
+
+```javascript
+{
+  src: "https://consent.example/dialog",  // the src property, without credentials,
+                                          // query or fragment; null with none
+  title: "Consent",                       // the title attribute's text
+  sandbox: [],                            // the sandbox tokens
+  hasSrcdoc: false,                       // whether it has srcdoc; never its text
+  rect: { left: 0, top: 0, width: 1440, height: 900 },  // getBoundingClientRect(),
+                                          // viewport-relative; all 0 when hidden
+  opacity: "1",                           // getComputedStyle(), as the browser reports it
+  visibility: "visible",                  // getComputedStyle()
+  pointerEvents: "auto",                  // getComputedStyle()
+  coveredControls: ["button", "a"]        // the tags of the hit tests (below) whose
+                                          // `coveredBy` names this frame: the click at
+                                          // the control's centre would go to it; [] none
+}
+```
+
+Inspect Mode sends the worker a selected frame's observation without its
+`title` and `sandbox`, the rule's inputs only, with `coveredControls` from
+its own hit tests (decision 0037 §3d).
+
 **Overlay observation, as implemented** (`scanner/overlay-scanner.js`, Phase 8,
 decision 0003). One per element with a non-zero box, uncapped:
 
@@ -395,6 +422,7 @@ Current status:
 | `sensitive-form-other-host` | `detection/sensitive-form-other-host-rule.js` | implemented (form rule). Was `password-form-other-host` until 2026-10-09; now also payment-card and one-time-code fields |
 | `possible-click-interception` | `detection/click-interception-rule.js` | implemented in Phase 8 (decision 0003): three signals and not `visibility: hidden` give medium; high when the browser's hit test sends a link's, button's or form field's click to it |
 | `new-tab-after-press` | `detection/new-tab-after-press-rule.js` | implemented in Phase 9 (decision 0004): a tab opened within 1,000 ms of a plain press; medium on nothing interactive, low on a same-tab link, nothing for new-tab links and submissions, other form controls, modifier keys or other buttons. Its `count` counts tabs, not elements |
+| `other-site-frame-over-page` | `detection/frame-over-page-rule.js` | implemented in Phase 44 (decision 0037, MVP line 10): a frame from another site's http(s) address (not srcdoc), more than 70% of the window inside it, opacity 0.1 or more, taking clicks, with at least one link's, button's or field's centre sent to it by the hit test; medium. Also run on a frame selected in Inspect Mode |
 | external destination | — | **not planned as its own rule** |
 
 `external-destination` is deliberately not on the roadmap as a standalone
