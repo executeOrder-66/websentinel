@@ -574,8 +574,8 @@ fixed.**
   separate misleading controls on measured pages, or a control's action
   becomes visible without pressing it. F9 is closed.
 - **F10. A long reason cut at 300 loses its own words** (decision 0015's
-  build notes). **Built 2026-11-28, awaiting the Brave check** (decision
-  0041, Phase 48): a long reason is shortened in the middle, keeping its
+  build notes). **Resolved 2026-11-28, checked in Brave** (decision 0041,
+  Phase 48): a long reason is shortened in the middle, keeping its
   start and its end, in the reports (300 characters) and in the stored scan
   (1,000), so the rule's explanation, which comes last, stays. Measured
   first: no reason on 25 front pages reached 300.

@@ -6105,6 +6105,16 @@ stored scan's cut at 1,000 did the same. Measured first: on 25 front pages
 *Screenshots that settle it:* the pasted reason and note from step 3, and
 the full report page's reason in step 4.
 
+### Brave check, 2026-11-28: Phase 48 done
+
+- **The scan report fixture:** the pasted Page Scan Report's long-name
+  reason kept its start, three dots, and `[.]pdf[.]exe" ends in ".exe",
+  which is a program or installer, ...`; the note read "shortened in the
+  middle, keeping its start and its end, with three dots between."
+- **The 3,000,000-character name:** the full report page's reason kept its
+  start, `...` among the x's, and `x0.pdf.exe" ends in ".exe", ...`.
+- F10 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

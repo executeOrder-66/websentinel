@@ -147,6 +147,32 @@ The choices:
     for the same reason.
 - **Not verified:** the Brave check; Chrome.
 
+## Brave check, 2026-11-28
+
+By the maintainer, in Brave with this branch's extension reloaded, from
+screenshots and the pasted plain text:
+- **`scan-report-page.html`:** the popup gave three findings, all Medium,
+  "Download with a misleading file name" on 13 parts, 75/100. The full
+  report page showed the 400-character name's reason whole (it's under the
+  record's 1,000), ending `.pdf.exe" ends in ".exe", which is a program or
+  installer, though the ".pdf" before it makes it look like a document.`
+- **Its Page Scan Report, as plain text (pasted):** the long name's reason
+  read `The suggested file name "aaa...`, the a's, three dots, more a's, and
+  `[.]pdf[.]exe" ends in ".exe", which is a program or installer, though
+  the ".pdf" before it makes it look like a document.`, the end of the name
+  and the explanation kept. The note under "What this report can't say"
+  read "... and anything longer than 300 characters is shortened in the
+  middle, keeping its start and its end, with three dots between.", wrapped
+  as the test predicts. The other reasons, the ten shown and "3 more", were
+  as before.
+- **The 3,000,000-character name** (`names?n=1&len=3000000`): Medium, 50/100,
+  "Unusual link address" and "Download with a misleading file name". The
+  full report page's download reason started `The suggested file name "xxx`,
+  had `...` among the x's, and ended `x0.pdf.exe" ends in ".exe", which is a
+  program or installer, though the ".pdf" before it makes it look like a
+  document.`
+- **Not seen:** the Markdown and PDF formats; Chrome.
+
 ## Sources
 
 - Decision 0015 §3 and §9, and its build notes; decision 0036.
