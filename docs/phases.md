@@ -6034,6 +6034,20 @@ and CNN's popup.
   changed here (decision 0039's Brave pass).
 - Release 1.0.4 is ready to tag.
 
+### After the tag, 2026-11-27: step 4's wording
+
+Fixed on its own branch, after `v1.0.4`, as the maintainer asked: the
+release fixture's step 4 reads the popup's status and findings, then has
+the full report opened for the "Checked 153 parts ..." sentence, and says
+the popup doesn't show it. One screenshot marker covers both, so the page
+keeps its 153 parts: my first version added a second marker, an element,
+which moved every count the page predicts, and three tests failed on it. A
+test in `tests/release-fixture.test.js` checks the order in step 4, and
+that no popup script writes the counts sentence and the report page's
+does. Predictions hashed first (SHA-256 beginning `d62e9b90`); 1873 pass;
+against `main`'s step 4, only the new test fails. No extension file
+changes.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

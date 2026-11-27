@@ -158,3 +158,7 @@ The maintainer, Brave, WebSentinel reloaded (screenshots):
   65/100 and two findings. The fixture's wording isn't changed here.
 
 As predicted otherwise. Release 1.0.4 is ready to tag.
+
+**After the tag:** step 4's wording was fixed on its own branch
+(`docs/phases.md`, Phase 46, "After the tag"); `v1.0.4` stays on the
+commit the maintainer checked.
