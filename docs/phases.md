@@ -5701,6 +5701,60 @@ opened as tabs, Scan Page and Inspect pressed:
 
 F7 is done. What it found is flag F32, for decision 0035.
 
+## Phase 42 — When the worker doesn't answer (decision 0035), 2026-11-27
+
+Flag F32, found trying F7: no page that asks the worker had a time limit,
+and three pages blamed the wrong thing when it failed.
+
+### Build, 2026-11-27
+
+- **Measured first** in headed Brave: the slowest healthy answer was 480 ms
+  (Scan Page on a page of about 26,000 elements); bbc.com 43 ms.
+- **A 15-second limit on every request** from the popup, the dashboard and
+  the warning page, through `popup/ask-worker.js`. With no answer the
+  pages say "WebSentinel didn't answer. Reloading it from the browser's
+  extensions page may help."; the downloads line says it couldn't read its
+  download checks, and the dashboard shows its record. The "browser's own
+  pages" and "opened without a site" sentences stay for the worker's own
+  answers.
+- **Tests:** 1785 pass, 15 new. On `main`'s files the 9 files that load the
+  helper failed. 8 of 8 mutation checks caught, each as predicted. The two
+  broken copies, headless, now settle by 17 seconds with the new sentences.
+
+**For the Brave check.**
+1. **Healthy, after reloading WebSentinel:** on `smoke-page.html`, Scan Page,
+   Inspect an element (then Stop), the blocking line, the Downloads line
+   and Open dashboard all work as before. On `blocked-sites-page.html`, a
+   blocked site's warning page shows its three choices.
+2. **A broken copy, on purpose:** in `brave://extensions`, turn the real
+   WebSentinel off, then Load unpacked and choose
+   `/private/tmp/claude-501/-Users-udayanshakya-websentinel/1d90e4be-c9a7-409e-9888-554b4c559334/scratchpad/d0035/m1`
+   (a copy whose worker fails to load). Say whether its card shows
+   "Errors". Then, on `smoke-page.html`, open its popup and press Scan Page
+   and Inspect an element: for about 15 seconds they wait, then each says
+   "WebSentinel didn't answer. Reloading it from the browser's extensions
+   page may help."; the blocking line says the same, and Downloads says it
+   couldn't read its download checks. Open dashboard: after about 15
+   seconds it shows its record. Then Remove the copy and turn the real
+   WebSentinel back on.
+
+*Screenshots that settle it:* the copy's card, its popup after 15 seconds,
+and its dashboard.
+
+### Brave check, 2026-11-27: Phase 42 done
+
+- **The real WebSentinel:** the popup's lines filled at once, Scan Page gave
+  100/100 with the six findings, and the dashboard showed the scan.
+  Inspect Mode and the warning page weren't shown.
+- **The broken copy:** its card showed "Errors" ("Service worker
+  registration failed. Status code: 3"). Its popup waited on "Checking…"
+  and "Sending scan request...", then said "WebSentinel didn't answer. …"
+  for Scan Page, Inspect and blocking, and "couldn't read its download
+  checks" for Downloads; the dashboard showed its empty record.
+- The Blocked sites line then says "WebSentinel can't tell which site this
+  page is on.", which is true without the worker; left as it is.
+- F32 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

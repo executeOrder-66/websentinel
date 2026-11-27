@@ -16,24 +16,19 @@
 // touches the clipboard, makes a blob or starts a download. Every function
 // resolves or returns, and never rejects or throws.
 
+// Both ask through ask-worker.js's requestFromWorker() (decision 0035), so a
+// worker that doesn't answer in time ends the wait, and the dashboard shows
+// its record without download checks instead of staying blank.
 export async function requestDownloadChecks() {
-  try {
-    const reply = await chrome.runtime.sendMessage({ type: "download-checks" });
-    return reply?.type === "download-checks" ? reply : null;
-  } catch {
-    return null;
-  }
+  const { answered, reply } = await requestFromWorker({ type: "download-checks" });
+  return answered && reply?.type === "download-checks" ? reply : null;
 }
 
 // { ok, cleared }: how many tabs' lists were removed, or ok false.
 export async function requestClearActivity() {
-  try {
-    const reply = await chrome.runtime.sendMessage({ type: "clear-activity" });
-    if (reply?.type === "activity-cleared" && Number.isSafeInteger(reply.cleared) && reply.cleared >= 0) {
-      return { ok: true, cleared: reply.cleared };
-    }
-  } catch {
-    // The worker didn't answer.
+  const { answered, reply } = await requestFromWorker({ type: "clear-activity" });
+  if (answered && reply?.type === "activity-cleared" && Number.isSafeInteger(reply.cleared) && reply.cleared >= 0) {
+    return { ok: true, cleared: reply.cleared };
   }
   return { ok: false, cleared: 0 };
 }

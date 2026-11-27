@@ -117,29 +117,24 @@ scanButton.addEventListener("click", async () => {
   findingsSection.hidden = true;
   reportTabId = null;
 
-  try {
-    const response = await chrome.runtime.sendMessage({
-      type: "scan-page"
-    });
+  // ask-worker.js (decision 0035): no answer in time, or a failed request,
+  // is said as such, not as a problem with the page.
+  const result = await requestFromWorker({ type: "scan-page" });
+  const response = result.answered ? result.reply : null;
+  if (response?.type === "scan-response") {
+    const findings = response.findings ?? [];
 
-    if (response?.type === "scan-response") {
-      const findings = response.findings ?? [];
+    pageStatus.textContent = describePage(response.page);
+    renderHeadline(findings, response.score ?? 0);
 
-      pageStatus.textContent = describePage(response.page);
-      renderHeadline(findings, response.score ?? 0);
-
-      renderSummary(findings);
-      renderReportOffer(response.report, findings.length > 0);
-      reportTabId = response.report === "saved" ? response.tabId : null;
-      findingsSection.hidden = false;
-    } else {
-      pageStatus.textContent = "Not scanned";
-      status.textContent = response?.message ?? "No response from page.";
-    }
-  } catch (error) {
-    console.error("Failed to send scan request:", error);
+    renderSummary(findings);
+    renderReportOffer(response.report, findings.length > 0);
+    reportTabId = response.report === "saved" ? response.tabId : null;
+    findingsSection.hidden = false;
+  } else {
     pageStatus.textContent = "Not scanned";
-    status.textContent = "Unable to request a scan.";
+    status.textContent =
+      response?.type === "scan-error" && typeof response.message === "string" ? response.message : WORKER_NO_ANSWER_TEXT;
   }
 });
 

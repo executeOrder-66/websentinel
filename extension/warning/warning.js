@@ -16,9 +16,11 @@
 import { describeBlockedAddress } from "../blocking/blocked-sites.js";
 import { buildWarningView, buildAddressFacts } from "./warning-view.js";
 
+// Requests go through ask-worker.js's requestFromWorker() (decision 0035),
+// loaded first by warning.html: no answer in time is said as such, not as
+// a page opened without a site.
 const MESSAGE_TYPE = "blocked-site-warning";
 const UNAVAILABLE_TEXT = "That option isn't available now. Reload this page.";
-const FAILED_TEXT = "WebSentinel couldn't do that. Reload this page.";
 
 const address = location.hash.slice(1);
 const byId = (id) => document.getElementById(id);
@@ -67,18 +69,18 @@ async function act(event, request) {
     button.disabled = true;
   });
 
-  try {
-    const reply = await chrome.runtime.sendMessage({ type: MESSAGE_TYPE, request });
-    if (reply?.ok !== true) {
-      say(UNAVAILABLE_TEXT);
-      return;
-    }
-    // Go back is done by the worker; the other two end by opening the site.
-    if (request === "open-once" || request === "stop-blocking") {
-      location.replace(address);
-    }
-  } catch {
-    say(FAILED_TEXT);
+  const { answered, reply } = await requestFromWorker({ type: MESSAGE_TYPE, request });
+  if (!answered) {
+    say(WORKER_NO_ANSWER_TEXT);
+    return;
+  }
+  if (reply?.ok !== true) {
+    say(UNAVAILABLE_TEXT);
+    return;
+  }
+  // Go back is done by the worker; the other two end by opening the site.
+  if (request === "open-once" || request === "stop-blocking") {
+    location.replace(address);
   }
 }
 
@@ -89,15 +91,11 @@ async function start() {
     return;
   }
 
-  let state = "invalid";
-  try {
-    const reply = await chrome.runtime.sendMessage({ type: MESSAGE_TYPE, request: "open" });
-    if (reply?.ok === true) state = reply.state;
-  } catch {
-    state = "invalid";
-  }
+  const { answered, reply } = await requestFromWorker({ type: MESSAGE_TYPE, request: "open" });
+  const state = !answered ? "no-answer" : reply?.ok === true ? reply.state : "invalid";
   const view = buildWarningView(state);
-  render(view, view.state === "invalid" ? null : describeBlockedAddress(address));
+  // No answer: the address isn't shown, since nothing confirmed it's blocked.
+  render(view, view.state === "invalid" || view.state === "no-answer" ? null : describeBlockedAddress(address));
 }
 
 byId("settings").addEventListener("click", () => chrome.runtime.openOptionsPage());

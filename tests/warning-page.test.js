@@ -9,33 +9,38 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fakePage, loadPage } from "./helpers/fake-page.js";
 import { ALL_WARNING_SENTENCES, WARNING_STATES, buildWarningView } from "../extension/warning/warning-view.js";
+import { askWorkerGlobals, limitClock } from "./helpers/ask-worker.js";
 
 const PAGE_IDS = { heading: "h1", lines: "div", facts: "dl", notes: "ul", actions: "div", status: "p", settings: "button" };
 const ADDRESS = "http://user:pw@blocked.localhost:8000/secret/path?token=abc";
 
 // Opens the page with the worker answering `reply(message)`.
-async function openWarning({ reply = () => ({ ok: true, state: "warn" }), framed = false, hash = `#${ADDRESS}` } = {}) {
+async function openWarning({ reply = () => ({ ok: true, state: "warn" }), framed = false, hash = `#${ADDRESS}`, clock } = {}) {
   const page = fakePage(PAGE_IDS);
   const sent = [];
   const replaced = [];
   let optionsOpened = 0;
   const self = {};
+  const chrome = {
+    runtime: {
+      sendMessage: async (message) => {
+        sent.push(message);
+        return reply(message);
+      },
+      openOptionsPage: () => {
+        optionsOpened += 1;
+      }
+    }
+  };
   const module = await loadPage(new URL("../extension/warning/warning.js", import.meta.url).href, {
     document: page.document,
     window: { self, top: framed ? {} : self },
     location: { hash, replace: (url) => replaced.push(url) },
-    chrome: {
-      runtime: {
-        sendMessage: async (message) => {
-          sent.push(message);
-          return reply(message);
-        },
-        openOptionsPage: () => {
-          optionsOpened += 1;
-        }
-      }
-    }
+    chrome,
+    // ask-worker.js, which warning.html loads first (decision 0035).
+    ...askWorkerGlobals(chrome, clock)
   });
+  if (clock?.onStart) clock.onStart(page);
   await module.warningPageShown;
 
   const button = (id) => page.byId.actions.querySelectorAll("button").find((candidate) => candidate.id === `action-${id}`);
@@ -85,18 +90,30 @@ test("each other state shows its own sentences, with Go back only", async () => 
   assert.deepEqual((await openWarning({ reply: () => ({ ok: true, state: "invalid" }) })).page.byId.facts.children, []);
 });
 
-test("if the worker can't be asked, or refuses, the page shows the state with the fewest options", async () => {
+test("if the worker refuses, the page shows the state with the fewest options", async () => {
+  for (const reply of [() => ({ ok: false, reason: "sender" }), () => ({ ok: true, state: "constructor" }), () => ({ ok: true, state: "no-answer" })]) {
+    const shown = await openWarning({ reply });
+    // "no-answer" is the page's own state; from the worker it isn't one.
+    const expected = reply().state === "no-answer" ? "WebSentinel didn't answer" : "This page was opened without a site to show";
+    assert.equal(shown.page.byId.heading.textContent, expected);
+    assert.deepEqual(shown.buttons(), ["Go back"]);
+  }
+});
+
+// Decision 0035: no answer, or a failed request, says so, and shows no
+// address, since nothing confirmed it's blocked.
+test("if the worker can't be asked, or gives no reply, the page says WebSentinel didn't answer", async () => {
   for (const reply of [
-    () => ({ ok: false, reason: "sender" }),
     () => undefined,
     () => {
       throw new Error("Could not establish connection.");
-    },
-    () => ({ ok: true, state: "constructor" })
+    }
   ]) {
     const shown = await openWarning({ reply });
-    assert.equal(shown.page.byId.heading.textContent, "This page was opened without a site to show");
+    assert.equal(shown.page.byId.heading.textContent, "WebSentinel didn't answer");
+    assert.equal(shown.page.byId.lines.text, "Reloading it from the browser's extensions page may help.");
     assert.deepEqual(shown.buttons(), ["Go back"]);
+    assert.equal(shown.page.byId.facts.children.length, 0);
   }
 });
 
@@ -149,7 +166,7 @@ test("Go back is left to the worker, and a refusal or failure is said, not acted
   });
   await failed.press("stop-blocking");
   assert.deepEqual(failed.replaced, []);
-  assert.equal(failed.page.byId.status.textContent, "WebSentinel couldn't do that. Reload this page.");
+  assert.equal(failed.page.byId.status.textContent, "WebSentinel didn't answer. Reloading it from the browser's extensions page may help.");
 });
 
 test("Open settings opens the settings page", async () => {
@@ -187,4 +204,14 @@ test("every state has a view, and only the warning offers more than Go back", ()
     else assert.deepEqual(ids, ["go-back"], state);
   }
   assert.equal(buildWarningView("__proto__").state, "invalid");
+});
+
+// Decision 0035: a worker that never answers.
+test("with no answer, after 15 seconds and not before, the page says WebSentinel didn't answer", async () => {
+  const clock = limitClock((page) => page.byId.heading.textContent);
+  const shown = await openWarning({ reply: () => new Promise(() => {}), clock });
+  await clock.done;
+  assert.deepEqual(clock.seen, { ms: [15000], before: "" });
+  assert.equal(shown.page.byId.heading.textContent, "WebSentinel didn't answer");
+  assert.deepEqual(shown.buttons(), ["Go back"]);
 });

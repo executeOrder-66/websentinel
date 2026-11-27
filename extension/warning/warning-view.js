@@ -7,7 +7,9 @@
 // boundary #4). tests/warning-view.test.js checks every sentence for
 // banned words and host names.
 
-export const WARNING_STATES = Object.freeze(["warn", "stop", "not-listed", "invalid", "framed"]);
+// "no-answer" is the page's own, when the worker didn't answer in time
+// (decision 0035); the worker never sends it.
+export const WARNING_STATES = Object.freeze(["warn", "stop", "not-listed", "invalid", "framed", "no-answer"]);
 
 const ACTIONS = Object.freeze({
   "go-back": {
@@ -54,6 +56,11 @@ const VIEWS = Object.freeze({
     heading: "This page doesn't work inside another page",
     lines: ["Open it in its own tab to use it."],
     actions: []
+  },
+  "no-answer": {
+    heading: "WebSentinel didn't answer",
+    lines: ["Reloading it from the browser's extensions page may help."],
+    actions: ["go-back"]
   }
 });
 

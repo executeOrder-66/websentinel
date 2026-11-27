@@ -13,6 +13,7 @@ import vm from "node:vm";
 import { resolveObjectURL } from "node:buffer";
 import { fakePage, loadPage } from "./helpers/fake-page.js";
 import { createActivityEvent } from "../extension/models/activity-event.js";
+import { askWorkerGlobals, limitClock } from "./helpers/ask-worker.js";
 
 const ROOT = new URL("../extension/", import.meta.url);
 const DASHBOARD = new URL("dashboard/dashboard.js", ROOT).href;
@@ -32,7 +33,7 @@ const sharedWindow = {
   }
 };
 
-async function openDashboard({ session = {}, local = {}, downloads = { type: "download-checks", enabled: false }, granted = false, hash = "", failingRead = false, clipboard = { writes: [], fail: false } } = {}) {
+async function openDashboard({ session = {}, local = {}, downloads = { type: "download-checks", enabled: false }, granted = false, hash = "", failingRead = false, clipboard = { writes: [], fail: false }, clock } = {}) {
   const page = fakePage({ nav: "nav", main: "main", view: "div", status: "p", "load-error": "p", announce: "p", "skip-link": "button" });
   Object.assign(page.document, { addEventListener() {}, hidden: false, title: "" });
   const presentation = vm.createContext({ document: page.document });
@@ -79,6 +80,8 @@ async function openDashboard({ session = {}, local = {}, downloads = { type: "do
     window: sharedWindow,
     location,
     chrome,
+    // ask-worker.js, which dashboard.html loads first (decision 0035).
+    ...askWorkerGlobals(chrome, clock),
     FINDING_TYPE_LABELS: vm.runInContext("FINDING_TYPE_LABELS", presentation),
     describeFindingType: presentation.describeFindingType,
     describeFindingContext: presentation.describeFindingContext,
@@ -93,6 +96,7 @@ async function openDashboard({ session = {}, local = {}, downloads = { type: "do
       }
     }
   });
+  if (clock?.onStart) clock.onStart(page);
   await module.dashboardShown;
 
   const view = page.byId.view;
@@ -680,4 +684,15 @@ test("the popup has the Open dashboard button and loads its script", () => {
   assert.ok(popup.includes('<button id="dashboard-button" type="button">Open dashboard</button>'));
   assert.ok(popup.includes('<script type="module" src="dashboard-button.js"></script>'));
   assert.match(readFileSync(new URL("popup/dashboard-button.js", ROOT), "utf8"), /import \{ openDashboard \} from "\.\.\/dashboard\/open-dashboard\.js";/);
+});
+
+// Decision 0035: a worker that never answers. The dashboard shows its
+// record after the limit, instead of staying blank.
+test("with no answer to download checks, after 15 seconds and not before, the dashboard shows its record", async () => {
+  const clock = limitClock((page) => page.byId.status.textContent);
+  const dashboard = await openDashboard({ downloads: new Promise(() => {}), clock });
+  await clock.done;
+  assert.deepEqual(clock.seen, { ms: [15000], before: "" });
+  assert.match(dashboard.page.byId.status.textContent, /^Loaded at /);
+  assert.equal(dashboard.heading(), "Overview");
 });

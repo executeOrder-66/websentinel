@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import path from "node:path";
 import { EXTENSION_ROOT } from "./helpers/content-script-sandbox.js";
+import { ASK_WORKER_SOURCE, limitClock } from "./helpers/ask-worker.js";
 
 const SOURCE = readFileSync(path.join(EXTENSION_ROOT, "popup/blocking-panel.js"), "utf8");
 const POPUP_HTML = readFileSync(path.join(EXTENSION_ROOT, "popup/popup.html"), "utf8");
@@ -24,7 +25,7 @@ function fakeElement() {
 }
 
 // Opens the panel with a fake worker; `answer(message)` is what it replies.
-async function openPanel(answer) {
+async function openPanel(answer, clock = { setTimeout, clearTimeout }) {
   const nodes = {
     "blocking-status": fakeElement(),
     "blocking-summary": fakeElement(),
@@ -37,6 +38,9 @@ async function openPanel(answer) {
 
   const sent = [];
   const context = vm.createContext({
+    // ask-worker.js's time limit (decision 0035).
+    setTimeout: clock.setTimeout,
+    clearTimeout: clock.clearTimeout,
     console: { ...console, error() {} },
     document: { getElementById: (id) => nodes[id] },
     chrome: {
@@ -51,7 +55,9 @@ async function openPanel(answer) {
     }
   });
 
+  vm.runInContext(ASK_WORKER_SOURCE, context);
   vm.runInContext(SOURCE, context);
+  if (clock.onStart) clock.onStart(nodes);
   await vm.runInContext("blockingPanelShown", context);
 
   return {
@@ -123,7 +129,9 @@ test("when the switch isn't available, the panel says why and offers no button",
     [{ type: "blocking-unavailable", reason: "unreachable" }, /can't be switched for this page/],
     [{ type: "blocking-unavailable", reason: "no-tab" }, /can't be switched for this page/],
     [{ type: "blocking-error" }, /bug in WebSentinel/],
-    [undefined, /can't be switched for this page/]
+    // No answer is said as such, not blamed on the page (decision 0035).
+    [undefined, /^WebSentinel didn't answer\. Reloading it from the browser's extensions page may help\.$/],
+    [{ type: "something-else" }, /^WebSentinel didn't answer\./]
   ];
 
   for (const [answer, expected] of cases) {
@@ -135,7 +143,7 @@ test("when the switch isn't available, the panel says why and offers no button",
   const failing = await openPanel(() => {
     throw new Error("Could not establish connection.");
   });
-  assert.match(failing.status(), /can't be switched for this page/);
+  assert.match(failing.status(), /^WebSentinel didn't answer\./);
 });
 
 // The worker's reply sets the state; a reply for another site (the tab
@@ -233,4 +241,15 @@ test("the first request resolves to the worker's reply, or null when there's non
     throw new Error("no worker");
   });
   assert.equal(await vm.runInContext("blockingPanelShown", failed.context), null);
+});
+
+// Decision 0035: a worker that never answers.
+test("with no answer, after 15 seconds and not before, the panel says WebSentinel didn't answer", async () => {
+  const clock = limitClock((nodes) => nodes["blocking-status"].textContent);
+  const panel = await openPanel(() => new Promise(() => {}), clock);
+  await clock.done;
+  assert.deepEqual(clock.seen, { ms: [15000], before: "" });
+  assert.equal(panel.status(), "WebSentinel didn't answer. Reloading it from the browser's extensions page may help.");
+  assert.equal(panel.button(), null);
+  assert.equal(await vm.runInContext("blockingPanelShown", panel.context), null);
 });

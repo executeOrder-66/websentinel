@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { fakePage, loadPage } from "./helpers/fake-page.js";
+import { askWorkerGlobals, limitClock } from "./helpers/ask-worker.js";
 
 const POPUP_HTML = readFileSync(new URL("../extension/popup/popup.html", import.meta.url), "utf8");
 const PRESENTATION = readFileSync(new URL("../extension/popup/presentation.js", import.meta.url), "utf8");
@@ -24,30 +25,34 @@ const FINDING = {
   count: 1
 };
 
-async function openSection(reply) {
+async function openSection(reply, clock) {
   const page = fakePage({ "downloads-status": "p", "downloads-list": "ul", "downloads-settings": "button" });
   const presentation = vm.createContext({ document: page.document });
   vm.runInContext(PRESENTATION, presentation);
   const shown = [];
   let optionsOpened = 0;
+  const chrome = {
+    runtime: {
+      sendMessage: async (message) => {
+        assert.deepEqual(message, { type: "download-checks" });
+        if (reply instanceof Error) throw reply;
+        return reply;
+      },
+      openOptionsPage: () => (optionsOpened += 1)
+    },
+    downloads: { show: (id) => shown.push(id) }
+  };
   const module = await loadPage(new URL("../extension/popup/downloads-line.js", import.meta.url).href, {
     document: page.document,
     describeFindingType: presentation.describeFindingType,
     describeFindingContext: presentation.describeFindingContext,
     createSeverityBadge: presentation.createSeverityBadge,
     describeDownloadChecks: presentation.describeDownloadChecks,
-    chrome: {
-      runtime: {
-        sendMessage: async (message) => {
-          assert.deepEqual(message, { type: "download-checks" });
-          if (reply instanceof Error) throw reply;
-          return reply;
-        },
-        openOptionsPage: () => (optionsOpened += 1)
-      },
-      downloads: { show: (id) => shown.push(id) }
-    }
+    chrome,
+    // ask-worker.js, which popup.html loads first (decision 0035).
+    ...askWorkerGlobals(chrome, clock)
   });
+  if (clock?.onStart) clock.onStart(page);
   await module.downloadsLineShown;
   const byId = (id) => page.byId[id];
   return {
@@ -129,4 +134,14 @@ test("no answer from the worker says so", async () => {
   for (const reply of [new Error("no worker"), undefined, { type: "download-checks-error" }]) {
     assert.equal((await openSection(reply)).status(), "WebSentinel couldn't read its download checks.");
   }
+});
+
+// Decision 0035: a worker that never answers.
+test("with no answer, after 15 seconds, the section says it couldn't read its download checks", async () => {
+  const clock = limitClock((page) => page.byId["downloads-status"].textContent);
+  const section = await openSection(new Promise(() => {}), clock);
+  await clock.done;
+  assert.deepEqual(clock.seen.ms, [15000]);
+  assert.notEqual(clock.seen.before, "WebSentinel couldn't read its download checks.", "not before the limit");
+  assert.equal(section.status(), "WebSentinel couldn't read its download checks.");
 });

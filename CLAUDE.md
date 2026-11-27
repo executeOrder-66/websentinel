@@ -394,6 +394,13 @@ establish.
     2026-11-27, documents only: F6, F12 and F13, each with its reason and
     reopen condition. §5 records the agreed order for the rest, with both
     unmet MVP lines (6 shortened links, 10 iframe analysis) to be closed
+42. When the worker doesn't answer (decision 0035, flag F32; found trying
+    F7) — done, smoke-tested in Brave 2026-11-27: every request from the
+    popup, the dashboard and the warning page goes through
+    `popup/ask-worker.js` with a 15-second limit, then says "WebSentinel
+    didn't answer. Reloading it from the browser's extensions page may
+    help."; the "browser's own pages" sentences stay for the worker's own
+    answers
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

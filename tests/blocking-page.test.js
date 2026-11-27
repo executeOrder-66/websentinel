@@ -13,6 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ruleApplies } from "./helpers/rule-matcher.js";
 import { LISTS } from "../tools/filter-lists/convert.js";
+import { ASK_WORKER_SOURCE } from "./helpers/ask-worker.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const html = readFileSync(path.join(ROOT, "tests/fixtures/blocking-page.html"), "utf8");
@@ -108,6 +109,8 @@ test("the page's expected summary is what the panel would say for its two blocke
 
   const context = vm.createContext({
     console,
+    setTimeout,
+    clearTimeout,
     document: { getElementById: (id) => nodes[id] },
     chrome: {
       runtime: {
@@ -120,6 +123,7 @@ test("the page's expected summary is what the panel would say for its two blocke
       }
     }
   });
+  vm.runInContext(ASK_WORKER_SOURCE, context);
   vm.runInContext(panelSource, context);
   await vm.runInContext("blockingPanelShown", context);
 

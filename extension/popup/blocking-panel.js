@@ -81,10 +81,14 @@ let shownState = null;
 function renderBlocking(response, { changed = false } = {}) {
   if (response?.type !== "blocking-state") {
     shownState = null;
+    // The "browser's own pages" sentence only when the worker said so; no
+    // answer is said as such (decision 0035).
     blockingStatus.textContent =
       response?.type === "blocking-error"
         ? BLOCKING_UNAVAILABLE_TEXT["blocking-error"]
-        : BLOCKING_UNAVAILABLE_TEXT[response?.reason] ?? BLOCKING_UNAVAILABLE_TEXT.default;
+        : response?.type === "blocking-unavailable"
+          ? BLOCKING_UNAVAILABLE_TEXT[response.reason] ?? BLOCKING_UNAVAILABLE_TEXT.default
+          : WORKER_NO_ANSWER_TEXT;
     blockingButton.hidden = true;
     blockingNote.hidden = true;
     blockingSummary.hidden = true;
@@ -108,14 +112,11 @@ function renderBlocking(response, { changed = false } = {}) {
   }
 }
 
-// Resolves to the worker's reply, or null if there was none.
+// Resolves to the worker's reply, or null if there was none in time
+// (ask-worker.js, decision 0035).
 async function askWorker(message, options) {
-  let response = null;
-  try {
-    response = await chrome.runtime.sendMessage(message);
-  } catch (error) {
-    console.error("Blocking request failed:", error);
-  }
+  const result = await requestFromWorker(message);
+  const response = result.answered ? result.reply : null;
   renderBlocking(response, options);
   return response;
 }
