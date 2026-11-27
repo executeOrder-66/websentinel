@@ -435,6 +435,11 @@ establish.
     signal a scan can see told misleading controls from ordinary ones, in
     Lessons 13.2.1 and 13.2.2 or on 25 front pages. MVP line 11 stays met
     in part. F9 is closed
+48. Long reasons shortened in the middle (decision 0041, flag F10) —
+    built 2026-11-28, awaiting the Brave check: a reason over the limit
+    keeps its start and its end with "..." between, in the reports (148
+    and 149 of 300) and in the stored scan (498 and 499 of 1,000), so a
+    rule's explanation, which comes last, stays after a long file name
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

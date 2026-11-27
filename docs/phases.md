@@ -6061,6 +6061,50 @@ NPR's podcast download through a tracker. MVP line 11 stays met in part.
 No extension file or test changed, so there was no Brave check. F9 is
 closed; next in decision 0034 §5's order are F10, F17 and F33.
 
+## Phase 48 — Long reasons shortened in the middle (decision 0041), 2026-11-28
+
+Flag F10: the saved reports cut a reason at 300 characters, keeping its
+start, and a rule writes the page's words in the middle and its
+explanation last, so a long file name pushed the explanation out. The
+stored scan's cut at 1,000 did the same. Measured first: on 25 front pages
+37 reasons, at most 207 characters prepared, none cut.
+
+### Build, 2026-11-28
+
+- **Both cuts keep a long reason's start and its end,** with "..." between:
+  148 and 149 characters in the reports, 498 and 499 in the stored scan,
+  never splitting a code, a defanged dot or a pair of code units. The
+  reports' note says so.
+- **Tests:** 1876 pass; 3 new. The control on `main`'s files failed 11,
+  one more than predicted (a second test reads the same expected text);
+  9 of 9 mutants caught.
+
+**For the Brave check.**
+1. **Reload WebSentinel** in `brave://extensions`. The fixture server
+   (`node tests/serve.js`) serves port 8000.
+2. **Open `http://localhost:8000/scan-report-page.html`** and Scan Page:
+   three findings, all Medium, as the page says.
+3. **Open full report,** then, under it, keep Plain text and press Copy
+   report text, and paste it somewhere. Among the misleading-file-name
+   reasons, the very long name's reads `The suggested file name "aaa...`, a
+   run of a's, three dots, more a's, then `[.]pdf[.]exe" ends in ".exe",
+   which is a program or installer, though the ".pdf" before it makes it
+   look like a document.` Under "What this report can't say", the note
+   ends "anything longer than 300 characters is shortened in the middle,
+   keeping its start and its end, with three dots between."
+4. **The stored cut:** start the 3,000,000-character page in a terminal
+   (port 19311, this machine only; Ctrl+C to stop):
+   `node /private/tmp/claude-501/-Users-udayanshakya-websentinel/1d90e4be-c9a7-409e-9888-554b4c559334/scratchpad/d0036/names-server.mjs`
+   Open `http://127.0.0.1:19311/names?n=1&len=3000000`, Scan Page, and Open
+   full report. The download finding's one reason starts `The suggested
+   file name "xxx`, has `...` in the middle of the x's, and ends
+   `x0.pdf.exe" ends in ".exe", which is a program or installer, though
+   the ".pdf" before it makes it look like a document.`
+5. Stop the server with Ctrl+C.
+
+*Screenshots that settle it:* the pasted reason and note from step 3, and
+the full report page's reason in step 4.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

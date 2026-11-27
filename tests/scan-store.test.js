@@ -19,6 +19,7 @@ import {
 import { collectFindings } from "../extension/detection/collect-findings.js";
 import { calculateRisk } from "../extension/risk/risk-engine.js";
 import { buildScanRecord, MAX_REASONS_KEPT, MAX_REASON_LENGTH } from "../extension/storage/scan-store.js";
+import { preparePageText } from "../extension/models/page-text.js";
 
 const OBSERVATIONS = {
   page: { host: "files.example", protocol: "https:" },
@@ -66,16 +67,29 @@ test("a finding with 25 reasons or fewer is kept as it is, with no count", () =>
   }
 });
 
-test("a reason over 1,000 characters is cut to 1,000, ending in three dots; one of 1,000 is kept whole", () => {
+// Decision 0041 (F10): shortened in the middle, keeping the first 498 and
+// the last 499 characters, so a reason's explanation, which comes last, stays.
+test("a reason over 1,000 characters keeps its first 498 and last 499, with three dots between; one of 1,000 is kept whole", () => {
   const whole = "a".repeat(1000);
   const over = `${"b".repeat(997)}cdef`;
-  const huge = "x".repeat(3000000);
+  const huge = `${"s".repeat(1500000)}${"e".repeat(1500000)}`;
   const [kept] = record([finding([whole, over, huge])]).findings;
   assert.equal(kept.reasons[0], whole);
-  assert.equal(kept.reasons[1], `${"b".repeat(997)}...`);
-  assert.equal(kept.reasons[2], `${"x".repeat(997)}...`);
+  assert.equal(kept.reasons[1], `${"b".repeat(498)}...${"b".repeat(495)}cdef`);
+  assert.equal(kept.reasons[2], `${"s".repeat(498)}...${"e".repeat(499)}`);
   assert.deepEqual(kept.reasons.map((reason) => reason.length), [1000, 1000, 1000]);
   assert.equal("reasonsNotKept" in kept, false, "cutting a reason isn't leaving one out");
+});
+
+test("a long file name's reason keeps its explanation in the record, and then in the report", () => {
+  const reason = `The suggested file name "${"a".repeat(3000000)}.pdf.exe" ends in ".exe", which is a program or installer, though the ".pdf" before it makes it look like a document.`;
+  const [kept] = record([finding([reason])]).findings;
+  assert.equal(kept.reasons[0].length, 1000);
+  assert.ok(kept.reasons[0].startsWith('The suggested file name "aaa'));
+  assert.ok(kept.reasons[0].endsWith('a.pdf.exe" ends in ".exe", which is a program or installer, though the ".pdf" before it makes it look like a document.'));
+  const shown = preparePageText(kept.reasons[0]);
+  assert.ok(shown.endsWith('a[.]pdf[.]exe" ends in ".exe", which is a program or installer, though the ".pdf" before it makes it look like a document.'));
+  assert.ok(shown.startsWith('The suggested file name "aaa'));
 });
 
 // The full report page writes every character outside printable ASCII as
@@ -85,15 +99,21 @@ test("the cut adds only printable ASCII", () => {
   assert.match(kept.reasons[0], /^[\x20-\x7e]+$/);
 });
 
-test("the cut doesn't split a character written as two code units", () => {
+test("neither side of the cut splits a character written as two code units", () => {
   const face = String.fromCodePoint(0x1f600);
-  // The face would straddle the cut: its first half is the 997th unit.
-  const straddling = `${"a".repeat(996)}${face}${"b".repeat(10)}`;
-  // The face ends at the cut: it's kept whole.
-  const ending = `${"a".repeat(995)}${face}${"b".repeat(10)}`;
-  const [kept] = record([finding([straddling, ending])]).findings;
-  assert.equal(kept.reasons[0], `${"a".repeat(996)}...`);
-  assert.equal(kept.reasons[1], `${"a".repeat(995)}${face}...`);
+  // The face would straddle the start's edge: its first half is the 498th unit.
+  const atStart = `${"a".repeat(497)}${face}${"b".repeat(600)}`;
+  // The face ends at the start's edge: it's kept whole.
+  const startWhole = `${"a".repeat(496)}${face}${"b".repeat(600)}`;
+  // The face would straddle the end's edge: its second half is the end's first unit.
+  const atEnd = `${"a".repeat(600)}${face}${"b".repeat(498)}`;
+  // The face starts at the end's edge: it's kept whole.
+  const endWhole = `${"a".repeat(600)}${face}${"b".repeat(497)}`;
+  const [kept] = record([finding([atStart, startWhole, atEnd, endWhole])]).findings;
+  assert.equal(kept.reasons[0], `${"a".repeat(497)}...${"b".repeat(499)}`);
+  assert.equal(kept.reasons[1], `${"a".repeat(496)}${face}...${"b".repeat(499)}`);
+  assert.equal(kept.reasons[2], `${"a".repeat(498)}...${"b".repeat(498)}`);
+  assert.equal(kept.reasons[3], `${"a".repeat(498)}...${face}${"b".repeat(497)}`);
   assert.ok(kept.reasons.every((reason) => reason.isWellFormed()), "no lone half of a pair");
 });
 
@@ -101,7 +121,7 @@ test("both limits together: 25 reasons, each cut", () => {
   const long = Array.from({ length: 40 }, (_, i) => `${i}`.padEnd(2000, "z"));
   const [kept] = record([finding(long)]).findings;
   assert.equal(kept.reasons.length, 25);
-  assert.ok(kept.reasons.every((reason) => reason.length === 1000 && reason.endsWith("...")));
+  assert.ok(kept.reasons.every((reason) => reason.length === 1000 && reason.indexOf("...") === 498));
   assert.ok(kept.reasons[24].startsWith("24z"));
   assert.equal(kept.reasonsNotKept, 15);
 });

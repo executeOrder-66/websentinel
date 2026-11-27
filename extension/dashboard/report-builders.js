@@ -358,7 +358,7 @@ export const SCAN_SENTENCES = Object.freeze({
   pageText:
     'Text from the page is shown as WebSentinel found it, with four changes. Dots in site names, file names and numeric addresses go in square brackets, as do at signs, and "http" is written "hxxp", so readers and chat apps are unlikely to turn them into links.',
   pageTextCodes:
-    "Characters outside plain ASCII are written as their Unicode code point, so hidden and lookalike characters show. Runs of spaces and line breaks become one space, and anything longer than 300 characters is cut short, ending in three dots.",
+    "Characters outside plain ASCII are written as their Unicode code point, so hidden and lookalike characters show. Runs of spaces and line breaks become one space, and anything longer than 300 characters is shortened in the middle, keeping its start and its end, with three dots between.",
   noAddress: "WebSentinel keeps no full page address, query or page title, so this report has none."
 });
 

@@ -516,7 +516,9 @@ each new scan:
 
 How much a finding keeps (decision 0036): its first 25 reasons
 (`MAX_REASONS_KEPT`), each at most 1,000 characters (`MAX_REASON_LENGTH`),
-a longer one cut to 997 and "..." without splitting a pair of code units.
+a longer one shortened in the middle (decision 0041): its first 498
+characters, "...", and its last 499, without splitting a pair of code
+units, so the rule's explanation, which comes last, stays.
 When reasons were left out, the finding also holds their number:
 
 ```javascript
@@ -737,7 +739,9 @@ start with a letter or `"`.
 `{ page }` value or an item of `evidence`. It must arrive already made by
 `preparePageText()` (`models/page-text.js`), and the model checks that by
 preparing it again and requiring nothing to change. Prepared text is:
-- printable ASCII, at most 300 characters, cut with "...";
+- printable ASCII, at most 300 characters; a longer text is shortened in
+  the middle, its first 148 characters, "...", and its last 149, never
+  splitting a code or a defanged dot (decision 0041);
 - every other character written as its code, `[U+202E]`;
 - whitespace runs as one space;
 - defanged: `hxxp://`, `[.]` and `[@]`.

@@ -316,7 +316,8 @@ test("no note when nothing was left out, or the count isn't a whole number above
 });
 
 test("a reason the record cut is drawn as it is, with no codes note", async () => {
-  const cut = `The suggested file name "${"a".repeat(960)}`.slice(0, 997) + "...";
+  // Shortened in the middle, as the record does (decision 0041).
+  const cut = `The suggested file name "${"a".repeat(473)}...${"a".repeat(382)}.pdf.exe" ends in ".exe", which is a program or installer, though the ".pdf" before it makes it look like a document.`;
   const { root } = await openReport("?tab=7", { "scan:7": record({ findings: [{ ...downloadFinding(0), count: 1, reasons: [cut] }] }) });
   assert.deepEqual(findAll(root, "finding-reasons")[0].children.map((node) => node.textContent), [cut]);
   assert.deepEqual(findAll(root, "codes-note"), []);

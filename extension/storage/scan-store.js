@@ -25,7 +25,8 @@
 // and fragment by the scanner (url-utils.js). No raw observations are kept.
 //
 // How much it keeps (decision 0036, flag F3): each finding's first
-// MAX_REASONS_KEPT reasons, each at most MAX_REASON_LENGTH characters, and
+// MAX_REASONS_KEPT reasons, each at most MAX_REASON_LENGTH characters
+// (shortened in the middle, decision 0041), and
 // `reasonsNotKept`, the number left out, when there are any. Measured in
 // headed Brave, one page of 2,000 links with 1,000-character download names
 // made a record of 2,370,400 bytes, and one 3,000,000-character name one of
@@ -47,21 +48,33 @@ function text(value) {
   return typeof value === "string" ? value : "";
 }
 
-// A reason longer than MAX_REASON_LENGTH ends in three ASCII dots, as the
-// reports' cut does (models/page-text.js). Not "\u2026": the full report page
-// writes every character outside printable ASCII as its code (decision
-// 0019), so it would show as "[U+2026]", with the note that the page's
-// characters were coded. A character written as two code units isn't split.
+// A reason longer than MAX_REASON_LENGTH keeps its first KEPT_START and last
+// KEPT_END characters, with three ASCII dots between (decision 0041), as the
+// reports' cut does (models/page-text.js): a rule writes the page's words
+// in the middle and its explanation last, so the explanation stays. Not
+// "\u2026": the full report page writes every character outside printable
+// ASCII as its code (decision 0019), so it would show as "[U+2026]", with
+// the note that the page's characters were coded. A character written as
+// two code units isn't split on either side: its half is left out.
+const KEPT_START = 498;
+const KEPT_END = MAX_REASON_LENGTH - KEPT_START - 3;
+
+const isHighSurrogate = (unit) => unit >= 0xd800 && unit <= 0xdbff;
+const isLowSurrogate = (unit) => unit >= 0xdc00 && unit <= 0xdfff;
+
 function keptReason(reason) {
   if (typeof reason !== "string" || reason.length <= MAX_REASON_LENGTH) {
     return reason;
   }
-  let end = MAX_REASON_LENGTH - 3;
-  const last = reason.charCodeAt(end - 1);
-  if (last >= 0xd800 && last <= 0xdbff) {
-    end -= 1;
+  let start = reason.slice(0, KEPT_START);
+  if (isHighSurrogate(start.charCodeAt(start.length - 1))) {
+    start = start.slice(0, -1);
   }
-  return `${reason.slice(0, end)}...`;
+  let end = reason.slice(reason.length - KEPT_END);
+  if (isLowSurrogate(end.charCodeAt(0))) {
+    end = end.slice(1);
+  }
+  return `${start}...${end}`;
 }
 
 // A copy, so the findings the worker sends on aren't changed. An ordinary
