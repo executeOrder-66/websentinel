@@ -108,7 +108,9 @@ The maintainer's order for the flags still open, from 2026-11-27:
    not met), from the link fixture's s1 to s4. **The maintainer wants both
    missing MVP lines closed;**
 6. release 1.0.4;
-7. F9's second half (buttons), F10, then F17;
+7. F9's second half (buttons), F10, then F17, and F33 with them (added
+   2026-11-27 by the maintainer: F33 was found after this order was
+   agreed);
 8. F18 after Part 12's evaluation; F14, the Chrome pass, last, after a scope
    decision.
 

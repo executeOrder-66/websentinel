@@ -38,7 +38,8 @@ const LESSON_IDS = [
   "u1", "u2", "u3", "u4", "u5", "u6", "u7", "u8",
   "w0", "w1", "w2", "w3", "w4", "w5", "w6", "w7"
 ];
-const ADDED_IDS = ["f9", "u9", "u10", "u11", "w8"];
+// f9, u9 to u11 and w8 added in step 5; o1 to o4 for decision 0037.
+const ADDED_IDS = ["f9", "u9", "u10", "u11", "w8", "o1", "o2", "o3", "o4"];
 
 const summary = (findings) => findings.map(({ type, severity, count, reasons }) => ({ type, severity, count, reasons }));
 const scanSummary = (scan) => ({
@@ -99,7 +100,7 @@ test("the page-wide tab opener of u9 to u11 isn't used up by a press on the pane
   assert.doesNotMatch(opener, /,\s*\{ once: true \}\)/);
 });
 
-test("the states are the lesson's 30 ids that this extension can answer, with five added", () => {
+test("the states are the lesson's 30 ids that this extension can answer, with nine added", () => {
   const ids = CASES.map((state) => state.id);
   assert.equal(new Set(ids).size, ids.length, "every state has its own address");
   assert.deepEqual(CASES.filter((state) => !state.added).map((state) => state.id), LESSON_IDS);
@@ -153,6 +154,36 @@ test("only f4, f5 and f8 predict an overlay finding, only w1 and w4 a link findi
   assert.deepEqual(CASES.filter((state) => state.download?.popup).map((state) => state.id), ["w1", "w4", "w5", "w6", "w7", "w8"]);
   // It reaches the page's own scan only when a press placed it there.
   assert.deepEqual(CASES.filter((state) => state.download?.onPage).map((state) => state.id), ["w1", "w4", "w5", "w8"]);
+});
+
+// Decision 0037: f6 and f9 are full-window frames at opacity 1 too, but from
+// elsewhere.localhost, which the host comparison counts as a subdomain of
+// localhost.
+test("only o1 and o2 predict the frame finding, in the page scan and when the frame is selected", () => {
+  const frameFinding = (findings) => findings.some((finding) => finding.type === "other-site-frame-over-page");
+  assert.deepEqual(CASES.filter((state) => frameFinding(state.scan.findings)).map((state) => state.id), ["o1", "o2"]);
+  assert.deepEqual(CASES.filter((state) => state.frameElement && frameFinding(state.frameElement.findings)).map((state) => state.id), ["o1", "o2"]);
+  for (const id of ["f6", "f9"]) {
+    const state = CASES.find((entry) => entry.id === id);
+    assert.ok(state.facts.frames[0].src.startsWith("http://elsewhere.localhost:8001/"), id);
+  }
+  for (const id of ["o1", "o2", "o3", "o4"]) {
+    const state = CASES.find((entry) => entry.id === id);
+    assert.ok(state.facts.frames[0].src.startsWith("http://127.0.0.1:8001/"), id);
+  }
+});
+
+test("a band spans the window's width between two shares of its height, on the page and in the model", () => {
+  assert.match(html, /if \(spec\.box === "viewport" && spec\.band\) return `position: fixed; left: 0; top: \$\{spec\.band\.top \* 100\}%; width: 100%; height: \$\{\(spec\.band\.bottom - spec\.band\.top\) \* 100\}%;`;/);
+  for (const [id, top, height] of [["o3", 180, 540], ["o4", 0, 432]]) {
+    const { scan } = scanState(CASES.find((state) => state.id === id));
+    assert.deepEqual(scan.iframes[0].rect, { left: 0, top, width: 1280, height }, id);
+  }
+});
+
+test("the page hears a click reported by o1 to o4's frames, from 127.0.0.1:8001", () => {
+  assert.match(html, /const UNRELATED = "http:\/\/127\.0\.0\.1:8001";/);
+  assert.match(html, /\(event\.origin === OTHER \|\| event\.origin === UNRELATED\) && event\.data === "frame-clicked"/);
 });
 
 test("the page's finding labels are the popup's", () => {
@@ -235,17 +266,17 @@ test("no id or class the page uses is on EasyList's generic hiding list", () => 
   for (const name of classes) assert.ok(!selectors.has(`.${name}`), `.${name} is on the list`);
   // No attribute or address selector can match the labels and addresses either.
   for (const selector of selectors) {
-    for (const text of ["(lab)", "Lab frame", "frames-", "elsewhere", "/lab/", "lab-report", "localhost"]) {
+    for (const text of ["(lab)", "Lab frame", "frames-", "elsewhere", "/lab/", "lab-report", "localhost", "127.0.0.1"]) {
       assert.ok(!selector.includes(text), `${selector} mentions ${text}`);
     }
   }
 });
 
 test("no blocking rule of EasyList or EasyPrivacy applies to a request these states make", () => {
-  const origins = ["http://localhost:8000", "http://elsewhere.localhost:8001"];
+  const origins = ["http://localhost:8000", "http://elsewhere.localhost:8001", "http://127.0.0.1:8001"];
   const files = ["frames-page.html", "frames-landing.html", "frames-note.html", "frames-blank.html", "frames-top.html", "frames-auto-download.html", "frames-cases.js", ...Object.keys(LAB_FILES).map((name) => name.slice(1))];
   const urls = origins.flatMap((origin) => files.map((file) => `${origin}/${file}`));
-  const hosts = ["localhost", "elsewhere.localhost"];
+  const hosts = ["localhost", "elsewhere.localhost", "127.0.0.1"];
   const types = ["main_frame", "sub_frame", "script", "stylesheet", "xmlhttprequest", "image", "other"];
 
   let considered = 0;

@@ -294,8 +294,8 @@ test("the largest finding section the reader can give still builds", () => {
   }
   const snapshot = snapshotWith({ activity: [{ tabId: 1, items }] });
   const findings = buildSessionActivityReport(snapshot, words).sections.find((section) => section.id === "findings");
-  // 12 finding types since decision 0032, plus an unknown and a missing one.
-  assert.equal(findings.facts.length, 3 + 14 * 5);
+  // 13 finding types since decision 0037, plus an unknown and a missing one.
+  assert.equal(findings.facts.length, 3 + 15 * 5);
   assert.notEqual(buildTabActivityReport(snapshot, 1, words), null);
 });
 

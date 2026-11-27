@@ -66,8 +66,11 @@ export function buildState(state, { afterClick = false } = {}) {
     const tag = spec.tag.toUpperCase();
     const attributes = spec.attrs ?? {};
     const hidden = spec.display === "none";
+    // A band spans the window's width between two shares of its height (o3, o4).
     const rect = spec.box === "viewport"
-      ? { ...WINDOW_BOX }
+      ? spec.band
+        ? { left: 0, top: spec.band.top * WINDOW_BOX.height, width: WINDOW_BOX.width, height: (spec.band.bottom - spec.band.top) * WINDOW_BOX.height }
+        : { ...WINDOW_BOX }
       : spec.fixed
         ? { ...spec.box }
         : { left: parent.__rect.left + spec.box.left, top: parent.__rect.top + spec.box.top, width: spec.box.width, height: spec.box.height };

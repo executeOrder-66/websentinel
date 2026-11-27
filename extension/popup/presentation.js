@@ -23,6 +23,7 @@ const FINDING_TYPE_LABELS = {
   "unencrypted-form-submission": "Form sends information unencrypted",
   "sensitive-form-other-host": "Password or payment form sends to another site",
   "possible-click-interception": "Invisible layer may catch your clicks",
+  "other-site-frame-over-page": "Another site's frame covers this page",
   "new-tab-after-press": "New tab opened right after a click",
   "notification-permission-request": "Asked to show you notifications",
   "notification-allow-pretext": '"Allow" button next to "continue", "verify" or "download" wording',
@@ -46,6 +47,8 @@ const FINDING_CONTEXT = {
   "unencrypted-form-submission": "Anything sent unencrypted can be read by others on the same network.",
   "sensitive-form-other-host": "A form can send details anywhere; this one sends them away from the site you're on.",
   "possible-click-interception": "A layer like this can make a click do something other than what you see.",
+  "other-site-frame-over-page":
+    "Cookie and sign-in dialogs from other services often look like this. A page can also use one to show another site's page, or an invisible one, where you expect this page. WebSentinel can't see inside the frame.",
   "new-tab-after-press": "Some pages open ad or pop-up tabs on any click.",
   "notification-permission-request":
     "Allowing notifications can let a site send you messages even after its page is closed; you can change this in the browser's settings for the site.",

@@ -24,7 +24,7 @@ const inspectAnalysis = (() => {
   // characters of the element's text, stays here for the panel (decision
   // 0011 §7).
   function forWorker(observation) {
-    const { page, viewport, profile, destination, links, forms, overlays, hitTests, allowControls, notificationPermission } = observation;
+    const { page, viewport, profile, destination, links, forms, overlays, hitTests, iframes, allowControls, notificationPermission } = observation;
     return {
       page,
       viewport,
@@ -36,6 +36,17 @@ const inspectAnalysis = (() => {
       forms,
       overlays,
       hitTests,
+      // The frame rule's inputs only (decision 0037): not the frame's title,
+      // which is the page's text, nor its sandbox tokens.
+      iframes: iframes.map(({ src, hasSrcdoc, rect, opacity, visibility, pointerEvents, coveredControls }) => ({
+        src,
+        hasSrcdoc,
+        rect,
+        opacity,
+        visibility,
+        pointerEvents,
+        coveredControls
+      })),
       allowControls,
       notificationPermission
     };

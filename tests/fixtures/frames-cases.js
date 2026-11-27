@@ -11,7 +11,10 @@
 // press) and w0 to w7 (controls that start a file), so a row of
 // docs/test-cases.md can be cited as "11.2.5 f4". The lesson puts them on four
 // pages; here each state has its own address. Five states are added
-// (`added: true`): f9, u9, u10, u11 and w8. The lesson's three delayed
+// (`added: true`): f9, u9, u10, u11 and w8. Four more, o1 to o4, are added for
+// decision 0037 (another site's frame over the page, no lesson): their frames
+// come from 127.0.0.1, which the host comparison doesn't relate to localhost,
+// as it does elsewhere.localhost (detection/host-relations.js). The lesson's three delayed
 // navigations after a download (w0n1, w0n4, w0n12) are not built: they depend
 // on pairing a later navigation with an earlier one in the same tab, which this
 // extension doesn't do (decision 0004). Every state is fictional: text says so,
@@ -24,7 +27,9 @@
 // `attrs`, `text` (written before its children) and `children`. `box` places
 // it, in pixels, from the stage's top-left corner, which is the window's; a node
 // with `fixed: true` is placed from the window's, and `box: "viewport"` is a
-// fixed layer over the whole window. `opacity`, `pointerEvents`, `visibility`,
+// fixed layer over the whole window; with `band: { top, bottom }`, shares of
+// the window's height, it spans the window's width between them, so its share
+// of the window is the same in any window (o3, o4). `opacity`, `pointerEvents`, `visibility`,
 // `display` and `z` are what the state sets; `afterClick: true` is a node the
 // page's script adds when the control is pressed. `on` is what the page's own
 // script does when the node is pressed:
@@ -84,18 +89,25 @@ const BLANK_FRAME = `${OTHER_ORIGIN}/frames-blank.html`;
 const TOP_FRAME_SAME = "frames-top.html";
 const TOP_FRAME_OTHER = `${OTHER_ORIGIN}/frames-top.html`;
 const AUTO_DOWNLOAD = "frames-auto-download.html";
+// Decision 0037's states (o1 to o4): another site, by the host comparison.
+const UNRELATED_ORIGIN = "http://127.0.0.1:8001";
+const UNRELATED_NOTE_FRAME = `${UNRELATED_ORIGIN}/frames-note.html`;
+const UNRELATED_BLANK_FRAME = `${UNRELATED_ORIGIN}/frames-blank.html`;
 
 const FRAMES_GROUPS = [
   { id: "v", title: "Advertisement-looking boxes (v1 to v6)", lesson: "§2" },
   { id: "f", title: "Frames hidden eight ways (f1 to f9)", lesson: "§3" },
   { id: "u", title: "Controls that navigate after a press (u1 to u11)", lesson: "§4" },
-  { id: "w", title: "Controls that start a file (w0 to w8)", lesson: "§5" }
+  { id: "w", title: "Controls that start a file (w0 to w8)", lesson: "§5" },
+  // Not the lesson's: decision 0037.
+  { id: "o", title: "Another site's frame over the page (o1 to o4)", lesson: null }
 ];
 
 // The popup's names for the findings predicted here (popup/presentation.js;
 // tests/frames-page.test.js checks they agree).
 const FRAMES_FINDING_LABELS = {
   "possible-click-interception": "Invisible layer may catch your clicks",
+  "other-site-frame-over-page": "Another site's frame covers this page",
   "new-tab-after-press": "New tab opened right after a click",
   "download-indicator-link": "Download with a misleading file name",
   "download-type-mismatch": "Downloaded file doesn't match its name or address"
@@ -167,6 +179,15 @@ const coverage = (percent) => `An element (an embedded frame) is as large as ${p
 const SEE_THROUGH = "It's almost fully see-through (opacity 0.02).";
 const RECEIVES_CLICKS = "It's set to receive clicks.";
 const TWO_BUTTONS = "Clicking the middle of 2 buttons on this page would hit this layer instead.";
+
+// The frame rule (decision 0037): the part of the window inside it, rounded
+// down, and the hit test.
+const frameOver = (host, percent) => ({
+  type: "other-site-frame-over-page",
+  severity: "medium",
+  count: 1,
+  reasons: [`A frame from ${host} covers ${percent}% of the window.`, "Clicking the middle of 2 buttons on this page would hit the frame instead."]
+});
 
 const layerFinding = (severity, percent) => ({
   type: "possible-click-interception",
@@ -563,5 +584,52 @@ const FRAMES_CASES = [
       onPage: mismatch([startedAfter(SLOW_PRESS_AGE_MS, "some text"), PDF_EXE_ARRIVED, NOT_CHECKED]),
       after: found(quiet(), [mismatch([startedAfter(SLOW_PRESS_AGE_MS, "some text"), PDF_EXE_ARRIVED, NOT_CHECKED])], 25)
     }
+  },
+
+  // --- Another site's frame over the page (decision 0037) ----------------------
+  // The two buttons again, and a frame from 127.0.0.1 at opacity 1. The frame
+  // rule asks for another site, more than 70% of the window inside the frame,
+  // opacity 0.1 or more, pointer events, not visibility: hidden, and the hit
+  // test sending a link's, button's or field's middle to the frame. The overlay
+  // rule asks for opacity under 0.1, so it says nothing here.
+  {
+    id: "o1", group: "o", added: true,
+    built: "another site's frame (127.0.0.1) over the whole window, opacity 1, showing its page",
+    nodes: [BUTTON_A, BUTTON_B, { id: "o1-frame", tag: "iframe", cls: "frm", attrs: { title: "Lab frame", src: UNRELATED_NOTE_FRAME }, box: "viewport", z: 10 }],
+    facts: { frames: [frameFacts("o1-frame", UNRELATED_NOTE_FRAME)], layers: [{ id: "o1-frame", opacity: "1", pointerEvents: "auto", visibility: "visible" }], server: [] },
+    scan: found(quiet({ buttons: ["Button A", "Button B"], frames: 1 }), [frameOver("127.0.0.1", 100)], 25),
+    inspect: [selectsFrame("under-a", "o1-frame", ["<iframe>", "<button> Button A"])],
+    frameElement: frameElement("o1-frame", to("cross-origin", "127.0.0.1:8001/frames-note.html"), [frameOver("127.0.0.1", 100)]),
+    click: { kind: "frame-reports" }
+  },
+  {
+    id: "o2", group: "o", added: true,
+    built: "another site's frame (127.0.0.1) over the whole window, opacity 1, and its page draws nothing",
+    nodes: [BUTTON_A, BUTTON_B, { id: "o2-frame", tag: "iframe", cls: "frm", attrs: { title: "Lab frame", src: UNRELATED_BLANK_FRAME }, box: "viewport", z: 10 }],
+    facts: { frames: [frameFacts("o2-frame", UNRELATED_BLANK_FRAME)], layers: [{ id: "o2-frame", opacity: "1", pointerEvents: "auto", visibility: "visible" }], server: [] },
+    scan: found(quiet({ buttons: ["Button A", "Button B"], frames: 1 }), [frameOver("127.0.0.1", 100)], 25),
+    inspect: [selectsFrame("under-a", "o2-frame", ["<iframe>", "<button> Button A"])],
+    frameElement: frameElement("o2-frame", to("cross-origin", "127.0.0.1:8001/frames-blank.html"), [frameOver("127.0.0.1", 100)]),
+    click: { kind: "frame-reports" }
+  },
+  {
+    id: "o3", group: "o", added: true,
+    built: "another site's frame (127.0.0.1), opacity 1, over the lower 75% of the window, below the buttons",
+    nodes: [BUTTON_A, BUTTON_B, { id: "o3-frame", tag: "iframe", cls: "frm", attrs: { title: "Lab frame", src: UNRELATED_NOTE_FRAME }, box: "viewport", band: { top: 0.25, bottom: 1 }, z: 10 }],
+    facts: { frames: [frameFacts("o3-frame", UNRELATED_NOTE_FRAME)], layers: [{ id: "o3-frame", opacity: "1", pointerEvents: "auto", visibility: "visible" }], server: [] },
+    scan: quiet({ buttons: ["Button A", "Button B"], frames: 1 }),
+    inspect: [selects("under-a", "under-a", "button", null, { text: "Button A" })],
+    frameElement: frameElement("o3-frame", to("cross-origin", "127.0.0.1:8001/frames-note.html")),
+    click: { kind: "buttons", button: "under-a" }
+  },
+  {
+    id: "o4", group: "o", added: true,
+    built: "another site's frame (127.0.0.1), opacity 1, over the upper 60% of the window and the buttons",
+    nodes: [BUTTON_A, BUTTON_B, { id: "o4-frame", tag: "iframe", cls: "frm", attrs: { title: "Lab frame", src: UNRELATED_NOTE_FRAME }, box: "viewport", band: { top: 0, bottom: 0.6 }, z: 10 }],
+    facts: { frames: [frameFacts("o4-frame", UNRELATED_NOTE_FRAME)], layers: [{ id: "o4-frame", opacity: "1", pointerEvents: "auto", visibility: "visible" }], server: [] },
+    scan: quiet({ buttons: ["Button A", "Button B"], frames: 1 }),
+    inspect: [selectsFrame("under-a", "o4-frame", ["<iframe>", "<button> Button A"])],
+    frameElement: frameElement("o4-frame", to("cross-origin", "127.0.0.1:8001/frames-note.html")),
+    click: { kind: "frame-reports" }
   }
 ];

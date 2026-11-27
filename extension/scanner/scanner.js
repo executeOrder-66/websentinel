@@ -23,7 +23,7 @@
 // out: it isn't the page (Lesson 10.9.3 §3; scanner/extension-ui.js).
 function scanPage() {
   const elements = queryDocument("*").filter((element) => !isExtensionElement(element));
-  const { overlays, hitTests } = scanOverlays(elements);
+  const { overlays, hitTests, controlsCovering } = scanOverlays(elements);
 
   return {
     page: {
@@ -40,7 +40,9 @@ function scanPage() {
     links: scanLinks(),
     buttons: scanButtons(),
     forms: scanForms(),
-    iframes: scanIframes(),
+    // Each frame with its box, styles and the controls the hit tests above
+    // send to it (decision 0037).
+    iframes: scanIframes(controlsCovering),
     overlays,
     hitTests,
     // Tabs opened from this page since it loaded, each with the last press

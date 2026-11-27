@@ -408,6 +408,15 @@ establish.
     page and the Page Scan Report say "WebSentinel kept the first 25
     reasons. N more like these weren't kept." No tab limit. Measured in
     headed Brave: pages that made records of megabytes keep 28,464 bytes
+44. Another site's frame over the page (decision 0037, flag F9's frames,
+    MVP line 10; after Lesson 11.2.5 §3) — done, smoke-tested in Brave
+    2026-11-27: the frame list records each frame's box, three styles and
+    the controls the hit tests send to it, and "Another site's frame
+    covers this page", Medium, reports a frame on another site's http(s)
+    address (no srcdoc) with more than 70% of the window inside it, opacity
+    0.1 or more, taking clicks, over at least one of the page's links,
+    buttons or fields. Inspect Mode runs it on a selected frame. Nothing
+    inside a frame is read. Measured on 15 front pages first
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

@@ -23,6 +23,7 @@ import { detectUnencryptedFormSubmission } from "./unencrypted-form-rule.js";
 import { detectSensitiveFormOtherHost } from "./sensitive-form-other-host-rule.js";
 import { detectFormNewTabOpenerAccess } from "./form-new-tab-opener-rule.js";
 import { detectClickInterception } from "./click-interception-rule.js";
+import { detectOtherSiteFrameOverPage } from "./frame-over-page-rule.js";
 import { detectNewTabAfterPress } from "./new-tab-after-press-rule.js";
 import { detectNotificationRequest } from "./notification-request-rule.js";
 import { detectAllowPretext } from "./allow-pretext-rule.js";
@@ -53,6 +54,12 @@ export const FORM_RULES = [
 // tests through the context, and the observation's position, which the hit
 // tests refer to, as a third argument.
 export const OVERLAY_RULES = [detectClickInterception];
+
+// Every detection rule that takes one frame observation
+// (scanner/iframe-scanner.js): an <iframe>'s address, box, three styles and
+// the controls the hit tests send to it (decision 0037). The page and the
+// viewport come through the context.
+export const FRAME_RULES = [detectOtherSiteFrameOverPage];
 
 // Every detection rule that takes one entry of the new-tab log
 // (scanner/new-tab-observer.js): a tab opened from this page, with the last
@@ -99,6 +106,7 @@ export function collectFindings(observations) {
   runRules(LINK_RULES, observations?.links ?? [], context, findings);
   runRules(FORM_RULES, observations?.forms ?? [], context, findings);
   runRules(OVERLAY_RULES, observations?.overlays ?? [], context, findings);
+  runRules(FRAME_RULES, observations?.iframes ?? [], context, findings);
   runRules(NEW_TAB_RULES, observations?.newTabs ?? [], context, findings);
   runRules(NOTIFICATION_REQUEST_RULES, observations?.notificationRequests ?? [], context, findings);
   runRules(ALLOW_CONTROL_RULES, observations?.allowControls ?? [], context, findings);

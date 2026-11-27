@@ -3,9 +3,10 @@
 //
 //   - for the panel: `profile` (what the element is) and `destination`
 //     (where a press on it would lead);
-//   - for the rules: `links`, `forms`, `overlays` and `hitTests`, in exactly
-//     the shapes the page scan produces, from the scanners' own per-element
-//     functions (observeLink, observeForm, observeOverlay, hitTestsAgainst).
+//   - for the rules: `links`, `forms`, `overlays`, `hitTests` and `iframes`,
+//     in exactly the shapes the page scan produces, from the scanners' own
+//     per-element functions (observeLink, observeForm, observeOverlay,
+//     hitTestsAgainst, observeIframe).
 //     The service worker runs the page scan's rule lists on them, so Inspect
 //     Mode and the page scan can't disagree about an element (Lesson 10.7.1
 //     §6);
@@ -232,7 +233,13 @@ const observeSelection = (() => {
       forms: form ? [observeForm(form, currentUrl, submitControlsOnPage())] : [],
       ...(() => {
         const hitTests = overlay ? hitTestsAgainst(element) : [];
-        return { overlays: overlay ? withPaint([overlay], [element], hitTests) : [], hitTests };
+        return {
+          overlays: overlay ? withPaint([overlay], [element], hitTests) : [],
+          hitTests,
+          // A selected frame, with the controls its own hit tests send to it
+          // (decision 0037 §3d): the page scan's frame rule runs on it.
+          iframes: tagOf(element) === "iframe" ? [observeIframe(element, controlsCoveredBy(0, hitTests))] : []
+        };
       })(),
       allowControls: allowControl
         ? [{ ...allowControl, requestAfterPressMs: notificationRequestAfterPressOn(element) }]

@@ -24,9 +24,9 @@
   iframe.slot { padding: 0; background: #fff; }
   .ctl { box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid #333; background: #eee; color: #000; font: inherit; text-decoration: none; cursor: pointer; }
   .frm { box-sizing: border-box; border: 0; background: #fff; }
-  /* f9: the frame element itself draws nothing either, so what shows through is
-     the frame's own page, which draws nothing. */
-  #f9-frame { background: transparent; }
+  /* f9 and o2: the frame element itself draws nothing either, so what shows
+     through is the frame's own page, which draws nothing. */
+  #f9-frame, #o2-frame { background: transparent; }
   .frm-strip { box-sizing: border-box; border: 1px solid #333; background: #fff; }
   .line { box-sizing: border-box; margin: 0; font: 15px/1.4 system-ui, sans-serif; }
 </style>
@@ -37,7 +37,8 @@
   <h1>WebSentinel frame, advertisement, navigation and download fixture</h1>
   <p>Lesson 11.2.5's four test pages (decision 0018 §4, step 5), one state per address. Every address is on this
   machine or a name that can't be registered, every file is a line of plain text, and every state is fictional. Text
-  says how a state is built, not what it does. Never open a downloaded file.</p>
+  says how a state is built, not what it does. Never open a downloaded file. States <code>o1</code> to <code>o4</code>
+  aren't the lesson's: they test decision 0037's frame rule, with frames from <code>127.0.0.1:8001</code>.</p>
   <p class="note">From the repo root, run <code>node tests/serve.js</code>, then open one state at a time:
   <code>http://localhost:8000/frames-page.html?case=v1</code>. The explanation, the checks against the browser and the
   predictions are in the panel fixed at the bottom of the window, and the index of every state is at the bottom right:
@@ -54,6 +55,8 @@
   const chosen = params.get("case");
   const state = FRAMES_CASES.find((entry) => entry.id === chosen);
   const OTHER = "http://elsewhere.localhost:8001";
+  // o1 to o4's frames (decision 0037): a host the comparison doesn't relate to localhost.
+  const UNRELATED = "http://127.0.0.1:8001";
   const LANDING = "frames-landing.html";
   const AUTO_DOWNLOAD_FILE = "/lab/lab-report.pdf.exe";
 
@@ -183,6 +186,8 @@
   }
 
   function placement(spec) {
+    // A band spans the window's width between two shares of its height (o3, o4).
+    if (spec.box === "viewport" && spec.band) return `position: fixed; left: 0; top: ${spec.band.top * 100}%; width: 100%; height: ${(spec.band.bottom - spec.band.top) * 100}%;`;
     if (spec.box === "viewport") return "position: fixed; left: 0; top: 0; width: 100%; height: 100%;";
     const { left, top, width, height } = spec.box;
     return `position: ${spec.fixed ? "fixed" : "absolute"}; left: ${left}px; top: ${top}px; width: ${width}px; height: ${height}px;`;
@@ -242,7 +247,7 @@
 
   // What a frame says when it is pressed (frames-note.html, frames-blank.html).
   window.addEventListener("message", (event) => {
-    if (event.origin === OTHER && event.data === "frame-clicked") effect("a frame reported a click");
+    if ((event.origin === OTHER || event.origin === UNRELATED) && event.data === "frame-clicked") effect("a frame reported a click");
   });
 
   // --- What the browser says, against the prediction -----------------------
@@ -312,6 +317,33 @@
       const share = (rect.width * rect.height) / (window.innerWidth * window.innerHeight);
       const over = share > 0.7 && styles.pointerEvents !== "none" && styles.visibility !== "hidden";
       line(`${element.id}: opacity ${styles.opacity}, ${percent(share)} of the window, pointer-events ${styles.pointerEvents}, visibility ${styles.visibility}. The rule needs over 70%, pointer events and not hidden, so ${over ? "a finding" : "no finding"} is expected: ${over === expectsFinding ? "as predicted" : "NOT as predicted"}.`, over === expectsFinding);
+    }
+
+    // Every frame that isn't nearly transparent (decision 0037). The frame rule
+    // reports one only if it's another site's (http(s), no srcdoc, a host
+    // that isn't this one, a subdomain of it or its parent), more than 70% of
+    // the window is inside it, it receives clicks, isn't visibility: hidden,
+    // and the hit test sends a control's middle to it.
+    const expectsFrameFinding = state.scan.findings.some((finding) => finding.type === "other-site-frame-over-page");
+    const bare = (host) => host.toLowerCase().replace(/^www\./, "");
+    const related = (a, b) => bare(a) === bare(b) || bare(a).endsWith(`.${bare(b)}`) || bare(b).endsWith(`.${bare(a)}`);
+    for (const frame of document.querySelectorAll("#stage iframe")) {
+      const styles = getComputedStyle(frame);
+      if (Number(styles.opacity) < 0.1) continue;
+      const address = frame.src ? new URL(frame.src) : null;
+      const other = address !== null && /^https?:$/.test(address.protocol) && !frame.hasAttribute("srcdoc") && !related(address.hostname, location.hostname);
+      const rect = frame.getBoundingClientRect();
+      const width = Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0);
+      const height = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0);
+      const share = width > 0 && height > 0 ? (width * height) / (window.innerWidth * window.innerHeight) : 0;
+      const under = [...document.querySelectorAll('#stage a[href], #stage button, #stage input:not([type="hidden" i]), #stage select, #stage textarea')].filter((control) => {
+        const box = control.getBoundingClientRect();
+        const x = box.left + box.width / 2;
+        const y = box.top + box.height / 2;
+        return x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight && document.elementFromPoint(x, y) === frame;
+      }).length;
+      const over = other && share > 0.7 && styles.pointerEvents !== "none" && styles.visibility !== "hidden" && under > 0;
+      line(`${frame.id}: ${address ? `from ${address.hostname}` : "no address"}, ${other ? "another site" : "not another site"}, opacity ${styles.opacity}, ${percent(share)} of the window inside it, pointer-events ${styles.pointerEvents}, visibility ${styles.visibility}, ${under} control${under === 1 ? "" : "s"} whose middle goes to it. The frame rule needs another site, over 70%, pointer events, not hidden and a control under it, so ${over ? "a finding" : "no finding"} is expected: ${over === expectsFrameFinding ? "as predicted" : "NOT as predicted"}.`, over === expectsFrameFinding);
     }
 
     for (const { fact, result } of serverLines) {

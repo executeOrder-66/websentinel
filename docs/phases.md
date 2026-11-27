@@ -5823,6 +5823,105 @@ finding in step 4, the pasted notes in step 5, and the smoke page's report.
 - F3 is resolved. The 5.4-second scan of the 12,000-link page is recorded
   as flag F33.
 
+## Phase 44 — Another site's frame over the page (decision 0037), 2026-11-27
+
+Flag F9's frames, and MVP line 10, "Basic suspicious iframe analysis": the
+scanner recorded frames, and no rule read them. Lesson 11.2.5 §3 ("Large
+Hidden Iframes") found what the overlay rule can't see, a frame over the
+whole window at full opacity. Measured first on 15 front pages in headed
+Brave: 23 of 25 frames were hidden or tiny, and the one over most of the
+window was the Guardian's consent dialog, from its own subdomain.
+
+### Build, 2026-11-27
+
+- **The frame list** records each frame's box, its opacity, visibility and
+  pointer-events, and `coveredControls`, the controls whose centre the
+  overlay scanner's own hit tests send to it (`scanner/iframe-scanner.js`,
+  `scanner/overlay-scanner.js`). Nothing inside a frame is read, and no
+  permission is added.
+- **"Another site's frame covers this page"**, Medium
+  (`detection/frame-over-page-rule.js`): a frame on another site's http(s)
+  address (not srcdoc; `detection/host-relations.js`), more than 70% of the
+  window inside it, opacity 0.1 or more, not `visibility: hidden` or
+  `pointer-events: none`, and at least one link's, button's or field's
+  centre sent to it. Reasons: "A frame from 127.0.0.1 covers 100% of the
+  window." and "Clicking the middle of 2 buttons on this page would hit
+  the frame instead." Inspect Mode runs it on a selected frame, sending the
+  worker the rule's inputs only.
+- **The frames fixture** has four new states, `o1` to `o4`, with frames from
+  `127.0.0.1:8001`: `o1` and `o2` are reported, `o3` (below the buttons) and
+  `o4` (60% of the window) aren't. `f6` and `f9` still aren't: their frames
+  are on `elsewhere.localhost`, which counts as part of `localhost`.
+- **Tests:** 1848 pass. Predictions hashed before the first run; one test
+  that counts the finding types needed 13 for 12, not predicted. The
+  control on `main`'s files failed the 19 predicted tests, and that count
+  test. 20 of 20 mutants caught (decision 0037's build notes).
+- **Measured again,** in headed Brave with the built code: none of the 15
+  front pages has the new finding (the Guardian's consent dialog, 98.9% of
+  the window, is from its own subdomain); on the fixture, `o1` and `o2` gave
+  it, Medium, 25/100, and `o3`, `o4`, `f6` and `f9` didn't, with every status
+  line as predicted.
+
+**For the Brave check.**
+1. **Reload WebSentinel** in `brave://extensions`. The fixture server
+   (`node tests/serve.js`) serves ports 8000 and 8001.
+2. **Open `http://localhost:8000/frames-page.html?case=o1`.** With Inspect
+   Mode off, every status line in the panel at the bottom says "as
+   predicted", including the frame's: "o1-frame: from 127.0.0.1, another
+   site, opacity 1, 100.0% of the window inside it, pointer-events auto,
+   visibility visible, 2 controls whose middle goes to it. ... a finding is
+   expected: as predicted."
+3. **Scan Page in the popup:** "Highest severity: Medium", "Risk score:
+   25/100.", and one line, "Another site's frame covers this page",
+   "Medium · 1 part of the page". **Open full report:** the reasons "A
+   frame from 127.0.0.1 covers 100% of the window." and "Clicking the
+   middle of 2 buttons on this page would hit the frame instead.", and the
+   line "Cookie and sign-in dialogs from other services often look like
+   this. A page can also use one to show another site's page, or an
+   invisible one, where you expect this page. WebSentinel can't see inside
+   the frame."
+4. **Inspect Mode on `o1`:** press "Inspect an element" in the popup, then press
+   on Button A. The side panel names the frame (`<iframe>`), "A different
+   site", `127.0.0.1:8001/frames-note.html`, and "Another site's frame
+   covers this page" (Medium) with the same two reasons; "Under this spot"
+   lists `<iframe>` and `<button> Button A`. Press Stop inspecting.
+5. **With Inspect Mode off, click Button A:** the panel's effect line reads
+   "a frame reported a click", and "last click" stays "nothing yet".
+6. **`?case=o2`:** the buttons show through the frame. Steps 2 to 5 give the
+   same, with `frames-blank.html` in step 4.
+7. **`?case=o3`:** status lines as predicted; Scan Page: no findings,
+   0/100. Inspect Mode, a press on Button A: the button, no finding.
+8. **`?case=o4`:** status lines as predicted; Scan Page: no findings,
+   0/100. Inspect Mode, a press on Button A: the frame, "A different site",
+   no finding.
+9. **`?case=f6` and `?case=f9`:** Scan Page: no findings, 0/100, as before;
+   **`?case=f4`:** High, 40/100, as before.
+10. **Two real sites:** `https://www.theguardian.com/` (with its consent
+    dialog showing, if it does) and `https://www.bbc.com/`: Scan Page lists
+    no "Another site's frame covers this page".
+
+*Screenshots that settle it:* the `o1` popup and full report, the `o1` side
+panel, the `o4` side panel, and the Guardian's popup. Optional: a Page
+Scan Report of `o1`, whose reason writes the address as "127[.]0[.]0[.]1",
+as the saved reports write every address.
+
+### Brave check, 2026-11-27: Phase 44 done
+
+- **`o1` and `o2`:** status lines as predicted with Inspect Mode off; the
+  popup Medium, 25/100, "Another site's frame covers this page"; the full
+  report with the two reasons and the context line; Inspect Mode on Button
+  A selected the frame, with the finding, "A different site" and
+  `127.0.0.1:8001`; a click told the page "a frame reported a click".
+- **`o3` and `o4`:** no findings, 0/100, the frame lines at 75.0% (0 controls)
+  and 60.0% (2 controls); Inspect Mode selected the button on `o3` and the
+  frame, with no finding, on `o4`. `f4`, `f6` and `f9` as before.
+- **While inspecting,** the page's own hit-test line read `"<div>"`,
+  WebSentinel's layer over the frame, as decision 0026's check recorded.
+- **theguardian.com and bbc.com:** no findings; Inspect Mode on their ad
+  frames from other sites gave none. The Guardian's consent dialog didn't
+  show, so it was seen only in the headed measurement.
+- MVP line 10 is met; F9's buttons half stays open.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
