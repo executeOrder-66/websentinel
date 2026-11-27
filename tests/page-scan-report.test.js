@@ -10,11 +10,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { buildPageScanReport, listScanTabs, SCAN_SENTENCES } from "../extension/dashboard/report-builders.js";
+import { buildPageScanReport, listScanTabs, SCAN_SENTENCES, describeReasonsNotKept } from "../extension/dashboard/report-builders.js";
 import { readScanRecord } from "../extension/dashboard/dashboard-summaries.js";
 import { formatReportAsText, formatReportAsMarkdown, formatReportAsPdf, escapeMarkdown } from "../extension/dashboard/report-formats.js";
 import { buildReportPreview, PREVIEW_MESSAGES } from "../extension/dashboard/report-preview.js";
 import { isReportText, MAX_EVIDENCE_PER_SECTION } from "../extension/models/report.js";
+import { openReport, findAll } from "./helpers/report-page.js";
 
 const presentation = vm.createContext({ document: {} });
 vm.runInContext(readFileSync(new URL("../extension/popup/presentation.js", import.meta.url), "utf8"), presentation);
@@ -262,4 +263,66 @@ test("the preview: a third kind, the tabs with a scan, and the file names", () =
   assert.deepEqual(names, ["websentinel-page-scan.txt", "websentinel-page-scan.md", "websentinel-page-scan.pdf"]);
   const none = buildReportPreview({ activity: [], scans: [] }, { kind: "page-scan", format: "text" }, words);
   assert.deepEqual([none.text, none.file, none.message], [null, null, PREVIEW_MESSAGES.noScans]);
+});
+
+// Decision 0036: the scan record keeps a finding's first 25 reasons and
+// counts the rest. The report shows 10, says how many more the full report
+// page shows, and then how many weren't kept, in the page's own sentence.
+const NOT_KEPT_RECORD = {
+  ...RECORD,
+  findings: [
+    {
+      type: "download-indicator-link",
+      severity: "medium",
+      score: 25,
+      count: 2000,
+      reasons: Array.from({ length: 25 }, (_, i) => `The suggested file name "file-${i + 1}.pdf.exe" ends in ".exe".`),
+      reasonsNotKept: 1975
+    }
+  ],
+  risk: { score: 25, contributions: [{ type: "download-indicator-link", severity: "medium", points: 25 }] }
+};
+
+test("a finding whose reasons weren't all kept: 10 shown, 15 more on the full report page, and the rest said", () => {
+  const report = buildPageScanReport(snapshotWith(NOT_KEPT_RECORD), 9, words);
+  assert.notEqual(report, null, "the report's model accepts the note as its own words");
+  const section = report.sections.find((entry) => entry.id === "finding-1");
+  assert.equal(section.evidence.length, MAX_EVIDENCE_PER_SECTION);
+  assert.deepEqual(section.notes.slice(-2), [
+    "15 more reasons are shown on the full report page.",
+    "WebSentinel kept the first 25 reasons. 1,975 more like these weren't kept."
+  ]);
+  assert.ok(section.summary[0].includes("on 2000 parts of the page"), "the parts are the finding's");
+  for (const format of [formatReportAsText, formatReportAsMarkdown, formatReportAsPdf]) {
+    assert.equal(typeof format(report), "string", format.name);
+  }
+  assert.ok(formatReportAsText(report).replace(/\s+/g, " ").includes("Note: WebSentinel kept the first 25 reasons. 1,975 more like these weren't kept."));
+});
+
+test("with nothing left out, there's no note about it", () => {
+  const report = buildPageScanReport(snapshotWith({ ...NOT_KEPT_RECORD, findings: [{ ...NOT_KEPT_RECORD.findings[0], reasonsNotKept: undefined }] }), 9, words);
+  const section = report.sections.find((entry) => entry.id === "finding-1");
+  assert.equal(section.notes.at(-1), "15 more reasons are shown on the full report page.");
+  assert.ok(!section.notes.some((note) => note.includes("kept")));
+});
+
+test("the reader takes the count left out only as a whole number of 0 or more, else 0", () => {
+  const read = (reasonsNotKept) =>
+    readScanRecord({ ...NOT_KEPT_RECORD, findings: [{ ...NOT_KEPT_RECORD.findings[0], reasonsNotKept }] }, words.findingLabels).findings[0].reasonsNotKept;
+  assert.equal(read(1975), 1975);
+  assert.equal(read(0), 0);
+  for (const bad of [undefined, -1, 1.5, "5", null, Number.NaN, 2 ** 60, [3]]) assert.equal(read(bad), 0, String(bad));
+});
+
+test("the Page Scan Report and the full report page say the same sentence", async () => {
+  for (const notKept of [1975, 1, 7]) {
+    const stored = { ...NOT_KEPT_RECORD, scannedAt: LOADED_AT, findings: [{ ...NOT_KEPT_RECORD.findings[0], reasonsNotKept: notKept }] };
+    const { root } = await openReport("?tab=9", { "scan:9": stored });
+    const onPage = findAll(root, "finding-not-kept").map((node) => node.textContent);
+    const report = buildPageScanReport(snapshotWith(stored), 9, words);
+    assert.deepEqual(onPage, [describeReasonsNotKept(25, notKept)], String(notKept));
+    assert.equal(report.sections.find((entry) => entry.id === "finding-1").notes.at(-1), onPage[0]);
+  }
+  assert.equal(describeReasonsNotKept(25, 1), "WebSentinel kept the first 25 reasons. 1 more like these wasn't kept.");
+  assert.equal(describeReasonsNotKept(25, 1234567), "WebSentinel kept the first 25 reasons. 1,234,567 more like these weren't kept.");
 });

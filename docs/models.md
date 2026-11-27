@@ -485,6 +485,22 @@ each new scan:
 }
 ```
 
+How much a finding keeps (decision 0036): its first 25 reasons
+(`MAX_REASONS_KEPT`), each at most 1,000 characters (`MAX_REASON_LENGTH`),
+a longer one cut to 997 and "..." without splitting a pair of code units.
+When reasons were left out, the finding also holds their number:
+
+```javascript
+{ type: "download-indicator-link", severity: "medium", score: 25, count: 2000,
+  reasons: [ /* the first 25 */ ], reasonsNotKept: 1975 }
+```
+
+Only the stored copy is cut: detection and the score use the findings as the
+rules returned them, and the popup summary reads no reasons. The full
+report page says "WebSentinel kept the first 25 reasons. 1,975 more like
+these weren't kept." under such a finding's reasons, and the Page Scan
+Report says the same in a note. No limit on the number of tabs (§3c).
+
 No raw observations are kept. It lives in `chrome.storage.session`: memory
 only, closed to content scripts by default, removed when its tab closes, and
 cleared when the extension reloads or the browser restarts. Incognito tabs

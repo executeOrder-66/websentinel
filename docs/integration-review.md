@@ -113,7 +113,7 @@ A worker that never answers was not tried (§7, F7).
 
 | Key | Area | Written by | Read by | Limit | Cleared when |
 | --- | --- | --- | --- | --- | --- |
-| `scan:<tabId>` | session | the worker (`storage/scan-store.js`) | report page (`report.js`, `report-export.js`), dashboard | one per tab; its size isn't capped (§7, F3) | the tab closes; the browser restarts or the extension reloads |
+| `scan:<tabId>` | session | the worker (`storage/scan-store.js`) | report page (`report.js`, `report-export.js`), dashboard | one per tab; 25 reasons per finding, each at most 1,000 characters (decision 0036, F3) | the tab closes; the browser restarts or the extension reloads |
 | `activity:<tabId>` | session | the worker (`storage/activity-store.js`, one queue) | dashboard | 200 events per tab | the tab closes; the dashboard's Clear, carried out by the worker |
 | `popups:<tabId>` | session | the worker | the worker, for the popup's summary | 100 closures per tab | the tab closes |
 | `downloads:checked`, `downloads:pending`, `downloads:findings` | session | the worker (`downloads/download-watch.js`, one queue) | the worker, for the popup and dashboard | a count; 20; 20 | the `downloads` permission is removed |
@@ -129,9 +129,9 @@ The worker keeps two things in memory only:
   (decision 0009 §3);
 - the compiled pop-up rules.
 
-**No store caps the number of tabs** (§7, F3). A write that fails is
-caught: the popup says the report wasn't saved, and an activity write is
-dropped.
+**No store caps the number of tabs** (§7, F3; kept so by decision 0036
+§3c). A write that fails is caught: the popup says the report wasn't
+saved, and an activity write is dropped.
 
 ---
 
@@ -215,7 +215,13 @@ fixed.**
   distinct reason (decision 0015 §2), and nothing caps the number of tabs.
   The session quota's use was never measured here. A failed write is
   handled (§4). *Decision:* measure the worst case, then choose whether to
-  cap.
+  cap. **Measured 2026-11-27** (decision 0036 §2): the quota is 10 MB; a
+  typical record is under 10 KB and a tab's activity at most about 106 KB;
+  but one page with many long download names made a 7.1 MB record, and one
+  3,000,000-character name a 3 MB record. Decision 0036, built
+  2026-11-27: a record keeps each finding's first 25 reasons, each at most
+  1,000 characters, and the number left out; no tab limit. Measured again,
+  those two pages keep 28,464 and 3,440 bytes.
 - **F4. A link's embedded credentials give no finding.** The scanner
   records only whether a link's address holds a user name or password
   (`hasUrlCredentials`), and Inspect Mode's panel shows a note about it.

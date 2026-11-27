@@ -5755,6 +5755,60 @@ and its dashboard.
   page is on.", which is true without the worker; left as it is.
 - F32 is resolved.
 
+## Phase 43 — How much a scan record keeps (decision 0036), 2026-11-27
+
+Flag F3: nothing capped a scan record. Measured in headed Brave, one page
+with many long download names made a record of 7.1 MB, and one
+3,000,000-character name one of 3 MB, against 10 MB for every tab.
+
+### Build, 2026-11-27
+
+- **The record keeps** each finding's first 25 reasons, each at most 1,000
+  characters (cut with "...", not "…", which the report page would have
+  shown as a code), and the number left out (`storage/scan-store.js`).
+  Detection, the score, the popup's summary and the activity record don't
+  change. No tab limit.
+- **The full report page** says under such a finding's reasons "WebSentinel
+  kept the first 25 reasons. 1,975 more like these weren't kept."; the Page
+  Scan Report adds the same sentence as a note, after its "more reasons
+  are shown on the full report page".
+- **Tests:** 1805 pass, 20 new, as predicted. The control on `main`'s files
+  failed as predicted; 11 of 11 mutation checks caught (one by 4 tests,
+  not the predicted 3).
+- **Measured again:** the 2,000-, 6,000- and 12,000-link pages keep 28,464
+  bytes each, all saved; the 3,000,000-character name 3,440; the smoke and
+  release fixtures 8,032 and 2,960, as before. The 12,000-link page's scan
+  took 5.4 seconds, before and after: noted in decision 0036, not changed.
+
+**For the Brave check.**
+1. **Reload WebSentinel** in `brave://extensions`.
+2. **Start the large page** in a terminal (it serves this machine only, on
+   port 19311, and stops with Ctrl+C):
+   `node /private/tmp/claude-501/-Users-udayanshakya-websentinel/1d90e4be-c9a7-409e-9888-554b4c559334/scratchpad/d0036/names-server.mjs`
+3. **Open `http://127.0.0.1:19311/names?n=2000&len=1000`** (2,000 links,
+   each with a 1,000-character file name). In the popup, press Scan Page:
+   "Highest severity: Medium", "Risk score: 50/100.", and two lines,
+   "Unusual link address" and "Download with a misleading file name",
+   each "Medium · 2000 parts of the page". "Open full report" is offered.
+4. **Open full report.** "Download with a misleading file name" lists 25
+   reasons, each a long run of x's ending in "..." (the cut takes the
+   ".pdf.exe" off the end), then the line "WebSentinel kept the first 25
+   reasons. 1,975 more like these weren't kept." "Unusual link address"
+   lists its 2 reasons and no such line. No "[U+" code and no note about
+   codes anywhere.
+5. **On that report page, copy the report as plain text** and paste it
+   somewhere: under the download finding, 10 reasons, then "Note: 15 more
+   reasons are shown on the full report page." and "Note: WebSentinel kept
+   the first 25 reasons. 1,975 more like these weren't kept." (its last
+   word wraps onto the next line)
+6. **An ordinary page:** on `http://localhost:8000/smoke-page.html`, Scan
+   Page gives 100/100 and the six findings, and its full report has no
+   "kept the first" line.
+7. Stop the server with Ctrl+C.
+
+*Screenshots that settle it:* the popup in step 3, the end of the download
+finding in step 4, the pasted notes in step 5, and the smoke page's report.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

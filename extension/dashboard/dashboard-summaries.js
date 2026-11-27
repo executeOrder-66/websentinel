@@ -241,7 +241,8 @@ export function readScanRecord(raw, findingLabels) {
     },
     findings: (Array.isArray(raw.findings) ? raw.findings : []).filter(isPlainRecord).map((finding) => {
       const reasons = (Array.isArray(finding.reasons) ? finding.reasons : []).map(preparePageText).filter((reason) => reason !== null);
-      return { ...label(finding), parts: countOrNull(finding.count), reasons };
+      // How many reasons the record left out (decision 0036): a count, else 0.
+      return { ...label(finding), parts: countOrNull(finding.count), reasons, reasonsNotKept: isCount(finding.reasonsNotKept) ? finding.reasonsNotKept : 0 };
     }),
     score: countOrNull(risk.score),
     contributions: (Array.isArray(risk.contributions) ? risk.contributions : [])

@@ -401,6 +401,13 @@ establish.
     didn't answer. Reloading it from the browser's extensions page may
     help."; the "browser's own pages" sentences stay for the worker's own
     answers
+43. How much a scan record keeps (decision 0036, flag F3) — built
+    2026-11-27, awaiting the Brave check: a stored scan keeps each
+    finding's first 25 reasons, each at most 1,000 characters (cut with
+    "..."), and `reasonsNotKept`, the number left out; the full report
+    page and the Page Scan Report say "WebSentinel kept the first 25
+    reasons. N more like these weren't kept." No tab limit. Measured in
+    headed Brave: pages that made records of megabytes keep 28,464 bytes
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

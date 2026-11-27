@@ -269,3 +269,55 @@ test("ASCII reasons are drawn as they are, with no note", async () => {
   assert.deepEqual([...reasons].sort(), record().findings.flatMap((finding) => finding.reasons).sort());
   assert.deepEqual(findAll(root, "codes-note"), []);
 });
+
+// Decision 0036: the scan record keeps a finding's first 25 reasons and
+// counts the rest; the page says so under the reasons it shows.
+function downloadFinding(kept, extra = {}) {
+  return {
+    type: "download-indicator-link",
+    severity: "medium",
+    score: 25,
+    count: kept + (extra.reasonsNotKept ?? 0),
+    reasons: Array.from({ length: kept }, (_, i) => `The suggested file name "file-${i + 1}.pdf.exe" ends in ".exe".`),
+    ...extra
+  };
+}
+
+function notKeptNotes(root) {
+  return findAll(root, "finding-not-kept").map((node) => node.textContent);
+}
+
+test("a finding whose reasons weren't all kept shows the ones kept, then how many weren't", async () => {
+  const { root } = await openReport("?tab=7", { "scan:7": record({ findings: [downloadFinding(25, { reasonsNotKept: 1975 })] }) });
+  const [item] = findAll(root, "finding");
+  const reasons = findAll(item, "finding-reasons")[0].children;
+  assert.equal(reasons.length, 25);
+  assert.equal(reasons[24].textContent, 'The suggested file name "file-25.pdf.exe" ends in ".exe".');
+  assert.deepEqual(notKeptNotes(root), ["WebSentinel kept the first 25 reasons. 1,975 more like these weren't kept."]);
+  assert.equal(item.children.at(-1).className, "finding-not-kept", "the note comes after the reasons");
+  assert.equal(item.children.at(-2).className, "finding-reasons");
+  assert.ok(texts(root).includes("Found on 2000 parts of this page."), "the count line is the finding's, written as every count on the page is");
+});
+
+test("one reason left out is said in the singular", async () => {
+  const { root } = await openReport("?tab=7", { "scan:7": record({ findings: [downloadFinding(25, { reasonsNotKept: 1 })] }) });
+  assert.deepEqual(notKeptNotes(root), ["WebSentinel kept the first 25 reasons. 1 more like these wasn't kept."]);
+});
+
+test("no note when nothing was left out, or the count isn't a whole number above 0", async () => {
+  const { root: plain } = await openReport("?tab=7", { "scan:7": record() });
+  assert.deepEqual(notKeptNotes(plain), []);
+  for (const reasonsNotKept of [0, -3, 1.5, "5", null, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 60, [3], { n: 3 }]) {
+    const finding = { ...downloadFinding(25), reasonsNotKept };
+    const { root } = await openReport("?tab=7", { "scan:7": record({ findings: [finding] }) });
+    assert.deepEqual(notKeptNotes(root), [], String(reasonsNotKept));
+    assert.equal(findAll(root, "finding-reasons")[0].children.length, 25);
+  }
+});
+
+test("a reason the record cut is drawn as it is, with no codes note", async () => {
+  const cut = `The suggested file name "${"a".repeat(960)}`.slice(0, 997) + "...";
+  const { root } = await openReport("?tab=7", { "scan:7": record({ findings: [{ ...downloadFinding(0), count: 1, reasons: [cut] }] }) });
+  assert.deepEqual(findAll(root, "finding-reasons")[0].children.map((node) => node.textContent), [cut]);
+  assert.deepEqual(findAll(root, "codes-note"), []);
+});

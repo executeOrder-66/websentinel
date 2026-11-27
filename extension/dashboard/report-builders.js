@@ -404,6 +404,17 @@ function pageSection(scan) {
   });
 }
 
+// The full report page's sentence (report/report.js), for a finding whose
+// reasons the scan record didn't all keep (decision 0036); a test checks the
+// two agree. It follows the note on the reasons the record kept and this
+// report doesn't show, since those left out aren't on the full report page
+// either.
+const groupDigits = (value) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+
+export function describeReasonsNotKept(kept, notKept) {
+  return `WebSentinel kept the first ${plural(kept, "reason")}. ${groupDigits(notKept)} more like these ${notKept === 1 ? "wasn't" : "weren't"} kept.`;
+}
+
 function findingSection(finding, index, words) {
   const where = finding.parts === null ? "" : `, on ${plural(finding.parts, "part")} of the page`;
   const notes = [];
@@ -411,6 +422,7 @@ function findingSection(finding, index, words) {
   if (typeof context === "string" && context !== "") notes.push(context);
   const more = finding.reasons.length - MAX_EVIDENCE_PER_SECTION;
   if (more > 0) notes.push(`${plural(more, "more reason")} ${more === 1 ? "is" : "are"} shown on the full report page.`);
+  if (finding.reasonsNotKept > 0) notes.push(describeReasonsNotKept(finding.reasons.length, finding.reasonsNotKept));
   return section(`finding-${index + 1}`, finding.findingName, {
     summary: [`Level ${finding.severityWord}${where}.`],
     facts: [fact("Level", finding.severityWord), fact("Parts of the page", shown(finding.parts))],
