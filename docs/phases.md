@@ -5998,6 +5998,42 @@ and CNN's popup.
 - MVP line 6 is met. Both missing MVP lines are now closed; release 1.0.4
   is next in decision 0034 §5's order.
 
+## Phase 46 — Release 1.0.4 (decision 0039), 2026-11-27
+
+### Build, 2026-11-27
+
+- **The version is 1.0.4,** with the release fixture's step 2 and its test;
+  `docs/release-1.0.4.md` lists decisions 0035 to 0038, no new permission,
+  the bundled shortener list and its licence, the MVP checklist at 17 met
+  and 6 met in part, and what's still open. The README's version
+  paragraph, its count of MVP lines and its known limitations follow.
+- **Tests:** 1872 pass. On `main`'s files only the version test failed, as
+  predicted.
+
+**For the short Brave pass (decision 0039 §3 A).** Reload WebSentinel
+(`brave://extensions`, the reload arrow on its card), then open or reload
+`http://localhost:8000/release-page.html`.
+- **Step 2:** the card reads WebSentinel 1.0.4, with no Errors button.
+- **Step 4:** Scan Page. The popup says "Checked 153 parts of the page,
+  including 11 links, 4 buttons, 2 forms and 1 embedded frame.", "Highest
+  severity: High", "Risk score: 65/100.", and two findings: "Unusual link
+  address" at High, on 3 parts of the page, and "Password or payment form
+  sends to another site" at Medium, on 1 part. No other finding: neither
+  new rule adds one here.
+
+*Screenshots that settle it:* the card, and the popup after Scan Page.
+
+### Brave pass, 2026-11-27: Phase 46 done
+
+- **Step 2:** the card read WebSentinel 1.0.4, with no Errors button.
+- **Step 4:** High, 65/100, and the two findings as predicted, and no other.
+- **Not as written:** the popup has no "Checked 153 parts ..." sentence;
+  only the full report page does, since 2026-10-06, and there it read the
+  predicted 153 parts, 11 links, 4 buttons, 2 forms and 1 embedded frame.
+  The release fixture's step 4, and these steps, say the popup. Not
+  changed here (decision 0039's Brave pass).
+- Release 1.0.4 is ready to tag.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

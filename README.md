@@ -126,15 +126,16 @@ not cover, is recorded in `docs/phases.md`.
 
 Deliberately not built: a standalone "external destination" finding, and a
 plain "opens a new tab" finding. Both describe ordinary links rather than
-evidence; see `docs/models.md`. Not yet done: no rule consumes the button or
-iframe observations the scanners already collect.
+evidence; see `docs/models.md`. Not yet done: no rule consumes the button
+observations the scanners already collect.
 
-**Version 1.0.3** is 1.0.2 (`docs/release-1.0.2.md`, chief among its changes
-Inspect Mode's results in the browser's side panel) with two checks since: a
-fake name in front of a link's site, and forms that open a page with access
-back (`docs/release-1.0.3.md`). It's checked in Brave, not in Chrome, and
-installed unpacked. Of the proposal's 23 essential MVP lines, 15 are met, 6
-in part and 2 not built (`docs/release-1.0.0.md`).
+**Version 1.0.4** is 1.0.3 (`docs/release-1.0.3.md`) with four decisions
+since: another site's frame over the page, short links, a limit on waiting
+for WebSentinel's answer, and a limit on what a stored scan keeps
+(`docs/release-1.0.4.md`). It's checked in Brave, not in Chrome, and
+installed unpacked. Of the proposal's 23 essential MVP lines, 17 are met and
+6 in part (`docs/release-1.0.4.md`; 1.0.0's checklist is in
+`docs/release-1.0.0.md`).
 
 ## Known limitations
 
@@ -143,12 +144,15 @@ The full list, with sources, is in `docs/release-1.0.0.md`. In short:
 - **No finding doesn't mean a page is safe.** A finding means one of
   WebSentinel's checks matched, nothing more.
 - **Not checked:**
-  - shortened links;
   - what happens inside embedded frames;
   - same-tab navigations;
   - buttons other than "Allow"-style ones (in Inspect Mode).
 - **Blocking uses lists bundled with the extension,** updated only by a
   maintainer. A pop-up is closed after it opens.
+- **Short links are recognised only by a public list** of link-shortening
+  services, bundled and updated only by a maintainer. WebSentinel never
+  opens one to see where it leads, and a service missing from the list
+  isn't recognised.
 - **A page can tell you're inspecting it:** WebSentinel's outlines and its
   layers over frames are on the page, and the page gets narrower. The panel
   itself is beside the page, out of the page's reach.
@@ -166,7 +170,8 @@ to 0015 added to it: click-catching layers, new tabs after a press,
 filter-list blocking and hiding, Inspect Mode, plain-language wording,
 pop-up blocking, blocked sites, notification requests, download checks,
 the activity record with its dashboard, reports from it, and a report of
-a page's full scan.
+a page's full scan. Decisions 0037 and 0038 added another site's frame
+over the page and short links.
 
 Still deferred (see `docs/decisions/`): the credential hygiene advisor,
 pairing same-tab navigations with presses, presses inside iframes, fetching
