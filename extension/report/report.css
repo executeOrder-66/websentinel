@@ -108,6 +108,13 @@ section h2 {
   overflow-wrap: anywhere;
 }
 
+/* Reasons the scan record didn't keep (decision 0036). */
+.finding-not-kept {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: #444;
+}
+
 .score-list li {
   font-size: 14px;
 }

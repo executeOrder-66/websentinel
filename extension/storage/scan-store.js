@@ -23,6 +23,16 @@
 // protocol, counts, the findings with their reasons, and the risk
 // breakdown. URLs in reasons are already stripped of credentials, query
 // and fragment by the scanner (url-utils.js). No raw observations are kept.
+//
+// How much it keeps (decision 0036, flag F3): each finding's first
+// MAX_REASONS_KEPT reasons, each at most MAX_REASON_LENGTH characters, and
+// `reasonsNotKept`, the number left out, when there are any. Measured in
+// headed Brave, one page of 2,000 links with 1,000-character download names
+// made a record of 2,370,400 bytes, and one 3,000,000-character name one of
+// 3,002,576, against a session quota of 10,485,760 bytes for every tab
+// together. Only reasons are cut: detection and the score use the findings
+// as the rules returned them, and the popup's summary and the activity
+// record read no reasons.
 
 export const SCAN_KEY_PREFIX = "scan:";
 
@@ -30,8 +40,42 @@ export function scanKey(tabId) {
   return `${SCAN_KEY_PREFIX}${tabId}`;
 }
 
+export const MAX_REASONS_KEPT = 25;
+export const MAX_REASON_LENGTH = 1000;
+
 function text(value) {
   return typeof value === "string" ? value : "";
+}
+
+// A reason longer than MAX_REASON_LENGTH ends in three ASCII dots, as the
+// reports' cut does (models/page-text.js). Not "\u2026": the full report page
+// writes every character outside printable ASCII as its code (decision
+// 0019), so it would show as "[U+2026]", with the note that the page's
+// characters were coded. A character written as two code units isn't split.
+function keptReason(reason) {
+  if (typeof reason !== "string" || reason.length <= MAX_REASON_LENGTH) {
+    return reason;
+  }
+  let end = MAX_REASON_LENGTH - 3;
+  const last = reason.charCodeAt(end - 1);
+  if (last >= 0xd800 && last <= 0xdbff) {
+    end -= 1;
+  }
+  return `${reason.slice(0, end)}...`;
+}
+
+// A copy, so the findings the worker sends on aren't changed. An ordinary
+// finding's copy is the same, key for key.
+function keptFinding(finding) {
+  if (finding === null || typeof finding !== "object" || !Array.isArray(finding.reasons)) {
+    return finding;
+  }
+  const kept = { ...finding, reasons: finding.reasons.slice(0, MAX_REASONS_KEPT).map(keptReason) };
+  const notKept = finding.reasons.length - MAX_REASONS_KEPT;
+  if (notKept > 0) {
+    kept.reasonsNotKept = notKept;
+  }
+  return kept;
 }
 
 export function buildScanRecord({ observations, findings, risk, scannedAt }) {
@@ -48,7 +92,7 @@ export function buildScanRecord({ observations, findings, risk, scannedAt }) {
       forms: observations.forms.length,
       iframes: observations.iframes.length
     },
-    findings,
+    findings: Array.isArray(findings) ? findings.map(keptFinding) : findings,
     risk
   };
 }

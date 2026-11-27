@@ -78,6 +78,18 @@ function isScanRecord(record) {
   );
 }
 
+// A finding whose reasons weren't all kept (decision 0036, flag F3): the
+// scan record keeps a finding's first 25 and counts the rest. The Page Scan
+// Report says the same (dashboard/report-builders.js); a test checks the two
+// agree. WebSentinel's own words, so not through showReason().
+function groupDigits(value) {
+  return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+function describeReasonsNotKept(kept, notKept) {
+  return `WebSentinel kept the first ${kept} ${kept === 1 ? "reason" : "reasons"}. ${groupDigits(notKept)} more like these ${notKept === 1 ? "wasn't" : "weren't"} kept.`;
+}
+
 // A severity badge in its own line (decided 2026-10-18).
 function severityLine(severity, label) {
   const line = element("p", "finding-severity");
@@ -109,6 +121,12 @@ function renderFinding(finding) {
     coded ||= shown.coded;
   }
   item.appendChild(reasons);
+
+  const notKept = finding.reasonsNotKept;
+  if (Number.isSafeInteger(notKept) && notKept > 0) {
+    const kept = Array.isArray(finding.reasons) ? finding.reasons.length : 0;
+    item.appendChild(element("p", "finding-not-kept", describeReasonsNotKept(kept, notKept)));
+  }
 
   return { item, coded };
 }

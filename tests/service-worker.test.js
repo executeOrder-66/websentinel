@@ -342,6 +342,29 @@ test("the full scan is kept under the tab's key for the report page", async () =
   assert.equal("links" in record, false, "raw observations are not stored");
 });
 
+// Decision 0036: the stored record keeps a finding's first 25 reasons and
+// counts the rest; the popup's summary and the score are the finding's.
+test("a finding with more than 25 reasons is kept with its first 25 and a count; the popup's line is unchanged", async () => {
+  const observations = observationsWithOneFinding();
+  const [link] = observations.links;
+  observations.links = Array.from({ length: 30 }, (_, i) => ({
+    ...link,
+    url: { ...link.url, href: `https://evil-${i + 1}.example/`, hostname: `evil-${i + 1}.example` }
+  }));
+  tabs.sendMessage = async () => ({ type: "scan-response", observations });
+
+  const response = await scan();
+
+  assert.deepEqual(response.findings, [{ type: "text-destination-mismatch", severity: "medium", count: 30 }]);
+  assert.equal(response.score, 25);
+  assert.equal(response.report, "saved");
+  const [finding] = stored["scan:7"].findings;
+  assert.equal(finding.count, 30);
+  assert.equal(finding.reasons.length, 25);
+  assert.equal(finding.reasons[24], 'The link text says "paypal.com", but the link goes to evil-25.example.');
+  assert.equal(finding.reasonsNotKept, 5);
+});
+
 // Lesson 10.10.3 §4: one shared store would otherwise mix private-window
 // activity into a normal window's.
 test("an incognito tab is scanned but its report is not kept", async () => {
