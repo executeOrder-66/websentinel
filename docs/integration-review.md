@@ -221,7 +221,11 @@ fixed.**
   3,000,000-character name a 3 MB record. Decision 0036, built
   2026-11-27: a record keeps each finding's first 25 reasons, each at most
   1,000 characters, and the number left out; no tab limit. Measured again,
-  those two pages keep 28,464 and 3,440 bytes.
+  those two pages keep 28,464 and 3,440 bytes. **Resolved:** checked in
+  Brave 2026-11-27: on a page of 2,000 such names, the full report page
+  and the Page Scan Report said "WebSentinel kept the first 25 reasons.
+  1,975 more like these weren't kept.", and the smoke fixture's reports
+  were as before.
 - **F4. A link's embedded credentials give no finding.** The scanner
   records only whether a link's address holds a user name or password
   (`hasUrlCredentials`), and Inspect Mode's panel shows a note about it.
@@ -471,6 +475,18 @@ fixed.**
   line says so. **Resolved:** checked in Brave 2026-11-26: in the 8 frame
   states and on two bbc.com advertisements, an Inspect press selected the
   frame and the frame's page got nothing, and Esc stopped Inspect Mode.
+- **F33. A very large page can take longer to scan than the popup waits.**
+  *Found 2026-11-27, measuring again for decision 0036.* In headed Brave, a
+  synthetic page of 12,000 links, each with a 1,000-character download
+  name (about 12 MB of HTML), took 5.4 seconds from Scan Page to the
+  answer, before decision 0036 and after it. That's more than a third of
+  decision 0035's 15-second limit, set from ordinary pages (480 ms at most,
+  on about 26,000 elements; bbc.com 43 ms). A page larger still could pass
+  15 seconds, and the popup would then say "WebSentinel didn't answer.
+  Reloading it from the browser's extensions page may help." while the
+  worker was still working, and reloading wouldn't help. Not tried: no page
+  was made to pass 15 seconds, and where the 5.4 seconds go (the content
+  script's scan, the message, detection) wasn't measured. *Decision:* open.
 - **F32. A worker that fails or doesn't answer leaves the pages stuck or
   wrong.** *Found 2026-11-27, trying F7.* No page that asks the worker has
   a time limit (Lesson 10.18.2 §4, "Testing the Popup", measured the same

@@ -5809,6 +5809,20 @@ with many long download names made a record of 7.1 MB, and one
 *Screenshots that settle it:* the popup in step 3, the end of the download
 finding in step 4, the pasted notes in step 5, and the smoke page's report.
 
+### Brave check, 2026-11-27: Phase 43 done
+
+- **The 2,000-name page:** the popup gave "Highest severity: Medium", 50/100
+  and the two findings, each "Medium · 2000 parts of the page". The full
+  report page ended the download finding with reasons cut with "...", then
+  "WebSentinel kept the first 25 reasons. 1,975 more like these weren't
+  kept.", and no note about codes. Its Page Scan Report, as plain text and
+  PDF, showed 10 reasons, "15 more reasons are shown on the full report
+  page." and the same sentence.
+- **`smoke-page.html`:** 100/100 and the six findings; its Page Scan Report
+  listed every reason and had no "kept the first" note.
+- F3 is resolved. The 5.4-second scan of the 12,000-link page is recorded
+  as flag F33.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

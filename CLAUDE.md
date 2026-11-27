@@ -401,8 +401,8 @@ establish.
     didn't answer. Reloading it from the browser's extensions page may
     help."; the "browser's own pages" sentences stay for the worker's own
     answers
-43. How much a scan record keeps (decision 0036, flag F3) — built
-    2026-11-27, awaiting the Brave check: a stored scan keeps each
+43. How much a scan record keeps (decision 0036, flag F3) — done,
+    smoke-tested in Brave 2026-11-27: a stored scan keeps each
     finding's first 25 reasons, each at most 1,000 characters (cut with
     "..."), and `reasonsNotKept`, the number left out; the full report
     page and the Page Scan Report say "WebSentinel kept the first 25

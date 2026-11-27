@@ -211,3 +211,31 @@ its count stays right.
 - **Not verified:** the Brave check; how many bytes a non-ASCII character
   takes; a page whose many kinds of finding each keep 25 long reasons (§3c's
   "about 0.3 MB" is read from the rules, not measured); Chrome.
+
+## Brave check, 2026-11-27
+
+The maintainer, Brave, screenshots and the reports made:
+- **The 2,000-name page** (`/names?n=2000&len=1000`, served from the
+  scratchpad on 127.0.0.1:19311): the popup showed "Highest severity:
+  Medium", "Risk score: 50/100.", "Unusual link address" and "Download with
+  a misleading file name", each "Medium · 2000 parts of the page", and
+  "Open full report".
+- **Its Page Scan Report**, as plain text and as PDF (data read 08:08:39
+  UTC): 2005 parts of the page, 2000 links. The download finding showed 10
+  reasons, each cut to 300 characters with "..." by the report's own cut,
+  then "15 more reasons are shown on the full report page." and
+  "WebSentinel kept the first 25 reasons. 1,975 more like these weren't
+  kept." (wrapped in the plain text, as predicted). "Unusual link address"
+  had its 2 reasons and no such note.
+- **`smoke-page.html`:** the popup gave "Highest severity: High", 100/100
+  and the six findings; its Page Scan Report (PDF) listed every reason (4,
+  5, 3, 2, 8 and 2) and no "kept the first" note.
+- **The 2,000-name page's full report** (a later screenshot): the download
+  finding's last reasons, each a run of x's ending in "...", then
+  "WebSentinel kept the first 25 reasons. 1,975 more like these weren't
+  kept." under them, and "How the score adds up" next, with no note about
+  codes between them. Only the end of the finding was shown, not all 25
+  reasons.
+
+As predicted. F3 is resolved. The 5.4-second scan seen in the build notes
+is recorded as flag F33 ("yes, record it as F33").
