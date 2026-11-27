@@ -425,6 +425,11 @@ establish.
     maintainer's machine by `tools/shortener-list/`), or a subdomain of a
     listed one, and isn't the page's own site. No short link is resolved
     or fetched. A report section may now hold 100 facts, not 80
+46. Release 1.0.4 (decision 0039) — built 2026-11-27, awaiting the short
+    Brave pass: the version is `1.0.4`, and `docs/release-1.0.4.md` lists
+    decisions 0035 to 0038; every one of the proposal's 23 essential MVP
+    lines is met (17) or met in part (6). The annotated tag `v1.0.4` is
+    made on its merge commit, after approval, locally
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.
