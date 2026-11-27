@@ -15,7 +15,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import vm from "node:vm";
 import {
   loadScannerScripts,
@@ -147,6 +147,22 @@ test("the scan finds what step 4 predicts", () => {
   assert.ok(flat.includes(`"${LABELS["suspicious-url-structure"]}" at High, on 3 parts of the page`));
   assert.ok(flat.includes(`"${LABELS["sensitive-form-other-host"]}" at Medium, on 1 part of the page`));
   assert.ok(!plain.findings.some((finding) => finding.type === "unencrypted-form-submission"), "127.0.0.1 is a loopback address");
+});
+
+// Found in release 1.0.4's Brave pass (decision 0039): step 4 said the popup
+// shows the counts sentence. Only the full report page does, since the popup
+// became a summary (2026-10-06).
+test("step 4 reads the counts sentence on the full report page, the only page that shows it", () => {
+  const step = flat.slice(flat.indexOf("<strong>Scan.</strong>"), flat.indexOf("<strong>A page that can't be scanned.</strong>"));
+  const opened = step.indexOf("Press Open full report");
+  assert.ok(opened > 0, "step 4 opens the full report");
+  assert.ok(step.indexOf(`"Checked ${startTags(html).length} parts of the page`) > opened, "the sentence is read there");
+  assert.ok(step.includes("The popup doesn't show that sentence."));
+  const writes = (file) => /describeCounts\(/.test(readFileSync(new URL(`../extension/${file}`, import.meta.url), "utf8"));
+  const popupScripts = readdirSync(new URL("../extension/popup/", import.meta.url)).filter((name) => name.endsWith(".js") && name !== "presentation.js");
+  assert.ok(popupScripts.length >= 5, "the popup's scripts were read");
+  assert.deepEqual(popupScripts.filter((name) => writes(`popup/${name}`)), []);
+  assert.equal(writes("report/report.js"), true);
 });
 
 test("the veil's script adds the covered link at the top, and step 10 gives its counts", () => {
