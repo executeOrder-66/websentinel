@@ -563,8 +563,16 @@ fixed.**
   another site's address with more than 70% of the window inside it,
   opacity 0.1 or more, over at least one of the page's links, buttons or
   fields by the hit test; Inspect Mode runs it on a selected frame. MVP
-  line 10 is met. The buttons half stays open, later in decision 0034 §5's
-  order.
+  line 10 is met. **Buttons closed 2026-11-28, accepted limit (decision
+  0040):** a page scan sees a control's words and kind, not what its script
+  does, and no signal it can see told a misleading control from an
+  ordinary one: not in Lessons 13.2.1 and 13.2.2's labs, which chose
+  display only for that reason, and not on 25 front pages, where the one
+  off-site close mark was a social link named "X". MVP line 11 stays met in
+  part, by the Allow rule. Reopen if Part 12's evaluation, or the course's
+  display-only play and close sections once built, show signals that
+  separate misleading controls on measured pages, or a control's action
+  becomes visible without pressing it. F9 is closed.
 - **F10. A long reason cut at 300 loses its own words** (decision 0015's
   build notes).
 - **F11. "by severity" on the full report page, "by level" in reports**

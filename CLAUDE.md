@@ -430,6 +430,11 @@ establish.
     decisions 0035 to 0038; every one of the proposal's 23 essential MVP
     lines is met (17) or met in part (6). Released as 1.0.4, the annotated
     tag `v1.0.4` on its merge commit, made locally
+47. No page-scan rule for buttons (decision 0040, F9's second half) — done
+    2026-11-28, documents only: closed as an accepted limit, since no
+    signal a scan can see told misleading controls from ordinary ones, in
+    Lessons 13.2.1 and 13.2.2 or on 25 front pages. MVP line 11 stays met
+    in part. F9 is closed
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.
