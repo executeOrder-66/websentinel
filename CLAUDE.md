@@ -440,6 +440,14 @@ establish.
     keeps its start and its end with "..." between, in the reports (148
     and 149 of 300) and in the stored scan (498 and 499 of 1,000), so a
     rule's explanation, which comes last, stays after a long file name
+49. The settings page in cards (decision 0042, flag F17) — built
+    2026-11-28, awaiting the Brave check: a header band, each setting in a
+    card, the dashboard's blue for actions, light and dark, its own
+    stylesheet; the download state a pill reading "On" (green) or "Off"
+    (grey), with no period, and the rest in a note; "Added <site> to block
+    list." and "Removed <site> from block list."; each blocked site on a
+    light red row with a drawn red no-entry mark; contrast measured from
+    the stylesheet, the Site field's edge at 3:1 or more
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.
