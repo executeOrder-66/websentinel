@@ -9,28 +9,36 @@
 
 const PERMISSIONS = { permissions: ["downloads"] };
 
+// The state is a word, "On" or "Off", with no period, as the dashboard's
+// "Download checks" row has it; what more there is to say goes in the note
+// under the button (decision 0042 §2a).
 export const DOWNLOAD_SETTING_TEXT = Object.freeze({
-  on: "On. WebSentinel checks each download when it finishes.",
-  off: "Off.",
+  on: "On",
+  off: "Off",
+  onNote: "WebSentinel checks each download when it finishes.",
   turnOn: "Turn on download checks",
   turnOff: "Turn off download checks",
-  declined: "Off. The browser didn't grant the permission.",
+  declined: "The browser didn't grant the permission.",
   failed: "WebSentinel couldn't change this. Try again."
 });
 
 const state = document.getElementById("downloads-state");
+const note = document.getElementById("downloads-note");
 const toggle = document.getElementById("downloads-toggle");
 let enabled = false;
 
-function show(on, text) {
+function show(on, noteText) {
   enabled = on;
-  state.textContent = text ?? (on ? DOWNLOAD_SETTING_TEXT.on : DOWNLOAD_SETTING_TEXT.off);
+  state.textContent = on ? DOWNLOAD_SETTING_TEXT.on : DOWNLOAD_SETTING_TEXT.off;
+  state.dataset.state = on ? "on" : "off";
+  state.hidden = false;
+  note.textContent = noteText ?? (on ? DOWNLOAD_SETTING_TEXT.onNote : "");
   toggle.textContent = on ? DOWNLOAD_SETTING_TEXT.turnOff : DOWNLOAD_SETTING_TEXT.turnOn;
   toggle.hidden = false;
 }
 
-async function refresh(text) {
-  show((await chrome.permissions.contains(PERMISSIONS)) === true, text);
+async function refresh(noteText) {
+  show((await chrome.permissions.contains(PERMISSIONS)) === true, noteText);
 }
 
 toggle.addEventListener("click", async () => {
@@ -43,7 +51,8 @@ toggle.addEventListener("click", async () => {
       await refresh(granted ? undefined : DOWNLOAD_SETTING_TEXT.declined);
     }
   } catch {
-    state.textContent = DOWNLOAD_SETTING_TEXT.failed;
+    // The change didn't happen: the pill keeps the state it showed.
+    note.textContent = DOWNLOAD_SETTING_TEXT.failed;
   }
 });
 
@@ -51,6 +60,8 @@ toggle.addEventListener("click", async () => {
 chrome.permissions.onAdded?.addListener(() => refresh());
 chrome.permissions.onRemoved?.addListener(() => refresh());
 
+// If the state can't be read at all, there's no state to show.
 export const downloadSettingShown = refresh().catch(() => {
-  state.textContent = DOWNLOAD_SETTING_TEXT.failed;
+  state.hidden = true;
+  note.textContent = DOWNLOAD_SETTING_TEXT.failed;
 });

@@ -117,7 +117,8 @@ test("adding a site stores its hostname and clears the field", async () => {
   assert.deepEqual(shown.data.blockedSites, ["blocked.localhost"]);
   assert.deepEqual(shown.listed(), ["blocked.localhost"]);
   assert.equal(shown.page.byId["site-input"].value, "");
-  assert.equal(shown.message(), "Added.");
+  // Decision 0042 §2b: the message names the site.
+  assert.equal(shown.message(), "Added blocked.localhost to block list.");
 });
 
 test("an address, a duplicate or a full list is refused with a reason", async () => {
@@ -144,6 +145,7 @@ test("Remove takes a site off the list", async () => {
   await shown.settle();
   assert.deepEqual(shown.data.blockedSites, ["other.example"]);
   assert.deepEqual(shown.listed(), ["other.example"]);
+  assert.equal(shown.message(), "Removed blocked.localhost from block list.");
 });
 
 test("choosing what happens is saved", async () => {
@@ -151,7 +153,7 @@ test("choosing what happens is saved", async () => {
   await shown.radios[1].dispatch("change");
   await shown.settle();
   assert.equal(shown.data.blockedSiteAction, "stop");
-  assert.equal(shown.message(), "Saved.");
+  assert.equal(shown.message(), "Saved");
 });
 
 test("a change made elsewhere, such as the warning page's Stop blocking, is shown", async () => {

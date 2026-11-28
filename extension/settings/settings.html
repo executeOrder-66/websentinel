@@ -5,15 +5,18 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>WebSentinel settings</title>
-  <link rel="stylesheet" href="../warning/warning.css">
   <link rel="stylesheet" href="settings.css">
 </head>
 <body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <p class="brand">WebSentinel</p>
+      <h1>Settings</h1>
+    </div>
+  </header>
   <main>
-    <p class="brand">WebSentinel</p>
-    <h1>Settings</h1>
-
-    <h2>Blocked sites</h2>
+    <section class="card" aria-labelledby="blocked-heading">
+    <h2 id="blocked-heading">Blocked sites</h2>
     <p>Sites you don't want to open. Each one covers its subdomains: <code>example.com</code> also
     blocks <code>www.example.com</code>. The browser stops them itself, and your list stays on this
     computer.</p>
@@ -34,8 +37,10 @@
       <p><label><input type="radio" name="action" value="stop"> Stop it, with only an option to go
       back</label></p>
     </fieldset>
+    </section>
 
-    <h2>Downloads</h2>
+    <section class="card" aria-labelledby="downloads-heading">
+    <h2 id="downloads-heading">Downloads</h2>
     <p>When a download finishes, WebSentinel can check whether the file that arrived is a different
     kind of file than its address or name suggested, such as a program from a link that ended in
     <code>.mp4</code>. Findings are shown in the popup.</p>
@@ -44,6 +49,8 @@
     deletes a download.</p>
     <p id="downloads-state" role="status">Checking…</p>
     <button id="downloads-toggle" type="button" hidden></button>
+    <p id="downloads-note" class="downloads-note" role="status"></p>
+    </section>
   </main>
   <script type="module" src="settings.js"></script>
   <script type="module" src="download-setting.js"></script>

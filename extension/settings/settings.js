@@ -20,9 +20,12 @@ const TEXT = Object.freeze({
   invalid: "That isn't a site name WebSentinel can use. Enter a name such as example.com, without https://, a path or a port.",
   duplicate: "That site is already on the list.",
   full: `The list holds at most ${MAX_BLOCKED_SITES} sites.`,
-  added: "Added.",
-  removed: "Removed.",
-  saved: "Saved.",
+  // Naming the site (decision 0042 §2b).
+  added: (site) => `Added ${site} to block list.`,
+  removed: (site) => `Removed ${site} from block list.`,
+  // One word, with no period, as the download state's "On" and "Off"
+  // (decision 0042 §2b); the sentences keep theirs.
+  saved: "Saved",
   failed: "WebSentinel couldn't save that. Try again."
 });
 
@@ -42,7 +45,7 @@ function renderSites(sites) {
       remove.type = "button";
       remove.textContent = "Remove";
       remove.setAttribute("aria-label", `Remove ${site}`);
-      remove.addEventListener("click", () => save(() => removeBlockedSite(site), TEXT.removed));
+      remove.addEventListener("click", () => save(() => removeBlockedSite(site), TEXT.removed(site)));
       item.append(name, remove);
       return item;
     })
@@ -89,7 +92,7 @@ byId("add-form").addEventListener("submit", async (event) => {
   }
 
   input.value = "";
-  await save(() => addBlockedSite(site), TEXT.added);
+  await save(() => addBlockedSite(site), TEXT.added(site));
 });
 
 for (const radio of document.querySelectorAll('input[name="action"]')) {

@@ -6115,6 +6115,70 @@ the full report page's reason in step 4.
   start, `...` among the x's, and `x0.pdf.exe" ends in ".exe", ...`.
 - F10 is resolved.
 
+## Phase 49 — The settings page in cards (decision 0042), 2026-11-28
+
+Flag F17: the settings page was plain, its blocked list and other options
+not set apart. The maintainer asked for it to look more professional, with
+more colour and blue buttons, and for the download state to read "On" or
+"Off" with no period.
+
+### Build, 2026-11-28
+
+- **The look:** a header band with a blue edge and mark; "Blocked sites" and
+  "Downloads" each a card (a named section) with a soft shadow; Add and the
+  download button filled with the dashboard's blue, Remove outlined; the
+  list in a rounded box; the blocked-site choice as rows to pick, the
+  chosen one tinted blue. Light and dark. Its own stylesheet; the warning
+  page keeps its own.
+- **The download state:** a pill, "On" in green or "Off" in grey; the rest
+  of each sentence in a note under the button. A failed change leaves the
+  pill as it was.
+- **Contrast,** computed from the stylesheet: every text pair 6.67:1 or
+  more; the Site field's edge 3.61:1 light and 4.94:1 dark (the old page's
+  was under 3:1).
+- **Tests:** 1884 pass; 8 new. The control on `main`'s files failed the 11
+  predicted; 8 of 8 mutants caught.
+- **After the maintainer's first look,** the same day: "Added lab.example to
+  block list." and "Removed lab.example from block list."; each blocked
+  site on a light red row with a drawn red no-entry mark (not an emoji,
+  which each system draws differently and screen readers read aloud).
+  1886 pass; 4 of 4 mutants caught.
+
+**For the Brave check.**
+1. **Reload WebSentinel** in `brave://extensions`, then open its settings
+   (the popup's Blocked sites line, "Manage", or Details, then Extension
+   options).
+2. **The look,** in your usual mode: the blue band and "WEBSENTINEL" mark,
+   the two cards, a blue Add button, and a grey "Off" pill (no period) beside
+   a blue "Turn on download checks" (screenshot). If you can, switch the
+   system's appearance to the other mode and look again.
+3. **Blocked sites:** add `lab.example`: "Added lab.example to block list."
+   appears in a blue box, and the site in the list on a light red row with
+   a red no-entry mark and an outlined Remove (screenshot); press Remove:
+   "Removed lab.example from block list.";
+   enter `https://x` and Add: the long "That isn't a site name ..."
+   message. Pick "Stop it, with only an option to go back": its row turns
+   blue and "Saved" appears; pick the first again.
+4. **Downloads:** press "Turn on download checks" and allow it: the pill
+   reads "On" in green, the button "Turn off download checks", and under
+   it "WebSentinel checks each download when it finishes." (screenshot).
+   Press "Turn off download checks": the pill reads "Off" in grey and the
+   note goes. (If you'd like to see a declined prompt, turn it on and press
+   Deny: "Off", with "The browser didn't grant the permission.")
+5. Put your blocked list and download setting back as you had them.
+
+*Screenshots that settle it:* steps 2, 3 and 4.
+
+### Brave check, 2026-11-28: Phase 49 done
+
+- **Light and dark:** the band, the cards, blue actions, the red rows with
+  their no-entry mark, the named "Added ..." and "Removed ..." messages, the
+  invalid-entry message, the choice turning blue, and the "On" pill (green,
+  with its note) and "Off" pill (grey).
+- **After it,** the choice's "Saved." became "Saved", as the maintainer
+  asked; Node-tested, not seen in Brave.
+- F17 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
