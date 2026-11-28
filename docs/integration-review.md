@@ -300,8 +300,8 @@ fixed.**
   where there is one, or by order.
 - **F17. The settings page is plain:** the blocked list and the other
   options aren't visually set apart. *Decision:* a styling pass, in a
-  later phase. **Built 2026-11-28, awaiting the Brave check** (decision
-  0042, Phase 49): a header band, each setting in a card, the dashboard's
+  later phase. **Resolved 2026-11-28, checked in Brave** (decision 0042,
+  Phase 49): a header band, each setting in a card, the dashboard's
   blue for actions, and the download state a pill reading "On" or "Off",
   with contrast measured from the stylesheet.
 - **F18. The Allow rule reads up to three containers,** so a neighbour's

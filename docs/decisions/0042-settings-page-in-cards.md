@@ -170,3 +170,23 @@ permitted or claimed differently.
 - **Not verified:** the Brave check of §2b; dark mode, the choice, turning
   the checks off and a declined prompt in a browser; Chrome.
 
+## Brave check, 2026-11-28
+
+By the maintainer, in Brave with this branch's extension reloaded, light and
+dark, from screenshots (two rounds: the first before §2b, the second after):
+- **The look:** the blue band and mark, the two cards with their shadows,
+  blue Add and download buttons, outlined Remove, in both modes; the Site
+  field's blue focus ring and a Remove's hover showed in dark mode.
+- **Blocked sites:** "Added example.com to block list." and "Removed
+  example.com from block list." in the blue box; each listed site on a red
+  row with the drawn no-entry mark, in both modes; the invalid entry
+  `https://x` gave "That isn't a site name WebSentinel can use. ...";
+  "Stop it, with only an option to go back" turned blue with "Saved.", and
+  the first answer again the same.
+- **Downloads:** "On" in a green pill, "Turn off download checks" and
+  "WebSentinel checks each download when it finishes." under it; turned off,
+  "Off" in grey and no note; in both modes.
+- **Changed after the check:** the choice's message is now "Saved", with no
+  period, as the maintainer asked from these screenshots; checked by the
+  Node test, not seen in Brave.
+- **Not seen:** a declined prompt; Chrome.

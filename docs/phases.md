@@ -6169,6 +6169,16 @@ more colour and blue buttons, and for the download state to read "On" or
 
 *Screenshots that settle it:* steps 2, 3 and 4.
 
+### Brave check, 2026-11-28: Phase 49 done
+
+- **Light and dark:** the band, the cards, blue actions, the red rows with
+  their no-entry mark, the named "Added ..." and "Removed ..." messages, the
+  invalid-entry message, the choice turning blue, and the "On" pill (green,
+  with its note) and "Off" pill (grey).
+- **After it,** the choice's "Saved." became "Saved", as the maintainer
+  asked; Node-tested, not seen in Brave.
+- F17 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
