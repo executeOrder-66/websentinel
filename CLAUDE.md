@@ -449,7 +449,7 @@ establish.
     light red row with a drawn red no-entry mark; contrast measured from
     the stylesheet, the Site field's edge at 3:1 or more
 50. Merging reasons without comparing each to all (decision 0043, flag
-    F33) — built 2026-12-01, awaiting the Brave check: a set of each
+    F33) — done, smoke-tested in Brave 2026-12-01: a set of each
     type's kept reasons in `detection/aggregate-findings.js`, so a page of
     12,000 links with long names scans in under a second, not five; the
     same reasons, in the same order

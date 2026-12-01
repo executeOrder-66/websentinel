@@ -6215,6 +6215,13 @@ new one against every one kept.
 
 *Screenshot that settles it:* the popup in step 3.
 
+### Brave check, 2026-12-01: Phase 50 done
+
+- **The 12,000-link page:** Medium, 50/100, both findings on 12000 parts, as
+  predicted; bbc.com none. The scan's duration isn't in the screenshots; it
+  rests on the headed measurement (590 to 795 ms, from 5,070).
+- F33 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

@@ -140,3 +140,16 @@ No change to any of the four: the same findings, from the same reads.
   second 76.
 - **Not verified:** the Brave check; Chrome.
 
+## Brave check, 2026-12-01
+
+By the maintainer, in Brave with this branch's extension reloaded, from
+screenshots:
+- **`names?n=12000&len=1000`:** Scan Page gave "Highest severity: Medium",
+  "Risk score: 50/100.", "Unusual link address" and "Download with a
+  misleading file name", each "Medium · 12000 parts of the page", as
+  predicted.
+- **bbc.com:** no findings, 0/100.
+- **How long the scan took** isn't in a screenshot, and wasn't reported. The
+  duration rests on the headed measurement in the build notes (590 and 795
+  ms, from 5,070), made with the same built code.
+- **Not seen:** Chrome.
