@@ -129,13 +129,13 @@ plain "opens a new tab" finding. Both describe ordinary links rather than
 evidence; see `docs/models.md`. Not yet done: no rule consumes the button
 observations the scanners already collect.
 
-**Version 1.0.4** is 1.0.3 (`docs/release-1.0.3.md`) with four decisions
-since: another site's frame over the page, short links, a limit on waiting
-for WebSentinel's answer, and a limit on what a stored scan keeps
-(`docs/release-1.0.4.md`). It's checked in Brave, not in Chrome, and
-installed unpacked. Of the proposal's 23 essential MVP lines, 17 are met and
-6 in part (`docs/release-1.0.4.md`; 1.0.0's checklist is in
-`docs/release-1.0.0.md`).
+**Version 1.0.5** is 1.0.4 (`docs/release-1.0.4.md`, chief among its
+changes another site's frame over the page and short links) with three
+decisions since: a redesigned settings page, long reasons shortened in the
+middle, and quick scans of very large pages (`docs/release-1.0.5.md`). It's
+checked in Brave, not in Chrome, and installed unpacked. Of the proposal's
+23 essential MVP lines, 17 are met and 6 in part (`docs/release-1.0.4.md`;
+1.0.0's checklist is in `docs/release-1.0.0.md`).
 
 ## Known limitations
 
