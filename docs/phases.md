@@ -6222,6 +6222,35 @@ new one against every one kept.
   rests on the headed measurement (590 to 795 ms, from 5,070).
 - F33 is resolved.
 
+## Phase 51 — Release 1.0.5 (decision 0044), 2026-12-01
+
+### Build, 2026-12-01
+
+- **The version is 1.0.5,** with the release fixture's step 2 and its test;
+  `docs/release-1.0.5.md` lists decisions 0040 to 0043, no new permission,
+  the MVP checklist as at 1.0.4, and what's still open (F14, F18). The
+  README's version paragraph follows.
+- **Tests:** 1889 pass. On `main`'s files only the version test failed, as
+  predicted.
+
+**For the short Brave pass (decision 0044 §3 A).** Reload WebSentinel
+(`brave://extensions`, the reload arrow on its card), then open or reload
+`http://localhost:8000/release-page.html`.
+- **Step 2:** the card reads WebSentinel 1.0.5, with no Errors button.
+- **Step 4:** Scan Page: "Highest severity: High", "Risk score: 65/100.",
+  "Unusual link address" at High on 3 parts and "Password or payment form
+  sends to another site" at Medium on 1 part. Open full report: "Checked
+  153 parts of the page, including 11 links, 4 buttons, 2 forms and 1
+  embedded frame."
+- **Step 13:** in settings, add `blocked-release.localhost`: "Added
+  blocked-release.localhost to block list.", on a red row. Keep "Show a
+  warning". On the release page, click "Blocked site": the warning page
+  opens. Press Go back, then remove the site in settings: "Removed
+  blocked-release.localhost from block list."
+
+*Screenshots that settle it:* the card, the popup and the report's counts
+in step 4, and the warning page in step 13.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
