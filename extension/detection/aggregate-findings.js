@@ -47,9 +47,15 @@ export function aggregateFindings(findings) {
     const existing = byType.get(finding.type);
 
     if (!existing) {
+      // `seen` answers "kept already?" without walking the list: checking
+      // each new reason against every kept one took about 5 seconds for
+      // 12,000 long reasons (decision 0043, flag F33). Set.has and
+      // Array.includes compare the same way (SameValueZero), so the same
+      // reasons are kept, in the same order.
       byType.set(finding.type, {
         severity: finding.severity,
         reasons: [...finding.reasons],
+        seen: new Set(finding.reasons),
         count: finding.count ?? 1
       });
       continue;
@@ -72,7 +78,8 @@ export function aggregateFindings(findings) {
     // evidence would undercut the explainability the project exists for
     // (README.md), and `count` already carries the magnitude separately.
     for (const reason of finding.reasons) {
-      if (!existing.reasons.includes(reason)) {
+      if (!existing.seen.has(reason)) {
+        existing.seen.add(reason);
         existing.reasons.push(reason);
       }
     }
