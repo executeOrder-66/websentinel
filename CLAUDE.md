@@ -453,10 +453,10 @@ establish.
     type's kept reasons in `detection/aggregate-findings.js`, so a page of
     12,000 links with long names scans in under a second, not five; the
     same reasons, in the same order
-51. Release 1.0.5 (decision 0044) — built 2026-12-01, awaiting the short
-    Brave pass: the version is `1.0.5`, and `docs/release-1.0.5.md` lists
-    decisions 0040 to 0043. The annotated tag `v1.0.5` is made on its merge
-    commit, after approval, locally
+51. Release 1.0.5 (decision 0044) — done, the short Brave pass passed
+    2026-12-01: the version is `1.0.5`, and `docs/release-1.0.5.md` lists
+    decisions 0040 to 0043. Released as 1.0.5, the annotated tag `v1.0.5`
+    on its merge commit, made locally
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

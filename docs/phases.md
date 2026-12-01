@@ -6251,6 +6251,15 @@ new one against every one kept.
 *Screenshots that settle it:* the card, the popup and the report's counts
 in step 4, and the warning page in step 13.
 
+### Brave pass, 2026-12-01: Phase 51 done
+
+- **Step 2:** the card read WebSentinel 1.0.5, with no Errors button.
+- **Step 4:** High, 65/100 and the two findings; the full report's "Checked
+  153 parts ...".
+- **Step 13:** the warning page for `blocked-release.localhost`. The settings
+  page's messages for it weren't in the screenshots.
+- Release 1.0.5 is ready to tag.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

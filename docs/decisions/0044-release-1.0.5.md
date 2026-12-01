@@ -110,3 +110,22 @@ decision doesn't touch.
 - **No mutation checks:** the release changes one value, which the control
   shows the version test reads.
 - **Not verified yet:** §3's short Brave pass; Chrome.
+
+## Brave pass, 2026-12-01 (§3 A)
+
+The maintainer, Brave, WebSentinel reloaded (screenshots):
+- **Step 2:** the card read "WebSentinel 1.0.5", with no Errors button.
+- **Step 4:** the popup showed "Highest severity: High", "Risk score:
+  65/100.", "Unusual link address" at High on 3 parts and "Password or
+  payment form sends to another site" at Medium on 1 part. The full report
+  page read "Checked 153 parts of the page, including 11 links, 4 buttons, 2
+  forms and 1 embedded frame." and the same findings and reasons.
+- **Step 13:** clicking "Blocked site" opened WebSentinel's warning page for
+  `blocked-release.localhost` (`http:`, port 8000), with Go back, Open it
+  once, Stop blocking this site and Open settings.
+- **Not in the screenshots:** the settings page's "Added
+  blocked-release.localhost to block list." and "Removed ... from block
+  list." for this site; the same messages were seen for `example.com` in
+  decision 0042's check.
+
+As predicted. Release 1.0.5 is ready to tag.
