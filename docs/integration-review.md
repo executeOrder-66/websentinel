@@ -491,7 +491,11 @@ fixed.**
   was made to pass 15 seconds, and where the 5.4 seconds go (the content
   script's scan, the message, detection) wasn't measured. *Decision:* open;
   placed 2026-11-27 by the maintainer with F9's buttons half, F10 and F17,
-  after release 1.0.4 (decision 0034 §5).
+  after release 1.0.4 (decision 0034 §5). **Resolved 2026-12-01, checked in
+  Brave** (decision 0043, Phase 50): measured, nearly all of it was
+  detection, which merged each type's reasons by checking each new one
+  against every one kept (about 5 seconds for 12,000 long reasons). With a
+  set, the page's Scan Page took 590 to 795 ms.
 - **F32. A worker that fails or doesn't answer leaves the pages stuck or
   wrong.** *Found 2026-11-27, trying F7.* No page that asks the worker has
   a time limit (Lesson 10.18.2 §4, "Testing the Popup", measured the same

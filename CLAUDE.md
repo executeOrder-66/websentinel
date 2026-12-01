@@ -448,6 +448,11 @@ establish.
     list." and "Removed <site> from block list."; each blocked site on a
     light red row with a drawn red no-entry mark; contrast measured from
     the stylesheet, the Site field's edge at 3:1 or more
+50. Merging reasons without comparing each to all (decision 0043, flag
+    F33) — done, smoke-tested in Brave 2026-12-01: a set of each
+    type's kept reasons in `detection/aggregate-findings.js`, so a page of
+    12,000 links with long names scans in under a second, not five; the
+    same reasons, in the same order
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

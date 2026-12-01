@@ -6179,6 +6179,49 @@ more colour and blue buttons, and for the download state to read "On" or
   asked; Node-tested, not seen in Brave.
 - F17 is resolved.
 
+## Phase 50 — Merging reasons without comparing each to all (decision 0043), 2026-12-01
+
+Flag F33: a synthetic page of 12,000 links with 1,000-character names took
+5 seconds to scan, a third of the popup's 15-second wait. Measured first:
+the page's own scan took a quarter of a second and the message about 100
+ms; the rest was detection, merging each type's reasons by checking each
+new one against every one kept.
+
+### Build, 2026-12-01
+
+- **The merge keeps a set** of each type's reasons (`detection/aggregate-findings.js`):
+  the same reasons, in the same order.
+- **Tests:** 1889 pass; 3 new. The control on `main`'s files failed only the
+  bound test (11,679 ms there); 2 of 2 mutants caught. The scratch space had
+  been cleared before the build, so the first run's predictions weren't
+  hashed first (decision 0043's build notes).
+- **Measured again:** the 12,000-link page's Scan Page took 590 to 795 ms,
+  from 5,070; the findings as before.
+
+**For the Brave check.**
+1. **Reload WebSentinel** in `brave://extensions`.
+2. **Start the page** in a terminal (this machine only, port 19311; stop it
+   with Ctrl+C):
+   `node /private/tmp/claude-501/-Users-udayanshakya-websentinel/1d90e4be-c9a7-409e-9888-554b4c559334/scratchpad/d0043/names-server.mjs`
+3. **Open `http://127.0.0.1:19311/names?n=12000&len=1000`,** wait for it to
+   load, and press Scan Page in the popup: within about a second, "Highest
+   severity: Medium", "Risk score: 50/100.", and two lines, "Unusual link
+   address" and "Download with a misleading file name", each "Medium ·
+   12000 parts of the page" (as the 2,000-link page gave in decision 0036's
+   check). Before this change it took about 5 seconds.
+4. **An ordinary page,** `https://www.bbc.com/`: Scan Page answers at once,
+   as before.
+5. Stop the server with Ctrl+C.
+
+*Screenshot that settles it:* the popup in step 3.
+
+### Brave check, 2026-12-01: Phase 50 done
+
+- **The 12,000-link page:** Medium, 50/100, both findings on 12000 parts, as
+  predicted; bbc.com none. The scan's duration isn't in the screenshots; it
+  rests on the headed measurement (590 to 795 ms, from 5,070).
+- F33 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
