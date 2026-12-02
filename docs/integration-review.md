@@ -615,6 +615,12 @@ fixed.**
   presses in frames need observers in every frame. Reopen by a decision
   bringing either into scope.
 - **F14. Tested in Brave only, never in Chrome** (decision 0002 §1).
+  **Built 2026-12-02, awaiting the maintainer's pass in Chrome** (decision
+  0046, Phase 53): a checklist, `docs/chrome-pass.md`, for one pass of the
+  whole extension in Chrome 158, one page per feature. My scripted run in
+  headed Chrome gave what each page predicts, and the same kinds of
+  finding as Brave on 23 of 25 front pages; on the other two, Chrome was
+  served a different page.
 
 **Not flags, checked and as designed:**
 - the report page keeps its own `"scan:"` prefix, because a classic script

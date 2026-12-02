@@ -462,6 +462,11 @@ establish.
     (Lesson 12.3.3) had no ordinary page to measure it on, and 44 real
     pages in Brave had no Allow-type link or button at all. The walk stays
     three containers
+53. The Chrome pass (decision 0046, flag F14) — built 2026-12-02, awaiting
+    the maintainer's pass in Chrome: a checklist, `docs/chrome-pass.md`
+    (the release page, five feature pages, two real sites), and my
+    scripted run in headed Chrome 158, as predicted. No extension file
+    changes. Brave stays the verification browser for later phases
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.
