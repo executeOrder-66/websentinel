@@ -6260,6 +6260,23 @@ in step 4, and the warning page in step 13.
   page's messages for it weren't in the screenshots.
 - Release 1.0.5 is ready to tag.
 
+## Phase 52 — The Allow rule's reach (decision 0045), 2026-12-02
+
+Documents only. F18 is closed as an accepted limit: the Allow check still
+reads the control's parent and up to two more containers, so a
+neighbour's wording in a small shared box can count. Part 12's evaluation,
+which F18 waited for, doesn't answer it: Lesson 12.3.3 §4 says its lab
+holds no ordinary page with an Allow-type control near such words. Lesson
+10.12.2 §7 listed the case when the rule was built, which is why its
+finding is Low, Inspect Mode only, and says "Text near it". Measured in
+headed Brave on 44 pages (decision 0038's 25 front pages, and 19 download,
+news and video sites), WebSentinel's blocking on: none of 20,456 links and
+buttons had an Allow-type label. The two narrowings each lose a lure: a
+box with a second Allow button (a lure could repeat its Allow) or fewer
+containers (Lesson 12.3.3's c14). No extension file or test changed, so
+there was no Brave check. F18 is closed; F14, the Chrome pass, is last in
+decision 0034 §5's order, after a scope decision.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

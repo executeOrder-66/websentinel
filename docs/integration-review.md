@@ -308,7 +308,18 @@ fixed.**
   "to continue" wording in a small shared box counts for a plain Allow
   button. That's Lesson 10.12.2's walk, measured on the fixture's first
   layout. *Decision:* none needed now; it bears on false positives in
-  Part 12's evaluation.
+  Part 12's evaluation. **Closed 2026-12-02, accepted limit (decision
+  0045):** Part 12's evaluation (Lesson 12.3.3) says its lab holds no
+  ordinary page with an Allow-type control near such words, so it doesn't
+  answer this; Lesson 10.12.2 §7 already listed the case, which is why the
+  finding is Low, Inspect Mode only, and says "Text near it". On 44 real
+  pages in Brave, none of 20,456 links and buttons had an Allow-type
+  label. The walk stays three containers: stopping at a box with a second
+  Allow button would let a lure repeat its Allow to slip past, and fewer
+  containers loses Lesson 12.3.3's c14. Reopen if a measured page shows an
+  Allow-type control taking a neighbour's wording, the Allow check runs on
+  every control in the page scan, or a later evaluation measures real
+  pages. F18 is closed.
 - **F19. A page that can't be scanned is logged as an error.**
   `answerScan` calls `console.error` when the tab has no content script,
   as on the browser's own pages. With Developer mode on, Brave shows it as
