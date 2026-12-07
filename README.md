@@ -133,7 +133,8 @@ observations the scanners already collect.
 changes another site's frame over the page and short links) with three
 decisions since: a redesigned settings page, long reasons shortened in the
 middle, and quick scans of very large pages (`docs/release-1.0.5.md`). It's
-checked in Brave, not in Chrome, and installed unpacked. Of the proposal's
+checked in Brave, and once in Chrome 158 on macOS (decision 0046), and
+installed unpacked. Of the proposal's
 23 essential MVP lines, 17 are met and 6 in part (`docs/release-1.0.4.md`;
 1.0.0's checklist is in `docs/release-1.0.0.md`).
 
@@ -160,7 +161,8 @@ The full list, with sources, is in `docs/release-1.0.0.md`. In short:
   finished downloads.
 - **Records last one browser session.** Only your blocked sites and
   settings are kept on disk.
-- **Tested in Brave only,** never in Chrome.
+- **Checked in Brave, and once in Chrome** (158, on macOS; decision 0046),
+  not on other systems.
 
 ## Scope (current build pass)
 

@@ -248,3 +248,106 @@ profile, not the maintainer's own.
   its two hiding stylesheets registered. This wasn't separated from my
   script's extra load. The checklist adds the check after a restart.
 - **Not verified yet:** the maintainer's pass.
+
+## Chrome pass, 2026-12-07
+
+By the maintainer, in Google Chrome 158 on macOS, in a new profile,
+following `docs/chrome-pass.md`, from screenshots. The installed app read
+158.0.8127.108 that day; my run on 2026-12-02 was on 158.0.8127.89, and the
+version Chrome showed during the pass wasn't sent.
+
+- **Which build:**
+  - **The release page (§2)** ran with the repository's `extension`
+    folder. That folder then held another session's uncommitted work for a
+    decision 0047: a file check, with a "Check a file" button in the popup
+    and the dashboard, a new page, labels used only there, and one helper
+    moved. None of it reaches the release page's steps.
+  - **From §3 on,** the clean 1.0.5 (commit `5afb83a`, a separate
+    worktree), loaded after the first was removed.
+- **§1:**
+  - the card read WebSentinel 1.0.5, with no Errors button;
+  - Details: Permissions "Block content on any page"; Site access "Allow
+    this extension to read and change all your data on websites you visit:
+    On all sites"; "Allow access to file URLs" and "Collect errors" on.
+- **§2, the release page,** as written:
+  - **The scan:** High, 65/100 and the two findings, and the full
+    report's "Checked 153 parts ...". The toolbar popup said "No requests
+    on this page matched the filter lists.": a popup opened by a click can
+    count, where my script's couldn't.
+  - **chrome://newtab:** "Couldn't reach this page ...".
+  - **Inspect Mode:** the side panel opened, with the six Inspect results
+    and no word starting MARKER in the panel.
+  - **The hostile links:** all 9 presses kept navigations at 0, then Esc
+    and a click made it 1.
+  - **The veil:** High, 100/100.
+  - **The reports:** the nine report files held no word starting MARKER
+    and no `http://` address.
+  - **The blocked site:** the warning page, then "Removed
+    blocked-release.localhost from block list.".
+  - **One count differs:** the dashboard read 13 elements inspected, where
+    15 was predicted.
+    - The Tab Activity Report shows which presses: 5 inspections of the
+      hostile links (all "This same site") for the 9 presses made, plus a
+      second form field and the page body.
+    - WebSentinel records each press. My script in Chrome recorded 9 of 9
+      presses 100 ms apart, and 18 of 18 with pairs 60 ms apart. The
+      maintainer's three presses on "Stops the click" gave 3 of 3 on the
+      clean copy.
+    - The gap isn't explained, and no fault was found.
+- **§3, blocking:**
+  - "Blocked 2 requests on this page: 1 matching EasyList (ads) rule and 1
+    matching EasyPrivacy (trackers) rule. ...", the badge at 2, and the
+    boxes as the page says;
+  - with the switch off, everything loaded and was shown, and the badge
+    went;
+  - after a Chrome restart, boxes 1 and 2 were hidden. My script's late
+    hiding after a restart came from its own extra load.
+- **§4, pop-ups:**
+  - six tabs closed and three stayed open;
+  - "Closed 6 tabs this page opened: their addresses are on EasyList's
+    pop-up list.", with the badge at 6;
+  - the scan's Medium "New tab opened right after a click", with
+    "WebSentinel closed that tab: its address is on EasyList's pop-up
+    list.";
+  - the switch and the restart passed.
+- **§5:** "Open link in new tab" from the menu gave no new-tab finding.
+- **§6, notifications:**
+  - every case as the table says (1 + 7 + 24), the answers included;
+  - Chrome's prompt, "http://localhost:8000 wants to Show notifications",
+    with Block and Allow. By the maintainer's account, the push
+    subscription brought up the same prompt;
+  - once allowed, "This site already has permission to show you
+    notifications.". Set back to Ask afterwards.
+- **§7, downloads:**
+  - Chrome's prompt read '"WebSentinel" has requested additional
+    permissions. It could: Manage your downloads', and settings showed
+    "On" in the green pill;
+  - the four cases were as the table says, and Chrome held none of the
+    downloads;
+  - the page's scan said "Seen for 2 downloads";
+  - the two-tabs, deleted-file, restart and turning-off checks passed.
+  - **The page's step 3 is stale:** it expects "On. No downloads have
+    finished since the browser started.", but the popup says "On. No
+    download has been checked since the browser or WebSentinel last
+    started, or the checks were turned on.". That line changed in commit
+    `04e1c1e`. It's a check-page line, to be fixed with the page.
+  - **A fault, F34:** the settings page says "Brave will ask ..." in
+    Chrome. The maintainer chose a neutral wording, to be built under its
+    own decision.
+- **§8:**
+  - bbc.com and theguardian.com scanned 0/100, with 23 and 18 requests
+    blocked. The Guardian's badge read 21, ahead of its summary, as in
+    Brave's Phase 12. Their inspections were as expected.
+  - **The maintainer added miruro.to:** with blocking on, 0/100; with it
+    off, "Invisible layer may catch your clicks", High, 40/100. Inspect
+    showed the layer: 1,050 by 699 at (0, 0), drawing nothing, over 20
+    links, 14 buttons and 2 form fields.
+
+**F14 is resolved:** WebSentinel 1.0.5, installed unpacked, works in Chrome
+158 on macOS as in Brave, once. The pass found one fault (F34) and one stale
+check-page line.
+
+**The scratch space** was cleared between the build and the pass: my run's
+scripts, the predictions file and the result files are gone. These notes and
+the build notes keep the predictions' hash and every result. The driver was
+written again for the press test.

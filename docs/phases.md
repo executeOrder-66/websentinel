@@ -6309,6 +6309,26 @@ sites. No extension file or check page changes.
 **For the Chrome pass:** `docs/chrome-pass.md`, in a new Chrome profile,
 with screenshots.
 
+### Chrome pass, 2026-12-07
+
+By the maintainer, in Chrome 158 on macOS, in a new profile, from
+screenshots.
+- **Which build:** the release page ran with the repository's folder,
+  which held another session's uncommitted work; none of it reaches that
+  page's steps. From the blocking page on, the clean 1.0.5 (`5afb83a`).
+- **Every page** came out as the checklist expects, with these exceptions:
+  - **The release page's dashboard** read 13 elements inspected, not 15.
+    Its report shows 5 of the 9 hostile presses recorded. Each press
+    records in a test, so the gap isn't explained.
+  - **The download page's step 3** quotes the popup's older wording,
+    changed in `04e1c1e`.
+  - **One fault, F34:** the settings page says "Brave will ask" in
+    Chrome. The maintainer chose a neutral wording.
+- **On miruro.to,** with blocking off, Chrome showed a real click-catching
+  layer: High, over 20 links, 14 buttons and 2 form fields.
+
+F14 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
