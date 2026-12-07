@@ -51,6 +51,7 @@ WebSentinel/                  (repo root)
 │   ├── downloads/              (the worker's download checks, since Phase 19)
 │   ├── models/                 (the activity event, since Phase 20; the report, since Phase 21; page text, since Phase 22)
 │   ├── activity/               (what the activity record keeps from a scan or an inspection, since Phase 20)
+│   ├── file-check/             (the file check page, its reader and its opener, since Phase 54)
 │   ├── dashboard/              (the dashboard page, since Phase 20; its Reports section and the report writers, since Phase 21;
 │                                the Page Scan Report and the export controls both pages share, since Phase 22)
 │   └── blocking/               (filter-list rulesets and the per-site switch, since Phase 10;
@@ -105,6 +106,16 @@ neither re-scans or re-scores. A dated review of how every part connects, as of
 version 1.0.0, is `docs/integration-review.md` (decision 0016). The report's page text (site names, link
 text, file names) is prepared by `models/page-text.js` before any format
 sees it.
+
+Since Phase 54 (decision 0047) one page keeps the pipeline inside itself:
+the file check (`file-check/file-check.html`). A file the person gives it can
+reach no other part of the extension, so the page imports the stages as
+modules: `file-check/file-reader.js` observes (how the file starts, an
+archive's list of files, a fingerprint), the rules in `detection/` produce
+Findings (`detection/file-findings.js`), and `file-check/file-check.js`
+presents. That last file reads no bytes, which `tests/file-check.test.js`
+checks. No risk score: the findings belong to no page. It sends, stores and
+records nothing, and needs no permission.
 
 `analyzer/` was listed as optional: Lesson 7.3.1 introduces it conceptually, but the
 MVP's detection rules (Lessons 10.5.1–10.5.3) operate directly on scanner output plus

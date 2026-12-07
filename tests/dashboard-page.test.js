@@ -41,7 +41,7 @@ async function openDashboard({ session = {}, local = {}, downloads = { type: "do
 
   const sent = [];
   const storageListeners = [];
-  const calls = { opened: 0, shown: [] };
+  const calls = { opened: 0, shown: [], tabs: [] };
   const location = { hash };
   const chrome = {
     storage: {
@@ -70,8 +70,10 @@ async function openDashboard({ session = {}, local = {}, downloads = { type: "do
       },
       openOptionsPage: async () => {
         calls.opened += 1;
-      }
+      },
+      getURL: (path) => `chrome-extension://websentinel-id/${path}`
     },
+    tabs: { create: async (options) => calls.tabs.push(options) },
     downloads: { show: (id) => calls.shown.push(id) }
   };
 
@@ -320,6 +322,24 @@ test("Downloads: off, with Open settings; on, with each finding and Show in fold
 
 // Brave check, 2026-10-26: with nothing checked it said "Checked 0
 // downloads" and then "None was a different kind of file", about nothing.
+// Decision 0047 §4.1: Check a file is there whether the checks are on, off
+// or unread, and opens the file check in a new tab.
+test("Downloads offers Check a file in every state", async () => {
+  for (const downloads of [
+    { type: "download-checks", enabled: false },
+    { type: "download-checks", enabled: true, checked: 0, findings: [] },
+    undefined
+  ]) {
+    const dashboard = await openDashboard({ hash: "#/downloads", downloads });
+    const button = dashboard.button("Check a file");
+    assert.ok(button, JSON.stringify(downloads));
+    assert.ok(dashboard.view().includes("Choose a file on this computer to check what it is. It isn't sent anywhere."));
+    await button.dispatch("click");
+    assert.deepEqual(dashboard.calls.tabs, [{ url: "chrome-extension://websentinel-id/file-check/file-check.html" }]);
+    assert.equal(dashboard.announced(), "The file check was opened in a new tab.");
+  }
+});
+
 test("Downloads: none checked is one sentence, in the popup's words", async () => {
   const dashboard = await openDashboard({ hash: "#/downloads", downloads: { type: "download-checks", enabled: true, checked: 0, findings: [] } });
   assert.ok(dashboard.view().includes("No download has been checked since the browser or WebSentinel last started, or the checks were turned on."));

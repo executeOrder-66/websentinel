@@ -197,6 +197,7 @@ section p {
 }
 
 #downloads-settings,
+#downloads-check-file,
 .downloads-list button {
   margin-top: 6px;
   padding: 5px 10px;

@@ -26,9 +26,10 @@ function pages(directory) {
 
 const found = pages(EXTENSION).map((path) => [path.slice(EXTENSION.length), readFileSync(path, "utf8")]);
 
-test("the extension's pages are the six this test expects", () => {
+test("the extension's pages are the seven this test expects", () => {
   assert.deepEqual(found.map(([name]) => name).sort(), [
     "dashboard/dashboard.html",
+    "file-check/file-check.html",
     "inspect/side-panel.html",
     "popup/popup.html",
     "report/report.html",

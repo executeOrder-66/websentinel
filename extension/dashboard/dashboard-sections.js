@@ -36,7 +36,7 @@ import {
 import { MAX_EVENTS_PER_TAB } from "../storage/activity-store.js";
 import { MAX_DOWNLOAD_FINDINGS } from "../downloads/download-watch.js";
 import { appendElement, appendDataTable, appendNote, appendSectionLink, appendActionButton, announce } from "./dashboard-view.js";
-import { requestClearActivity, openSettingsPage, showDownload } from "./dashboard-actions.js";
+import { requestClearActivity, openSettingsPage, showDownload, openFileCheck } from "./dashboard-actions.js";
 import { REPORTS_SECTION } from "./reports-section.js";
 
 const NOT_A_VERDICT =
@@ -263,9 +263,21 @@ function appendOpenSettings(container, text) {
   if (text) appendElement(actions, "span", text);
 }
 
+// The file check (decision 0047 §4.1): offered whatever the download checks'
+// state, since it needs no permission.
+function appendCheckFile(container) {
+  const actions = appendElement(container, "div");
+  actions.className = "actions";
+  appendActionButton(actions, "Check a file", "check-file", async () => {
+    announce((await openFileCheck()) ? "The file check was opened in a new tab." : "The file check couldn't be opened.");
+  });
+  appendElement(actions, "span", "Choose a file on this computer to check what it is. It isn't sent anywhere.");
+}
+
 function renderDownloads(container, snapshot) {
   const checks = snapshot.downloads;
 
+  appendCheckFile(container);
   appendElement(container, "p", "Finished downloads WebSentinel checked: whether the file that arrived was a different kind of file than its address or name suggested. No file name or address is kept.");
   if (checks === null || checks === undefined) {
     appendElement(container, "p", "WebSentinel couldn't read its download checks.");

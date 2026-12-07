@@ -11,7 +11,8 @@
 //     clear it itself: a remove here can land between the worker's read
 //     and write of a list, and the list comes back (Lesson 10.16.2 §8).
 //
-// It also opens the settings page, shows a download in its folder, and
+// It also opens the settings page and the file check (decision 0047, through
+// file-check/open-file-check.js), shows a download in its folder, and
 // copies or saves a report (decision 0014 §5): the only dashboard file that
 // touches the clipboard, makes a blob or starts a download. Every function
 // resolves or returns, and never rejects or throws.
@@ -41,6 +42,9 @@ export async function openSettingsPage() {
     return false;
   }
 }
+
+// The file check, in a new tab (decision 0047 §4.1). True when it opened.
+export { openFileCheck } from "../file-check/open-file-check.js";
 
 export function showDownload(id) {
   try {

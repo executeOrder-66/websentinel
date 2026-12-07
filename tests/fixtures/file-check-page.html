@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSentinel file check fixture</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 56rem; margin: 2rem 1rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+  h2 { font-size: 1.1rem; margin: 1.5rem 0 .5rem; }
+  code { background: #f3f3f3; padding: 0 .2rem; }
+  .note { color: #555; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: .35rem .5rem; text-align: left; vertical-align: top; }
+  td ul { margin: 0; padding-left: 1.1rem; }
+  ol li { margin: .3rem 0; }
+</style>
+</head>
+<body>
+
+<h1>WebSentinel file check fixture</h1>
+<p class="note">Serve it like the other fixtures: from the repo root, run
+<code>node tests/serve.js</code>
+and open <code>http://localhost:8000/file-check-page.html</code>.
+<code>tests/file-check-page.test.js</code> reads this page and <code>file-check-cases.js</code>.
+This page builds each sample file in the browser when it opens, so the repository holds none of them.
+None is a real program or archive of anything: they hold short lines of text. Delete them from your
+Downloads folder afterwards.</p>
+<p class="note">Some antivirus products flag <code>invoice.pdf</code>, which starts like a Windows program
+but holds no code. On 2026-12-07 VirusTotal's report on it listed 3 of 63 engines (Malwarebytes, and
+Trend Micro's two). If yours removes the file, that case can't be checked here. Search its fingerprint
+rather than uploading it: VirusTotal already has it.</p>
+
+<h2>Before you start</h2>
+<ol>
+  <li>Reload WebSentinel in <code>brave://extensions</code>. The file check needs no permission, so
+  Brave should ask for nothing.</li>
+  <li>Download checks can be on or off; the file check doesn't use them.</li>
+</ol>
+
+<h2>The cases</h2>
+<p>Press each case's link once to save its file. If Brave holds one and asks whether to keep it, press
+Keep. Then open WebSentinel's popup, press <strong>Check a file</strong> in its Downloads section, and
+choose the file, or drop it on the page. Each case's last column says what the page should show.</p>
+<table>
+  <thead><tr><th>Case</th><th>File</th><th>The file check shows</th></tr></thead>
+  <tbody id="cases"></tbody>
+</table>
+
+<h2>After the cases</h2>
+<ol>
+  <li><strong>Drop:</strong> drag one of the files from your file manager onto the file check page. It
+  should be checked as when chosen. Drag two at once: it should say "Drop one file at a time.", and
+  the tab shouldn't open either file.</li>
+  <li><strong>Fingerprint:</strong> press Copy, and paste somewhere: the 64 characters shown. "Open
+  VirusTotal" should open VirusTotal's home page in a new tab. Don't paste the fingerprint there unless
+  you want to: that would send it to VirusTotal.</li>
+  <li><strong>From the dashboard:</strong> open the dashboard, go to Downloads, and press Check a
+  file: a new tab with the file check.</li>
+  <li><strong>A large file:</strong> check a file over 256 MB, such as a video. It should say "This file
+  is over 256 MB, so WebSentinel didn't work out its fingerprint.", with no Copy button.</li>
+  <li><strong>A moved file:</strong> choose a file, and before pressing anything else, it's already
+  checked. To see the unreadable line, choose a file from a USB drive and remove the drive before
+  choosing it again; optional.</li>
+</ol>
+
+<script src="file-check-cases.js"></script>
+<script>
+  // The page's own script: one download link per case, to a blob: URL of
+  // the bytes the cases build.
+  for (const spec of FILE_CHECK_CASES) {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([spec.build()], { type: "application/octet-stream" }));
+    link.download = spec.name;
+    link.textContent = `Save ${spec.name}`;
+
+    const shows = document.createElement("ul");
+    for (const line of spec.shows) {
+      const item = document.createElement("li");
+      item.textContent = line;
+      shows.append(item);
+    }
+
+    const row = document.createElement("tr");
+    const cells = [spec.title, link, shows].map((content) => {
+      const cell = document.createElement("td");
+      cell.append(content);
+      return cell;
+    });
+    row.append(...cells);
+    document.getElementById("cases").append(row);
+  }
+</script>
+</body>
+</html>

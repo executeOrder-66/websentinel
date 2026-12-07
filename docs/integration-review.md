@@ -489,6 +489,98 @@ fixed.**
   line says so. **Resolved:** checked in Brave 2026-11-26: in the 8 frame
   states and on two bbc.com advertisements, an Inspect press selected the
   frame and the frame's page got nothing, and Esc stopped Inspect Mode.
+- **F37. Many kinds of file aren't recognised by the file check, and a
+  few are named wrongly** (decision 0047 §4.3). *Found 2026-12-08, when
+  the maintainer asked after F36.*
+
+  **How it was measured.** 84 sample files were made on this Mac (macOS
+  26.6.2) with its own tools and Homebrew's `ffmpeg`: `sips`, `textutil`,
+  `hdiutil`, `pkgbuild`, bsdtar 3.7.4, `javac` and `cc`. Each was read by
+  the file check's own reader and rules, beside macOS's `file` command.
+  The scripts and files were in the session's scratch space and weren't
+  kept.
+
+  **Kinds that run or install software, shown "not recognised":**
+  - `.dmg`, both compressed and blank;
+  - `.iso`: its "CD001" marker is at byte 32,769, past the 4,096 bytes
+    read;
+  - `.pkg`;
+  - old Office files: `.doc` starts `D0 CF 11 E0`, which the table doesn't
+    hold;
+  - scripts (`.sh`, `.command`, `.js`, `.bat`, `.ps1`, `.py`), which are
+    plain text.
+
+  A `.jar` is shown as "a ZIP archive". Each of these, renamed
+  `invoice.pdf`, gave no "File doesn't match its name". Only the two real
+  programs did. Windows Installer (`.msi`) files couldn't be made here, and
+  the table has no entry for them.
+
+  **Everyday kinds shown "not recognised":**
+  - **Archives:** RAR 5, `.7z`, `.tar`, `.bz2`, `.xz`, `.zst`, `.cpio`, an
+    empty ZIP. RARLAB gives RAR 5's start as "0x52 0x61 0x72 0x21 0x1A
+    0x07 0x01 0x00", and the table holds only RAR 4.x's. WinRAR 7.00's
+    notes say "Creating archives in RAR 4.x format isn't supported
+    anymore."
+  - **Audio and video:** `.mkv` and `.mka`, `.flac`, an MP3 without an ID3
+    tag, `.aac`, `.ac3`, `.caf`, `.wma`, `.wmv`, `.asf`, `.flv`, `.mpg`,
+    `.ts`.
+  - **Images:** `.tiff`, `.psd`, `.jp2`, `.icns`, `.tga`, `.svg`.
+  - **Text and documents:** `.rtf`, `.html`, `.xml`, `.json`, `.csv`,
+    `.txt`, `.webarchive`.
+
+  **Named wrongly:**
+  - **A Java `.class` file** starts as a macOS universal program does
+    (`CA FE BA BE`). So it's "a macOS program", in "File doesn't match its
+    name" too.
+  - **A text file that starts "BM"** is "a BMP image".
+  - **`.docx`, `.odt` and `.epub`** are "a ZIP archive", with their parts
+    counted as files.
+
+  **Hidden tails:** an archive joined to the end of a JPEG is read as a
+  JPEG, and the archive's list isn't read.
+
+  **The name table** (`detection/file-types.js`, shared by the page scan,
+  the download check and the file check) doesn't list:
+  - **ones that run or install:** `msix`, `appx`, `appinstaller`, `dll`,
+    `cpl`, `jnlp`, `chm`, `url`, `scf`, `command`, `tool`, `scpt`, `xll`,
+    `one`, `vhd`, `vhdx`;
+  - **documents:** `docm`, `xlsm`, `pptm`, `odt`, `epub`, `html`, `svg`;
+  - **images:** `heic`, `avif`, `tiff`;
+  - **audio and video:** `m4v`, `flac`, `aac`, `wmv`, `3gp`, `mpg`;
+  - **archives:** `tar`, `gz`, `tgz`, `bz2`, `xz`, `cab`.
+
+  So `photo.heic.exe` or `invoice.pdf.vhd` gives no double-extension
+  finding. `com` and `app` are left out on purpose: they're also endings
+  of web addresses.
+
+  *Decision:* open.
+- **F36. An ordinary MP4 video isn't recognised by the file check**
+  (decision 0047 §4.3). *Found 2026-12-07 in the maintainer's Brave check.*
+  - **What happened:** a 276 MB `.mp4` of the maintainer's showed
+    "WebSentinel doesn't recognise how it starts."
+  - **Its first 32 bytes** (`xxd`): an `ftyp` box of 24 bytes, major brand
+    `isom`, minor version 0x200, compatible brands `isom` and `iso2`, then a
+    `moov` box.
+  - **Why:** the file check follows WHATWG MIME Sniffing §6.2.1, which
+    recognises MP4 only when "mp4" begins the major brand or a compatible
+    brand. So the code did what the standard says.
+  - **What the brands are:** the MP4 Registration Authority's list (read
+    2026-12-07) registers `isom` as "All files based on the ISO Base Media
+    File Format", and `iso2` as its 2004 edition (ISO/IEC 14496-12).
+  - **Why a wider rule needs a table:** the same box starts HEIF and AVIF
+    images (`heic`, `mif1`, `msf1`, `avif` on the same list), so `ftyp`
+    alone doesn't mean a video.
+  - **What's affected:** only the page's "It starts the way ... does."
+    line. No rule reads a media kind.
+
+  *Decision:* **resolved by decision 0047 §4.3a, 2026-12-07.** At the
+  maintainer's request ("go with A, fix F36 now"), an `ftyp` box is
+  recognised by its brands, from the MP4 Registration Authority's list:
+  - image brands (HEIF, AVIF, MIAF) first, as "a HEIF or AVIF image";
+  - then base-format, MP4, QuickTime, iTunes, 3GPP, DASH and CMAF brands,
+    as "a video or audio file in the MP4 family".
+
+  Measured in headed Brave, and rechecked by the maintainer 2026-12-08.
 - **F35. A blocked address's user name and password are kept in the
   browser's history** (decision 0010 §5). *Measured 2026-11-05 by the
   Build Track (its flag 86; `curriculum/build-track/evidence/lesson-checks/P17.2-history.mjs`

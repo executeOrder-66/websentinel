@@ -63,6 +63,24 @@ test("every finding type has a name and a context line, and no context line judg
   }
 });
 
+// Decision 0047 §4.4: the file check's findings have their own table, which
+// the activity record and the reports don't read, under the same rules.
+test("every file check finding has a name and a context line, under the same rules, and only there", () => {
+  const labels = read("FILE_FINDING_TYPE_LABELS");
+  const context = read("FILE_FINDING_CONTEXT");
+  const pageLabels = read("FINDING_TYPE_LABELS");
+
+  assert.deepEqual(Object.keys(labels).sort(), ["archive-name-mismatch", "archive-password", "file-name-mismatch", "office-macros"]);
+  assert.deepEqual(Object.keys(context).sort(), Object.keys(labels).sort());
+  for (const [type, line] of Object.entries(context)) {
+    assert.ok(!Object.hasOwn(pageLabels, type), `${type} isn't a page finding's name`);
+    assert.doesNotMatch(line, /\b(malicious|dangerous|unsafe|scam|attack|is phishing)\b/i, type);
+    assert.match(line, /\b(can|could|may|some|common)\b/i, `${type} says what a pattern can be, not what this one is`);
+    assert.equal(vm.runInContext(`describeFindingType(${JSON.stringify(type)})`, presentation), labels[type]);
+    assert.equal(vm.runInContext(`describeFindingContext(${JSON.stringify(type)})`, presentation), line);
+  }
+});
+
 test("the report's score explanation states the risk engine's own weights", () => {
   const source = readFileSync(path.join(EXTENSION_ROOT, "report/report.js"), "utf8");
   const explanation = /const SCORE_EXPLANATION =\s*([\s\S]*?);\n/.exec(source)[1];

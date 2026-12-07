@@ -31,6 +31,18 @@ const FINDING_TYPE_LABELS = {
   "download-type-mismatch": "Downloaded file doesn't match its name or address"
 };
 
+// The file check's findings (decision 0047 §4.4), in a table of their own:
+// they're shown only on the file check page and never recorded, so the
+// activity record, the dashboard and the reports, which read
+// FINDING_TYPE_LABELS, don't name them. describeFindingType() and
+// describeFindingContext() read both.
+const FILE_FINDING_TYPE_LABELS = {
+  "file-name-mismatch": "File doesn't match its name",
+  "archive-name-mismatch": "Archive holds a file with a misleading name",
+  "archive-password": "Archive is protected with a password",
+  "office-macros": "Office file contains macros"
+};
+
 // One fixed line per kind of finding on why it's worth a look (decision
 // 0008 §7), shown in the report and Inspect Mode's panel. Each says what
 // such a pattern *can* be used for, never what this one is (CLAUDE.md hard
@@ -60,8 +72,16 @@ const FINDING_CONTEXT = {
   "download-type-mismatch": "A program named or linked like a document is a common way to get one opened by mistake."
 };
 
+const FILE_FINDING_CONTEXT = {
+  "file-name-mismatch": "A program named to look like a document is a common way to get one opened by mistake.",
+  "archive-name-mismatch": "A program named to look like a document is a common way to get one opened by mistake.",
+  "archive-password": "Chrome's help names a password on an archive as a way a file can avoid detection.",
+  "office-macros":
+    "Macros are code that can run when you open the document and allow them. On Windows, Office blocks them in files from the internet unless you unblock the file; Office on a Mac doesn't."
+};
+
 function describeFindingContext(type) {
-  return FINDING_CONTEXT[type] ?? null;
+  return FINDING_CONTEXT[type] ?? FILE_FINDING_CONTEXT[type] ?? null;
 }
 
 // What a finding's count counts. Most rules run per element; the new-tab
@@ -100,7 +120,7 @@ const NO_FINDINGS_TEXT =
   "mean the page is safe.";
 
 function describeFindingType(type) {
-  return FINDING_TYPE_LABELS[type] ?? type;
+  return FINDING_TYPE_LABELS[type] ?? FILE_FINDING_TYPE_LABELS[type] ?? type;
 }
 
 // "1 form", "2 forms". Every count goes through here so no line reads

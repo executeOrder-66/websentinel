@@ -88,6 +88,15 @@ folder", and in the page's scan when it started right after a click on that
 page. It never opens, cancels or deletes a download, and keeps no file name
 or address (decision 0012).
 
+**The file check** (popup or dashboard → Downloads → "Check a file") reads
+a file you choose, or drop on its page, on this computer. It says how the
+file starts, and reports a document's name on a program's first bytes. For
+a ZIP it lists what's inside without unpacking it, and reports a file inside
+with a misleading name or a password. For an Office file it reports a macro
+project. It shows the file's SHA-256 fingerprint, which you can search for
+on VirusTotal yourself; WebSentinel sends nothing there or anywhere, and
+keeps nothing (decision 0047).
+
 **The dashboard** (popup → "Open dashboard") answers "what just happened?":
 the scans you ran, the elements you inspected and the findings they
 produced, per tab, in a timeline, with this session's download checks and
@@ -158,6 +167,10 @@ The full list, with sources, is in `docs/release-1.0.0.md`. In short:
   itself is beside the page, out of the page's reach.
 - **Download checks are off until you turn them on,** and look only at
   finished downloads.
+- **The file check reads only a file you give it,** and only what it is,
+  never what it does: it doesn't unpack archives (beyond listing a ZIP's
+  files) or run anything, so finding nothing doesn't mean a file is safe.
+  A file over 256 MB gets no fingerprint.
 - **Records last one browser session.** Only your blocked sites and
   settings are kept on disk.
 - **Tested in Brave only,** never in Chrome.
@@ -171,7 +184,7 @@ filter-list blocking and hiding, Inspect Mode, plain-language wording,
 pop-up blocking, blocked sites, notification requests, download checks,
 the activity record with its dashboard, reports from it, and a report of
 a page's full scan. Decisions 0037 and 0038 added another site's frame
-over the page and short links.
+over the page and short links, and decision 0047 the file check.
 
 Still deferred (see `docs/decisions/`): the credential hygiene advisor,
 pairing same-tab navigations with presses, presses inside iframes, fetching
@@ -245,6 +258,7 @@ node tests/serve.js   # serves tests/fixtures/ on localhost:8000 and :8001, to t
 # and http://localhost:8000/controls-page.html?case=d01 (Lesson 11.2.3's control states, one per address)
 # and http://localhost:8000/forms-page.html?case=a1 (Lesson 11.2.4's form and wording states, one per address)
 # and http://localhost:8000/frames-page.html?case=v1 (Lesson 11.2.5's advertisement, frame, navigation and download states, one per address)
+# and http://localhost:8000/file-check-page.html (the file check's seven sample files)
 ```
 
 Each page lists the output to expect, and its own test asserts the same
@@ -255,7 +269,8 @@ under Node: `tests/smoke-page.test.js`, `tests/base-page.test.js`,
 `tests/popup-page.test.js`, `tests/blocked-sites-page.test.js`,
 `tests/notification-page.test.js`, `tests/download-page.test.js`,
 `tests/dashboard-fixture.test.js`, `tests/report-fixture.test.js`,
-`tests/scan-report-fixture.test.js` and `tests/release-fixture.test.js`.
+`tests/scan-report-fixture.test.js`, `tests/release-fixture.test.js` and
+`tests/file-check-page.test.js`.
 
 ## Project structure
 

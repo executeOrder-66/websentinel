@@ -646,6 +646,46 @@ the findings placed on that tab's current page (same `tabId` and
 
 ---
 
+## File check (Phase 54, decision 0047)
+
+**A file observation** (`file-check/file-reader.js`'s
+`readFileObservation()`), from one file the person chose or dropped on the
+file check page. Held in that page's memory only; never stored, sent or
+recorded:
+
+```javascript
+{
+  readable: true,              // false (with name and size only) when not even its start could be read
+  name: "invoice.pdf",         // File.name, the file's own text: shown with showElementText(), quoted
+                               // in a reason only as an archive entry's name is (below)
+  size: 2048,
+  kind: "windows-program",     // how its first bytes start: an id of detection/file-kinds.js, or null
+  archive: null | { readable: false } | {
+    readable: true,
+    namesHidden: false,        // the first local header's flag bit 13: the names are hidden
+    entries: [{ name: "photos/invoice.pdf.exe", encrypted: false, folder: false }],  // at most 100,000
+    entriesNotRead: 0,         // entries past the limits (100,000, or 16 MB of directory)
+    officePackage: null | { macroProject: true | false | null }  // null: couldn't read its Content Types
+  },
+  fingerprint: { sha256: "ce79..." } | { skipped: "too-large" | "unreadable" }  // over 256 MB: too large
+}
+```
+
+`archive` is there only for a file that starts like a ZIP. Nothing in an
+archive is unpacked; an Office package's Content Types stream is the one
+entry decompressed, capped at 256 KB in and 1 MB out.
+
+**Its findings** use the Finding shape above, from
+`detection/file-findings.js`: `file-name-mismatch` and
+`archive-name-mismatch` (medium), `archive-password` and `office-macros`
+(low). `archive-name-mismatch`'s `count` is how many entries matched; the
+others count 1. They belong to no page: no risk score adds them up, and the
+page shows each with its severity badge. Their names are in
+`presentation.js`'s `FILE_FINDING_TYPE_LABELS`, which the activity record
+and the reports don't read.
+
+---
+
 ## Activity record (Phase 20, decision 0013)
 
 **An activity event** (`models/activity-event.js`, after Lesson 10.10.1),
