@@ -88,7 +88,7 @@ problems this phase doesn't have yet.
 
 `extension/` is the Chrome-loadable root (`manifest.json` lives there). Subdirectories
 are responsibility-oriented (`scanner/`, `analyzer/`, `detection/`, `risk/`, `models/`, `popup/`,
-`report/`, `content/`, `background/`, `storage/`, `blocking/`, `inspect/`, `warning/`, `settings/`, `downloads/`, `activity/`, `dashboard/`) and are created when a phase first puts a real
+`report/`, `content/`, `background/`, `storage/`, `blocking/`, `inspect/`, `warning/`, `settings/`, `downloads/`, `activity/`, `dashboard/`, `file-check/`) and are created when a phase first puts a real
 file in them — not speculatively. Full reasoning: `docs/architecture.md`.
 
 Pipeline: `scanner (observe)` → `detection (apply heuristics → Findings)` →
@@ -107,6 +107,10 @@ so shapes stay consistent across phases. Keep the pipeline separation:
   for the full-report page (`report/`), which reads the stored scan and shows it,
   and for Inspect Mode's side panel page (`inspect/side-panel.html`), which
   draws what the content script sends it.
+- **The file check page (`file-check/`, decision 0047) is the one page that
+  runs the stages itself,** since a file the person gives it reaches nothing
+  else: `file-reader.js` observes, the rules in `detection/` detect, and
+  `file-check.js` presents and reads no bytes (`tests/file-check.test.js`).
 
 ## Build phases
 
@@ -469,6 +473,21 @@ establish.
     unexplained count. One fault found: the settings page names Brave (flag
     F39). No extension file changes. Brave stays the verification browser
     for later phases
+54. The file check (decision 0047; no lesson covers it) — accepted
+    2026-12-02 (A for all five choices), built 2026-12-03, smoke-tested in
+    Brave 2026-12-07 (the six check-page files as predicted; one gap
+    found, an ordinary `.mp4` not recognised as a video, flag F36, fixed
+    by §4.3a and rechecked 2026-12-08; flag F37 lists the kinds still not
+    recognised): a
+    "Check a file"
+    page (`file-check/`) where the person chooses or drops one file, read
+    on this computer only. It compares how the file starts with its
+    name, lists an archive's files without unpacking them, and notes
+    passwords and Office macros. It shows a SHA-256 fingerprint the person
+    can search on VirusTotal themselves. Nothing sent or kept, no
+    permission. Uploading files, automatic lookups, unpacking archives and
+    a desktop app were considered and left out (§2); the hard boundaries
+    stay
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.
@@ -490,7 +509,9 @@ Blocking or answering
 notification prompts stays out (decision 0011 §10), and so does opening,
 cancelling or blocking a download (decision 0012 §10). Sending, uploading
 or printing a report stays out, and so do full page addresses in any
-report (decision 0014 §10, decision 0015 §10). Fixing the integration
+report (decision 0014 §10, decision 0015 §10). Uploading a file, looking
+up a fingerprint, unpacking an archive and a desktop scanner stay out of
+the file check (decision 0047 §2, §8). Fixing the integration
 review's flags, pushing or publishing, and the Chrome pass stay out of
 decision 0016 (§10).
 
@@ -505,7 +526,7 @@ Each phase lands as its own branch and commit(s), reviewed before merging to `ma
 4. Check any new user-facing copy against the calibrated-language rule.
 5. Load unpacked in Brave (the verification browser, per decision 0002 §1)
    and smoke-test before approving — on real sites and on
-   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html`, `tests/fixtures/clobber-page.html`, `tests/fixtures/blocking-page.html`, `tests/fixtures/hiding-benchmark.html`, `tests/fixtures/inspect-page.html`, `tests/fixtures/popup-page.html`, `tests/fixtures/blocked-sites-page.html` and `tests/fixtures/notification-page.html`, `tests/fixtures/download-page.html`, `tests/fixtures/dashboard-page.html`, `tests/fixtures/report-page.html`, `tests/fixtures/scan-report-page.html`, `tests/fixtures/release-page.html`, `tests/fixtures/links-page.html`, `tests/fixtures/overlay-states-page.html`, `tests/fixtures/controls-page.html`, `tests/fixtures/forms-page.html` and `tests/fixtures/frames-page.html` (serving instructions are on the pages) — a phase that doesn't
+   `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html`, `tests/fixtures/clobber-page.html`, `tests/fixtures/blocking-page.html`, `tests/fixtures/hiding-benchmark.html`, `tests/fixtures/inspect-page.html`, `tests/fixtures/popup-page.html`, `tests/fixtures/blocked-sites-page.html` and `tests/fixtures/notification-page.html`, `tests/fixtures/download-page.html`, `tests/fixtures/dashboard-page.html`, `tests/fixtures/report-page.html`, `tests/fixtures/scan-report-page.html`, `tests/fixtures/release-page.html`, `tests/fixtures/links-page.html`, `tests/fixtures/overlay-states-page.html`, `tests/fixtures/controls-page.html`, `tests/fixtures/forms-page.html`, `tests/fixtures/frames-page.html` and `tests/fixtures/file-check-page.html` (serving instructions are on the pages) — a phase that doesn't
    load is not done, regardless of how the code reads.
 6. Only then: normal code review (naming, duplication, test coverage, etc).
 
@@ -548,7 +569,8 @@ smoke-test page and the input to its own test (`smoke-page.html` →
 `overlay-states-page.html` and its `overlay-states-cases.js` → `tests/overlay-states-page.test.js`,
 `controls-page.html` and its `controls-cases.js` → `tests/controls-page.test.js`,
 `forms-page.html` and its `forms-cases.js` → `tests/forms-page.test.js`,
-`frames-page.html` and its `frames-cases.js` → `tests/frames-page.test.js`) —
+`frames-page.html` and its `frames-cases.js` → `tests/frames-page.test.js`,
+`file-check-page.html` and its `file-check-cases.js` → `tests/file-check-page.test.js`) —
 change them together. Every fixture file must name only this machine or a
 reserved name; `tests/fixture-destinations.test.js` checks each address
 (decision 0018 §3). The fixtures are served by `node tests/serve.js`

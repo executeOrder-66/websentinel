@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Check a file - WebSentinel</title>
+  <link rel="stylesheet" href="file-check.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <p class="brand">WebSentinel</p>
+      <h1>Check a file</h1>
+    </div>
+  </header>
+  <main>
+    <section class="card" id="drop-zone" aria-labelledby="choose-heading">
+      <h2 id="choose-heading">Choose a file, or drop it here</h2>
+      <p>WebSentinel reads it on this computer and sends it nowhere. It doesn't open or run the file.</p>
+      <button id="choose-button" type="button">Choose a file</button>
+      <input id="file-input" type="file" hidden>
+      <p id="status" role="status"></p>
+    </section>
+
+    <section class="card" id="result" aria-labelledby="result-heading" hidden>
+      <h2 id="result-heading"></h2>
+      <p id="result-name-note" class="note" hidden></p>
+      <p id="result-size"></p>
+      <p id="result-kind"></p>
+      <div id="result-archive"></div>
+      <h3>Findings</h3>
+      <ul id="result-findings" class="finding-list"></ul>
+      <p id="result-empty" hidden></p>
+      <p id="result-codes-note" class="note" hidden></p>
+    </section>
+
+    <section class="card" id="fingerprint" aria-labelledby="fingerprint-heading" hidden>
+      <h2 id="fingerprint-heading">Fingerprint (SHA-256)</h2>
+      <p id="fingerprint-value" class="fingerprint-value"></p>
+      <div class="actions" id="fingerprint-actions">
+        <button id="copy-button" type="button">Copy</button>
+        <a id="virustotal-link" href="https://www.virustotal.com/" target="_blank" rel="noreferrer">Open VirusTotal</a>
+        <span id="copy-status" role="status"></span>
+      </div>
+      <p id="fingerprint-explanation" class="note"></p>
+    </section>
+  </main>
+
+  <script src="../popup/presentation.js"></script>
+  <script type="module" src="file-check.js"></script>
+</body>
+</html>

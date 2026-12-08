@@ -25,7 +25,7 @@
 // file name, a path, an address or a MIME type (decision 0012 §6).
 
 import { detectDownloadTypeMismatch, DOWNLOAD_PRESS_WINDOW_MS } from "../detection/download-type-mismatch-rule.js";
-import { categoryOf, fileNameFromPath, extensionsOf } from "../detection/file-types.js";
+import { categoryOf, fileNameFromPath, extensionsOf, withoutCopyNumber } from "../detection/file-types.js";
 
 export const DOWNLOADS_PERMISSION = "downloads";
 export const DOWNLOAD_PRESS_QUERY = "download-press-query";
@@ -46,12 +46,6 @@ const TAG_NAME = /^[a-z][a-z0-9-]{0,63}$/;
 // The text after the last "/" or "\".
 function lastSegment(path) {
   return path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
-}
-
-// Chrome saves a second copy of "a.pdf.exe" as "a.pdf (1).exe" (Lesson
-// 10.13.2 §4, measured on Linux), so " (n)" before the last extension goes.
-function withoutCopyNumber(name) {
-  return name.replace(/ \(\d+\)(?=\.[^.]*$)/, "");
 }
 
 // An extension the table lists, or null: nothing else leaves this file.

@@ -6329,6 +6329,114 @@ screenshots.
 
 F14 is resolved.
 
+## Phase 54 — The file check (decision 0047), 2026-12-02
+
+The maintainer found the download check too thin:
+it compares only a download's name and address. They asked for malware
+scanning through VirusTotal, unpacking archives somewhere safe, size
+limits, or a desktop app, and were willing to give up the privacy
+boundaries for it. After comparing the options, they kept the
+boundaries and asked for the local parts only.
+
+**What was decided** (accepted 2026-12-02, A for all five of §6's choices). A "Check a file" page, opened from the popup's and
+the dashboard's Downloads sections, where the person chooses or drops one
+file. It reads on this computer:
+- how the file starts, against its name;
+- an archive's list of files, from the ZIP's own directory, unpacking
+  nothing;
+- passwords on an archive's files;
+- an Office file's macro project, the one small entry it decompresses;
+- a SHA-256 fingerprint, with Copy and a link to VirusTotal's home page
+  that carries nothing.
+
+Four findings, nothing sent or kept, no permission.
+
+**Left out, with reasons** (decision 0047 §2):
+- uploading files (VirusTotal may share their contents with its paying
+  customers);
+- automatic lookups (a record of every download, and the free API's
+  limits and terms);
+- unpacking to look for malicious code;
+- downloading a file twice;
+- a desktop app.
+
+An extension can't read a download's contents at all, so the person
+hands the file over.
+
+### Build, 2026-12-03
+
+- **The page,** `extension/file-check/`. `file-reader.js`,
+  `file-signatures.js` and `zip-directory.js` observe;
+  `file-check.js` presents and reads no bytes. The four rules, with
+  `file-findings.js` and `file-kinds.js`, are in `detection/`. "Check a
+  file" is in the popup's and the dashboard's Downloads sections, through
+  `file-check/open-file-check.js`. No permission.
+- **The findings' names have their own table** in `presentation.js`, so
+  the reports, which never hold them, keep their 100-fact bound.
+- **The check page,** `tests/fixtures/file-check-page.html`, builds its six
+  files in the browser from `file-check-cases.js`. No file and no server
+  route was added. `zipinfo` read its four archives, the password flag
+  included.
+- **Tests:** 1,947 pass, with five new test files and a ZIP writer in
+  `tests/helpers/zip-bytes.js`. The file-writing tool once turned
+  `\u202e` escapes in two test files into the raw character;
+  `tests/source-characters.test.js` caught it, and they're escapes again.
+- **Measured in headed Brave 1.98.62,** predictions hashed first, all
+  held:
+  - the six samples as the check page says;
+  - drops of one and of two files;
+  - only the page's own modules requested, nothing in the console;
+  - both buttons open the page.
+
+  A whole check took 0.5 s and about +477 MB of memory at 256 MB. A
+  fingerprint alone took 1.6 s and about +1 GB at 512 MB. The 256 MB
+  limit stays. Details: decision 0047's build notes.
+
+### Brave check, 2026-12-07
+
+From the maintainer's screenshots:
+- **As predicted:**
+  - the six files, word for word, their fingerprints equal to the
+    scripted run's;
+  - the dashboard's "Check a file";
+  - a 276 MB video of the maintainer's given no fingerprint.
+- **The download check passed the same six files:** "Checked 6 downloads
+  ... None was a different kind of file". It reads names and addresses
+  only. The file check caught `invoice.pdf`.
+- **VirusTotal:** `invoice.pdf`, which holds no code, was uploaded there.
+  Its report said "3/63 security vendors flagged this file as malicious",
+  and typed the file EXE, as the file check reads it. The check page now
+  warns that some antivirus products flag it.
+- **The popup's "Check a file"** was there, and two files dropped at once
+  gave "Drop one file at a time."
+- **One gap, flag F36:** the 276 MB `.mp4` wasn't recognised as a video.
+  Its brands are `isom` and `iso2`, and MIME Sniffing's MP4 rule needs
+  "mp4" among them. The page's sentence was true, and no finding depends
+  on it.
+- **Not seen:** a drop of one file, which the script measured; Chrome.
+
+### §4.3a, 2026-12-07: flag F36 fixed
+
+The maintainer asked to fix F36 before committing. A file whose first box
+names its brands is now recognised by them, using the MP4 Registration
+Authority's list:
+- **images first:** HEIF, AVIF and MIAF brands;
+- **then videos and audio:** base-format, MP4, QuickTime, iTunes, 3GPP,
+  DASH and CMAF brands.
+
+That box is now checked before the icon pattern, which a 256-byte box
+matched. The check page has a seventh case, `clip.mp4`. Results:
+- 1,951 tests pass, and the tests catch all 9 mutants;
+- in headed Brave, predictions hashed first, all held: the new video and a
+  HEIC-style box recognised, the six earlier files unchanged.
+
+**Rechecked by the maintainer, 2026-12-08:** the video and `clip.mp4` each
+read "a video or audio file in the MP4 family", with nothing to report. A
+HEIC photo wasn't checked (the script measured one).
+
+**Asked the same day which other kinds aren't identified,** I measured 84
+sample files made on this Mac: flag F37.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

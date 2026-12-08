@@ -504,6 +504,138 @@ fixed.**
   a variable needs per-browser detection, which decision 0002 §1 rules out
   ("No Brave-specific code"), and a wrong guess would name the wrong
   browser. To be built under its own decision and branch, approved first.
+- **F37. Many kinds of file aren't recognised by the file check, and a
+  few are named wrongly** (decision 0047 §4.3). *Found 2026-12-08, when
+  the maintainer asked after F36.*
+
+  **How it was measured.** 84 sample files were made on this Mac (macOS
+  26.6.2) with its own tools and Homebrew's `ffmpeg`: `sips`, `textutil`,
+  `hdiutil`, `pkgbuild`, bsdtar 3.7.4, `javac` and `cc`. Each was read by
+  the file check's own reader and rules, beside macOS's `file` command.
+  The scripts and files were in the session's scratch space and weren't
+  kept.
+
+  **Kinds that run or install software, shown "not recognised":**
+  - `.dmg`, both compressed and blank;
+  - `.iso`: its "CD001" marker is at byte 32,769, past the 4,096 bytes
+    read;
+  - `.pkg`;
+  - old Office files: `.doc` starts `D0 CF 11 E0`, which the table doesn't
+    hold;
+  - scripts (`.sh`, `.command`, `.js`, `.bat`, `.ps1`, `.py`), which are
+    plain text.
+
+  A `.jar` is shown as "a ZIP archive". Each of these, renamed
+  `invoice.pdf`, gave no "File doesn't match its name". Only the two real
+  programs did. Windows Installer (`.msi`) files couldn't be made here, and
+  the table has no entry for them.
+
+  **Everyday kinds shown "not recognised":**
+  - **Archives:** RAR 5, `.7z`, `.tar`, `.bz2`, `.xz`, `.zst`, `.cpio`, an
+    empty ZIP. RARLAB gives RAR 5's start as "0x52 0x61 0x72 0x21 0x1A
+    0x07 0x01 0x00", and the table holds only RAR 4.x's. WinRAR 7.00's
+    notes say "Creating archives in RAR 4.x format isn't supported
+    anymore."
+  - **Audio and video:** `.mkv` and `.mka`, `.flac`, an MP3 without an ID3
+    tag, `.aac`, `.ac3`, `.caf`, `.wma`, `.wmv`, `.asf`, `.flv`, `.mpg`,
+    `.ts`.
+  - **Images:** `.tiff`, `.psd`, `.jp2`, `.icns`, `.tga`, `.svg`.
+  - **Text and documents:** `.rtf`, `.html`, `.xml`, `.json`, `.csv`,
+    `.txt`, `.webarchive`.
+
+  **Named wrongly:**
+  - **A Java `.class` file** starts as a macOS universal program does
+    (`CA FE BA BE`). So it's "a macOS program", in "File doesn't match its
+    name" too.
+  - **A text file that starts "BM"** is "a BMP image".
+  - **`.docx`, `.odt` and `.epub`** are "a ZIP archive", with their parts
+    counted as files.
+
+  **Hidden tails:** an archive joined to the end of a JPEG is read as a
+  JPEG, and the archive's list isn't read.
+
+  **The name table** (`detection/file-types.js`, shared by the page scan,
+  the download check and the file check) doesn't list:
+  - **ones that run or install:** `msix`, `appx`, `appinstaller`, `dll`,
+    `cpl`, `jnlp`, `chm`, `url`, `scf`, `command`, `tool`, `scpt`, `xll`,
+    `one`, `vhd`, `vhdx`;
+  - **documents:** `docm`, `xlsm`, `pptm`, `odt`, `epub`, `html`, `svg`;
+  - **images:** `heic`, `avif`, `tiff`;
+  - **audio and video:** `m4v`, `flac`, `aac`, `wmv`, `3gp`, `mpg`;
+  - **archives:** `tar`, `gz`, `tgz`, `bz2`, `xz`, `cab`.
+
+  So `photo.heic.exe` or `invoice.pdf.vhd` gives no double-extension
+  finding. `com` and `app` are left out on purpose: they're also endings
+  of web addresses.
+
+  *Decision:* open.
+- **F36. An ordinary MP4 video isn't recognised by the file check**
+  (decision 0047 §4.3). *Found 2026-12-07 in the maintainer's Brave check.*
+  - **What happened:** a 276 MB `.mp4` of the maintainer's showed
+    "WebSentinel doesn't recognise how it starts."
+  - **Its first 32 bytes** (`xxd`): an `ftyp` box of 24 bytes, major brand
+    `isom`, minor version 0x200, compatible brands `isom` and `iso2`, then a
+    `moov` box.
+  - **Why:** the file check follows WHATWG MIME Sniffing §6.2.1, which
+    recognises MP4 only when "mp4" begins the major brand or a compatible
+    brand. So the code did what the standard says.
+  - **What the brands are:** the MP4 Registration Authority's list (read
+    2026-12-07) registers `isom` as "All files based on the ISO Base Media
+    File Format", and `iso2` as its 2004 edition (ISO/IEC 14496-12).
+  - **Why a wider rule needs a table:** the same box starts HEIF and AVIF
+    images (`heic`, `mif1`, `msf1`, `avif` on the same list), so `ftyp`
+    alone doesn't mean a video.
+  - **What's affected:** only the page's "It starts the way ... does."
+    line. No rule reads a media kind.
+
+  *Decision:* **resolved by decision 0047 §4.3a, 2026-12-07.** At the
+  maintainer's request ("go with A, fix F36 now"), an `ftyp` box is
+  recognised by its brands, from the MP4 Registration Authority's list:
+  - image brands (HEIF, AVIF, MIAF) first, as "a HEIF or AVIF image";
+  - then base-format, MP4, QuickTime, iTunes, 3GPP, DASH and CMAF brands,
+    as "a video or audio file in the MP4 family".
+
+  Measured in headed Brave, and rechecked by the maintainer 2026-12-08.
+- **F35. A blocked address's user name and password are kept in the
+  browser's history** (decision 0010 §5). *Measured 2026-11-05 by the
+  Build Track (its flag 86; `curriculum/build-track/evidence/lesson-checks/P17.2-history.mjs`
+  and its output), raised here 2026-12-04 by the maintainer.* The redirect
+  puts the whole requested address in the warning page's fragment
+  (`regexSubstitution` `#\0`, `blocking/blocked-sites.js`), so the page can
+  show it. Decision 0010 §5 expected the address "may appear in the
+  browser's history" and left it to measure; credentials weren't
+  considered. Measured in headless Brave 156.1.98.62, the extension of
+  `4ff487e`, a throwaway profile: History kept the warning page's address
+  with the whole blocked address after `#`, and with a user name and a
+  password in it, kept them there
+  (`warning.html#http://user:pass@blocked…`). The blocked address's own
+  row, and an unblocked address with the same parts, had them stripped,
+  so the redirect is what keeps them. The query and fragment are kept in
+  History as for any navigation, and the session files held the
+  credentials in all three cases, the unblocked one included.
+  WebSentinel's own code stores none of it, but its redirect causes a
+  password-bearing address to be written to disk, which touches hard
+  boundary 1. Not checked: headed Brave, a click on a link, the history
+  page itself, Chrome. The redirect is unchanged at `main`. *Decision:*
+  open. One way, the Build Track's suggestion: a `regexFilter` with
+  capture groups that leaves the user name and password out of the
+  substitution, at the price of the warning page no longer saying they
+  were there; whether the query and fragment should go too belongs to the
+  same decision.
+- **F34. No incident report** (MVP line 22, "Page, incident, and session
+  reports", met in part; `docs/release-1.0.0.md` §3). *Raised 2026-12-03
+  by the maintainer, to be built later.* The dashboard makes Session
+  Activity, Tab Activity and Page Scan reports (decisions 0014 and 0015).
+  Decision 0014 left out the course's Interaction Incident Report (§3,
+  §9 F) because it reads navigation records, which WebSentinel doesn't
+  keep: recording page loads would be "a log of browsing WebSentinel
+  didn't act on" (decision 0013 §3, hard boundary 3). So it can't be built
+  the course's way. A report built from what WebSentinel already keeps
+  (findings, among them a new tab opened right after a press; closed
+  pop-ups; download checks) needs its own decision that defines an
+  incident from those, with counts and fixed labels and no page addresses
+  (decision 0014 §10, decision 0015 §10). *Decision:* open, to be built
+  later; not yet placed in decision 0034 §5's order.
 - **F33. A very large page can take longer to scan than the popup waits.**
   *Found 2026-11-27, measuring again for decision 0036.* In headed Brave, a
   synthetic page of 12,000 links, each with a 1,000-character download

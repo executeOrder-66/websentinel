@@ -1,0 +1,173 @@
+// Tests for the file check's four rules (decision 0047 §4.4) and
+// detection/file-findings.js, on observations written by hand in
+// file-reader.js's shape.
+//
+// Run with: node --test "tests/**/*.test.js"
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { detectFileNameMismatch, FILE_READ_REASON } from "../extension/detection/file-name-mismatch-rule.js";
+import {
+  detectArchiveNameMismatch,
+  ARCHIVE_READ_REASON,
+  MAX_ENTRY_REASONS,
+  shortenName
+} from "../extension/detection/archive-name-mismatch-rule.js";
+import { detectArchivePassword, PASSWORD_REASON } from "../extension/detection/archive-password-rule.js";
+import { detectOfficeMacros, MACRO_REASONS } from "../extension/detection/office-macros-rule.js";
+import { collectFileFindings } from "../extension/detection/file-findings.js";
+
+// Lesson 10.13.2 §6's list, as tests/download-type-mismatch-rule.test.js uses it.
+const BANNED = /malicious|virus|malware|dangerous|unsafe|\bsafe\b|trying|attempt|steal|hack|phish|scam|trick|fake|harm|threat|attack|intend/i;
+
+function file(name, kind = null, archive = null) {
+  return { readable: true, name, size: 10, kind, archive, fingerprint: { skipped: "unreadable" } };
+}
+
+function archive(entries, extra = {}) {
+  return { readable: true, namesHidden: false, entries, entriesNotRead: 0, officePackage: null, ...extra };
+}
+
+test("file-name-mismatch: a document's name on a program's bytes", () => {
+  const finding = detectFileNameMismatch(file("invoice.pdf", "windows-program"));
+  assert.deepEqual(finding, {
+    type: "file-name-mismatch",
+    severity: "medium",
+    score: 25,
+    reasons: ['Its name ends in ".pdf", which is a document, but it starts the way a Windows program does.', FILE_READ_REASON],
+    count: 1
+  });
+  assert.match(
+    detectFileNameMismatch(file("song.MP3", "windows-shortcut")).reasons[0],
+    /^Its name ends in "\.mp3", which is an audio or video file, but it starts the way a Windows shortcut does\.$/
+  );
+  assert.match(detectFileNameMismatch(file("photos.zip", "mac-program")).reasons[0], /an archive, but it starts the way a macOS program does/);
+});
+
+test("file-name-mismatch: a double extension, alone or with the bytes", () => {
+  assert.deepEqual(detectFileNameMismatch(file("report.pdf.exe", null)).reasons, [
+    'Its name ends in ".exe", which is a program or installer, though the ".pdf" before it makes it look like a document.',
+    FILE_READ_REASON
+  ]);
+  // Chrome's copy number doesn't hide it.
+  assert.ok(detectFileNameMismatch(file("report.pdf (1).exe", "windows-program")));
+});
+
+test("file-name-mismatch: no finding when the name promised nothing or told the truth", () => {
+  for (const [name, kind] of [
+    ["setup.exe", "windows-program"],
+    ["setup", "windows-program"],
+    ["data.bin", "windows-program"],
+    ["invoice.pdf", "pdf"],
+    ["invoice.pdf", null],
+    ["report.docx", "zip"],
+    ["photo.jpg", "png"],
+    ["x.constructor", "windows-program"],
+    ["archive.zip.exe.txt", null]
+  ]) {
+    assert.equal(detectFileNameMismatch(file(name, kind)), null, `${name} / ${kind}`);
+  }
+  assert.equal(detectFileNameMismatch({ readable: false, name: "a.pdf" }), null);
+  assert.equal(detectFileNameMismatch(null), null);
+});
+
+test("archive-name-mismatch: each entry with a double extension, quoted, up to 10", () => {
+  const finding = detectArchiveNameMismatch(
+    file("photos.zip", "zip", archive([{ name: "a/", folder: true, encrypted: false }, { name: "a/invoice.pdf.exe", folder: false, encrypted: false }]))
+  );
+  assert.deepEqual(finding, {
+    type: "archive-name-mismatch",
+    severity: "medium",
+    score: 25,
+    reasons: ['It holds "a/invoice.pdf.exe": ".exe" is a program or installer, though the ".pdf" before it makes it look like a document.', ARCHIVE_READ_REASON],
+    count: 1
+  });
+
+  const many = Array.from({ length: 14 }, (_, n) => ({ name: `scan${n}.jpg.scr`, folder: false, encrypted: false }));
+  const capped = detectArchiveNameMismatch(file("x.zip", "zip", archive(many)));
+  assert.equal(capped.count, 14);
+  assert.equal(capped.reasons.length, MAX_ENTRY_REASONS + 2);
+  assert.equal(capped.reasons.at(-2), "And 4 more like these.");
+  const eleven = detectArchiveNameMismatch(file("x.zip", "zip", archive([...many, { name: "y.pdf.exe" }].slice(0, 11))));
+  assert.equal(eleven.reasons.at(-2), "And 1 more like this.");
+});
+
+test("archive-name-mismatch: a program alone, a folder or an unreadable list is no finding", () => {
+  for (const entries of [
+    [{ name: "setup.exe" }, { name: "install.sh" }, { name: "readme.txt" }],
+    [{ name: "report.pdf.exe/", folder: true }],
+    [{ name: "folder.pdf/run.exe" }]
+  ]) {
+    assert.equal(detectArchiveNameMismatch(file("x.zip", "zip", archive(entries))), null, JSON.stringify(entries));
+  }
+  // A folder entry never counts, whatever its name.
+  assert.equal(detectArchiveNameMismatch(file("x.zip", "zip", archive([{ name: "report.pdf.exe", folder: true }]))), null);
+  assert.equal(detectArchiveNameMismatch(file("x.zip", "zip", { readable: false })), null);
+  assert.equal(detectArchiveNameMismatch(file("x.zip", "zip", null)), null);
+});
+
+test("archive-name-mismatch: a long name is cut in the middle and keeps its end", () => {
+  const name = `${"a".repeat(400)}.pdf.exe`;
+  const shortened = shortenName(name);
+  assert.equal([...shortened].length, 300);
+  assert.ok(shortened.endsWith(".pdf.exe"));
+  assert.ok(shortened.includes("..."));
+  assert.equal(shortenName("short.pdf.exe"), "short.pdf.exe");
+  // A character outside the BMP isn't split.
+  assert.ok(!shortenName("\u{1F600}".repeat(400) + ".pdf.exe").includes("\ufffd"));
+});
+
+test("archive-password: how many files are locked, or that the names are hidden", () => {
+  const entries = [
+    { name: "a/", folder: true, encrypted: false },
+    { name: "a/1.txt", folder: false, encrypted: true },
+    { name: "a/2.txt", folder: false, encrypted: true },
+    { name: "a/3.txt", folder: false, encrypted: false }
+  ];
+  assert.deepEqual(detectArchivePassword(file("x.zip", "zip", archive(entries))), {
+    type: "archive-password",
+    severity: "low",
+    score: 10,
+    reasons: ["2 of its 3 files are protected with a password.", PASSWORD_REASON],
+    count: 1
+  });
+  assert.equal(
+    detectArchivePassword(file("x.zip", "zip", archive([{ name: "only.txt", folder: false, encrypted: true }]))).reasons[0],
+    "1 of its 1 file is protected with a password."
+  );
+  assert.deepEqual(detectArchivePassword(file("x.zip", "zip", archive([], { namesHidden: true }))).reasons, [
+    "It hides the names of the files inside it.",
+    PASSWORD_REASON
+  ]);
+  assert.equal(detectArchivePassword(file("x.zip", "zip", archive([{ name: "a.txt", folder: false, encrypted: false }]))), null);
+  assert.equal(detectArchivePassword(file("x.zip", "zip", { readable: false })), null);
+});
+
+test("office-macros: only when the Content Types stream named a macro project", () => {
+  assert.deepEqual(detectOfficeMacros(file("r.docm", "zip", archive([], { officePackage: { macroProject: true } }))), {
+    type: "office-macros",
+    severity: "low",
+    score: 10,
+    reasons: [...MACRO_REASONS],
+    count: 1
+  });
+  for (const officePackage of [{ macroProject: false }, { macroProject: null }, null]) {
+    assert.equal(detectOfficeMacros(file("r.docx", "zip", archive([], { officePackage }))), null, JSON.stringify(officePackage));
+  }
+});
+
+test("collectFileFindings runs the four rules in order, and no reason uses a banned word", () => {
+  const observation = file(
+    "invoice.pdf.zip.exe",
+    "windows-program",
+    archive([{ name: "scan.jpg.exe", folder: false, encrypted: true }], { officePackage: { macroProject: true } })
+  );
+  const findings = collectFileFindings(observation);
+  assert.deepEqual(findings.map((finding) => finding.type), ["file-name-mismatch", "archive-name-mismatch", "archive-password", "office-macros"]);
+  for (const finding of findings) {
+    for (const reason of finding.reasons) assert.doesNotMatch(reason, BANNED, reason);
+  }
+  assert.deepEqual(collectFileFindings(file("notes.txt")), []);
+  // The lint fails when it should.
+  assert.match("This file is trying to install a virus.", BANNED);
+});

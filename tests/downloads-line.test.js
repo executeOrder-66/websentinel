@@ -26,10 +26,11 @@ const FINDING = {
 };
 
 async function openSection(reply, clock) {
-  const page = fakePage({ "downloads-status": "p", "downloads-list": "ul", "downloads-settings": "button" });
+  const page = fakePage({ "downloads-status": "p", "downloads-list": "ul", "downloads-settings": "button", "downloads-check-file": "button" });
   const presentation = vm.createContext({ document: page.document });
   vm.runInContext(PRESENTATION, presentation);
   const shown = [];
+  const opened = [];
   let optionsOpened = 0;
   const chrome = {
     runtime: {
@@ -38,8 +39,10 @@ async function openSection(reply, clock) {
         if (reply instanceof Error) throw reply;
         return reply;
       },
-      openOptionsPage: () => (optionsOpened += 1)
+      openOptionsPage: () => (optionsOpened += 1),
+      getURL: (path) => `chrome-extension://websentinel-id/${path}`
     },
+    tabs: { create: async (options) => opened.push(options) },
     downloads: { show: (id) => shown.push(id) }
   };
   const module = await loadPage(new URL("../extension/popup/downloads-line.js", import.meta.url).href, {
@@ -61,13 +64,16 @@ async function openSection(reply, clock) {
     items: () => (byId("downloads-list").hidden ? [] : byId("downloads-list").children),
     settingsShown: () => !byId("downloads-settings").hidden,
     clickSettings: () => byId("downloads-settings").dispatch("click"),
+    checkFileShown: () => !byId("downloads-check-file").hidden,
+    clickCheckFile: () => byId("downloads-check-file").dispatch("click"),
+    opened,
     shown,
     optionsOpened: () => optionsOpened
   };
 }
 
 test("popup.html has the section and loads its script after presentation.js", () => {
-  for (const id of ["downloads-status", "downloads-list", "downloads-settings"]) {
+  for (const id of ["downloads-status", "downloads-list", "downloads-settings", "downloads-check-file"]) {
     assert.ok(POPUP_HTML.includes(`id="${id}"`), id);
   }
   assert.ok(POPUP_HTML.indexOf('src="presentation.js"') < POPUP_HTML.indexOf('src="downloads-line.js"'));
@@ -128,6 +134,22 @@ test("each finding: badge, name, context, reasons, time, and Show in folder only
   await showButton.dispatch("click");
   assert.deepEqual(section.shown, [7]);
   assert.equal(second.children.some((child) => child.tagName === "BUTTON"), false);
+});
+
+// Decision 0047 §4.1: the file check needs no permission, so its button is
+// there whether the checks are on, off or unanswered.
+test("Check a file opens the file check in a new tab, whatever the checks' state", async () => {
+  assert.match(POPUP_HTML, /<button id="downloads-check-file" type="button">Check a file<\/button>/);
+  for (const reply of [
+    { type: "download-checks", enabled: false },
+    { type: "download-checks", enabled: true, checked: 0, findings: [] },
+    new Error("no worker")
+  ]) {
+    const section = await openSection(reply);
+    assert.ok(section.checkFileShown());
+    await section.clickCheckFile();
+    assert.deepEqual(section.opened, [{ url: "chrome-extension://websentinel-id/file-check/file-check.html" }]);
+  }
 });
 
 test("no answer from the worker says so", async () => {

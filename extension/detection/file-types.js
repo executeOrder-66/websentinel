@@ -85,6 +85,14 @@ export function fileNameFromPath(url) {
   }
 }
 
+// Chrome saves a second copy of "a.pdf.exe" as "a.pdf (1).exe" (Lesson
+// 10.13.2 §4, measured on Linux), so " (n)" before the last extension goes.
+// Shared by the download check (downloads/download-watch.js) and the file
+// check (decision 0047), which reads the name of a file the person chose.
+export function withoutCopyNumber(name) {
+  return name.replace(/ \(\d+\)(?=\.[^.]*$)/, "");
+}
+
 // "invoice.pdf.exe" -> ["pdf", "exe"]; "setup" -> []. Leading dots are
 // stripped first: ".bashrc" is a hidden-file name, not a file with the
 // extension "bashrc".

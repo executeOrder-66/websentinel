@@ -12,10 +12,16 @@
 // Uses presentation.js's describeFindingType(), describeFindingContext(),
 // createSeverityBadge() and describeDownloadChecks(), loaded before it as a
 // classic script. The dashboard says the count in the same words.
+//
+// "Check a file" opens the file check (decision 0047 §4.1) whether the
+// checks are on, off or unanswered: it needs no permission.
+
+import { openFileCheck } from "../file-check/open-file-check.js";
 
 const status = document.getElementById("downloads-status");
 const list = document.getElementById("downloads-list");
 const settingsButton = document.getElementById("downloads-settings");
+const checkFileButton = document.getElementById("downloads-check-file");
 
 export const DOWNLOADS_TEXT = Object.freeze({
   off: "Off. Turn it on in settings to check each finished download's file type.",
@@ -90,6 +96,7 @@ export function renderDownloads(reply) {
 }
 
 settingsButton.addEventListener("click", () => chrome.runtime.openOptionsPage());
+checkFileButton.addEventListener("click", () => openFileCheck());
 
 // ask-worker.js (decision 0035): no answer in time shows the failed line.
 export const downloadsLineShown = requestFromWorker({ type: "download-checks" }).then((result) =>
