@@ -457,6 +457,11 @@ establish.
     2026-12-01: the version is `1.0.5`, and `docs/release-1.0.5.md` lists
     decisions 0040 to 0043. Released as 1.0.5, the annotated tag `v1.0.5`
     on its merge commit, made locally
+52. The Allow rule's reach (decision 0045, flag F18) — done 2026-12-02,
+    documents only: closed as an accepted limit. Part 12's evaluation
+    (Lesson 12.3.3) had no ordinary page to measure it on, and 44 real
+    pages in Brave had no Allow-type link or button at all. The walk stays
+    three containers
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.
