@@ -67,6 +67,33 @@
 //     bytes"). The WebM check is simpler than §6.2.2: the EBML header, then
 //     the DocType id and "webm" in the first 38 bytes. Matroska's is the
 //     same with "matroska", which files made here have at byte 24.
+//   - Disk images known by their end (2026-12-08, decision 0049 §3.2):
+//     DMG, from the libyal project's "Mac OS disk image types" (J. Metz, an
+//     independent reference; no Apple description was found): "The UDIF
+//     resource file (UDIFResourceFile) is 512 bytes of size", signature
+//     "koly", 512 at offset 8, at the end of the image. Read-only images made
+//     here by hdiutil (UDZO, ULFO, UDBZ, ULMO, UDRO) all end with it; a
+//     read-write or sparse one doesn't. Two start like bzip2 and xz, so the
+//     end is checked first. VHD, from Microsoft's Virtual Hard Disk Image
+//     Format Specification: "the conectix string" identifies "this file as
+//     a hard disk image"; the footer is in "the last 511 or 512 bytes", and
+//     a dynamic disk mirrors it "at the front of the file".
+//   - Media from Chromium's media/base/container_names.cc (2026-12-08,
+//     decision 0049 §3.3; Copyright 2013 The Chromium Authors, BSD-style
+//     licence): ASF's 16-byte header object GUID; AAC in ADTS (sync 0xfff,
+//     layer 0, sampling index not 15, frame length over 0, each frame
+//     walked); AC-3 and E-AC-3, citing ATSC A/52:2012 (sync 0x0b77; AC-3's
+//     fscod, frmsizecod and bsid, E-AC-3's strmtyp, frame size and bsid),
+//     here on the first frame only, since walking AC-3's frames needs A/52's
+//     frame-size table, not read; MPEG program streams, citing ISO/IEC
+//     13818-1 (the pack start code, then MPEG-1's or MPEG-2's pack header);
+//     MPEG transport streams (0x47 at every packet of 188, 192, 204 or 208
+//     bytes), here without Chromium's reading of each packet's PID and
+//     adaptation field.
+//   - JPEG 2000 (2026-12-08): the Library of Congress's description
+//     fdd000143, "00 00 00 0C 6A 50 20 20 0D 0A 87 0A", the signature box.
+//   - cpio (2026-12-08): POSIX pax, "cpio Interchange Format", c_magic
+//     "070707".
 //   - The MP4 family beyond MIME Sniffing's rule (decision 0047 §4.3a, flag
 //     F36): the MP4 Registration Authority's list of brands
 //     (mp4ra.org/registered-types/brands, 291 entries, last updated November
@@ -92,6 +119,9 @@ const PATTERNS = [
   [[0x76, 0x68, 0x64, 0x78, 0x66, 0x69, 0x6c, 0x65], "vhdx-image"],
   [[0x78, 0x61, 0x72, 0x21], "macos-package"],
   [[0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1], "compound-file"],
+  [[0x30, 0x26, 0xb2, 0x75, 0x8e, 0x66, 0xcf, 0x11, 0xa6, 0xd9, 0x00, 0xaa, 0x00, 0x62, 0xce, 0x6c], "asf"],
+  [[0x00, 0x00, 0x00, 0x0c, 0x6a, 0x50, 0x20, 0x20, 0x0d, 0x0a, 0x87, 0x0a], "jp2"],
+  [[0x30, 0x37, 0x30, 0x37, 0x30, 0x37], "cpio"],
   [[0x25, 0x50, 0x44, 0x46, 0x2d], "pdf"],
   [[0x25, 0x21, 0x50, 0x53, 0x2d, 0x41, 0x64, 0x6f, 0x62, 0x65, 0x2d], "postscript"],
   [[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], "png"],
@@ -254,6 +284,77 @@ function ebmlDocTypeIs(bytes, name) {
   return false;
 }
 
+// A disk image known by its last bytes: "dmg-image" for UDIF's "koly"
+// trailer with 512 at offset 8 (big-endian), "vhd-footer" for a VHD footer
+// ("conectix") in the last 512 or 511 bytes; else null. `tail` is the
+// file's last 512 bytes (fewer for a smaller file).
+const KOLY = ascii("koly");
+const CONECTIX = ascii("conectix");
+
+function kindAtEnd(tail) {
+  if (!(tail instanceof Uint8Array)) return null;
+  if (tail.length >= 512) {
+    const trailer = tail.subarray(tail.length - 512);
+    if (startsWith(trailer, KOLY) && startsWith(trailer, [0x00, 0x00, 0x02, 0x00], 8)) return "dmg-image";
+    if (startsWith(trailer, CONECTIX)) return "vhd-footer";
+  }
+  if (tail.length >= 511 && startsWith(tail.subarray(tail.length - 511), CONECTIX)) return "vhd-footer";
+  return null;
+}
+
+// An MPEG program stream: the pack start code 00 00 01 BA, then MPEG-1's
+// pack header (its first four bits 0010) or MPEG-2's (its first two 01).
+function isMpegProgramStream(bytes) {
+  if (bytes.length < 5 || !startsWith(bytes, [0x00, 0x00, 0x01, 0xba])) return false;
+  return bytes[4] >> 4 === 0x2 || bytes[4] >> 6 === 0x1;
+}
+
+// An MPEG transport stream: the sync byte 0x47 within the first 20 bytes,
+// the packet length found as Chromium finds it (188, 192, 204, else 208),
+// and 0x47 at every packet after it in the bytes read, at least 5 of them.
+function isMpegTransportStream(bytes) {
+  let start = 0;
+  while (start < 20 && start < bytes.length && bytes[start] !== 0x47) start += 1;
+  if (start >= bytes.length || bytes[start] !== 0x47) return false;
+  const length = bytes[start + 188] === 0x47 ? 188 : bytes[start + 192] === 0x47 ? 192 : bytes[start + 204] === 0x47 ? 204 : 208;
+  let packets = 0;
+  for (let at = start; at < bytes.length; at += length) {
+    if (bytes[at] !== 0x47) return false;
+    packets += 1;
+  }
+  return packets >= 5;
+}
+
+// AC-3 or E-AC-3: the sync word 0x0b77, then the first frame's fields as
+// Chromium checks them.
+function isAc3(bytes) {
+  if (bytes.length <= 6 || bytes[0] !== 0x0b || bytes[1] !== 0x77) return false;
+  // AC-3: fscod (2 bits) not 3, frmsizecod (6 bits) under 38, bsid (5 bits) under 10.
+  if (bytes[4] >> 6 !== 3 && (bytes[4] & 0x3f) < 38 && bytes[5] >> 3 < 10) return true;
+  // E-AC-3: strmtyp not 3, frame size ((frmsiz + 1) * 2) 7 or more, bsid 11 to 16.
+  const frameSize = ((((bytes[2] & 0x07) << 8) | bytes[3]) + 1) * 2;
+  const bitStreamId = bytes[5] >> 3;
+  return bytes[2] >> 6 !== 3 && frameSize >= 7 && bitStreamId >= 11 && bitStreamId <= 16;
+}
+
+// AAC in ADTS, as Chromium's CheckAac walks it: each frame's 12-bit sync
+// word, layer 0, a sampling-frequency index that isn't 15, and a frame
+// length over 0, through the bytes read. The first two bytes are FFF0,
+// FFF1, FFF8 or FFF9, as Chromium's dispatch has them.
+function isAdtsAac(bytes) {
+  if (bytes.length <= 6 || bytes[0] !== 0xff || ![0xf0, 0xf1, 0xf8, 0xf9].includes(bytes[1])) return false;
+  let offset = 0;
+  while (offset + 6 < bytes.length) {
+    if (bytes[offset] !== 0xff || (bytes[offset + 1] & 0xf0) !== 0xf0) return false;
+    if (((bytes[offset + 1] >> 1) & 0x03) !== 0) return false;
+    if (((bytes[offset + 2] >> 2) & 0x0f) === 15) return false;
+    const size = ((bytes[offset + 3] & 0x03) << 11) | (bytes[offset + 4] << 3) | (bytes[offset + 5] >> 5);
+    if (size <= 0) return false;
+    offset += size;
+  }
+  return true;
+}
+
 // MP3 without an ID3 tag, as Mozilla's mp3sniff.c reads it: a Layer III
 // frame header at 0 ("is_mp3"), its frame's size ("mp3_framesize"), and
 // another header exactly one frame later.
@@ -329,8 +430,10 @@ function textKind(bytes) {
 // The kind a file's start shows, or null. `head` is the file's first bytes
 // (up to HEAD_BYTES); `peSignature` the 4 bytes at peSignatureOffset(head),
 // when the reader could read them, else null; `isoIdentifier` the 5 bytes
-// at ISO_IDENTIFIER_OFFSET, when the file is that long, else null.
-export function kindOf(head, peSignature = null, isoIdentifier = null) {
+// at ISO_IDENTIFIER_OFFSET, when the file is that long, else null; `tail`
+// the file's last 512 bytes, else null (decision 0049 §3.2). Two kinds,
+// "dmg-image" and "vhd-footer", are known by the end, not the start.
+export function kindOf(head, peSignature = null, isoIdentifier = null, tail = null) {
   if (!(head instanceof Uint8Array)) return null;
   if (peSignatureOffset(head) !== null) {
     // "MZ" with no "PE\0\0" where the header says isn't a Windows program;
@@ -338,6 +441,11 @@ export function kindOf(head, peSignature = null, isoIdentifier = null) {
     if (peSignature instanceof Uint8Array && startsWith(peSignature, PE_SIGNATURE)) return "windows-program";
   }
   if (isoIdentifier instanceof Uint8Array && startsWith(isoIdentifier, ISO_IDENTIFIER)) return "iso-image";
+  // A dynamic VHD has its footer's copy at the front, as well as at the end:
+  // the start is said first.
+  if (startsWith(head, CONECTIX)) return "vhd-image";
+  const atEnd = kindAtEnd(tail);
+  if (atEnd !== null) return atEnd;
   // An ftyp box before the table (decision 0047 §4.3a): its first four
   // bytes are its size, and a box of 256 or 512 bytes starts as a Windows
   // icon or cursor does. A box needs "ftyp" at 4 and a size inside the
@@ -353,6 +461,10 @@ export function kindOf(head, peSignature = null, isoIdentifier = null) {
   if (isTar(head)) return "tar";
   if (ebmlDocTypeIs(head, "webm")) return "webm";
   if (ebmlDocTypeIs(head, "matroska")) return "matroska";
+  if (isMpegProgramStream(head)) return "mpeg-ps";
+  if (isMpegTransportStream(head)) return "mpeg-ts";
+  if (isAc3(head)) return "ac3";
+  if (isAdtsAac(head)) return "aac";
   if (isUntaggedMp3(head)) return "mp3";
   // Text last (decision 0048 §3.3): a script by its "#!" line, then
   // MIME Sniffing's HTML, XML and text rules.

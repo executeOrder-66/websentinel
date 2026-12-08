@@ -84,6 +84,9 @@ export function describePackage(packageKind) {
   if (packageKind === "java-archive") {
     return "It's a ZIP archive holding a Java manifest (META-INF/MANIFEST.MF), as a Java app (JAR) does.";
   }
+  if (packageKind === "android-app") {
+    return "It's a ZIP archive holding AndroidManifest.xml and classes.dex, as an Android app (APK) does.";
+  }
   const kind = fileKind(packageKind);
   return kind ? `It's a ZIP archive laid out as ${kind.words}.` : null;
 }
@@ -95,7 +98,13 @@ export function describeArchive(archive) {
   const files = archive.entries.filter((entry) => !entry.folder);
   const folders = archive.entries.length - files.length;
   const packageLine = describePackage(archive.package);
+  // Decision 0049 §3.1: where an archive found after other data starts.
+  const hiddenLine =
+    archive.hiddenAfter > 0
+      ? `It holds a ZIP archive after its first ${countOf(archive.hiddenAfter, "byte", "bytes")}.`
+      : null;
   const lines = [
+    ...(hiddenLine ? [hiddenLine] : []),
     ...(packageLine ? [packageLine] : []),
     files.length === 0 && folders === 0
       ? "It holds no files."
@@ -182,7 +191,7 @@ export function showResult(observation, findings) {
   byId("result-size").textContent = `Size: ${describeSize(observation.size)}`;
 
   const kind = fileKind(observation.kind);
-  byId("result-kind").textContent = kind ? `It starts the way ${kind.words} does.` : FILE_CHECK_TEXT.unrecognised;
+  byId("result-kind").textContent = kind ? `It ${kind.end ? "ends" : "starts"} the way ${kind.words} does.` : FILE_CHECK_TEXT.unrecognised;
 
   const archive = byId("result-archive");
   archive.replaceChildren();

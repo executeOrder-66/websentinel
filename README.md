@@ -90,10 +90,13 @@ or address (decision 0012).
 
 **The file check** (popup or dashboard → Downloads → "Check a file") reads
 a file you choose, or drop on its page, on this computer. It says how the
-file starts, and reports a document's name on a program's first bytes. For
+file starts, or how a Mac disk image ends, and reports a document's name on
+a program's bytes. For
 a ZIP it lists what's inside without unpacking it, and reports a file inside
 with a misleading name or a password. For an Office file it reports a macro
-project. It also recognises installers, disk images, Java apps and scripts
+project. A ZIP archive joined to the end of a photo or document is found
+and listed (decision 0049). It also recognises installers, disk images,
+Java and Android apps and scripts
 by their contents, and names many everyday kinds of file (decision 0048). It shows the file's SHA-256 fingerprint, which you can search for
 on VirusTotal yourself; WebSentinel sends nothing there or anywhere, and
 keeps nothing (decision 0047).
@@ -172,8 +175,9 @@ The full list, with sources, is in `docs/release-1.0.0.md`. In short:
 - **The file check reads only a file you give it,** and only what it is,
   never what it does: it doesn't unpack archives (beyond listing a ZIP's
   files) or run anything, so finding nothing doesn't mean a file is safe.
-  A file over 256 MB gets no fingerprint. Some kinds aren't recognised,
-  such as Mac disk images (`.dmg`) and Windows Media files.
+  A file over 256 MB gets no fingerprint. A few kinds aren't recognised,
+  such as Apple icons and Safari web archives, and an `.msi` installer
+  reads only as "an older Office document or other compound file".
 - **Records last one browser session.** Only your blocked sites and
   settings are kept on disk.
 - **Checked in Brave, and once in Chrome** (158, on macOS; decision 0046),

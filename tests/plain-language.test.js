@@ -70,7 +70,7 @@ test("every file check finding has a name and a context line, under the same rul
   const context = read("FILE_FINDING_CONTEXT");
   const pageLabels = read("FINDING_TYPE_LABELS");
 
-  assert.deepEqual(Object.keys(labels).sort(), ["archive-name-mismatch", "archive-password", "file-name-mismatch", "office-macros"]);
+  assert.deepEqual(Object.keys(labels).sort(), ["archive-name-mismatch", "archive-password", "file-name-mismatch", "hidden-archive", "office-macros"]);
   assert.deepEqual(Object.keys(context).sort(), Object.keys(labels).sort());
   for (const [type, line] of Object.entries(context)) {
     assert.ok(!Object.hasOwn(pageLabels, type), `${type} isn't a page finding's name`);

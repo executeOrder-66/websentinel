@@ -504,6 +504,28 @@ fixed.**
   a variable needs per-browser detection, which decision 0002 §1 rules out
   ("No Brave-specific code"), and a wrong guess would name the wrong
   browser. To be built under its own decision and branch, approved first.
+- **F38. "File doesn't match its name" said WebSentinel read the file's
+  first bytes when its evidence came from elsewhere** (decision 0047
+  §4.4). *Found 2026-12-08 in the maintainer's Brave check of decision
+  0049.*
+  - **What happened:** the finding's last reason was always "WebSentinel
+    read the file's first bytes. It didn't run the file or check what it
+    does."
+  - **Where that was wrong:**
+    - `manual2.pdf`, known by its last 512 bytes, a DMG's trailer. The
+      finding said "it ends the way a macOS disk image (DMG) does", then
+      that WebSentinel read the file's first bytes;
+    - `photo2.jpg`, an Android app known by its archive's list of files,
+      which a ZIP keeps at its end;
+    - a Java app, known the same way, since decision 0048.
+  - **What's affected:** that sentence only. Which files get the finding
+    doesn't change.
+
+  *Decision:* **resolved by decision 0049 §3.2a, 2026-12-08.** At the
+  maintainer's request ("fix it"), the last reason names the part read:
+  the file's first bytes, its last bytes, the archive's list of files, or
+  two of them. Measured in headed Brave, and rechecked by the maintainer
+  2026-12-08 on `manual2.pdf`, `photo2.jpg` and `photo.jpg`.
 - **F37. Many kinds of file aren't recognised by the file check, and a
   few are named wrongly** (decision 0047 §4.3). *Found 2026-12-08, when
   the maintainer asked after F36.*
@@ -576,6 +598,17 @@ fixed.**
   - Windows Media, AAC, AC-3, MPEG streams, JPEG 2000, icons, TGA and
     `cpio`;
   - scripts without "#!", which now read as text.
+
+  **Resolved by decision 0049, 2026-12-08:**
+  - **Recognised:** hidden ZIP archives; Mac disk images by their
+    trailer; VHDs; Android apps; Windows Media, AAC, AC-3, MPEG streams,
+    JPEG 2000 and `cpio`. The 84 samples go from 15 not recognised to 5.
+  - **Closed as accepted limits,** each with its reopen condition in
+    decision 0049 §3.4: `.msi` versus old Office, Apple icons, TGA,
+    Safari web archives, a PDF with bytes before its header, and scripts
+    without "#!".
+
+  F37 is closed.
 - **F36. An ordinary MP4 video isn't recognised by the file check**
   (decision 0047 §4.3). *Found 2026-12-07 in the maintainer's Brave check.*
   - **What happened:** a 276 MB `.mp4` of the maintainer's showed

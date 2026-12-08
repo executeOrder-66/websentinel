@@ -14,6 +14,10 @@
 // installer, so it's named and never a finding (§6c). The package kinds,
 // read from a ZIP's list or its stored type rather than its start, are
 // "java-archive" and those of §3.4.
+//
+// Decision 0049 added disk images known by their end, marked `end: true`
+// so a sentence says "It ends the way ... does." (§3.2), an Android app read
+// from a ZIP's list, and media from Chromium's checks (§3.3).
 
 export const FILE_KINDS = Object.freeze({
   "windows-program": { category: "program", words: "a Windows program" },
@@ -25,6 +29,10 @@ export const FILE_KINDS = Object.freeze({
   script: { category: "script", words: "a script" },
   "iso-image": { category: "disk-image", words: "a disk image (ISO 9660)" },
   "vhdx-image": { category: "disk-image", words: "a virtual hard disk (VHDX)" },
+  "dmg-image": { category: "disk-image", words: "a macOS disk image (DMG)", end: true },
+  "vhd-image": { category: "disk-image", words: "a virtual hard disk (VHD)" },
+  "vhd-footer": { category: "disk-image", words: "a virtual hard disk (VHD)", end: true },
+  "android-app": { category: "program", words: "an Android app (APK)" },
   "compound-file": { category: null, words: "an older Office document or other compound file" },
   "java-archive": { category: "program", words: "a Java app (JAR)" },
   "word-document": { category: "document", words: "a Word document" },
@@ -63,6 +71,12 @@ export const FILE_KINDS = Object.freeze({
   flac: { category: "media", words: "a FLAC audio file" },
   caf: { category: "media", words: "a Core Audio file (CAF)" },
   flv: { category: "media", words: "a Flash video (FLV)" },
+  asf: { category: "media", words: "a Windows Media file (ASF)" },
+  aac: { category: "media", words: "an AAC audio file" },
+  ac3: { category: "media", words: "an AC-3 or E-AC-3 audio file" },
+  "mpeg-ps": { category: "media", words: "an MPEG video (program stream)" },
+  "mpeg-ts": { category: "media", words: "an MPEG transport stream" },
+  jp2: { category: "image", words: "a JPEG 2000 image" },
   zip: { category: "archive", words: "a ZIP archive" },
   rar: { category: "archive", words: "a RAR archive" },
   gzip: { category: "archive", words: "a GZIP archive" },
@@ -71,7 +85,8 @@ export const FILE_KINDS = Object.freeze({
   tar: { category: "archive", words: "a tar archive" },
   bzip2: { category: "archive", words: "a bzip2-compressed file" },
   xz: { category: "archive", words: "an xz-compressed file" },
-  zstd: { category: "archive", words: "a Zstandard-compressed file" }
+  zstd: { category: "archive", words: "a Zstandard-compressed file" },
+  cpio: { category: "archive", words: "a cpio archive" }
 });
 
 // The kind's entry, or null for one this table doesn't list ("not

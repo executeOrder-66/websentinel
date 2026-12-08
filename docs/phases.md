@@ -6499,6 +6499,92 @@ were all as predicted:
 Each fingerprint equals the same case built in Node. Not seen: the
 maintainer's own files of the new kinds, and Chrome.
 
+## Phase 56 — Hidden archives and the rest of F37 (decision 0049), 2026-12-08
+
+Proposed, not built. The maintainer asked for a decision on what flag F37
+still holds after decision 0048.
+
+**What's proposed:**
+- **Hidden archives:** a ZIP after another file's data is listed, and is
+  a Low finding when the file starts as data (MITRE ATT&CK T1027.009).
+  Measured on F37's JPEG-plus-ZIP sample: the ZIP starts 226 bytes in, as
+  Info-ZIP's `unzip` reports.
+- **Disk images and apps:**
+  - Mac disk images, by the 512-byte "koly" trailer (an independent
+    reference, libyal);
+  - VHDs, by Microsoft's "conectix" footer;
+  - Android apps, by their manifest and `classes.dex`.
+
+  On seven images made by `hdiutil`, all five read-only formats carry the
+  trailer, and two of them start like bzip2 and xz, so the trailer is
+  checked first.
+- **Everyday kinds,** mostly from Chromium's media checks: Windows Media,
+  AAC, AC-3, MPEG streams, JPEG 2000 and `cpio`.
+- **Accepted limits:** `.msi` versus old Office, Apple icons, TGA, web
+  archives, PDFs with bytes before the header, and scripts without "#!".
+
+Predicted: F37's unrecognised samples go from 15 to 5.
+
+**Approved 2026-12-08** ("approve"), taken as A for all five choices.
+
+### Build, 2026-12-08
+
+- **Hidden archives:** the ZIP reader finds a list that lies after other
+  data, and moves its offsets. The reader looks for one in every file
+  that doesn't start as a ZIP, and reads the file's own kind from what
+  comes first.
+- **New kinds:**
+  - DMG by its trailer, checked before the start;
+  - VHD at either end;
+  - Android apps;
+  - Windows Media, AAC, AC-3, MPEG streams, JPEG 2000 and `cpio`.
+- **Measured,** predictions hashed first:
+  - F37's 84 samples as predicted, 15 not recognised to 5;
+  - seven `hdiutil` images;
+  - 7 of 10 `invoice.pdf` disguises flagged;
+  - the check page's 17 cases in headed Brave.
+
+  My script pulled the Brave run's predictions out of the cases file
+  wrongly, so the comparison used the cases file itself, unchanged since
+  before the run.
+- **Tests and mutants:** 1,990 tests pass, and they catch 22 of 23
+  mutants. The one missed is equivalent.
+
+### Brave check, 2026-12-08
+
+From the maintainer's screenshots:
+- **As predicted:**
+  - the four new cases, their fingerprints equal to the scripted run's;
+  - a 366 MB DMG of the maintainer's, which "ends the way a macOS disk
+    image (DMG) does", with nothing to report and no fingerprint.
+- **One fault, flag F38:** "File doesn't match its name" ended "WebSentinel
+  read the file's first bytes." on `manual2.pdf`, known by its last bytes,
+  and on `photo2.jpg`, known by its archive's list of files. Java apps had
+  the same since decision 0048.
+- **Not seen:** a VHD or an APK of the maintainer's; Chrome.
+
+### §3.2a, 2026-12-08: flag F38 fixed
+
+The maintainer asked to fix F38 before committing ("fix it"). The
+finding's last reason now names the part of the file its evidence came
+from:
+- "the file's first bytes", as before, for a kind known by its start and
+  for a double extension;
+- "the file's last bytes" for a DMG or a fixed VHD;
+- "the archive's list of files" for a Java or Android app;
+- both, when two apply.
+
+The check page lists the sentence for its six cases with the finding.
+Results:
+- 1,991 tests pass, and the tests catch all 12 mutants;
+- in headed Brave, predictions hashed first, all 17 cases held.
+
+**Rechecked by the maintainer, 2026-12-08: Phase 56 done.**
+- `manual2.pdf`'s finding ends "WebSentinel read the file's last bytes.";
+- `photo2.jpg`'s and `photo.jpg`'s end "WebSentinel read the archive's
+  list of files.";
+- each fingerprint equals the scripted run's.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

@@ -501,6 +501,20 @@ establish.
 
     Untagged MP3 follows Firefox's `mp3sniff.c`, since MIME Sniffing §6.2.3
     as written failed on real files. DMG and hidden tails stay out
+56. Hidden archives and the rest of F37 (decision 0049) — accepted
+    2026-12-08 (A for all five choices), built, measured in headed Brave and
+    Brave-checked the same day (as predicted; one fault found, flag F38,
+    fixed by §3.2a: "File doesn't match its name" now says it read the
+    file's last bytes or the archive's list of files where that's where its
+    evidence came from), rechecked in Brave the same day:
+    - a ZIP hidden after a file's own data is listed, with a Low finding
+      when the file starts as data;
+    - Mac disk images (by their "koly" trailer), VHDs and Android apps are
+      recognised;
+    - so are Windows Media, AAC, AC-3, MPEG streams, JPEG 2000 and `cpio`;
+    - `.msi` versus old Office, Apple icons, TGA, web archives, PDFs with
+      bytes before the header, and scripts without "#!" are closed as
+      accepted limits
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

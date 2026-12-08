@@ -202,13 +202,32 @@ export async function listZip(readRange, size, limits = ZIP_LIMITS) {
     if (total === null || directorySize === null || directoryOffset === null) return { readable: false };
   }
 
-  // A part of a split archive, or a directory that doesn't lie before the
-  // end record: nothing here can be trusted.
+  // A part of a split archive: nothing here can be trusted.
   if (disk !== 0 || directoryDisk !== 0) return { readable: false };
-  if (directoryOffset + directorySize > directoryLimit) return { readable: false };
+
+  // Where the list is (decision 0049 §3.1). It's where the record says, when
+  // it lies before the record and a central header is there. Otherwise, when
+  // the list lies right before the record, as its size puts it, and a
+  // central header is there, the archive starts that many bytes later than
+  // the record says, after other data: `prefix` bytes, which every offset in
+  // it moves by. Info-ZIP's unzip reads such a file the same way ("extra
+  // bytes at beginning or within zipfile"). Anything else is unreadable.
+  let start = directoryOffset;
+  let prefix = 0;
+  if (directorySize > 0) {
+    const asStated = directoryOffset + directorySize <= directoryLimit && (await centralHeaderAt(readRange, directoryOffset, size));
+    if (!asStated) {
+      const actual = directoryLimit - directorySize;
+      if (actual <= directoryOffset || !(await centralHeaderAt(readRange, actual, size))) return { readable: false };
+      prefix = actual - directoryOffset;
+      start = actual;
+    }
+  } else if (directoryOffset > directoryLimit) {
+    return { readable: false };
+  }
 
   const readBytes = Math.min(directorySize, limits.directoryBytes);
-  const directory = await readRange(directoryOffset, directoryOffset + readBytes);
+  const directory = await readRange(start, start + readBytes);
   if (directory.length !== readBytes) return { readable: false };
   const cut = readBytes < directorySize;
   const parsed = parseCentralDirectory(directory, Math.min(total, limits.entries), { cut });
@@ -217,7 +236,16 @@ export async function listZip(readRange, size, limits = ZIP_LIMITS) {
   // what its end record says.
   if (!cut && parsed.entries.length < Math.min(total, limits.entries)) return { readable: false };
 
-  return { readable: true, total, entries: parsed.entries, entriesNotRead: Math.max(0, total - parsed.entries.length) };
+  const entries =
+    prefix === 0 ? parsed.entries : parsed.entries.map((entry) => ({ ...entry, localOffset: entry.localOffset === null ? null : entry.localOffset + prefix }));
+  return { readable: true, total, entries, entriesNotRead: Math.max(0, total - parsed.entries.length), prefix };
+}
+
+// Whether a central directory header's signature is at `at`.
+async function centralHeaderAt(readRange, at, size) {
+  if (at < 0 || at + 4 > size) return false;
+  const bytes = await readRange(at, at + 4);
+  return bytes.length === 4 && view(bytes).getUint32(0, true) === CENTRAL_HEADER;
 }
 
 // Whether the local header's flag bit 13 is set: "Set when encrypting the

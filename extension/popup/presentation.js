@@ -40,7 +40,8 @@ const FILE_FINDING_TYPE_LABELS = {
   "file-name-mismatch": "File doesn't match its name",
   "archive-name-mismatch": "Archive holds a file with a misleading name",
   "archive-password": "Archive is protected with a password",
-  "office-macros": "Office file contains macros"
+  "office-macros": "Office file contains macros",
+  "hidden-archive": "File holds an archive after its own data"
 };
 
 // One fixed line per kind of finding on why it's worth a look (decision
@@ -77,7 +78,8 @@ const FILE_FINDING_CONTEXT = {
   "archive-name-mismatch": "A program named to look like a document is a common way to get one opened by mistake.",
   "archive-password": "Chrome's help names a password on an archive as a way a file can avoid detection.",
   "office-macros":
-    "Macros are code that can run when you open the document and allow them. On Windows, Office blocks them in files from the internet unless you unblock the file; Office on a Mac doesn't."
+    "Macros are code that can run when you open the document and allow them. On Windows, Office blocks them in files from the internet unless you unblock the file; Office on a Mac doesn't.",
+  "hidden-archive": "A file can carry another inside it. MITRE ATT&CK lists embedding files in others as a way to hide them."
 };
 
 function describeFindingContext(type) {
