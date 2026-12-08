@@ -21,7 +21,10 @@ const padded = (start, length = 64) => {
 test("every kind is in the file kinds' table, in one of its categories", () => {
   const categories = new Set([...RISKY_CATEGORIES, ...PROMISE_CATEGORIES]);
   for (const [id, kind] of Object.entries(FILE_KINDS)) {
-    assert.ok(categories.has(kind.category), id);
+    // Decision 0048 §6c: a compound file is named, in no category, so it's
+    // never a finding.
+    if (id === "compound-file") assert.equal(kind.category, null);
+    else assert.ok(categories.has(kind.category), id);
     assert.match(kind.words, /^an? /, id);
   }
   assert.equal(fileKind("constructor"), null);
@@ -63,24 +66,24 @@ test("a Windows program needs both MZ and PE\\0\\0 where 0x3C says", () => {
   // MZ with no PE signature read, or the wrong one: not a program.
   assert.equal(kindOf(start, null), null);
   assert.equal(kindOf(start, bytes(0x50, 0x45, 0x00, 0x01)), null);
-  // Text that starts with "MZ" is just text.
+  // Text that starts with "MZ" is just text (decision 0048 §3.3).
   assert.equal(peSignatureOffset(ascii("MZ is how this note starts")), null);
-  assert.equal(kindOf(ascii("MZ is how this note starts")), null);
+  assert.equal(kindOf(ascii("MZ is how this note starts")), "text");
 });
 
 test("near-misses match nothing", () => {
   for (const head of [
-    ascii("%PDF"),
-    ascii("%PDF 1.7"),
     padded(bytes(0x4c, 0, 0, 0, 0x01, 0x14, 0x02, 0, 0, 0, 0, 0, 0xc0, 0, 0, 0, 0, 0, 0, 0x47)),
     padded(bytes(0x7f, 0x45, 0x4c)),
     bytes(),
-    ascii("PK\u0005\u0006"),
     // An ftyp box naming only brands of no listed specification.
     ftyp(["abcd", "XAVC"])
   ]) {
     assert.equal(kindOf(head), null, [...head.subarray(0, 8)].join(" "));
   }
+  // A PDF's start without its dash is no PDF; as all-ASCII bytes, it's text.
+  assert.equal(kindOf(ascii("%PDF")), "text");
+  assert.equal(kindOf(ascii("%PDF 1.7")), "text");
   assert.equal(kindOf("not bytes"), null);
 });
 
@@ -139,4 +142,101 @@ test("F36: a box laid out wrong isn't read, and a 256-byte box isn't a Windows i
     assert.equal(ftypBrands(head), null, label);
     assert.equal(kindOf(head), null, label);
   }
+});
+
+// Decision 0048 §3.2 to §3.4 (flag F37). The starts below are the first
+// bytes of files made on this Mac for F37 (macOS 26.6.2, Homebrew ffmpeg,
+// hdiutil, pkgbuild, bsdtar 3.7.4, javac, textutil), written out as hex.
+const hex = (text) => Uint8Array.from(text.match(/../g).map((pair) => parseInt(pair, 16)));
+const measured = (text, length = 64) => padded(hex(text), length);
+
+test("F37: kinds that run or install are recognised", () => {
+  assert.equal(kindOf(measured("cafebabe00000041")), "java-class");
+  assert.equal(kindOf(measured("cafebabe00000002")), "mac-program");
+  // 44 is under every class file version; 45 is the first (JVMS §4.1).
+  assert.equal(kindOf(measured("cafebabe0000002c")), "mac-program");
+  assert.equal(kindOf(measured("cafebabe0000002d")), "java-class");
+  assert.equal(kindOf(measured("78617221001c0001")), "macos-package");
+  assert.equal(kindOf(measured(Buffer.from("vhdxfile").toString("hex"))), "vhdx-image");
+  assert.equal(kindOf(measured("d0cf11e0a1b11ae1")), "compound-file");
+  assert.equal(kindOf(ascii("#!/bin/sh\necho sample\n")), "script");
+  // ISO 9660: the 5 bytes at 32,769, which the reader passes in.
+  assert.equal(kindOf(bytes(0, 0, 0, 0), null, ascii("CD001")), "iso-image");
+  assert.equal(kindOf(bytes(0, 0, 0, 0), null, ascii("CD002")), null);
+});
+
+test("F37: everyday kinds are recognised from their measured starts", () => {
+  const cases = [
+    ["526172211a070100", "rar"],
+    ["377abcaf271c0003e648c169", "7z"],
+    ["425a683931415926535915c3", "bzip2"],
+    ["fd377a585a000004e6d6b446", "xz"],
+    ["28b52ffd0058cd040032481a", "zstd"],
+    ["504b0506000000000000000000000000", "zip-empty"],
+    ["664c61430000002208000800", "flac"],
+    ["636166660001000064657363", "caf"],
+    ["464c56010500000009000000", "flv"],
+    ["49492a003b0300002dfe0000", "tiff"],
+    ["4d4d002a00000008", "tiff"],
+    ["384250530001000000000000", "psd"]
+  ];
+  for (const [start, kind] of cases) assert.equal(kindOf(measured(start)), kind, start);
+  // A Matroska file's EBML header, its DocType at byte 24.
+  const mkv = measured("1a45dfa3a34286810142f7810142f2810442f381084282886d6174726f736b614287810442858102");
+  assert.equal(kindOf(mkv), "matroska");
+  // A tar archive: "ustar" and NUL at 257.
+  const tar = new Uint8Array(512);
+  tar.set(ascii("folder/"), 0);
+  tar.set(ascii("ustar\u000000"), 257);
+  assert.equal(kindOf(tar), "tar");
+});
+
+test("F37: a text that starts like a binary format isn't one", () => {
+  // CAF needs its version after 'caff'; FLV its version byte; BMP its zero bytes.
+  assert.equal(kindOf(ascii("caffeine notes: none today.")), "text");
+  assert.equal(kindOf(ascii("FLV notes")), "text");
+  assert.equal(kindOf(ascii("BMW owners note: a text file that happens to start with BM.")), "text");
+  assert.equal(kindOf(measured("424d3a0300000000000036000000")), "bmp");
+});
+
+// MP3 frames as Mozilla's mp3sniff.c reads them (decision 0048's build
+// notes): a header, then another exactly one frame later.
+function mp3Frames(header, frameSize) {
+  const out = new Uint8Array(frameSize * 3);
+  for (let at = 0; at + 4 <= out.length; at += frameSize) out.set(hex(header), at);
+  return out;
+}
+
+test("F37: an MP3 without an ID3 tag, at the frame sizes measured on five real files", () => {
+  // The first four bytes and frame size of each file made here.
+  for (const [header, size] of [["fffb90c4", 417], ["fffbb4c4", 576], ["fff340c4", 104], ["fff338c4", 108], ["ffe320c4", 104]]) {
+    assert.equal(kindOf(mp3Frames(header, size)), "mp3", header);
+    // The next header one byte later than the frame size says: not MP3.
+    assert.notEqual(kindOf(mp3Frames(header, size + 1)), "mp3", `${header} shifted`);
+  }
+  // The frame sync needs both: 0xFF, then the top three bits of the next
+  // byte. MIME Sniffing's text accepts either; Firefox's mp3sniff.c, both.
+  assert.notEqual(kindOf(mp3Frames("fefb90c4", 417)), "mp3");
+  assert.notEqual(kindOf(mp3Frames("ff1b90c4", 417)), "mp3");
+  // AAC's ADTS header (layer bits 00) and AC-3 aren't MP3.
+  assert.notEqual(kindOf(measured("fff15c403fbffcdc004c6176")), "mp3");
+  assert.notEqual(kindOf(measured("0b775c2e8c402f842bf1cefa")), "mp3");
+});
+
+test("F37: HTML, XML and text, by MIME Sniffing's rules, and only when nothing else matched", () => {
+  assert.equal(kindOf(ascii("<!DOCTYPE html>\n<html>")), "html");
+  assert.equal(kindOf(ascii("  \n\t<HTML lang=en>")), "html");
+  assert.equal(kindOf(ascii("<p>hello</p>")), "html");
+  assert.equal(kindOf(ascii("<!-- note -->")), "html");
+  assert.equal(kindOf(ascii("<a href=x>")), "html");
+  // "<abbr" isn't "<a" followed by a space or ">".
+  assert.equal(kindOf(ascii("<abbr>x</abbr>")), "text");
+  assert.equal(kindOf(ascii("<?xml version=\"1.0\"?>\n<x/>")), "xml");
+  assert.equal(kindOf(ascii("name,size\nsample,1\n")), "text");
+  assert.equal(kindOf(hex("efbbbf57656253656e74696e656c")), "text");
+  assert.equal(kindOf(hex("fffe5700650062")), "text");
+  // A binary data byte means it isn't text.
+  assert.equal(kindOf(hex("57656201")), null);
+  // A PDF is a PDF, though its first line is ASCII.
+  assert.equal(kindOf(ascii("%PDF-1.7\n%comment\n")), "pdf");
 });

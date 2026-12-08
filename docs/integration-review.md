@@ -568,7 +568,14 @@ fixed.**
   finding. `com` and `app` are left out on purpose: they're also endings
   of web addresses.
 
-  *Decision:* open.
+  *Decision:* **partly resolved by decision 0048, 2026-12-08:** the name
+  table, the kinds that run or install, and the everyday kinds. The 84
+  samples go from 52 not recognised to 15. **Still open:**
+  - hidden tails;
+  - DMG, VHD, `.msi` and APK;
+  - Windows Media, AAC, AC-3, MPEG streams, JPEG 2000, icons, TGA and
+    `cpio`;
+  - scripts without "#!", which now read as text.
 - **F36. An ordinary MP4 video isn't recognised by the file check**
   (decision 0047 §4.3). *Found 2026-12-07 in the maintainer's Brave check.*
   - **What happened:** a 276 MB `.mp4` of the maintainer's showed

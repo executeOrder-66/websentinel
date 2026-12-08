@@ -114,6 +114,37 @@ function fixtureIsoMediaStart() {
   return bytes;
 }
 
+// Decision 0048 §3.2, §3.3 (flag F37): starts of the kinds it adds, each
+// followed by a line of text. None is a real disk image, archive or video.
+//   - ISO 9660: "CD001" at byte 32,769 (ECMA-119: volume descriptors from
+//     logical sector 16, of 2,048 bytes), the descriptor's type byte before
+//     it, and a note at the start;
+//   - RAR 5.0: its 8-byte signature (RARLAB's technical note);
+//   - Matroska: an EBML header with the DocType "matroska", laid out as in
+//     a file ffmpeg made here.
+function fixtureIsoStart() {
+  const bytes = new Uint8Array(32774 + 64);
+  bytes.set(fixtureText("WebSentinel file check fixture: only an ISO image's identifier, at byte 32,769.\n"), 0);
+  bytes[32768] = 0x01;
+  bytes.set(fixtureText("CD001"), 32769);
+  return bytes;
+}
+
+function fixtureWithStart(start, note) {
+  const text = fixtureText(note);
+  const bytes = new Uint8Array(start.length + text.length);
+  bytes.set(start, 0);
+  bytes.set(text, start.length);
+  return bytes;
+}
+
+const FIXTURE_RAR5_START = [0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x01, 0x00];
+const FIXTURE_MATROSKA_START = [
+  0x1a, 0x45, 0xdf, 0xa3, 0xa3, 0x42, 0x86, 0x81, 0x01, 0x42, 0xf7, 0x81, 0x01, 0x42, 0xf2, 0x81,
+  0x04, 0x42, 0xf3, 0x81, 0x08, 0x42, 0x82, 0x88, 0x6d, 0x61, 0x74, 0x72, 0x6f, 0x73, 0x6b, 0x61,
+  0x42, 0x87, 0x81, 0x04, 0x42, 0x85, 0x81, 0x02
+];
+
 // An Office package's Content Types stream, naming the VBA Project part's
 // content type ([MS-OFFMACRO2]). Written without its namespace, which the
 // reader doesn't need.
@@ -216,5 +247,70 @@ const FILE_CHECK_CASES = [
       "It starts the way a video or audio file in the MP4 family does.",
       "WebSentinel found nothing to report about this file. That doesn't mean it's safe."
     ]
+  },
+  {
+    id: "disk-image-named-pdf",
+    title: "A \"PDF\" that is laid out as a disk image (F37)",
+    name: "manual.pdf",
+    build: fixtureIsoStart,
+    kind: "iso-image",
+    findings: ["file-name-mismatch"],
+    shows: ["It starts the way a disk image (ISO 9660) does.", "File doesn't match its name (Medium)"]
+  },
+  {
+    id: "script-named-pdf",
+    title: "A \"PDF\" that is a shell script (F37)",
+    name: "statement.pdf",
+    build: () => fixtureText("#!/bin/sh\n# WebSentinel file check fixture: a script's first line, and nothing it does.\n"),
+    kind: "script",
+    findings: ["file-name-mismatch"],
+    shows: ["It starts the way a script does.", "File doesn't match its name (Medium)"]
+  },
+  {
+    id: "java-app-named-jpg",
+    title: "An \"image\" that is a ZIP holding a Java app's manifest (F37)",
+    name: "photo.jpg",
+    build: () =>
+      fixtureZip([
+        { name: "META-INF/MANIFEST.MF", text: "Manifest-Version: 1.0\n" },
+        { name: "Hello.class", text: "WebSentinel file check fixture: text named like a class file.\n" }
+      ]),
+    kind: "zip",
+    findings: ["file-name-mismatch"],
+    shows: [
+      "It starts the way a ZIP archive does.",
+      "It's a ZIP archive holding a Java manifest (META-INF/MANIFEST.MF), as a Java app (JAR) does.",
+      "File doesn't match its name (Medium)"
+    ]
+  },
+  {
+    id: "rar5",
+    title: "A RAR 5 archive's start (F37)",
+    name: "backup.rar",
+    build: () => fixtureWithStart(FIXTURE_RAR5_START, "WebSentinel file check fixture: only a RAR 5 signature.\n"),
+    kind: "rar",
+    findings: [],
+    shows: ["It starts the way a RAR archive does.", "WebSentinel found nothing to report about this file. That doesn't mean it's safe."]
+  },
+  {
+    id: "matroska",
+    title: "A Matroska video's start (F37)",
+    name: "movie.mkv",
+    build: () => fixtureWithStart(FIXTURE_MATROSKA_START, "WebSentinel file check fixture: only a Matroska header.\n"),
+    kind: "matroska",
+    findings: [],
+    shows: [
+      "It starts the way a Matroska video or audio file (MKV) does.",
+      "WebSentinel found nothing to report about this file. That doesn't mean it's safe."
+    ]
+  },
+  {
+    id: "text",
+    title: "A plain text file (F37)",
+    name: "readme.txt",
+    build: () => fixtureText("WebSentinel file check fixture: a line of plain text.\n"),
+    kind: "text",
+    findings: [],
+    shows: ["It starts the way a text file does.", "WebSentinel found nothing to report about this file. That doesn't mean it's safe."]
   }
 ];

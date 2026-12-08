@@ -78,13 +78,25 @@ const ARCHIVE_COUNT_WORDS = [
 // The archive's facts, as sentences: how many files and folders, how many of
 // each kind its names say, and what wasn't read. Not findings (decision 0047
 // §4.4, §6c A).
+// The line naming a package read from the archive's list or its stored
+// type (decision 0048 §3.2, §3.4), or null.
+export function describePackage(packageKind) {
+  if (packageKind === "java-archive") {
+    return "It's a ZIP archive holding a Java manifest (META-INF/MANIFEST.MF), as a Java app (JAR) does.";
+  }
+  const kind = fileKind(packageKind);
+  return kind ? `It's a ZIP archive laid out as ${kind.words}.` : null;
+}
+
 export function describeArchive(archive) {
   if (!archive.readable) return [FILE_CHECK_TEXT.archiveUnreadable];
   if (archive.namesHidden) return [FILE_CHECK_TEXT.namesHidden];
 
   const files = archive.entries.filter((entry) => !entry.folder);
   const folders = archive.entries.length - files.length;
+  const packageLine = describePackage(archive.package);
   const lines = [
+    ...(packageLine ? [packageLine] : []),
     files.length === 0 && folders === 0
       ? "It holds no files."
       : `It holds ${countOf(files.length, "file", "files")}${folders > 0 ? ` and ${countOf(folders, "folder", "folders")}` : ""}.`

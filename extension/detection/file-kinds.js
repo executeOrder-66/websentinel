@@ -6,12 +6,37 @@
 // it is, as file-types.js's do.
 //
 // The sources for the bytes are in file-signatures.js.
+//
+// Decision 0048 (flag F37) added kinds in each risky category, so "File
+// doesn't match its name" applies to them (§3.2), and everyday kinds that
+// only name what a file is (§3.3, §3.4). One kind, "compound-file", has no
+// category: its header can't tell an old Office document from an
+// installer, so it's named and never a finding (§6c). The package kinds,
+// read from a ZIP's list or its stored type rather than its start, are
+// "java-archive" and those of §3.4.
 
 export const FILE_KINDS = Object.freeze({
   "windows-program": { category: "program", words: "a Windows program" },
   "linux-program": { category: "program", words: "a Linux program" },
   "mac-program": { category: "program", words: "a macOS program" },
   "windows-shortcut": { category: "shortcut", words: "a Windows shortcut" },
+  "java-class": { category: "program", words: "a Java program (class file)" },
+  "macos-package": { category: "program", words: "a macOS installer package (xar)" },
+  script: { category: "script", words: "a script" },
+  "iso-image": { category: "disk-image", words: "a disk image (ISO 9660)" },
+  "vhdx-image": { category: "disk-image", words: "a virtual hard disk (VHDX)" },
+  "compound-file": { category: null, words: "an older Office document or other compound file" },
+  "java-archive": { category: "program", words: "a Java app (JAR)" },
+  "word-document": { category: "document", words: "a Word document" },
+  "excel-workbook": { category: "document", words: "an Excel workbook" },
+  "powerpoint-presentation": { category: "document", words: "a PowerPoint presentation" },
+  "odf-text": { category: "document", words: "an OpenDocument text document" },
+  "odf-spreadsheet": { category: "document", words: "an OpenDocument spreadsheet" },
+  "odf-presentation": { category: "document", words: "an OpenDocument presentation" },
+  epub: { category: "document", words: "an e-book (EPUB)" },
+  html: { category: "web-page", words: "a web page (HTML)" },
+  xml: { category: "document", words: "an XML document" },
+  text: { category: "document", words: "a text file" },
   pdf: { category: "document", words: "a PDF document" },
   postscript: { category: "document", words: "a PostScript document" },
   png: { category: "image", words: "a PNG image" },
@@ -20,6 +45,8 @@ export const FILE_KINDS = Object.freeze({
   webp: { category: "image", words: "a WebP image" },
   bmp: { category: "image", words: "a BMP image" },
   ico: { category: "image", words: "a Windows icon" },
+  tiff: { category: "image", words: "a TIFF image" },
+  psd: { category: "image", words: "a Photoshop image (PSD)" },
   ogg: { category: "media", words: "an Ogg audio or video file" },
   wave: { category: "media", words: "a WAVE audio file" },
   avi: { category: "media", words: "an AVI video" },
@@ -32,9 +59,19 @@ export const FILE_KINDS = Object.freeze({
   "iso-media": { category: "media", words: "a video or audio file in the MP4 family" },
   "heif-image": { category: "image", words: "a HEIF or AVIF image" },
   webm: { category: "media", words: "a WebM video or audio file" },
+  matroska: { category: "media", words: "a Matroska video or audio file (MKV)" },
+  flac: { category: "media", words: "a FLAC audio file" },
+  caf: { category: "media", words: "a Core Audio file (CAF)" },
+  flv: { category: "media", words: "a Flash video (FLV)" },
   zip: { category: "archive", words: "a ZIP archive" },
   rar: { category: "archive", words: "a RAR archive" },
-  gzip: { category: "archive", words: "a GZIP archive" }
+  gzip: { category: "archive", words: "a GZIP archive" },
+  "zip-empty": { category: "archive", words: "an empty ZIP archive" },
+  "7z": { category: "archive", words: "a 7z archive" },
+  tar: { category: "archive", words: "a tar archive" },
+  bzip2: { category: "archive", words: "a bzip2-compressed file" },
+  xz: { category: "archive", words: "an xz-compressed file" },
+  zstd: { category: "archive", words: "a Zstandard-compressed file" }
 });
 
 // The kind's entry, or null for one this table doesn't list ("not

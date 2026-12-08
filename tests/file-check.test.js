@@ -148,6 +148,9 @@ test("a file with nothing to report says so, with the caveat", async () => {
   assert.ok(page.shown("result-empty"));
 
   await page.choose(fileOf(text("hello"), "notes.txt"));
+  assert.equal(page.byId("result-kind").textContent, "It starts the way a text file does.");
+  // Bytes with nothing known about them still say so.
+  await page.choose(fileOf(new Uint8Array([0x00, 0x01, 0x02, 0x03]), "data.bin"));
   assert.equal(page.byId("result-kind").textContent, "WebSentinel doesn't recognise how it starts.");
 });
 
@@ -294,4 +297,30 @@ test("sizes read naturally", async () => {
   assert.equal(describeSize(12 * 1024 * 1024), "12 MB");
   assert.equal(describeSize(3 * 1024 ** 3), "3.0 GB");
   assert.equal(describeSize(-1), "");
+});
+
+// Decision 0048 §3.2, §3.4: a package is named in its own line, before the
+// archive's counts.
+test("F37: packages are named before the counts", async () => {
+  const { describeArchive, describePackage } = (await openPage()).module;
+  assert.equal(describePackage("java-archive"), "It's a ZIP archive holding a Java manifest (META-INF/MANIFEST.MF), as a Java app (JAR) does.");
+  assert.equal(describePackage("word-document"), "It's a ZIP archive laid out as a Word document.");
+  assert.equal(describePackage("odf-spreadsheet"), "It's a ZIP archive laid out as an OpenDocument spreadsheet.");
+  assert.equal(describePackage("epub"), "It's a ZIP archive laid out as an e-book (EPUB).");
+  assert.equal(describePackage(null), null);
+  const entries = [{ name: "word/document.xml", folder: false, encrypted: false }];
+  assert.deepEqual(describeArchive({ readable: true, namesHidden: false, entries, entriesNotRead: 0, officePackage: { macroProject: false }, package: "word-document" }), [
+    "It's a ZIP archive laid out as a Word document.",
+    "It holds 1 file."
+  ]);
+});
+
+test("F37: a Java app named photo.jpg, end to end", async () => {
+  const page = await openPage();
+  await page.choose(fileOf(zipBytes([{ name: "META-INF/MANIFEST.MF", data: "Manifest-Version: 1.0\n" }, { name: "Hello.class", data: "x" }]), "photo.jpg"));
+  assert.equal(page.byId("result-kind").textContent, "It starts the way a ZIP archive does.");
+  assert.equal(page.archiveLines()[0], "It's a ZIP archive holding a Java manifest (META-INF/MANIFEST.MF), as a Java app (JAR) does.");
+  const [finding] = page.findings();
+  assert.match(finding.text, /File doesn't match its name/);
+  assert.match(finding.text, /but it holds a Java app's manifest \(META-INF\/MANIFEST\.MF\)\./);
 });
