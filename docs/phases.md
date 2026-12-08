@@ -6277,6 +6277,58 @@ containers (Lesson 12.3.3's c14). No extension file or test changed, so
 there was no Brave check. F18 is closed; F14, the Chrome pass, is last in
 decision 0034 §5's order, after a scope decision.
 
+## Phase 53 — The Chrome pass (decision 0046), 2026-12-02
+
+Flag F14: WebSentinel had been checked in Brave only. Google Chrome 158 is
+now on this machine (since 2026-10-06), and the maintainer chose one pass
+of the whole extension in it, one page per feature: the release page, the
+blocking, pop-up, new-tab, notification and download pages, and two real
+sites. No extension file or check page changes.
+
+### Build, 2026-12-02
+
+- **The checklist,** `docs/chrome-pass.md`, gives each page's steps with
+  Chrome's names, and marks what only a person can check.
+- **My run in headed Chrome 158,** with WebSentinel loaded through the
+  DevTools protocol (Chrome's own builds dropped `--load-extension` in
+  Chrome 137). Predictions were hashed first. As predicted:
+  - the release page's scripted steps, the scans, Inspect Mode in the side
+    panel, the dashboard and the blocked site among them;
+  - the blocking page and its switch;
+  - the pop-up page's six closed tabs and three open ones;
+  - 17 new-tab presses;
+  - the notification page's 1 + 7 + 24 cases.
+- **The 25 front pages,** in Chrome and Brave back to back: the same kinds
+  of finding on 23. Chrome was served a different page on the other two
+  (reddit.com's human check, and techcrunch.com with one more link, a
+  `forms.gle` short link).
+- **Not read by my script:** the popup's blocked count, since a popup
+  opened by the worker doesn't grant `activeTab` (Brave said the same),
+  and the badge. Both are in the checklist.
+
+**For the Chrome pass:** `docs/chrome-pass.md`, in a new Chrome profile,
+with screenshots.
+
+### Chrome pass, 2026-12-07
+
+By the maintainer, in Chrome 158 on macOS, in a new profile, from
+screenshots.
+- **Which build:** the release page ran with the repository's folder,
+  which held another session's uncommitted work; none of it reaches that
+  page's steps. From the blocking page on, the clean 1.0.5 (`5afb83a`).
+- **Every page** came out as the checklist expects, with these exceptions:
+  - **The release page's dashboard** read 13 elements inspected, not 15.
+    Its report shows 5 of the 9 hostile presses recorded. Each press
+    records in a test, so the gap isn't explained.
+  - **The download page's step 3** quotes the popup's older wording,
+    changed in `04e1c1e`.
+  - **One fault, F39:** the settings page says "Brave will ask" in
+    Chrome. The maintainer chose a neutral wording.
+- **On miruro.to,** with blocking off, Chrome showed a real click-catching
+  layer: High, over 20 links, 14 buttons and 2 form fields.
+
+F14 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

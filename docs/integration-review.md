@@ -489,6 +489,21 @@ fixed.**
   line says so. **Resolved:** checked in Brave 2026-11-26: in the 8 frame
   states and on two bbc.com advertisements, an Inspect press selected the
   frame and the frame's page got nothing, and Esc stopped Inspect Mode.
+- **F39. The settings page names Brave in Chrome.** *Found 2026-12-07, in
+  the Chrome pass (decision 0046). Recorded first as F34, in `98cc305`, and
+  renumbered at the merge into `main` (2026-12-09), since F34 and F35 had
+  been given meanwhile on the file check's branch to two flags the
+  maintainer raised earlier.* The Downloads card says 'Brave will ask
+  to let WebSentinel "Manage your downloads".' (`settings/settings.html`),
+  and in Chrome it's Chrome that asks. Chrome's prompt read
+  '"WebSentinel" has requested additional permissions. It could: Manage
+  your downloads', so the quoted words hold in both browsers and only the
+  name is wrong. It's the extension's only user-facing "Brave"; the rest
+  are code comments. *Decision:* the maintainer chose a neutral wording,
+  "Your browser will ask ...", over a browser-name variable (2026-12-07):
+  a variable needs per-browser detection, which decision 0002 §1 rules out
+  ("No Brave-specific code"), and a wrong guess would name the wrong
+  browser. To be built under its own decision and branch, approved first.
 - **F33. A very large page can take longer to scan than the popup waits.**
   *Found 2026-11-27, measuring again for decision 0036.* In headed Brave, a
   synthetic page of 12,000 links, each with a 1,000-character download
@@ -615,6 +630,16 @@ fixed.**
   presses in frames need observers in every frame. Reopen by a decision
   bringing either into scope.
 - **F14. Tested in Brave only, never in Chrome** (decision 0002 §1).
+  **Built 2026-12-02, awaiting the maintainer's pass in Chrome** (decision
+  0046, Phase 53): a checklist, `docs/chrome-pass.md`, for one pass of the
+  whole extension in Chrome 158, one page per feature. My scripted run in
+  headed Chrome gave what each page predicts, and the same kinds of
+  finding as Brave on 23 of 25 front pages; on the other two, Chrome was
+  served a different page. **Resolved 2026-12-07, checked in Chrome**
+  (decision 0046): the maintainer's pass of the checklist in Chrome 158 on
+  macOS gave what each page predicts, but for one unexplained count on the
+  release page (13 elements inspected, not 15). It found one fault, F39,
+  and one stale line on the download page.
 
 **Not flags, checked and as designed:**
 - the report page keeps its own `"scan:"` prefix, because a classic script
