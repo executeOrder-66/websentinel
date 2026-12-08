@@ -6465,13 +6465,19 @@ images made here had no trailer, so it's recommended left out.
   - the check page's 13 cases in headed Brave.
 - **Tests and mutants:** 1,973 tests pass, and they catch all 25 mutants.
 
-**For the Brave check:**
-1. Reload WebSentinel and serve the fixtures.
-2. On `tests/fixtures/file-check-page.html`, save the six new cases and
-   check each: `manual.pdf`, `statement.pdf`, `photo.jpg`, `backup.rar`,
-   `movie.mkv` and `readme.txt`.
-3. Check two of your own files of the new kinds, for instance a `.zip` of
-   a Java app, an `.mkv`, a `.docx` or a `.txt`.
+### Brave check, 2026-12-08: Phase 55 done
+
+From the maintainer's screenshots, the six new cases on the check page
+were all as predicted:
+- **`manual.pdf`,** "a disk image (ISO 9660)": the finding;
+- **`statement.pdf`,** "a script": the finding;
+- **`photo.jpg`,** a ZIP with the Java app line: the finding, with the
+  manifest as its evidence;
+- **`backup.rar`, `movie.mkv` and `readme.txt`:** named, with nothing to
+  report.
+
+Each fingerprint equals the same case built in Node. Not seen: the
+maintainer's own files of the new kinds, and Chrome.
 
 ## Explicitly out of scope for this build pass
 

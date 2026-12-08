@@ -3,7 +3,8 @@
 **Date:** 2026-12-08
 **Status:** Accepted 2026-12-08 by the maintainer ("approved"), taken as
 §6's recommended choices, A for all six. Built and measured in headed Brave
-the same day (Build notes, below); awaiting the maintainer's Brave check.
+the same day (Build notes, below), and Brave-checked by the maintainer the
+same day (Brave check, below).
 
 **What's open.** Flag F37, measured 2026-12-08:
 - 84 sample files were made on this Mac with its own tools and Homebrew's
@@ -471,6 +472,29 @@ the header can't say whether it's a document or an installer.
   console.
 - **Mutation checks:** 25 single changes to the new code; the tests catch
   all 25. They include the standard's three MP3 slips put back.
+
+---
+
+## Brave check, 2026-12-08
+
+By the maintainer, in Brave with this branch's extension loaded, read from
+screenshots of the file check page:
+
+| File | Size | It starts the way ... does | Finding |
+| --- | --- | --- | --- |
+| `manual.pdf` | 32 KB | a disk image (ISO 9660) | File doesn't match its name (Medium) |
+| `statement.pdf` | 88 bytes | a script | File doesn't match its name (Medium) |
+| `photo.jpg` | 320 bytes | a ZIP archive; then "It's a ZIP archive holding a Java manifest (META-INF/MANIFEST.MF), as a Java app (JAR) does." and "It holds 2 files." | File doesn't match its name (Medium), with the manifest as its evidence |
+| `backup.rar` | 64 bytes | a RAR archive | none |
+| `movie.mkv` | 96 bytes | a Matroska video or audio file (MKV) | none |
+| `readme.txt` | 54 bytes | a text file | none |
+
+- **All as predicted,** each reason word for word.
+- **The bytes match:** each fingerprint shown equals the SHA-256 of the
+  same case built by the cases file in Node. So the page built the files
+  the Node test reads.
+- **Not seen:** a file of the maintainer's own of the new kinds, which the
+  F37 samples measured; Chrome.
 
 ---
 

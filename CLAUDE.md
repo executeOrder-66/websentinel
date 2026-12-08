@@ -488,8 +488,8 @@ establish.
     stay
 
 55. More file kinds and names (decision 0048, flag F37) — accepted
-    2026-12-08 (A for all six choices), built and measured in headed Brave
-    the same day, awaiting the maintainer's Brave check. It adds:
+    2026-12-08 (A for all six choices), built, measured in headed Brave and
+    smoke-tested in Brave the same day. It adds:
     - risky and data names to the shared name table, from Outlook's and
       Chromium's lists;
     - the file check's recognition of ISO and VHDX disk images, macOS
