@@ -64,8 +64,10 @@ test("lists names, folders and password flags, reading only the end and the dire
       { name: "marker-only.txt", folder: false, encrypted: true }
     ]
   );
-  // Two reads: the tail (here the whole small file) and the directory.
-  assert.equal(reads.length, 2);
+  // Three reads: the tail (here the whole small file), the 4 bytes where
+  // the directory should start (decision 0049 §3.1), and the directory.
+  assert.equal(reads.length, 3);
+  assert.equal(result.prefix, 0);
 });
 
 test("the end record is found after a comment of 0 and of 65,535 bytes", async () => {
@@ -198,4 +200,23 @@ test("the Content Types stream isn't read past its caps, or when it's locked or 
   const entry = { ...(await list(bytes)).entries[0], method: 12 };
   assert.equal(await readContentTypes(reader(bytes).read, bytes.length, entry), null, "another method");
   assert.equal(await readContentTypes(reader(bytes).read, bytes.length, { ...entry, method: 0, localOffset: bytes.length }), null, "past the end");
+});
+
+// Decision 0049 §3.1: a ZIP after other data, its offsets moved by the
+// bytes before it, as Info-ZIP's unzip reads it.
+test("a ZIP after other data is listed, its offsets moved by what comes before it", async () => {
+  const before = new TextEncoder().encode("x".repeat(226));
+  const zip = zipBytes([{ name: CONTENT_TYPES_NAME, data: contentTypesXml({ macros: true }), method: 8 }, { name: "a.txt", data: "a" }]);
+  const bytes = new Uint8Array([...before, ...zip]);
+  const result = await list(bytes);
+  assert.equal(result.readable, true);
+  assert.equal(result.prefix, 226);
+  assert.deepEqual(result.entries.map((entry) => entry.name), [CONTENT_TYPES_NAME, "a.txt"]);
+  // The local header is found where the moved offset says.
+  assert.equal(await readContentTypes(reader(bytes).read, bytes.length, result.entries[0]), true);
+  // No central header where the directory's size puts it: unreadable.
+  const statedOffset = new DataView(zip.buffer).getUint32(zip.length - 22 + 16, true);
+  const wrong = bytes.slice();
+  wrong[before.length + statedOffset] = 0;
+  assert.deepEqual(await list(wrong), { readable: false });
 });

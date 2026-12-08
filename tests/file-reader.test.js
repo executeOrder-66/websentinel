@@ -49,6 +49,7 @@ test("an archive: its entries, without the reader's own fields, and no Office pa
   assert.deepEqual(observation.archive, {
     readable: true,
     namesHidden: false,
+    hiddenAfter: 0,
     entries: [
       { name: "a/", encrypted: false, folder: true },
       { name: "a/invoice.pdf.exe", encrypted: true, folder: false }
@@ -72,7 +73,7 @@ test("an Office package says whether it declares a macro project", async () => {
 
 test("hidden names and an unreadable list are facts, not errors", async () => {
   const hidden = await readFileObservation(fileOf(zipBytes([{ name: "a.txt" }], { centralFlag13: true }), "secret.zip"));
-  assert.deepEqual(hidden.archive, { readable: true, namesHidden: true, entries: [], entriesNotRead: 0, officePackage: null, package: null });
+  assert.deepEqual(hidden.archive, { readable: true, namesHidden: true, hiddenAfter: 0, entries: [], entriesNotRead: 0, officePackage: null, package: null });
 
   // Its flags (bytes 6 and 7) are zero, so it doesn't claim hidden names.
   const broken = await readFileObservation(fileOf(text("PK\u0003\u0004\u0014\u0000\u0000\u0000 then nothing a ZIP needs"), "broken.zip"));
@@ -139,4 +140,60 @@ test("an empty ZIP is listed, with no files", async () => {
   assert.equal(empty.kind, "zip-empty");
   assert.equal(empty.archive.readable, true);
   assert.deepEqual(empty.archive.entries, []);
+});
+
+// Decision 0049 §3.1, §3.2: an archive after other data, disk images known
+// by their end, and Android apps.
+const jpegStart = () => { const b = new Uint8Array(226); b.set([0xff, 0xd8, 0xff, 0xe0]); return b; };
+const macProgramStart = () => { const b = new Uint8Array(300); b.set([0xcf, 0xfa, 0xed, 0xfe]); return b; };
+const zipOf = () => zipBytes([{ name: "invoice.pdf.exe", data: "x" }, { name: "notes.txt", data: "y" }]);
+const joined = (...parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };
+
+test("a ZIP after a JPEG, a short text or a program is listed, with how many bytes come first", async () => {
+  const photo = await readFileObservation(fileOf(joined(jpegStart(), zipOf()), "holiday.jpg"));
+  assert.equal(photo.kind, "jpeg");
+  assert.equal(photo.archive.hiddenAfter, 226);
+  assert.deepEqual(photo.archive.entries.map((entry) => entry.name), ["invoice.pdf.exe", "notes.txt"]);
+
+  // The whole start isn't text (the ZIP's bytes are in it); the bytes
+  // before the ZIP are.
+  const words = text("A short note before the archive.\n");
+  const note = await readFileObservation(fileOf(joined(words, zipOf()), "note.txt"));
+  assert.equal(note.kind, "text");
+  assert.equal(note.archive.hiddenAfter, words.length);
+
+  const program = await readFileObservation(fileOf(joined(macProgramStart(), zipOf()), "installer"));
+  assert.equal(program.kind, "mac-program");
+  assert.equal(program.archive.hiddenAfter, 300);
+
+  // An ordinary ZIP, and a file with no ZIP at all.
+  assert.equal((await readFileObservation(fileOf(zipOf(), "a.zip"))).archive.hiddenAfter, 0);
+  assert.equal((await readFileObservation(fileOf(jpegStart(), "plain.jpg"))).archive, null);
+});
+
+test("disk images known by their end, and a dynamic VHD by its start", async () => {
+  const trailer = new Uint8Array(512);
+  trailer.set(text("koly"));
+  trailer.set([0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x02, 0x00], 4);
+  const dmg = joined(new Uint8Array([0x42, 0x5a, 0x68, 0x31]), new Uint8Array(2000), trailer);
+  assert.equal((await readFileObservation(fileOf(dmg, "app.dmg"))).kind, "dmg-image");
+
+  const footer = new Uint8Array(512);
+  footer.set(text("conectix"));
+  assert.equal((await readFileObservation(fileOf(joined(new Uint8Array(4096), footer), "disk.vhd"))).kind, "vhd-footer");
+  assert.equal((await readFileObservation(fileOf(joined(footer, new Uint8Array(4096), footer), "disk.vhd"))).kind, "vhd-image");
+  // Smaller than 512 bytes: the trailer can't be there.
+  assert.equal((await readFileObservation(fileOf(trailer.subarray(0, 100), "short.dmg"))).kind, null);
+});
+
+test("an Android app, signed or not, before a Java app", async () => {
+  const apk = await readFileObservation(fileOf(zipBytes([{ name: "AndroidManifest.xml", data: "x" }, { name: "classes.dex", data: "dex" }]), "game.apk"));
+  assert.equal(apk.archive.package, "android-app");
+  const signed = await readFileObservation(
+    fileOf(zipBytes([{ name: "AndroidManifest.xml", data: "x" }, { name: "classes.dex", data: "dex" }, { name: "META-INF/MANIFEST.MF", data: "Manifest-Version: 1.0" }]), "game.apk")
+  );
+  assert.equal(signed.archive.package, "android-app");
+  // The manifest alone isn't enough.
+  const half = await readFileObservation(fileOf(zipBytes([{ name: "AndroidManifest.xml", data: "x" }]), "x.zip"));
+  assert.equal(half.archive.package, null);
 });

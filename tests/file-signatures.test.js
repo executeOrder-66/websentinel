@@ -240,3 +240,78 @@ test("F37: HTML, XML and text, by MIME Sniffing's rules, and only when nothing e
   // A PDF is a PDF, though its first line is ASCII.
   assert.equal(kindOf(ascii("%PDF-1.7\n%comment\n")), "pdf");
 });
+
+// Decision 0049 §3.2, §3.3: disk images known by their end, and media from
+// Chromium's checks. Starts below are F37's samples' bytes.
+function tailOf(...parts) {
+  const tail = new Uint8Array(512);
+  let at = 0;
+  for (const part of parts) {
+    tail.set(part, at);
+    at += part.length;
+  }
+  return tail;
+}
+
+test("F37: a macOS disk image's koly trailer, checked before the start", () => {
+  const koly = tailOf(ascii("koly"), hex("00000004"), hex("00000200"));
+  assert.equal(kindOf(measured("78016360"), null, null, koly), "dmg-image");
+  // A bzip2- or xz-compressed image starts like those files.
+  assert.equal(kindOf(measured("425a6831"), null, null, koly), "dmg-image");
+  assert.equal(kindOf(measured("fd377a585a00"), null, null, koly), "dmg-image");
+  assert.equal(fileKind("dmg-image").end, true);
+  // "koly" without 512 at offset 8, or no trailer: not a DMG.
+  assert.equal(kindOf(measured("78016360"), null, null, tailOf(ascii("koly"), hex("00000004"), hex("00000100"))), null);
+  assert.equal(kindOf(measured("425a6831"), null, null, tailOf(ascii("EFI PART"))), "bzip2");
+});
+
+test("F37: a VHD, by its footer at the end or its copy at the start", () => {
+  assert.equal(kindOf(measured(Buffer.from("conectix").toString("hex"))), "vhd-image");
+  assert.equal(kindOf(measured("33c08ed0"), null, null, tailOf(ascii("conectix"))), "vhd-footer");
+  // A 511-byte footer: "conectix" one byte into the last 512.
+  assert.equal(kindOf(measured("33c08ed0"), null, null, tailOf(hex("00"), ascii("conectix"))), "vhd-footer");
+  assert.equal(fileKind("vhd-footer").end, true);
+  assert.equal(fileKind("vhd-image").end, undefined);
+});
+
+test("F37: Windows Media, MPEG streams, JPEG 2000 and cpio", () => {
+  assert.equal(kindOf(measured("3026b2758e66cf11a6d900aa0062ce6c")), "asf");
+  assert.equal(kindOf(measured("000001ba2100010001a19d15")), "mpeg-ps");
+  assert.equal(kindOf(measured("000001ba44")), "mpeg-ps");
+  assert.equal(kindOf(measured("000001ba00")), null);
+  assert.equal(kindOf(measured("0000000c6a5020200d0a870a")), "jp2");
+  assert.equal(kindOf(ascii("070707777777000001")), "cpio");
+  // A transport stream: 0x47 at every packet, of 188 bytes or (after a
+  // 4-byte header) 192.
+  const ts = new Uint8Array(4096);
+  for (let at = 0; at < ts.length; at += 188) ts[at] = 0x47;
+  assert.equal(kindOf(ts), "mpeg-ts");
+  const m2ts = new Uint8Array(4096);
+  for (let at = 4; at < m2ts.length; at += 192) m2ts[at] = 0x47;
+  assert.equal(kindOf(m2ts), "mpeg-ts");
+  const broken = ts.slice();
+  broken[188 * 3] = 0;
+  assert.equal(kindOf(broken), null);
+  // At least 5 packets: 4 aren't enough.
+  assert.equal(kindOf(ts.subarray(0, 188 * 4)), null);
+  assert.equal(kindOf(ts.subarray(0, 188 * 5)), "mpeg-ts");
+});
+
+test("F37: AAC in ADTS, walked frame by frame, and AC-3 and E-AC-3 by their first frame", () => {
+  // F37's AAC sample's header: a frame of 509 bytes.
+  const aac = new Uint8Array(4096);
+  for (let at = 0; at + 7 <= aac.length; at += 509) aac.set(hex("fff15c403fbffc"), at);
+  assert.equal(kindOf(aac), "aac");
+  // A frame whose next one isn't where its length says.
+  const off = aac.slice();
+  off[509] = 0;
+  assert.notEqual(kindOf(off), "aac");
+  // Layer bits not 0, or sampling index 15: no.
+  assert.notEqual(kindOf(measured("fff35c403fbffc")), "aac");
+  assert.notEqual(kindOf(measured("fff17c403fbffc")), "aac");
+  assert.equal(kindOf(measured("0b775c2e8c402f842bf1cefa")), "ac3");
+  // E-AC-3: strmtyp 0, a 1,024-byte frame, bsid 16.
+  assert.equal(kindOf(measured("0b7701ff3f80")), "ac3");
+  // bsid 10 is neither.
+  assert.equal(kindOf(measured("0b775c2e8c50")), null);
+});

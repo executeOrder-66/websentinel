@@ -4,11 +4,12 @@
 // They belong to no page, so no risk score adds them up.
 
 import { detectFileNameMismatch } from "./file-name-mismatch-rule.js";
+import { detectHiddenArchive } from "./hidden-archive-rule.js";
 import { detectArchiveNameMismatch } from "./archive-name-mismatch-rule.js";
 import { detectArchivePassword } from "./archive-password-rule.js";
 import { detectOfficeMacros } from "./office-macros-rule.js";
 
-const FILE_RULES = [detectFileNameMismatch, detectArchiveNameMismatch, detectArchivePassword, detectOfficeMacros];
+const FILE_RULES = [detectFileNameMismatch, detectHiddenArchive, detectArchiveNameMismatch, detectArchivePassword, detectOfficeMacros];
 
 export function collectFileFindings(observation) {
   return FILE_RULES.map((rule) => rule(observation)).filter((finding) => finding !== null);

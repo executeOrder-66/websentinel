@@ -145,6 +145,45 @@ const FIXTURE_MATROSKA_START = [
   0x42, 0x87, 0x81, 0x04, 0x42, 0x85, 0x81, 0x02
 ];
 
+// Decision 0049 §3.1 to §3.3: none is a real photo, disk image, app or
+// song.
+//   - a JPEG's first bytes, padded to 256, then a ZIP: an archive after a
+//     data file's own data;
+//   - a start like a zlib-compressed DMG's, then a 512-byte UDIF trailer
+//     ("koly", version 4, size 512), as libyal's "Mac OS disk image types"
+//     describes and images made here by hdiutil end;
+//   - a ZIP holding AndroidManifest.xml and classes.dex, as Android's APK
+//     Analyzer shows an app;
+//   - four ADTS frames of 509 bytes, each starting with the header F37's AAC
+//     sample has.
+function fixtureJpegThenZip() {
+  const jpeg = new Uint8Array(256);
+  jpeg.set([0xff, 0xd8, 0xff, 0xe0], 0);
+  jpeg.set(fixtureText("WebSentinel file check fixture: a JPEG's first bytes, then a ZIP.\n"), 4);
+  const zip = fixtureZip([{ name: "notes.txt", text: "WebSentinel file check fixture: a text file inside.\n" }]);
+  const bytes = new Uint8Array(jpeg.length + zip.length);
+  bytes.set(jpeg, 0);
+  bytes.set(zip, jpeg.length);
+  return bytes;
+}
+
+function fixtureDmgTrailer() {
+  const bytes = new Uint8Array(2048 + 512);
+  bytes.set([0x78, 0x01], 0);
+  bytes.set(fixtureText("WebSentinel file check fixture: only a disk image's trailer, at the end.\n"), 2);
+  const trailer = 2048;
+  bytes.set(fixtureText("koly"), trailer);
+  bytes.set([0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x02, 0x00], trailer + 4);
+  return bytes;
+}
+
+function fixtureAdtsFrames() {
+  const header = [0xff, 0xf1, 0x5c, 0x40, 0x3f, 0xbf, 0xfc];
+  const bytes = new Uint8Array(509 * 4);
+  for (let at = 0; at < bytes.length; at += 509) bytes.set(header, at);
+  return bytes;
+}
+
 // An Office package's Content Types stream, naming the VBA Project part's
 // content type ([MS-OFFMACRO2]). Written without its namespace, which the
 // reader doesn't need.
@@ -163,7 +202,11 @@ const FILE_CHECK_CASES = [
     build: fixtureWindowsProgramLookalike,
     kind: "windows-program",
     findings: ["file-name-mismatch"],
-    shows: ["It starts the way a Windows program does.", "File doesn't match its name (Medium)"]
+    shows: [
+      "It starts the way a Windows program does.",
+      "File doesn't match its name (Medium)",
+      "WebSentinel read the file's first bytes. It didn't run the file or check what it does."
+    ]
   },
   {
     id: "plain-pdf",
@@ -255,7 +298,11 @@ const FILE_CHECK_CASES = [
     build: fixtureIsoStart,
     kind: "iso-image",
     findings: ["file-name-mismatch"],
-    shows: ["It starts the way a disk image (ISO 9660) does.", "File doesn't match its name (Medium)"]
+    shows: [
+      "It starts the way a disk image (ISO 9660) does.",
+      "File doesn't match its name (Medium)",
+      "WebSentinel read the file's first bytes. It didn't run the file or check what it does."
+    ]
   },
   {
     id: "script-named-pdf",
@@ -264,7 +311,11 @@ const FILE_CHECK_CASES = [
     build: () => fixtureText("#!/bin/sh\n# WebSentinel file check fixture: a script's first line, and nothing it does.\n"),
     kind: "script",
     findings: ["file-name-mismatch"],
-    shows: ["It starts the way a script does.", "File doesn't match its name (Medium)"]
+    shows: [
+      "It starts the way a script does.",
+      "File doesn't match its name (Medium)",
+      "WebSentinel read the file's first bytes. It didn't run the file or check what it does."
+    ]
   },
   {
     id: "java-app-named-jpg",
@@ -280,7 +331,8 @@ const FILE_CHECK_CASES = [
     shows: [
       "It starts the way a ZIP archive does.",
       "It's a ZIP archive holding a Java manifest (META-INF/MANIFEST.MF), as a Java app (JAR) does.",
-      "File doesn't match its name (Medium)"
+      "File doesn't match its name (Medium)",
+      "WebSentinel read the archive's list of files. It didn't run the file or check what it does."
     ]
   },
   {
@@ -312,5 +364,58 @@ const FILE_CHECK_CASES = [
     kind: "text",
     findings: [],
     shows: ["It starts the way a text file does.", "WebSentinel found nothing to report about this file. That doesn't mean it's safe."]
+  },
+  {
+    id: "photo-with-archive",
+    title: "A JPEG with a ZIP archive after it (F37, decision 0049)",
+    name: "holiday.jpg",
+    build: fixtureJpegThenZip,
+    kind: "jpeg",
+    findings: ["hidden-archive"],
+    shows: [
+      "It starts the way a JPEG image does.",
+      "It holds a ZIP archive after its first 256 bytes.",
+      "File holds an archive after its own data (Low)"
+    ]
+  },
+  {
+    id: "disk-image-trailer-named-pdf",
+    title: "A \"PDF\" that ends the way a macOS disk image does (F37, decision 0049)",
+    name: "manual2.pdf",
+    build: fixtureDmgTrailer,
+    kind: "dmg-image",
+    findings: ["file-name-mismatch"],
+    shows: [
+      "It ends the way a macOS disk image (DMG) does.",
+      "File doesn't match its name (Medium)",
+      "WebSentinel read the file's last bytes. It didn't run the file or check what it does."
+    ]
+  },
+  {
+    id: "android-app-named-jpg",
+    title: "An \"image\" that is a ZIP holding an Android app's manifest and code (F37, decision 0049)",
+    name: "photo2.jpg",
+    build: () =>
+      fixtureZip([
+        { name: "AndroidManifest.xml", text: "WebSentinel file check fixture: text named like an app's manifest.\n" },
+        { name: "classes.dex", text: "WebSentinel file check fixture: text named like an app's code.\n" }
+      ]),
+    kind: "zip",
+    findings: ["file-name-mismatch"],
+    shows: [
+      "It starts the way a ZIP archive does.",
+      "It's a ZIP archive holding AndroidManifest.xml and classes.dex, as an Android app (APK) does.",
+      "File doesn't match its name (Medium)",
+      "WebSentinel read the archive's list of files. It didn't run the file or check what it does."
+    ]
+  },
+  {
+    id: "aac",
+    title: "AAC audio's frames (F37, decision 0049)",
+    name: "song.aac",
+    build: fixtureAdtsFrames,
+    kind: "aac",
+    findings: [],
+    shows: ["It starts the way an AAC audio file does.", "WebSentinel found nothing to report about this file. That doesn't mean it's safe."]
   }
 ];

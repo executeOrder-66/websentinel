@@ -31,12 +31,13 @@ test("the page loads the cases before its own script", () => {
   assert.ok(html.indexOf('src="file-check-cases.js"') < html.indexOf("for (const spec of FILE_CHECK_CASES)"));
 });
 
-test("decision 0047 §7's six cases, §4.3a's video and decision 0048's six, each saved under its own name that isn't a program's", () => {
+test("decision 0047 §7's six cases, §4.3a's video, decision 0048's six and decision 0049's four, each saved under its own name that isn't a program's", () => {
   assert.deepEqual(
     [...CASES.map((spec) => spec.id)],
     [
       "program-named-pdf", "plain-pdf", "misleading-name-in-archive", "password-flag", "macro-project", "plain-archive", "mp4-family-video",
-      "disk-image-named-pdf", "script-named-pdf", "java-app-named-jpg", "rar5", "matroska", "text"
+      "disk-image-named-pdf", "script-named-pdf", "java-app-named-jpg", "rar5", "matroska", "text",
+      "photo-with-archive", "disk-image-trailer-named-pdf", "android-app-named-jpg", "aac"
     ]
   );
   assert.equal(new Set(CASES.map((spec) => spec.name)).size, CASES.length);
@@ -55,11 +56,18 @@ for (const spec of CASES) {
     assert.deepEqual(findings.map((finding) => finding.type), [...spec.findings]);
 
     // What the page says to expect is what the file check says.
-    const kindLine = spec.kind ? `It starts the way ${FILE_KINDS[spec.kind].words} does.` : "WebSentinel doesn't recognise how it starts.";
+    const kindLine = spec.kind
+      ? `It ${FILE_KINDS[spec.kind].end ? "ends" : "starts"} the way ${FILE_KINDS[spec.kind].words} does.`
+      : "WebSentinel doesn't recognise how it starts.";
     assert.equal(spec.shows[0], kindLine);
     for (const finding of findings) {
       const severity = `${finding.severity[0].toUpperCase()}${finding.severity.slice(1)}`;
       assert.ok(spec.shows.includes(`${label(finding.type)} (${severity})`), `${spec.id}: ${finding.type}`);
+    }
+    // "File doesn't match its name" says which part of the file it read
+    // (decision 0049 §3.2a, flag F38), and the page shows that sentence too.
+    for (const finding of findings.filter((item) => item.type === "file-name-mismatch")) {
+      assert.ok(spec.shows.includes(finding.reasons.at(-1)), `${spec.id}: ${finding.reasons.at(-1)}`);
     }
     if (findings.length === 0) assert.ok(spec.shows.includes("WebSentinel found nothing to report about this file. That doesn't mean it's safe."));
   });
@@ -73,4 +81,11 @@ test("the fixture's ZIPs are what a ZIP tool would read: every name listed, the 
   // Both writers agree on the CRC-32 of the same bytes.
   const sample = new TextEncoder().encode("WebSentinel");
   assert.equal(vm.runInContext("fixtureCrc32", context)(sample), crc32(sample));
+});
+
+test("decision 0049's photo says where its archive starts", async () => {
+  const spec = CASES.find((item) => item.id === "photo-with-archive");
+  const observation = await readFileObservation(new File([new Uint8Array(spec.build())], spec.name));
+  assert.equal(observation.archive.hiddenAfter, 256);
+  assert.ok(spec.shows.includes("It holds a ZIP archive after its first 256 bytes."));
 });

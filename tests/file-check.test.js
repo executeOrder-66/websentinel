@@ -324,3 +324,33 @@ test("F37: a Java app named photo.jpg, end to end", async () => {
   assert.match(finding.text, /File doesn't match its name/);
   assert.match(finding.text, /but it holds a Java app's manifest \(META-INF\/MANIFEST\.MF\)\./);
 });
+
+// Decision 0049 §3.1, §3.2: where a hidden archive starts, a kind known by
+// its end, and an Android app.
+test("F37: a JPEG with a ZIP after it, end to end", async () => {
+  const page = await openPage();
+  const before = new Uint8Array(226);
+  before.set([0xff, 0xd8, 0xff, 0xe0]);
+  const zip = zipBytes([{ name: "notes.txt", data: "x" }]);
+  await page.choose(fileOf(new Uint8Array([...before, ...zip]), "holiday.jpg"));
+  assert.equal(page.byId("result-kind").textContent, "It starts the way a JPEG image does.");
+  assert.equal(page.archiveLines()[0], "It holds a ZIP archive after its first 226 bytes.");
+  const [finding] = page.findings();
+  assert.match(finding.text, /Severity: Low/);
+  assert.match(finding.text, /File holds an archive after its own data/);
+  assert.match(finding.text, /A file can carry another inside it\./);
+});
+
+test("F37: a kind known by its end reads 'ends the way', and an Android app is named", async () => {
+  const page = await openPage();
+  const trailer = new Uint8Array(512);
+  trailer.set([0x6b, 0x6f, 0x6c, 0x79, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x02, 0x00]);
+  await page.choose(fileOf(new Uint8Array([0x78, 0x01, ...new Uint8Array(1000), ...trailer]), "manual.pdf"));
+  assert.equal(page.byId("result-kind").textContent, "It ends the way a macOS disk image (DMG) does.");
+  assert.match(page.findings()[0].text, /but it ends the way a macOS disk image \(DMG\) does\./);
+  // Decision 0049 §3.2a (flag F38): the evidence came from the file's end.
+  assert.match(page.findings()[0].text, /WebSentinel read the file's last bytes\. It didn't run the file or check what it does\./);
+  assert.doesNotMatch(page.findings()[0].text, /first bytes/);
+  const { describePackage } = page.module;
+  assert.equal(describePackage("android-app"), "It's a ZIP archive holding AndroidManifest.xml and classes.dex, as an Android app (APK) does.");
+});

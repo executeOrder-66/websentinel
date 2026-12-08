@@ -196,9 +196,67 @@ test("F37: a Java app named like data gives the finding, with its manifest as th
   const jar = file("photo.jpg", "zip", archive([{ name: "META-INF/MANIFEST.MF", folder: false, encrypted: false }], { package: "java-archive" }));
   assert.deepEqual(detectFileNameMismatch(jar).reasons, [
     'Its name ends in ".jpg", which is an image, but it holds a Java app\'s manifest (META-INF/MANIFEST.MF).',
-    FILE_READ_REASON
+    "WebSentinel read the archive's list of files. It didn't run the file or check what it does."
   ]);
   // Named as what it is, or another package: nothing.
   assert.equal(detectFileNameMismatch(file("app.jar", "zip", archive([], { package: "java-archive" }))), null);
   assert.equal(detectFileNameMismatch(file("report.docx", "zip", archive([], { package: "word-document" }))), null);
+});
+
+// Decision 0049 §3.1, §3.2.
+import { detectHiddenArchive } from "../extension/detection/hidden-archive-rule.js";
+
+test("F37: an archive after a data file's own data is a Low finding; after a program, it isn't", () => {
+  const hidden = (kind, hiddenAfter) => file("holiday.jpg", kind, archive([{ name: "a.txt", folder: false, encrypted: false }], { hiddenAfter }));
+  assert.deepEqual(detectHiddenArchive(hidden("jpeg", 226)), {
+    type: "hidden-archive",
+    severity: "low",
+    score: 10,
+    reasons: ["It starts the way a JPEG image does, and holds a ZIP archive after its first 226 bytes.", ARCHIVE_READ_REASON],
+    count: 1
+  });
+  assert.match(detectHiddenArchive(hidden("text", 1234)).reasons[0], /a text file does, and holds a ZIP archive after its first 1,234 bytes\./);
+  for (const reason of detectHiddenArchive(hidden("pdf", 9)).reasons) assert.doesNotMatch(reason, BANNED, reason);
+  // A program, an unrecognised start, or a ZIP from byte 0: no finding.
+  for (const [kind, after] of [["mac-program", 300], ["windows-program", 300], [null, 300], ["zip", 0], ["jpeg", 0]]) {
+    assert.equal(detectHiddenArchive(hidden(kind, after)), null, `${kind} ${after}`);
+  }
+});
+
+test("F37: a DMG named like a document ends the way one does; an Android app named like an image holds its code", () => {
+  assert.deepEqual(detectFileNameMismatch(file("manual.pdf", "dmg-image")).reasons, [
+    'Its name ends in ".pdf", which is a document, but it ends the way a macOS disk image (DMG) does.',
+    "WebSentinel read the file's last bytes. It didn't run the file or check what it does."
+  ]);
+  assert.deepEqual(detectFileNameMismatch(file("photo.jpg", "zip", archive([], { package: "android-app" }))).reasons, [
+    'Its name ends in ".jpg", which is an image, but it holds an Android app\'s manifest and code (AndroidManifest.xml, classes.dex).',
+    "WebSentinel read the archive's list of files. It didn't run the file or check what it does."
+  ]);
+  assert.equal(detectFileNameMismatch(file("game.apk", "zip", archive([], { package: "android-app" }))), null);
+});
+
+// Decision 0049 §3.2a (flag F38).
+test("F38: the last reason names the part of the file the evidence came from", () => {
+  const lastReason = (observation) => detectFileNameMismatch(observation).reasons.at(-1);
+  // The first bytes, as decision 0047 had it: for a kind known by its start,
+  // and for a double extension, whose evidence is the name, whatever the kind.
+  assert.equal(FILE_READ_REASON, "WebSentinel read the file's first bytes. It didn't run the file or check what it does.");
+  assert.equal(lastReason(file("invoice.pdf", "windows-program")), FILE_READ_REASON);
+  assert.equal(lastReason(file("disk.pdf", "vhd-image")), FILE_READ_REASON);
+  assert.equal(lastReason(file("report.pdf.exe", "dmg-image")), FILE_READ_REASON);
+  // The last bytes, for a kind known by its end.
+  assert.equal(lastReason(file("disk.pdf", "vhd-footer")), "WebSentinel read the file's last bytes. It didn't run the file or check what it does.");
+  // Both parts, when the file's bytes and an app's list of files are both evidence.
+  const manifest = [{ name: "META-INF/MANIFEST.MF", folder: false, encrypted: false }];
+  const jarAfterProgram = file("photo.jpg", "windows-program", archive(manifest, { hiddenAfter: 4096, package: "java-archive" }));
+  assert.deepEqual(detectFileNameMismatch(jarAfterProgram).reasons, [
+    'Its name ends in ".jpg", which is an image, but it starts the way a Windows program does.',
+    'Its name ends in ".jpg", which is an image, but it holds a Java app\'s manifest (META-INF/MANIFEST.MF).',
+    "WebSentinel read the file's first bytes and the archive's list of files. It didn't run the file or check what it does."
+  ]);
+  const apkAfterDmg = file("manual.pdf", "dmg-image", archive([], { hiddenAfter: 100, package: "android-app" }));
+  assert.equal(lastReason(apkAfterDmg), "WebSentinel read the file's last bytes and the archive's list of files. It didn't run the file or check what it does.");
+  for (const observation of [jarAfterProgram, apkAfterDmg, file("disk.pdf", "vhd-footer")]) {
+    for (const reason of detectFileNameMismatch(observation).reasons) assert.doesNotMatch(reason, BANNED, reason);
+  }
 });

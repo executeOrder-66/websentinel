@@ -659,15 +659,16 @@ recorded:
   name: "invoice.pdf",         // File.name, the file's own text: shown with showElementText(), quoted
                                // in a reason only as an archive entry's name is (below)
   size: 2048,
-  kind: "windows-program",     // how its first bytes start: an id of detection/file-kinds.js, or null
+  kind: "windows-program",     // how it starts, or for a few kinds ends (below): an id of detection/file-kinds.js, or null
   archive: null | { readable: false } | {
     readable: true,
     namesHidden: false,        // the first local header's flag bit 13: the names are hidden
     entries: [{ name: "photos/invoice.pdf.exe", encrypted: false, folder: false }],  // at most 100,000
     entriesNotRead: 0,         // entries past the limits (100,000, or 16 MB of directory)
     officePackage: null | { macroProject: true | false | null },  // null: couldn't read its Content Types
-    package: null | "java-archive" | "word-document" | "excel-workbook" | "powerpoint-presentation"
-           | "odf-text" | "odf-spreadsheet" | "odf-presentation" | "epub"  // decision 0048 §3.2, §3.4
+    package: null | "android-app" | "java-archive" | "word-document" | "excel-workbook" | "powerpoint-presentation"
+           | "odf-text" | "odf-spreadsheet" | "odf-presentation" | "epub",  // decisions 0048 §3.2, §3.4 and 0049 §3.2
+    hiddenAfter: 0                 // bytes before the archive: 0 when the file starts as a ZIP (decision 0049 §3.1)
   },
   fingerprint: { sha256: "ce79..." } | { skipped: "too-large" | "unreadable" }  // over 256 MB: too large
 }
@@ -677,13 +678,20 @@ recorded:
 ZIP. Nothing in an archive is unpacked; an Office package's Content Types
 stream is the one entry decompressed, capped at 256 KB in and 1 MB out,
 and an OpenDocument or EPUB package's first entry is read only when it's
-stored. `kind` is read from the first 4,096 bytes and, for ISO 9660, the 5
-bytes at 32,769 (decision 0048 §3.2).
+stored. `kind` is read from the first 4,096 bytes; for ISO 9660, the 5
+bytes at 32,769 (decision 0048 §3.2); and for a DMG or a fixed VHD, the
+last 512 bytes, whose kinds are marked `end: true` in `detection/file-kinds.js`
+(decision 0049 §3.2). For a file that doesn't start as a ZIP, `archive` is
+a ZIP found after other data, with `hiddenAfter` over 0, or null; when the
+whole start matched nothing, `kind` is read from the bytes before the
+archive (decision 0049 §3.1).
 
 **Its findings** use the Finding shape above, from
 `detection/file-findings.js`: `file-name-mismatch` and
-`archive-name-mismatch` (medium), `archive-password` and `office-macros`
-(low). `archive-name-mismatch`'s `count` is how many entries matched; the
+`archive-name-mismatch` (medium), `hidden-archive` (decision 0049 §3.1),
+`archive-password` and `office-macros` (low). `file-name-mismatch`'s last
+reason names the part of the file its evidence came from (decision 0049
+§3.2a). `archive-name-mismatch`'s `count` is how many entries matched; the
 others count 1. They belong to no page: no risk score adds them up, and the
 page shows each with its severity badge. Their names are in
 `presentation.js`'s `FILE_FINDING_TYPE_LABELS`, which the activity record
