@@ -93,7 +93,8 @@ a file you choose, or drop on its page, on this computer. It says how the
 file starts, and reports a document's name on a program's first bytes. For
 a ZIP it lists what's inside without unpacking it, and reports a file inside
 with a misleading name or a password. For an Office file it reports a macro
-project. It shows the file's SHA-256 fingerprint, which you can search for
+project. It also recognises installers, disk images, Java apps and scripts
+by their contents, and names many everyday kinds of file (decision 0048). It shows the file's SHA-256 fingerprint, which you can search for
 on VirusTotal yourself; WebSentinel sends nothing there or anywhere, and
 keeps nothing (decision 0047).
 
@@ -170,7 +171,8 @@ The full list, with sources, is in `docs/release-1.0.0.md`. In short:
 - **The file check reads only a file you give it,** and only what it is,
   never what it does: it doesn't unpack archives (beyond listing a ZIP's
   files) or run anything, so finding nothing doesn't mean a file is safe.
-  A file over 256 MB gets no fingerprint.
+  A file over 256 MB gets no fingerprint. Some kinds aren't recognised,
+  such as Mac disk images (`.dmg`) and Windows Media files.
 - **Records last one browser session.** Only your blocked sites and
   settings are kept on disk.
 - **Tested in Brave only,** never in Chrome.
@@ -258,7 +260,7 @@ node tests/serve.js   # serves tests/fixtures/ on localhost:8000 and :8001, to t
 # and http://localhost:8000/controls-page.html?case=d01 (Lesson 11.2.3's control states, one per address)
 # and http://localhost:8000/forms-page.html?case=a1 (Lesson 11.2.4's form and wording states, one per address)
 # and http://localhost:8000/frames-page.html?case=v1 (Lesson 11.2.5's advertisement, frame, navigation and download states, one per address)
-# and http://localhost:8000/file-check-page.html (the file check's seven sample files)
+# and http://localhost:8000/file-check-page.html (the file check's 13 sample files)
 ```
 
 Each page lists the output to expect, and its own test asserts the same

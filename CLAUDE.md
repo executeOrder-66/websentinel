@@ -476,7 +476,7 @@ establish.
     Brave 2026-12-07 (the six check-page files as predicted; one gap
     found, an ordinary `.mp4` not recognised as a video, flag F36, fixed
     by §4.3a and rechecked 2026-12-08; flag F37 lists the kinds still not
-    recognised): a
+    recognised, decision 0048): a
     "Check a file"
     page (`file-check/`) where the person chooses or drops one file, read
     on this computer only. It compares how the file starts with its
@@ -486,6 +486,19 @@ establish.
     permission. Uploading files, automatic lookups, unpacking archives and
     a desktop app were considered and left out (§2); the hard boundaries
     stay
+
+55. More file kinds and names (decision 0048, flag F37) — accepted
+    2026-12-08 (A for all six choices), built and measured in headed Brave
+    the same day, awaiting the maintainer's Brave check. It adds:
+    - risky and data names to the shared name table, from Outlook's and
+      Chromium's lists;
+    - the file check's recognition of ISO and VHDX disk images, macOS
+      packages, Java programs and apps, and `#!` scripts;
+    - RAR 5, 7z, tar, xz, Matroska, FLAC, untagged MP3, TIFF, Photoshop and
+      text files.
+
+    Untagged MP3 follows Firefox's `mp3sniff.c`, since MIME Sniffing §6.2.3
+    as written failed on real files. DMG and hidden tails stay out
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

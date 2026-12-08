@@ -5,7 +5,9 @@
 //   - its name ends like a document, image, audio/video file or archive,
 //     and its first bytes are a program's or a shortcut's
 //     ("invoice.pdf" that starts like a Windows program), or
-//   - its name has decision 0012's double extension ("invoice.pdf.exe").
+//   - its name has decision 0012's double extension ("invoice.pdf.exe");
+//   - or (decision 0048 §3.2) its name ends like data, and it's a ZIP
+//     holding a Java app's manifest, META-INF/MANIFEST.MF: a Java app.
 //
 // Only extensions from the file-type table and the kinds' fixed words reach
 // a reason, never the name itself. Medium, as decision 0012's download
@@ -20,6 +22,7 @@ import { fileKind } from "./file-kinds.js";
 
 const FINDING_TYPE = "file-name-mismatch";
 export const FILE_READ_REASON = "WebSentinel read the file's first bytes. It didn't run the file or check what it does.";
+const JAR_EVIDENCE = "it holds a Java app's manifest (META-INF/MANIFEST.MF)";
 
 function known(extension) {
   const category = typeof extension === "string" ? categoryOf(extension) : null;
@@ -39,6 +42,9 @@ export function detectFileNameMismatch(observation) {
     evidence.push(
       `Its name ends in ".${last.extension}", which is ${CATEGORY_PHRASES[last.category]}, but it starts the way ${kind.words} does.`
     );
+  }
+  if (last && PROMISE_CATEGORIES.has(last.category) && observation.archive?.package === "java-archive") {
+    evidence.push(`Its name ends in ".${last.extension}", which is ${CATEGORY_PHRASES[last.category]}, but ${JAR_EVIDENCE}.`);
   }
   if (last && RISKY_CATEGORIES.has(last.category) && inner && PROMISE_CATEGORIES.has(inner.category)) {
     evidence.push(

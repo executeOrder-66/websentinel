@@ -31,11 +31,15 @@ test("the page loads the cases before its own script", () => {
   assert.ok(html.indexOf('src="file-check-cases.js"') < html.indexOf("for (const spec of FILE_CHECK_CASES)"));
 });
 
-test("decision 0047 §7's six cases and §4.3a's video, each saved under a name that isn't a program's", () => {
+test("decision 0047 §7's six cases, §4.3a's video and decision 0048's six, each saved under its own name that isn't a program's", () => {
   assert.deepEqual(
     [...CASES.map((spec) => spec.id)],
-    ["program-named-pdf", "plain-pdf", "misleading-name-in-archive", "password-flag", "macro-project", "plain-archive", "mp4-family-video"]
+    [
+      "program-named-pdf", "plain-pdf", "misleading-name-in-archive", "password-flag", "macro-project", "plain-archive", "mp4-family-video",
+      "disk-image-named-pdf", "script-named-pdf", "java-app-named-jpg", "rar5", "matroska", "text"
+    ]
   );
+  assert.equal(new Set(CASES.map((spec) => spec.name)).size, CASES.length);
   for (const spec of CASES) {
     const extension = spec.name.split(".").pop();
     assert.ok(!RISKY_CATEGORIES.has(categoryOf(extension)), spec.name);

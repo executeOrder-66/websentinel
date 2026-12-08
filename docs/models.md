@@ -665,15 +665,20 @@ recorded:
     namesHidden: false,        // the first local header's flag bit 13: the names are hidden
     entries: [{ name: "photos/invoice.pdf.exe", encrypted: false, folder: false }],  // at most 100,000
     entriesNotRead: 0,         // entries past the limits (100,000, or 16 MB of directory)
-    officePackage: null | { macroProject: true | false | null }  // null: couldn't read its Content Types
+    officePackage: null | { macroProject: true | false | null },  // null: couldn't read its Content Types
+    package: null | "java-archive" | "word-document" | "excel-workbook" | "powerpoint-presentation"
+           | "odf-text" | "odf-spreadsheet" | "odf-presentation" | "epub"  // decision 0048 §3.2, §3.4
   },
   fingerprint: { sha256: "ce79..." } | { skipped: "too-large" | "unreadable" }  // over 256 MB: too large
 }
 ```
 
-`archive` is there only for a file that starts like a ZIP. Nothing in an
-archive is unpacked; an Office package's Content Types stream is the one
-entry decompressed, capped at 256 KB in and 1 MB out.
+`archive` is there only for a file that starts like a ZIP, or an empty
+ZIP. Nothing in an archive is unpacked; an Office package's Content Types
+stream is the one entry decompressed, capped at 256 KB in and 1 MB out,
+and an OpenDocument or EPUB package's first entry is read only when it's
+stored. `kind` is read from the first 4,096 bytes and, for ISO 9660, the 5
+bytes at 32,769 (decision 0048 §3.2).
 
 **Its findings** use the Finding shape above, from
 `detection/file-findings.js`: `file-name-mismatch` and

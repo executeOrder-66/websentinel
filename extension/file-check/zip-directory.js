@@ -269,16 +269,15 @@ function decodeXml(bytes) {
   return new TextDecoder("utf-8").decode(bytes);
 }
 
-// Whether an Office package's Content Types stream names the VBA Project
-// part's content type: true, false, or null when it couldn't be read whole
-// enough to say (encrypted, stored some other way, over the caps, or
-// malformed). Stored (method 0) or deflated (method 8) only; a deflated
-// stream is decompressed with the browser's DecompressionStream
-// ("deflate-raw"), and only its first limits.contentTypesTextBytes.
-export async function readContentTypes(readRange, size, entry, limits = ZIP_LIMITS) {
+// The data of one entry that is stored (method 0) or deflated (method 8),
+// at most `textLimit` bytes of it once decompressed, and whether there was
+// more. Null when it's encrypted, stored some other way, over
+// `compressedLimit`, or its headers don't fit the file. A deflated entry is
+// decompressed with the browser's DecompressionStream ("deflate-raw").
+async function readEntryData(readRange, size, entry, compressedLimit, textLimit) {
   if (entry.encrypted || (entry.method !== 0 && entry.method !== 8)) return null;
   if (entry.compressedSize === null || entry.localOffset === null) return null;
-  if (entry.compressedSize > limits.contentTypesCompressedBytes) return null;
+  if (entry.compressedSize > compressedLimit) return null;
   if (entry.localOffset + 30 > size) return null;
   try {
     const local = view(await readRange(entry.localOffset, entry.localOffset + 30));
@@ -287,15 +286,77 @@ export async function readContentTypes(readRange, size, entry, limits = ZIP_LIMI
     const dataEnd = dataStart + entry.compressedSize;
     if (dataEnd > size) return null;
     const data = await readRange(dataStart, dataEnd);
-
-    const { bytes, more } =
-      entry.method === 0
-        ? { bytes: data.subarray(0, limits.contentTypesTextBytes), more: data.length > limits.contentTypesTextBytes }
-        : await readUpTo(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw")), limits.contentTypesTextBytes);
-
-    if (decodeXml(bytes).toLowerCase().includes(MACRO_PROJECT_TYPE.toLowerCase())) return true;
-    return more ? null : false;
+    return entry.method === 0
+      ? { bytes: data.subarray(0, textLimit), more: data.length > textLimit }
+      : await readUpTo(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw")), textLimit);
   } catch {
     return null;
   }
+}
+
+// An Office package's Content Types stream, as text: { text, complete },
+// where complete says the whole stream was read; or null when it couldn't
+// be read (encrypted, stored some other way, over the caps, or malformed).
+// Only its first limits.contentTypesTextBytes are decompressed.
+export async function readContentTypesText(readRange, size, entry, limits = ZIP_LIMITS) {
+  const read = await readEntryData(readRange, size, entry, limits.contentTypesCompressedBytes, limits.contentTypesTextBytes);
+  return read === null ? null : { text: decodeXml(read.bytes), complete: !read.more };
+}
+
+// Whether a Content Types stream names the VBA Project part's content
+// type: true, false, or null when it couldn't be read whole enough to say.
+export function macroProjectIn(contentTypes) {
+  if (contentTypes === null) return null;
+  if (contentTypes.text.toLowerCase().includes(MACRO_PROJECT_TYPE.toLowerCase())) return true;
+  return contentTypes.complete ? false : null;
+}
+
+// Whether an Office package's Content Types stream names the VBA Project
+// part's content type: true, false, or null (decision 0047 §4.2).
+export async function readContentTypes(readRange, size, entry, limits = ZIP_LIMITS) {
+  return macroProjectIn(await readContentTypesText(readRange, size, entry, limits));
+}
+
+// Which Office program a package belongs to, by its main part's content
+// type (decision 0048 §3.4): the ordinary types as IANA's registry lists
+// them, and the macro-enabled ones [MS-OFFMACRO2] names. Null for none.
+const OFFICE_MAIN_TYPES = Object.freeze([
+  ["word-document", [
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
+    "application/vnd.ms-word.document.macroEnabled.main+xml",
+    "application/vnd.ms-word.template.macroEnabledTemplate.main+xml"
+  ]],
+  ["excel-workbook", [
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
+    "application/vnd.ms-excel.sheet.macroEnabled.main+xml",
+    "application/vnd.ms-excel.template.macroEnabled.main+xml"
+  ]],
+  ["powerpoint-presentation", [
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml",
+    "application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml",
+    "application/vnd.ms-powerpoint.slideshow.macroEnabled.main+xml",
+    "application/vnd.ms-powerpoint.template.macroEnabled.main+xml"
+  ]]
+]);
+
+export function officeKindIn(contentTypes) {
+  if (contentTypes === null) return null;
+  const text = contentTypes.text.toLowerCase();
+  for (const [kind, types] of OFFICE_MAIN_TYPES) {
+    if (types.some((type) => text.includes(type.toLowerCase()))) return kind;
+  }
+  return null;
+}
+
+// The media type an OpenDocument or EPUB package stores first, uncompressed,
+// in an entry named "mimetype" (OASIS ODF 1.3 Part 2; W3C EPUB 3.3). Read
+// only from the archive's first entry, stored, at most 128 bytes. Null for
+// anything else.
+export const MIMETYPE_NAME = "mimetype";
+
+export async function readStoredMimetype(readRange, size, entry) {
+  if (entry?.name !== MIMETYPE_NAME || entry.method !== 0) return null;
+  const read = await readEntryData(readRange, size, entry, 128, 128);
+  if (read === null || read.more) return null;
+  return String.fromCharCode(...read.bytes);
 }

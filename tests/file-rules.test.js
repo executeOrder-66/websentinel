@@ -171,3 +171,34 @@ test("collectFileFindings runs the four rules in order, and no reason uses a ban
   // The lint fails when it should.
   assert.match("This file is trying to install a virus.", BANNED);
 });
+
+// Decision 0048 §3.2: the kinds that run or install, renamed like data,
+// now give "File doesn't match its name"; a compound file and text don't.
+test("F37: disguised disk images, packages, Java programs and scripts give the finding", () => {
+  for (const [kind, words] of [
+    ["iso-image", "a disk image (ISO 9660)"],
+    ["vhdx-image", "a virtual hard disk (VHDX)"],
+    ["macos-package", "a macOS installer package (xar)"],
+    ["java-class", "a Java program (class file)"],
+    ["script", "a script"]
+  ]) {
+    const finding = detectFileNameMismatch(file("invoice.pdf", kind));
+    assert.ok(finding, kind);
+    assert.equal(finding.reasons[0], `Its name ends in ".pdf", which is a document, but it starts the way ${words} does.`);
+    for (const reason of finding.reasons) assert.doesNotMatch(reason, BANNED, reason);
+  }
+  for (const kind of ["compound-file", "text", "html", "xml", "tar", "matroska", null]) {
+    assert.equal(detectFileNameMismatch(file("invoice.pdf", kind)), null, String(kind));
+  }
+});
+
+test("F37: a Java app named like data gives the finding, with its manifest as the evidence", () => {
+  const jar = file("photo.jpg", "zip", archive([{ name: "META-INF/MANIFEST.MF", folder: false, encrypted: false }], { package: "java-archive" }));
+  assert.deepEqual(detectFileNameMismatch(jar).reasons, [
+    'Its name ends in ".jpg", which is an image, but it holds a Java app\'s manifest (META-INF/MANIFEST.MF).',
+    FILE_READ_REASON
+  ]);
+  // Named as what it is, or another package: nothing.
+  assert.equal(detectFileNameMismatch(file("app.jar", "zip", archive([], { package: "java-archive" }))), null);
+  assert.equal(detectFileNameMismatch(file("report.docx", "zip", archive([], { package: "word-document" }))), null);
+});

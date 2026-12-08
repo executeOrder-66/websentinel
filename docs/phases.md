@@ -6417,6 +6417,62 @@ HEIC photo wasn't checked (the script measured one).
 **Asked the same day which other kinds aren't identified,** I measured 84
 sample files made on this Mac: flag F37.
 
+## Phase 55 — More file kinds and names (decision 0048), 2026-12-08
+
+Proposed, not built. Flag F37 measured 84 sample files made on this Mac:
+the file check doesn't recognise 52 by how they start, names a few
+wrongly, and the shared name table misses many common extensions. The
+maintainer asked for a decision on three fixes: the name table, the kinds
+that run or install software, and everyday kinds.
+
+**What's proposed:**
+- **The name table:** risky names where Microsoft's Outlook list or
+  Chromium's download list names them, and data names from the formats'
+  own specifications. Names that are also endings of web addresses stay
+  off the risky side.
+- **Kinds that run or install:**
+  - ISO and VHDX disk images;
+  - macOS packages (xar);
+  - Java programs, told from macOS universal programs by their version
+    word;
+  - Java apps, by their manifest;
+  - `#!` scripts.
+
+  All of these can give "File doesn't match its name".
+- **Everyday kinds:** RAR 5, 7z, tar, bzip2, xz, Zstandard, an empty ZIP,
+  Matroska, FLAC, untagged MP3, Core Audio, Flash video, TIFF, Photoshop,
+  and HTML, XML and text by MIME Sniffing's rules.
+
+The sources were read 2026-12-08, five of them from PDFs through macOS's
+PDFKit. DMG has no published layout that could be read, and one of two
+images made here had no trailer, so it's recommended left out.
+
+**Approved 2026-12-08** ("approved"), taken as A for all six choices.
+
+### Build, 2026-12-08
+
+- **The name table, the kinds, the starts, the packages, the rule and the
+  page,** as decision 0048 §3 has them. Web pages get no file kind in
+  Inspect Mode, as decision 0008 §5 wants.
+- **Untagged MP3 follows Firefox's `mp3sniff.c`.** MIME Sniffing §6.2.3 as
+  written matched 2 of 5 real MP3s, by chance. It has three slips: the
+  frame sync, the bitrate table and the frame-size scale. A test puts
+  each back.
+- **Measured,** predictions hashed first each time, and all held:
+  - F37's 84 samples: 52 not recognised before, 15 now;
+  - `invoice.pdf` disguises: 6 of 10 give the finding, against 2;
+  - 44 real pages: no new link finding among 18,271 links;
+  - the check page's 13 cases in headed Brave.
+- **Tests and mutants:** 1,973 tests pass, and they catch all 25 mutants.
+
+**For the Brave check:**
+1. Reload WebSentinel and serve the fixtures.
+2. On `tests/fixtures/file-check-page.html`, save the six new cases and
+   check each: `manual.pdf`, `statement.pdf`, `photo.jpg`, `backup.rar`,
+   `movie.mkv` and `readme.txt`.
+3. Check two of your own files of the new kinds, for instance a `.zip` of
+   a Java app, an `.mkv`, a `.docx` or a `.txt`.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
