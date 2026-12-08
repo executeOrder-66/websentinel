@@ -6322,7 +6322,7 @@ screenshots.
     records in a test, so the gap isn't explained.
   - **The download page's step 3** quotes the popup's older wording,
     changed in `04e1c1e`.
-  - **One fault, F34:** the settings page says "Brave will ask" in
+  - **One fault, F39:** the settings page says "Brave will ask" in
     Chrome. The maintainer chose a neutral wording.
 - **On miruro.to,** with blocking off, Chrome showed a real click-catching
   layer: High, over 20 links, 14 buttons and 2 form fields.

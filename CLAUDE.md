@@ -467,7 +467,7 @@ establish.
     `docs/chrome-pass.md` (the release page, five feature pages, two real
     sites), my scripted run, and the pass, as predicted but for one
     unexplained count. One fault found: the settings page names Brave (flag
-    F34). No extension file changes. Brave stays the verification browser
+    F39). No extension file changes. Brave stays the verification browser
     for later phases
 
 Plain-language wording (decision 0008) applies to every finding, the

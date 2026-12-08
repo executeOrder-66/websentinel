@@ -331,7 +331,7 @@ version Chrome showed during the pass wasn't sent.
     download has been checked since the browser or WebSentinel last
     started, or the checks were turned on.". That line changed in commit
     `04e1c1e`. It's a check-page line, to be fixed with the page.
-  - **A fault, F34:** the settings page says "Brave will ask ..." in
+  - **A fault, F39:** the settings page says "Brave will ask ..." in
     Chrome. The maintainer chose a neutral wording, to be built under its
     own decision.
 - **§8:**
@@ -344,7 +344,7 @@ version Chrome showed during the pass wasn't sent.
     links, 14 buttons and 2 form fields.
 
 **F14 is resolved:** WebSentinel 1.0.5, installed unpacked, works in Chrome
-158 on macOS as in Brave, once. The pass found one fault (F34) and one stale
+158 on macOS as in Brave, once. The pass found one fault (F39) and one stale
 check-page line.
 
 **The scratch space** was cleared between the build and the pass: my run's

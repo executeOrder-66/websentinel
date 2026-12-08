@@ -64,7 +64,7 @@ What that does and does not establish:
 
 **Note (2026-12-07):** Google Chrome has been on the maintainer's machine
 since 2026-10-06. Decision 0046 checked WebSentinel 1.0.5 in Chrome 158 on
-macOS, once, by hand, and found one fault (F34). Brave stays the
+macOS, once, by hand, and found one fault (F39). Brave stays the
 verification browser. A pass in Chrome of the version to be distributed is
 still the gate before any distribution.
 

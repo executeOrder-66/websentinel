@@ -489,8 +489,11 @@ fixed.**
   line says so. **Resolved:** checked in Brave 2026-11-26: in the 8 frame
   states and on two bbc.com advertisements, an Inspect press selected the
   frame and the frame's page got nothing, and Esc stopped Inspect Mode.
-- **F34. The settings page names Brave in Chrome.** *Found 2026-12-07, in
-  the Chrome pass (decision 0046).* The Downloads card says 'Brave will ask
+- **F39. The settings page names Brave in Chrome.** *Found 2026-12-07, in
+  the Chrome pass (decision 0046). Recorded first as F34, in `98cc305`, and
+  renumbered at the merge into `main` (2026-12-09), since F34 and F35 had
+  been given meanwhile on the file check's branch to two flags the
+  maintainer raised earlier.* The Downloads card says 'Brave will ask
   to let WebSentinel "Manage your downloads".' (`settings/settings.html`),
   and in Chrome it's Chrome that asks. Chrome's prompt read
   '"WebSentinel" has requested additional permissions. It could: Manage
@@ -635,7 +638,7 @@ fixed.**
   served a different page. **Resolved 2026-12-07, checked in Chrome**
   (decision 0046): the maintainer's pass of the checklist in Chrome 158 on
   macOS gave what each page predicts, but for one unexplained count on the
-  release page (13 elements inspected, not 15). It found one fault, F34,
+  release page (13 elements inspected, not 15). It found one fault, F39,
   and one stale line on the download page.
 
 **Not flags, checked and as designed:**
