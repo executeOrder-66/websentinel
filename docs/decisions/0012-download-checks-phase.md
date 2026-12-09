@@ -138,6 +138,12 @@ once").
 - **Turning it off** removes the permission (`chrome.permissions.remove`)
   and clears what was kept.
 
+**Note (2026-12-09):** decision 0050 (flag F39) changed the sentence above
+the switch to "Turning this on asks your browser to let WebSentinel
+"Manage your downloads". Your browser may ask you to allow it." It named
+Brave in every browser, and the browser doesn't ask again after a
+turn-off: `permissions.remove()` keeps the grant (Chromium's code).
+
 **Why the settings page and not the popup:** a permission prompt takes
 focus, and a popup closes when it loses focus. Whether the request's
 answer then still arrives wasn't checked. The settings page is a tab.

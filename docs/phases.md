@@ -6585,6 +6585,62 @@ Results:
   list of files.";
 - each fingerprint equals the scripted run's.
 
+## Phase 57 — The settings page's download sentence (decision 0050), 2026-12-09
+
+Proposed, not built. The maintainer asked for a decision on flag F39: the
+settings page says "Brave will ask to let WebSentinel "Manage your
+downloads"." in any browser.
+
+**Found while drafting:** "will ask" is wrong too, from the second time.
+Chromium's code doesn't prompt for a permission the extension has given
+back with `permissions.remove()`, which keeps the grant. So the wording
+the maintainer chose on 2026-12-07, "Your browser will ask ...", needs one
+more change. Not measured in Brave, where a script can't answer the
+prompt; the Brave check confirms it by hand.
+
+**What's proposed:**
+- **The sentence:** "Turning this on asks your browser to let WebSentinel
+  "Manage your downloads". Your browser may ask you to allow it.", and the
+  README to match.
+- **The download test page:** step 2 for a browser that doesn't ask again,
+  and step 3 with the popup's line, which changed in `04e1c1e`.
+- **"Chrome's help"** in a file check context line kept, as a named
+  source.
+
+**Approved 2026-12-09** ("approve"), taken as A for all three choices.
+
+### Build, 2026-12-09
+
+- **The sentence,** the README's line, and the code comment, which says
+  when the browser prompts.
+- **The download test page:** step 2 allows for no prompt, and step 3 is
+  the popup's line.
+- **The rule,** in CLAUDE.md: WebSentinel's copy never names the browser
+  the person is using; a named source may be a browser maker's page.
+- **Tests and mutants:** 1,995 tests pass, four of them new: the sentence,
+  browser names on the pages and in the scripts, and step 3 tied to the
+  popup. They catch all 7 mutants.
+- **Measured in headed Brave,** predictions hashed first, all six held:
+  the new sentence, no browser named on the page, and the first press
+  waiting on Brave's prompt.
+
+### Brave check, 2026-12-09: Phase 57 done
+
+From the maintainer's screenshots and account, all as predicted:
+- **their own Brave:** the new sentence, word for word, and no prompt when
+  the checks were turned off and on again;
+- **a new profile:** the first turn-on showed '"WebSentinel" has requested
+  additional permissions. It could: Manage your downloads', Chrome's words
+  too.
+
+- **the download test page:** steps 2 and 3 as written, and the popup's
+  line equal to step 3's.
+
+F39 is resolved. **One fault outside it, flag F40:** after the popup's
+blocking switch, "Reloading the page…" stays once the page has reloaded.
+The maintainer also asked for download checks' On and Off in the popup,
+and one Settings button for the popup's sections.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene
