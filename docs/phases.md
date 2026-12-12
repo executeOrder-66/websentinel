@@ -6706,6 +6706,11 @@ given `activeTab`. That was left for the maintainer's check.
   §3.2's lines.
 - **A real site** (ww3.mangafreak.me): "Blocked 3 requests on this page:
   …" with no "Reloading the page…".
+- **The count against the badge:** 3 against 5 in that screenshot, and 6
+  against 6 in a popup opened later. The popup counts once, when it asks,
+  and after a switch that's as soon as the reload has finished. The badge
+  goes up with each request blocked after that (Phase 12's Guardian
+  finding). That fits; it wasn't measured on this site.
 
 F40 is resolved.
 

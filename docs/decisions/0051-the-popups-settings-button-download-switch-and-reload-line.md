@@ -332,6 +332,18 @@ screenshots and their account: "all checks pass".
   EasyList (ads) rule and 2 matching EasyPrivacy (trackers) rules. …" and
   no "Reloading the page…". So the count after the reload, which the build
   couldn't measure, shows.
+- **The count against the badge,** from the maintainer's screenshots of
+  that site:
+  - **the first:** the toolbar badge read 5 and the popup 3;
+  - **a later one,** from a popup opened afresh: both read 6 ("2 matching
+    EasyList (ads) rules and 4 matching EasyPrivacy (trackers) rules").
+
+  Phase 12 found why they can differ (`docs/phases.md`, the Guardian). The
+  popup counts once, when it asks, and the badge goes up with each request
+  blocked after that, which pages like this go on sending after they load.
+  After a switch, the popup now counts as soon as the reload has finished,
+  the earliest it can, so a lower count than the badge is to be expected.
+  That fits; it wasn't measured on this site.
 
 F40 is resolved.
 
