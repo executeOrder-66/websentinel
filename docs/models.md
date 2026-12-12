@@ -587,11 +587,12 @@ Each is answered `{ ok }`, or `{ ok: false, reason: "sender" | "state" |
 decided from the page's own address (`sender.url`'s fragment) and the
 current list. The page renders `"framed"` itself.
 
-**The rules** (`buildBlockedSiteRules()`), dynamic, with ids 900001–900003:
+**The rules** (`buildBlockedSiteRules()`), dynamic, with ids 900001–900004:
 
 | Rule | Priority | Condition |
 | --- | --- | --- |
-| Redirect to `warning/warning.html#<address>` | 200 | `requestDomains`: the list; `main_frame` |
+| Redirect to `warning/warning.html#<address>` | 200 | `regexFilter` `^https?://.*`, `requestDomains`: the list; `main_frame` |
+| Redirect without a user name or password, to `warning/warning.html?credentials#<the rest>` (decision 0053) | 201 | `regexFilter` `^(https?://)[^/?#]*@(.*)$`, `requestDomains`: the list; `main_frame` |
 | Block | 200 | `requestDomains`: the list, `excludedInitiatorDomains`: the list; `sub_frame` |
 | Allow (open once, only with `"warn"`) | 300 | `requestDomains`: the list, `initiatorDomains`: the extension's id; `main_frame` |
 

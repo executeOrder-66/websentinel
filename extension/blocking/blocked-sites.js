@@ -16,6 +16,11 @@
 //     whole address in the fragment (regexSubstitution "#\0"). Only that
 //     way can the page learn the address: a rule doesn't tell the worker
 //     it fired (Lesson 10.15.2 §4).
+//   - An address with a user name or password is redirected without them,
+//     by a second rule above the first, which marks the page's address
+//     with "?credentials" so the page can say they were there. The browser
+//     keeps the warning page's address in its history, so the first rule
+//     put a password on disk (decision 0053, flag F35).
 //   - "Open it once" is an allow rule for navigations WebSentinel itself
 //     starts (initiatorDomains: the extension's id). The only one is the
 //     warning page's own location.replace(), so the next navigation is
@@ -40,9 +45,22 @@ export const WARNING_PAGE_PATH = "warning/warning.html";
 // below the range (site-switch.js nextRuleId()).
 export const BLOCKED_SITE_RULE_ID_MIN = 900000;
 export const BLOCKED_SITE_RULE_ID_MAX = 900999;
-export const BLOCKED_SITE_RULE_IDS = Object.freeze({ redirect: 900001, frames: 900002, openOnce: 900003 });
+export const BLOCKED_SITE_RULE_IDS = Object.freeze({ redirect: 900001, frames: 900002, openOnce: 900003, credentials: 900004 });
 export const BLOCKED_SITE_PRIORITY = 200;
+// Above the general redirect, so an address with a user name or password
+// takes this rule. Two redirects of equal priority have no agreed order.
+// Below open-once, which still wins (decision 0053 §3.1).
+export const CREDENTIALS_PRIORITY = 201;
 export const OPEN_ONCE_PRIORITY = 300;
+
+// The scheme, then everything before the host up to its last "@" (a user
+// name and password; a raw "/", "?" or "#" would have ended that part, and
+// a second "@" in it is written "%40"), then the rest. RE2, as the
+// browser's regexFilter takes it.
+export const CREDENTIALS_FILTER = "^(https?://)[^/?#]*@(.*)$";
+// The warning page's query when the redirect left a user name or password
+// out.
+export const CREDENTIALS_LEFT_OUT_PARAM = "credentials";
 
 // The longest address the warning page accepts in its fragment.
 export const MAX_BLOCKED_ADDRESS_LENGTH = 4096;
@@ -139,6 +157,12 @@ export function buildBlockedSiteRules({ sites, action, warningPageUrl, extension
       condition: { regexFilter: "^https?://.*", requestDomains: listed, resourceTypes: ["main_frame"] }
     },
     {
+      id: BLOCKED_SITE_RULE_IDS.credentials,
+      priority: CREDENTIALS_PRIORITY,
+      action: { type: "redirect", redirect: { regexSubstitution: `${warningPageUrl}?${CREDENTIALS_LEFT_OUT_PARAM}#\\1\\2` } },
+      condition: { regexFilter: CREDENTIALS_FILTER, requestDomains: listed, resourceTypes: ["main_frame"] }
+    },
+    {
       id: BLOCKED_SITE_RULE_IDS.frames,
       priority: BLOCKED_SITE_PRIORITY,
       action: { type: "block" },
@@ -206,7 +230,9 @@ export function blockedAddressState(address, { sites, action }) {
 // What the warning page may show of an address: hostname, protocol and a
 // non-default port, and whether it had a query, a fragment or a username
 // or password. Never the path. null unless it's an http(s) address.
-export function describeBlockedAddress(address) {
+// `credentialsLeftOut`: the redirect took a user name or password out
+// (decision 0053), so the address no longer shows them.
+export function describeBlockedAddress(address, { credentialsLeftOut = false } = {}) {
   let url;
   try {
     url = new URL(address);
@@ -223,6 +249,29 @@ export function describeBlockedAddress(address) {
     port: url.port,
     hasQuery: url.search !== "",
     hasHash: url.hash !== "",
-    hasCredentials: url.username !== "" || url.password !== ""
+    hasCredentials: credentialsLeftOut === true || url.username !== "" || url.password !== ""
   };
+}
+
+// The address "Open it once" and "Stop blocking" open: the same, without a
+// user name or password. The redirect already leaves them out; this covers
+// a warning page some other page opened with them in its fragment, so the
+// page's note ("opening the site won't send them") holds either way.
+// null unless it's an http(s) address.
+export function addressWithoutCredentials(address) {
+  let url;
+  try {
+    url = new URL(address);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    return null;
+  }
+  if (url.username === "" && url.password === "") {
+    return address;
+  }
+  url.username = "";
+  url.password = "";
+  return url.href;
 }

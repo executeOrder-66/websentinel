@@ -16,7 +16,10 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import vm from "node:vm";
 import { ruleApplies } from "./helpers/rule-matcher.js";
-import { buildBlockedSiteRules, blockedAddressState } from "../extension/blocking/blocked-sites.js";
+import { buildBlockedSiteRules, blockedAddressState, BLOCKED_SITE_RULE_IDS } from "../extension/blocking/blocked-sites.js";
+import { ALL_WARNING_SENTENCES } from "../extension/warning/warning-view.js";
+
+const CREDENTIALS_NOTE = ALL_WARNING_SENTENCES.find((sentence) => sentence.startsWith("The address had a username or password."));
 import { siteAllowRule } from "../extension/blocking/site-switch.js";
 
 const FIXTURES = new URL("./fixtures/", import.meta.url);
@@ -71,7 +74,7 @@ test("each load gives the page's and the landing page's addresses a new number",
 test("the cases cover the decision's list, each way of opening, and controls", () => {
   const ids = BLOCKED_SITES_CASES.map((c) => c.id);
   assert.equal(new Set(ids).size, ids.length);
-  for (const id of ["link", "uppercase", "trailing-dot", "subdomain", "unlisted", "new-tab", "script", "frame"]) {
+  for (const id of ["link", "uppercase", "trailing-dot", "subdomain", "credentials", "unlisted", "new-tab", "script", "frame"]) {
     assert.ok(ids.includes(id), id);
   }
   assert.deepEqual([...new Set(BLOCKED_SITES_CASES.map((c) => c.how))].sort(), ["frame", "link", "new-tab", "script"]);
@@ -104,6 +107,20 @@ test("Open it once lets only WebSentinel's own navigation through, and only with
   // A frame the blocked site starts itself, once opened, isn't blocked.
   const frame = BLOCKED_SITES_CASES.find((c) => c.id === "frame");
   assert.equal(winner(rulesFor("warn"), requestFor(frame, "blocked.localhost")), null);
+});
+
+// Decision 0053: the credentials rule decides the case with a user name and
+// password, and the general rule every other warned case.
+test("the case with a user name and password takes the rule that leaves them out", () => {
+  for (const action of ["warn", "stop"]) {
+    for (const spec of BLOCKED_SITES_CASES.filter((c) => c.expect === "warned")) {
+      const expected = spec.id === "credentials" ? BLOCKED_SITE_RULE_IDS.credentials : BLOCKED_SITE_RULE_IDS.redirect;
+      assert.equal(winner(rulesFor(action), requestFor(spec)).id, expected, `${spec.id}, ${action}`);
+    }
+  }
+  const credentials = BLOCKED_SITES_CASES.find((c) => c.id === "credentials");
+  assert.ok(credentials.note.includes("left them out"));
+  assert.ok(html.replace(/\s+/g, " ").includes(CREDENTIALS_NOTE), "the page's step quotes the note");
 });
 
 test("the warning page opened by hand shows the state each case names", () => {

@@ -708,12 +708,30 @@ fixed.**
   WebSentinel's own code stores none of it, but its redirect causes a
   password-bearing address to be written to disk, which touches hard
   boundary 1. Not checked: headed Brave, a click on a link, the history
-  page itself, Chrome. The redirect is unchanged at `main`. *Decision:*
-  open. One way, the Build Track's suggestion: a `regexFilter` with
-  capture groups that leaves the user name and password out of the
-  substitution, at the price of the warning page no longer saying they
-  were there; whether the query and fragment should go too belongs to the
-  same decision.
+  page itself, Chrome. The redirect is unchanged at `main`. The Build
+  Track suggested a `regexFilter` with capture groups that leaves the user
+  name and password out of the substitution, at the price of the warning
+  page no longer saying they were there; whether the query and fragment
+  should go too belongs to the same decision.
+
+  *Decision:* drafted as 0053, 2026-12-12, for the maintainer's choices.
+  Measured first in headed Brave and Chrome 158, for a typed address and
+  a clicked link:
+  - the warning page's history row held the user name and password, and
+    the browser's own row for the blocked address didn't;
+  - a second rule that leaves them out, and marks that they were there,
+    left none in History.
+
+  Accepted 2026-12-12 (A for all three choices) and built the same day:
+  rule 900004, the warning page's reworded note, and the two buttons
+  opening the address without them. Measured in headed Brave and Chrome:
+  - no blocked user name or password was left in History;
+  - "Open it once" sent none when the site asked for one.
+
+  **Resolved:** checked in Brave 2026-12-12 by the maintainer.
+  - The warning tab's full address held no user name or password.
+  - History search for the case's user name found nothing, and the search
+    does look at addresses.
 - **F34. No incident report** (MVP line 22, "Page, incident, and session
   reports", met in part; `docs/release-1.0.0.md` §3). *Raised 2026-12-03
   by the maintainer, to be built later.* The dashboard makes Session

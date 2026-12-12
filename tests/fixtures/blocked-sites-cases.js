@@ -37,6 +37,17 @@ const BLOCKED_SITES_CASES = [
     note: "A urlFilter rule missed this; requestDomains doesn't (Lesson 10.15.2 §6)."
   },
   { id: "subdomain", title: "A subdomain of the blocked site", how: "link", address: landing("sub.blocked.localhost", "subdomain"), expect: "warned" },
+  {
+    id: "credentials",
+    title: "A link with a user name and password",
+    how: "link",
+    address: landing("fixture-user:fixture-pass@blocked.localhost", "credentials"),
+    expect: "warned",
+    note:
+      "The warning page says the address had a username or password and that WebSentinel left them out. " +
+      "Neither fixture-user nor fixture-pass is in the tab's address, or in its entry in the browser's history " +
+      "(decision 0053). Open it once loads the landing page."
+  },
   { id: "unlisted", title: "A site that isn't on the list (control)", how: "link", address: landing("notblocked.localhost", "unlisted"), expect: "loads" },
   { id: "new-tab", title: "A link that opens in a new tab", how: "new-tab", address: landing("blocked.localhost", "new-tab"), expect: "warned" },
   { id: "script", title: "A button whose script sets location.href", how: "script", address: landing("blocked.localhost", "script"), expect: "warned" },

@@ -180,6 +180,16 @@ Every page also has an "Open settings" link.
    never "unsafe". "Didn't open it" is the one prevention claim, and the
    fixture's server log rechecks it.
 
+**Amended 2026-12-12 (decision 0053, flag F35).**
+- **Item 1's "kept" held for WebSentinel's own storage only.** The
+  redirect put the whole address in the warning page's fragment, and the
+  browser keeps that page's address in its history: a user name and
+  password included. Measured in headed Brave and Chrome.
+- **The change:** a second redirect rule now leaves the user name and
+  password out, and the warning page says it did.
+- **The query and fragment** are in the browser's own history row for the
+  blocked address, whatever WebSentinel does.
+
 **Permissions: none added.** `declarativeNetRequest` and `<all_urls>` host
 access are already held. Two manifest keys are added, and each gets a row
 in `docs/architecture.md`'s ledger:

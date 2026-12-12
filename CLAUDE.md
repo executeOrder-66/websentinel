@@ -553,6 +553,23 @@ establish.
     - **The checklists:** the release page's new step 14, the Chrome
       pass's checklist and the review workflow's step 5 end by looking
       for an Errors button
+60. A blocked address's user name and password (decision 0053, flag F35;
+    after Lesson 10.15.3 §3) — accepted 2026-12-12 (A for all three
+    choices), built and measured in headed Brave and Chrome the same day
+    (as predicted), smoke-tested in Brave the same day (history search
+    found no user name; after "Open it once" a warning entry takes the
+    landing page's title, so release notes say to search `warning.html`):
+    - **The fault:** the redirect put a blocked address whole in the
+      warning page's address (`#\0`), and the browser keeps that in its
+      history, a user name and password included. The browser's own rows
+      strip them;
+    - **The fix:** a second rule, 900004 at priority 201, leaves them out
+      and adds `?credentials`. The page says "WebSentinel left them out,
+      so this page doesn't show them and opening the site won't send
+      them.", and its two buttons open the address without them;
+    - **What stays:** the query and fragment, which the browser keeps in
+      its own row anyway. Its session files keep any address's user name
+      and password, beyond WebSentinel's reach
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.
