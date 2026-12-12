@@ -347,6 +347,14 @@ screenshots and their account: "all checks pass".
 
 F40 is resolved.
 
+**2026-12-12, after the merge: the release page's step 13.**
+- **What was wrong:** `tests/fixtures/release-page.html` still said to open
+  settings "from the popup's Blocked sites line". §3.1 had removed that
+  line's "Manage".
+- **The fix:** it now says to press "Settings" in the popup.
+- **The test:** `tests/release-fixture.test.js` checks the step against
+  the popup's button.
+
 ---
 
 ## Sources

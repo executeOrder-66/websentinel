@@ -439,3 +439,13 @@ test("the pass looks for an Errors button when it loads and again in its last st
     "<strong>The extensions page, last.</strong> Back in <code>brave://extensions</code>, WebSentinel's card has no Errors button. If it has one, press Errors and send a screenshot.</li>"
   );
 });
+
+// Decision 0051 §3.1 gave the popup one Settings button, beside "Open
+// dashboard", in place of the Blocked sites line's "Manage".
+test("step 13 opens settings with the popup's Settings button, which the popup has", () => {
+  const popup = readFileSync(new URL("../extension/popup/popup.html", import.meta.url), "utf8");
+  assert.match(popup, /<button id="settings-button" type="button">Settings<\/button>/);
+  assert.doesNotMatch(popup, />Manage</);
+  assert.ok(flat.includes(`Open WebSentinel's settings (press "Settings" in the popup, or the card's Details, then Extension options)`));
+  assert.ok(!flat.includes("Blocked sites line"));
+});
