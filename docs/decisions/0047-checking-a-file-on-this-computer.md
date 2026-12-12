@@ -729,6 +729,9 @@ screenshots:
 
   The scripted run measured a drop of one file (Build notes).
 
+  **Note (2026-12-09):** the maintainer confirmed that Copy copies the
+  fingerprint and that "Open VirusTotal" opens VirusTotal.
+
 ---
 
 ## Recheck of §4.3a, 2026-12-08

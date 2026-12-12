@@ -31,11 +31,12 @@ don't open them.</p>
 <ol>
   <li>Reload WebSentinel in <code>brave://extensions</code>. Note whether Brave asks for anything.</li>
   <li>Open WebSentinel's settings (the popup's Downloads section has a Settings button). Under
-  "Downloads", press <strong>Turn on download checks</strong>. Note what Brave's prompt says, and
-  allow it. The page should say "On", in a green pill, with "WebSentinel checks each download when it
+  "Downloads", press <strong>Turn on download checks</strong>. If Brave asks, note what its prompt
+  says, and allow it. It doesn't ask again after WebSentinel gave the permission back (decision 0050).
+  The page should say "On", in a green pill, with "WebSentinel checks each download when it
   finishes." under the button.</li>
-  <li>Open the popup: Downloads should say "On. No downloads have finished since the browser
-  started."</li>
+  <li>Open the popup: Downloads should say "On. No download has been checked since the browser or
+  WebSentinel last started, or the checks were turned on."</li>
 </ol>
 
 <h2>The cases</h2>

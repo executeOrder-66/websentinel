@@ -68,3 +68,17 @@ for (const spec of DOWNLOAD_CASES) {
     spec.expect.forEach((kind, index) => assert.match(evidence[index], SIGNALS[kind]));
   });
 }
+
+// Decision 0050 §3.2 (6b): step 3 quotes the popup's own line, built from
+// presentation.js, so it can't go stale again (decision 0046 §7 found it
+// had); step 2 doesn't promise a prompt.
+test("the page's step 3 is the popup's line, and step 2 allows for no prompt", () => {
+  const presentation = vm.createContext({});
+  vm.runInContext(readFileSync(new URL("../extension/popup/presentation.js", import.meta.url), "utf8"), presentation);
+  const popupLine = `On. ${vm.runInContext("describeDownloadChecks(0, 0)", presentation)}`;
+  const text = html.replace(/\s+/g, " ");
+  const quoted = text.match(/Open the popup: Downloads should say "([^"]+)"/);
+  assert.ok(quoted, "step 3");
+  assert.equal(quoted[1], popupLine);
+  assert.match(text, /If Brave asks, note what its prompt says, and allow it\. It doesn't ask again after WebSentinel gave the permission back/);
+});

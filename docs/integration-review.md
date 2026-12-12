@@ -489,6 +489,20 @@ fixed.**
   line says so. **Resolved:** checked in Brave 2026-11-26: in the 8 frame
   states and on two bbc.com advertisements, an Inspect press selected the
   frame and the frame's page got nothing, and Esc stopped Inspect Mode.
+- **F40. "Reloading the page…" stays after the page has reloaded**
+  (decision 0005 §2's build note of 2026-10-17, `popup/blocking-panel.js`).
+  *Found 2026-12-09 in the maintainer's Brave check of decision 0050.*
+  - **What happens:** after the popup's "Turn off for this site" or "Turn
+    on for this site", the worker reloads the tab and the popup says
+    "Reloading the page…". The page reloads, but the line stays until the
+    popup is closed and opened again. The count of blocked requests stays
+    hidden with it.
+  - **Why:** the panel draws once, when the worker answers the switch.
+    Nothing tells it the reload finished.
+
+  *Decision:* open. The maintainer asked the same day for download checks'
+  On and Off in the popup, and one Settings button for the popup's
+  sections; to be decided with them.
 - **F39. The settings page names Brave in Chrome.** *Found 2026-12-07, in
   the Chrome pass (decision 0046). Recorded first as F34, in `98cc305`, and
   renumbered at the merge into `main` (2026-12-09), since F34 and F35 had
@@ -504,6 +518,16 @@ fixed.**
   a variable needs per-browser detection, which decision 0002 §1 rules out
   ("No Brave-specific code"), and a wrong guess would name the wrong
   browser. To be built under its own decision and branch, approved first.
+
+  **Built under decision 0050, 2026-12-09** ("approve", A for all three):
+  drafting it found that "will ask" is wrong too, since the browser
+  doesn't ask again after WebSentinel gives the permission back. The
+  sentence is now "Turning this on asks your browser to let WebSentinel
+  "Manage your downloads". Your browser may ask you to allow it." A test
+  keeps every WebSentinel page free of browser names. **Resolved:**
+  checked in Brave 2026-12-09: the new sentence, no prompt when the checks
+  were turned on again, and the prompt, in Chrome's words, on a new
+  profile's first turn-on.
 - **F38. "File doesn't match its name" said WebSentinel read the file's
   first bytes when its evidence came from elsewhere** (decision 0047
   §4.4). *Found 2026-12-08 in the maintainer's Brave check of decision

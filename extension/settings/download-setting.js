@@ -1,8 +1,12 @@
 // The settings page's download checks switch (decision 0012 §4). Turning
 // it on asks the browser for the optional "downloads" permission, inside
-// the click, as chrome.permissions requires; the browser shows its own
-// prompt. Turning it off gives the permission back, and the worker clears
-// what it kept (downloads/download-watch.js, on permissions.onRemoved).
+// the click, as chrome.permissions requires. The browser shows its own
+// prompt the first time, and again after a refusal, but not after a turn
+// off: permissions.remove() keeps the grant, so the next request is granted
+// without a prompt (Chromium's permissions_api.cc, decision 0050 §2.2). The
+// page's sentence says the browser "may ask". Turning it off gives the
+// permission back, and the worker clears what it kept
+// (downloads/download-watch.js, on permissions.onRemoved).
 //
 // On the settings page rather than in the popup: a permission prompt takes
 // focus, and a popup closes when it loses focus.

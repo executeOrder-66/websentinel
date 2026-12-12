@@ -67,6 +67,20 @@ test("the manifest asks for downloads only as an optional permission, and the pa
   assert.match(SETTINGS_HTML, /never opens, cancels or\s+deletes a download/);
 });
 
+// Decision 0050 (flag F39): no browser's name, and no promise of a prompt,
+// since the browser doesn't ask again after a turn-off (§2.2).
+test("the sentence above the switch names no browser and says the browser may ask", () => {
+  const text = SETTINGS_HTML.replace(/\s+/g, " ");
+  assert.ok(
+    text.includes(
+      'Turning this on asks your browser to let WebSentinel "Manage your downloads". Your browser may ask you to allow it. ' +
+        "WebSentinel only reads each finished download's address and file name, once, to compare their file types. " +
+        "It never opens, cancels or deletes a download."
+    )
+  );
+  assert.doesNotMatch(text, /will ask/);
+});
+
 // Decision 0042 §2a: the state is a word, "On" or "Off", with no period;
 // the rest is the note under the button.
 test("off by default; turning it on asks the browser, inside the click", async () => {

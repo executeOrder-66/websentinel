@@ -515,9 +515,23 @@ establish.
     - `.msi` versus old Office, Apple icons, TGA, web archives, PDFs with
       bytes before the header, and scripts without "#!" are closed as
       accepted limits
+57. The settings page's download sentence (decision 0050, flag F39) —
+    accepted 2026-12-09 (A for all three choices), built, measured in
+    headed Brave and Brave-checked the same day (no prompt when the checks
+    were turned on again; a new profile's first turn-on asked): the
+    sentence above the download switch says "Turning this on asks your
+    browser to let WebSentinel "Manage your downloads". Your browser may
+    ask you to allow it.", not "Brave will ask", since nothing detects the
+    browser and the browser doesn't ask again after a turn-off
+    (`permissions.remove()` keeps the grant). The download test page's
+    steps 2 and 3 match
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.
+WebSentinel's copy never names the browser the person is using ("your
+browser", "the browser"), and `tests/browser-names.test.js` checks its
+pages and scripts; a source it names may be a browser maker's page
+(decision 0050).
 
 Explicitly out of scope for this build pass (see decisions 0002 to 0007
 and 0009 to 0016):
