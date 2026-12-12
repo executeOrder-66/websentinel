@@ -6714,6 +6714,10 @@ given `activeTab`. That was left for the maintainer's check.
 
 F40 is resolved.
 
+**2026-12-12, after the merge:** the release page's step 13 still sent the
+person to the Blocked sites line's "Manage". It now says to press
+"Settings" in the popup, and its test checks that the popup has that button.
+
 ## Phase 59 — The side panel's port error (decision 0052), 2026-12-09
 
 Flag F41. The maintainer found an Errors button on WebSentinel's card in
