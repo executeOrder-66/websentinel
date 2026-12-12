@@ -25,22 +25,52 @@ const FINDING = {
   count: 1
 };
 
-async function openSection(reply, clock) {
-  const page = fakePage({ "downloads-status": "p", "downloads-list": "ul", "downloads-settings": "button", "downloads-check-file": "button" });
+const PERMISSIONS = { permissions: ["downloads"] };
+
+// `reply` is the worker's answer, or a function of whether the permission is
+// granted, so a switch changes what the worker says next. `grants` is what
+// the browser answers a request with; `failing` makes the call throw.
+async function openSection(reply, clock, { granted = false, grants = true, failing = false } = {}) {
+  const page = fakePage({
+    "downloads-status": "p",
+    "downloads-list": "ul",
+    "downloads-toggle": "button",
+    "downloads-check-file": "button",
+    "downloads-note": "p"
+  });
+  // As popup.html has them.
+  page.byId["downloads-toggle"].hidden = true;
+  page.byId["downloads-note"].hidden = true;
   const presentation = vm.createContext({ document: page.document });
   vm.runInContext(PRESENTATION, presentation);
   const shown = [];
   const opened = [];
-  let optionsOpened = 0;
+  const calls = [];
+  const asked = [];
   const chrome = {
     runtime: {
       sendMessage: async (message) => {
         assert.deepEqual(message, { type: "download-checks" });
-        if (reply instanceof Error) throw reply;
-        return reply;
+        asked.push(granted);
+        const answer = typeof reply === "function" ? reply(granted) : reply;
+        if (answer instanceof Error) throw answer;
+        return answer;
       },
-      openOptionsPage: () => (optionsOpened += 1),
       getURL: (path) => `chrome-extension://websentinel-id/${path}`
+    },
+    permissions: {
+      request: async (permissions) => {
+        calls.push(["request", permissions]);
+        if (failing) throw new Error("not in a gesture");
+        granted = grants;
+        return grants;
+      },
+      remove: async (permissions) => {
+        calls.push(["remove", permissions]);
+        if (failing) throw new Error("couldn't");
+        granted = false;
+        return true;
+      }
     },
     tabs: { create: async (options) => opened.push(options) },
     downloads: { show: (id) => shown.push(id) }
@@ -62,29 +92,106 @@ async function openSection(reply, clock) {
     module,
     status: () => byId("downloads-status").textContent,
     items: () => (byId("downloads-list").hidden ? [] : byId("downloads-list").children),
-    settingsShown: () => !byId("downloads-settings").hidden,
-    clickSettings: () => byId("downloads-settings").dispatch("click"),
+    toggle: () => (byId("downloads-toggle").hidden ? null : byId("downloads-toggle").textContent),
+    clickToggle: () => byId("downloads-toggle").dispatch("click"),
+    note: () => (byId("downloads-note").hidden ? null : byId("downloads-note").textContent),
     checkFileShown: () => !byId("downloads-check-file").hidden,
     clickCheckFile: () => byId("downloads-check-file").dispatch("click"),
+    calls,
+    asked,
     opened,
     shown,
-    optionsOpened: () => optionsOpened
+    setGrants: (value) => (grants = value)
   };
 }
 
 test("popup.html has the section and loads its script after presentation.js", () => {
-  for (const id of ["downloads-status", "downloads-list", "downloads-settings", "downloads-check-file"]) {
+  for (const id of ["downloads-status", "downloads-list", "downloads-toggle", "downloads-check-file", "downloads-note"]) {
     assert.ok(POPUP_HTML.includes(`id="${id}"`), id);
   }
   assert.ok(POPUP_HTML.indexOf('src="presentation.js"') < POPUP_HTML.indexOf('src="downloads-line.js"'));
 });
 
-test("off: says so, and offers the settings page", async () => {
+// Decision 0051 §3.1: the popup's one Settings button, at the top, took
+// the place of this section's.
+test("the section has no Settings button of its own", () => {
+  const section = /<section class="downloads">[\s\S]*?<\/section>/.exec(POPUP_HTML)[0];
+  assert.doesNotMatch(section, /Settings/);
+  assert.ok(!POPUP_HTML.includes('id="downloads-settings"'));
+});
+
+const OFF = "Off. Turn it on to check each finished download's file type. Your browser may ask you to allow it.";
+const checks = (on) => (on ? { type: "download-checks", enabled: true, checked: 0, findings: [] } : { type: "download-checks", enabled: false });
+
+test("off: says so, says the browser may ask, and offers Turn on download checks", async () => {
   const section = await openSection({ type: "download-checks", enabled: false });
-  assert.equal(section.status(), "Off. Turn it on in settings to check each finished download's file type.");
-  assert.ok(section.settingsShown());
-  await section.clickSettings();
-  assert.equal(section.optionsOpened(), 1);
+  assert.equal(section.status(), OFF);
+  assert.equal(section.toggle(), "Turn on download checks");
+  assert.equal(section.note(), null);
+  // Decision 0050: the browser may not ask, so never "will ask".
+  assert.doesNotMatch(section.status(), /will ask/);
+});
+
+// Decision 0051 §3.2: the settings page's switch, in the popup too.
+test("Turn on download checks asks the browser, then shows what the worker says", async () => {
+  const section = await openSection(checks);
+  await section.clickToggle();
+  assert.deepEqual(section.calls, [["request", PERMISSIONS]]);
+  assert.deepEqual(section.asked, [false, true], "asked again after the grant");
+  assert.equal(section.status(), `On. No download has been checked ${"since the browser or WebSentinel last started, or the checks were turned on"}.`);
+  assert.equal(section.toggle(), "Turn off download checks");
+  assert.equal(section.note(), null);
+});
+
+test("Turn off download checks gives the permission back, then shows Off", async () => {
+  const section = await openSection(checks, undefined, { granted: true });
+  assert.equal(section.toggle(), "Turn off download checks");
+  await section.clickToggle();
+  assert.deepEqual(section.calls, [["remove", PERMISSIONS]]);
+  assert.deepEqual(section.asked, [true, false]);
+  assert.equal(section.status(), OFF);
+  assert.equal(section.toggle(), "Turn on download checks");
+});
+
+test("a request the browser doesn't grant says so; a failed call changes nothing", async () => {
+  const declined = await openSection(checks, undefined, { grants: false });
+  await declined.clickToggle();
+  assert.equal(declined.status(), OFF);
+  assert.equal(declined.toggle(), "Turn on download checks");
+  assert.equal(declined.note(), "The browser didn't grant the permission.");
+
+  const failing = await openSection(checks, undefined, { granted: true, failing: true });
+  await failing.clickToggle();
+  assert.deepEqual(failing.asked, [true], "not asked again: nothing changed");
+  assert.equal(failing.toggle(), "Turn off download checks");
+  assert.equal(failing.note(), "WebSentinel couldn't change this. Try again.");
+});
+
+// A note from an earlier press goes with the next one.
+test("a press clears the last press's note", async () => {
+  const section = await openSection(checks, undefined, { grants: false });
+  await section.clickToggle();
+  assert.equal(section.note(), "The browser didn't grant the permission.");
+  section.setGrants(true);
+  await section.clickToggle();
+  assert.equal(section.toggle(), "Turn off download checks");
+  assert.equal(section.note(), null);
+});
+
+test("popup.html starts the switch and its note hidden, beside Check a file", () => {
+  assert.match(POPUP_HTML, /<button id="downloads-toggle" type="button" hidden><\/button>\s*<button id="downloads-check-file"/);
+  assert.match(POPUP_HTML, /<p id="downloads-note" class="downloads-note" hidden><\/p>/);
+});
+
+// The popup's words are the settings page's (downloads/download-switch.js).
+test("the switch's words are the settings page's", async () => {
+  const { DOWNLOAD_SWITCH_TEXT } = await import("../extension/downloads/download-switch.js");
+  assert.deepEqual({ ...DOWNLOAD_SWITCH_TEXT }, {
+    turnOn: "Turn on download checks",
+    turnOff: "Turn off download checks",
+    declined: "The browser didn't grant the permission.",
+    failed: "WebSentinel couldn't change this. Try again."
+  });
 });
 
 // The count lives in session storage: a browser restart, reloading or
@@ -102,7 +209,7 @@ test("on: nothing checked yet, or downloads checked with nothing to report", asy
     checked.status(),
     `Checked 3 downloads ${SINCE}. None was a different kind of file than its name or address suggested. That doesn't mean they're safe.`
   );
-  assert.equal(checked.settingsShown(), false);
+  assert.equal(checked.toggle(), "Turn off download checks");
   assert.equal(
     (await openSection({ type: "download-checks", enabled: true, checked: 1, findings: [] })).status().split(".")[0],
     `Checked 1 download ${SINCE}`
@@ -152,9 +259,13 @@ test("Check a file opens the file check in a new tab, whatever the checks' state
   }
 });
 
-test("no answer from the worker says so", async () => {
+test("no answer from the worker says so, with no switch: there's no state to switch from", async () => {
   for (const reply of [new Error("no worker"), undefined, { type: "download-checks-error" }]) {
-    assert.equal((await openSection(reply)).status(), "WebSentinel couldn't read its download checks.");
+    const section = await openSection(reply);
+    assert.equal(section.status(), "WebSentinel couldn't read its download checks.");
+    assert.equal(section.toggle(), null);
+    await section.clickToggle();
+    assert.deepEqual(section.calls, []);
   }
 });
 

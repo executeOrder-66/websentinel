@@ -25,7 +25,9 @@ function fakeElement() {
 }
 
 // Opens the panel with a fake worker; `answer(message)` is what it replies.
-async function openPanel(answer, clock = { setTimeout, clearTimeout }) {
+// `tabs` gives it chrome.tabs, with the popup's tab's id, so a test can send
+// the tab's loading events (decision 0051 §3.3).
+async function openPanel(answer, clock = { setTimeout, clearTimeout }, { tabs = false, tabId = 7 } = {}) {
   const nodes = {
     "blocking-status": fakeElement(),
     "blocking-summary": fakeElement(),
@@ -37,6 +39,15 @@ async function openPanel(answer, clock = { setTimeout, clearTimeout }) {
   nodes["blocking-summary"].hidden = true;
 
   const sent = [];
+  const queries = [];
+  const updated = [];
+  const tabsApi = {
+    query: async (query) => {
+      queries.push(JSON.parse(JSON.stringify(query)));
+      return [{ id: tabId }];
+    },
+    onUpdated: { addListener: (listener) => updated.push(listener) }
+  };
   const context = vm.createContext({
     // ask-worker.js's time limit (decision 0035).
     setTimeout: clock.setTimeout,
@@ -51,7 +62,8 @@ async function openPanel(answer, clock = { setTimeout, clearTimeout }) {
           sent.push(JSON.parse(JSON.stringify(message)));
           return answer(message);
         }
-      }
+      },
+      ...(tabs ? { tabs: tabsApi } : {})
     }
   });
 
@@ -64,6 +76,10 @@ async function openPanel(answer, clock = { setTimeout, clearTimeout }) {
     context,
     nodes,
     sent,
+    queries,
+    listeners: updated,
+    // A tab's onUpdated event, and whatever the panel asks because of it.
+    update: (id, changeInfo) => Promise.all(updated.map((listener) => listener(id, changeInfo))),
     click: () => nodes["blocking-button"].handlers.click(),
     status: () => nodes["blocking-status"].textContent,
     button: () => (nodes["blocking-button"].hidden ? null : nodes["blocking-button"].textContent),
@@ -252,4 +268,165 @@ test("with no answer, after 15 seconds and not before, the panel says WebSentine
   assert.equal(panel.status(), "WebSentinel didn't answer. Reloading it from the browser's extensions page may help.");
   assert.equal(panel.button(), null);
   assert.equal(await vm.runInContext("blockingPanelShown", panel.context), null);
+});
+
+// --- After a switch: the reload line (decision 0051 §3.3, flag F40) ---------
+
+const counted2 = { counted: true, total: 2, byList: { easylist: 1, easyprivacy: 1 } };
+const SUMMARY_2 = `Blocked 2 requests on this page: 1 matching EasyList (ads) rule and 1 matching EasyPrivacy (trackers) rule. ${NOTE}`;
+
+// A worker whose blocking starts off and is switched on; after the switch,
+// its state for the reloaded page has a count.
+function switchingWorker({ reloaded = true, hold = null } = {}) {
+  let on = false;
+  return (message) => {
+    if (message.type === "set-blocking") {
+      on = message.blocking;
+      const reply = { ...state(on, "localhost"), reloaded };
+      return hold ? hold.then(() => reply) : reply;
+    }
+    return on ? { ...state(true, "localhost"), blocked: counted2 } : state(false, "localhost");
+  };
+}
+
+test("after a switch, the panel asks again once its tab has reloaded: the line goes and the count shows", async () => {
+  const panel = await openPanel(switchingWorker(), undefined, { tabs: true });
+  assert.deepEqual(panel.queries, [{ active: true, currentWindow: true }]);
+  await panel.click();
+  assert.equal(panel.note(), "Reloading the page…");
+  assert.equal(panel.summary(), null);
+
+  await panel.update(7, { status: "loading" });
+  assert.equal(panel.sent.length, 2, "not before the load has finished");
+  await panel.update(7, { status: "complete" });
+
+  assert.deepEqual(panel.sent, [{ type: "blocking-state" }, { type: "set-blocking", blocking: true }, { type: "blocking-state" }]);
+  assert.equal(panel.status(), "On for localhost.");
+  assert.equal(panel.note(), null);
+  assert.equal(panel.summary(), SUMMARY_2);
+
+  // Once: a later load of the tab doesn't ask again.
+  await panel.update(7, { status: "loading" });
+  await panel.update(7, { status: "complete" });
+  assert.equal(panel.sent.length, 3);
+});
+
+test("the load can finish before the worker answers: its answer then asks again", async () => {
+  let release;
+  const hold = new Promise((resolve) => (release = resolve));
+  const panel = await openPanel(switchingWorker({ hold }), undefined, { tabs: true });
+  const clicked = panel.click();
+  await panel.update(7, { status: "loading" });
+  await panel.update(7, { status: "complete" });
+  assert.equal(panel.sent.length, 2, "not before the worker's answer");
+
+  release();
+  await clicked;
+  assert.deepEqual(panel.sent.at(-1), { type: "blocking-state" });
+  assert.equal(panel.note(), null);
+  assert.equal(panel.summary(), SUMMARY_2);
+});
+
+test("only a load of the popup's tab that started after the press ends the wait", async () => {
+  const panel = await openPanel(switchingWorker(), undefined, { tabs: true });
+  await panel.click();
+
+  // Another tab's load.
+  await panel.update(8, { status: "loading" });
+  await panel.update(8, { status: "complete" });
+  // A load that was already under way: "complete" with no "loading" since.
+  await panel.update(7, { status: "complete" });
+  // Other changes to the tab.
+  await panel.update(7, { audible: true });
+  assert.equal(panel.sent.length, 2);
+  assert.equal(panel.note(), "Reloading the page…");
+
+  await panel.update(7, { status: "loading" });
+  await panel.update(7, { status: "complete" });
+  assert.equal(panel.sent.length, 3);
+  assert.equal(panel.note(), null);
+});
+
+test("when the worker couldn't reload, the line stays until the person's own reload", async () => {
+  const panel = await openPanel(switchingWorker({ reloaded: false }), undefined, { tabs: true });
+  await panel.click();
+  assert.equal(panel.note(), "Reload the page for this to take effect.");
+
+  await panel.update(7, { status: "loading" });
+  await panel.update(7, { status: "complete" });
+  assert.equal(panel.note(), null);
+  assert.equal(panel.summary(), SUMMARY_2);
+});
+
+test("a load with no switch asks nothing, and a switch the worker refused isn't waited on", async () => {
+  const quiet = await openPanel(switchingWorker(), undefined, { tabs: true });
+  await quiet.update(7, { status: "loading" });
+  await quiet.update(7, { status: "complete" });
+  assert.equal(quiet.sent.length, 1);
+
+  const refused = await openPanel(
+    (message) => (message.type === "set-blocking" ? { type: "blocking-error" } : state(true)),
+    undefined,
+    { tabs: true }
+  );
+  await refused.click();
+  await refused.update(7, { status: "loading" });
+  await refused.update(7, { status: "complete" });
+  assert.equal(refused.sent.length, 2);
+  assert.match(refused.status(), /bug in WebSentinel/);
+});
+
+test("a second press while the first reload is pending waits for its own answer", async () => {
+  const panel = await openPanel(switchingWorker(), undefined, { tabs: true });
+  await panel.click();
+  await panel.click();
+  assert.deepEqual(panel.sent.slice(1).map((m) => m.blocking), [true, false]);
+  assert.equal(panel.status(), "Off for localhost.");
+  await panel.update(7, { status: "loading" });
+  await panel.update(7, { status: "complete" });
+  assert.deepEqual(panel.sent.at(-1), { type: "blocking-state" });
+  assert.equal(panel.status(), "Off for localhost.");
+  assert.equal(panel.note(), null);
+  assert.equal(panel.sent.length, 4, "asked once");
+});
+
+// Two presses in flight: the first's late refusal doesn't cancel the
+// second's wait.
+test("an earlier press's late answer doesn't end a later press's wait", async () => {
+  let release;
+  const hold = new Promise((resolve) => (release = resolve));
+  let presses = 0;
+  const panel = await openPanel(
+    (message) => {
+      if (message.type !== "set-blocking") return state(true, "localhost");
+      presses += 1;
+      return presses === 1 ? hold.then(() => ({ type: "blocking-error" })) : { ...state(message.blocking, "localhost"), reloaded: true };
+    },
+    undefined,
+    { tabs: true }
+  );
+  const first = panel.click();
+  await panel.click();
+  release();
+  await first;
+  await panel.update(7, { status: "loading" });
+  await panel.update(7, { status: "complete" });
+  assert.deepEqual(panel.sent.at(-1), { type: "blocking-state" }, "the second press's wait still ends with a question");
+});
+
+test("without chrome.tabs the panel works as before: the line stays", async () => {
+  const panel = await openPanel(switchingWorker());
+  await panel.click();
+  assert.equal(panel.note(), "Reloading the page…");
+  assert.equal(panel.listeners.length, 0);
+});
+
+// Decision 0051 §3.3: the panel reads its tab's id and loading status, and
+// no address, title or icon, so it needs no "tabs" permission.
+test("the panel reads only its tab's id and status", () => {
+  assert.doesNotMatch(SOURCE, /\.(url|pendingUrl|title|favIconUrl)\b/);
+  const reads = [...SOURCE.matchAll(/\b(tab|changeInfo)\?*\.(\w+)/g)].map((match) => `${match[1]}.${match[2]}`);
+  assert.deepEqual([...new Set(reads)].sort(), ["changeInfo.status", "tab.id"]);
+  const manifest = JSON.parse(readFileSync(path.join(EXTENSION_ROOT, "manifest.json"), "utf8"));
+  assert.ok(!manifest.permissions.includes("tabs"));
 });

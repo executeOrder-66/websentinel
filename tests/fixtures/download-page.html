@@ -30,13 +30,12 @@ don't open them.</p>
 <h2>Before you start</h2>
 <ol>
   <li>Reload WebSentinel in <code>brave://extensions</code>. Note whether Brave asks for anything.</li>
-  <li>Open WebSentinel's settings (the popup's Downloads section has a Settings button). Under
-  "Downloads", press <strong>Turn on download checks</strong>. If Brave asks, note what its prompt
-  says, and allow it. It doesn't ask again after WebSentinel gave the permission back (decision 0050).
-  The page should say "On", in a green pill, with "WebSentinel checks each download when it
-  finishes." under the button.</li>
+  <li>Open WebSentinel's popup. Under "Downloads", press <strong>Turn on download checks</strong>
+  (the settings page has the same switch). If Brave asks, the popup closes: note what its prompt
+  says, and allow it. It doesn't ask again after WebSentinel gave the permission back (decision 0050).</li>
   <li>Open the popup: Downloads should say "On. No download has been checked since the browser or
-  WebSentinel last started, or the checks were turned on."</li>
+  WebSentinel last started, or the checks were turned on.", with Turn off download checks beside
+  Check a file.</li>
 </ol>
 
 <h2>The cases</h2>
@@ -64,8 +63,9 @@ page, before anything is downloaded: the page scan's own link check reads the se
   <li><strong>A restart:</strong> quit and reopen Brave, open this page, and press the first case's link
   again. The Downloads section should show it: the permission stays, and the check runs in the new
   session.</li>
-  <li><strong>Turning it off:</strong> in settings, press Turn off download checks. The popup's Downloads
-  section should say "Off." and list nothing.</li>
+  <li><strong>Turning it off:</strong> in the popup's Downloads section, press Turn off download checks.
+  It should say "Off. Turn it on to check each finished download's file type. Your browser may ask you
+  to allow it." and list nothing, with Turn on download checks.</li>
 </ol>
 
 <script src="download-cases.js"></script>

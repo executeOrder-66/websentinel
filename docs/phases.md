@@ -6641,6 +6641,74 @@ blocking switch, "Reloading the page…" stays once the page has reloaded.
 The maintainer also asked for download checks' On and Off in the popup,
 and one Settings button for the popup's sections.
 
+## Phase 58 — The popup's Settings button, download switch and reload line (decision 0051), 2026-12-09
+
+Accepted by the maintainer ("approve", A for all three) and built the same
+day. From their Brave check of decision 0050:
+- **flag F40:** "Reloading the page…" stayed after the reload;
+- **the download switch:** On and Off in the popup as well as in
+  settings;
+- **one Settings button** in place of Blocked sites' "Manage" and the
+  Downloads section's "Settings".
+
+**Checked with the maintainer before building.** A request for "downloads"
+from the popup closes it (315, 813 and 821 ms in three throwaway Brave
+runs). Whether Allow still grants it needed a person:
+- **in the first run,** the maintainer saw the prompt stay and didn't
+  press Allow;
+- **in the second,** they pressed it, and the permission was granted
+  3,337 ms after the request;
+- **the popup, opened again,** said "On. …".
+
+So the popup makes the request itself.
+
+**What was built:**
+- **`popup/settings-button.js`:** one Settings button, beside "Open
+  dashboard". "Manage" and the Downloads "Settings" are gone. The
+  private-window line says "Settings can add one."
+- **`downloads/download-switch.js`:** the switch's permission, call and
+  words, shared by the settings page and the popup. The popup's Downloads
+  section shows "Turn on download checks" or "Turn off download checks"
+  beside Check a file. The Off line is "Off. Turn it on to check each
+  finished download's file type. Your browser may ask you to allow it."
+- **`popup/blocking-panel.js`:** after a switch, the panel asks again once
+  the worker has answered and its tab has finished a load that started
+  after the press, in either order. It reads `tab.id` and
+  `changeInfo.status`, and no address. No permission is added.
+  - **The count:** Chromium keeps `activeTab` across a same-origin reload
+    (`active_tab_permission_granter.cc`), so the count can be made again
+    after it.
+- **The test pages:** the download, blocked-sites and blocking pages say
+  what the popup does now. The blocking page had still asked the person to
+  reload, which the worker has done itself since 2026-10-17.
+
+**Tests:** 2,015 pass, 20 more than before. Mutation checks: 24 of 24
+caught.
+
+**Measured in headed Brave 1.98.62:**
+- **The layout:** "Open dashboard" and "Settings" on one row, 141 px each.
+- **The download switch:** off and on again from the popup, on with no
+  prompt in 111 ms, the popup open throughout.
+- **The reload line,** four switches:
+  - the worker answered at 24 to 28 ms;
+  - the tab finished loading at 60 to 61 ms on `blocking-page.html`, and
+    at 1,549 to 1,560 ms on a page whose image took 1.5 s;
+  - the line went within 4 ms of the load finishing.
+- **The popup:** no errors.
+
+**Not measured:** the count after the reload, since a scripted popup isn't
+given `activeTab`. That was left for the maintainer's check.
+
+**Brave check, 2026-12-12,** by the maintainer: "all checks pass".
+- **The popup:** "Open dashboard" and "Settings" side by side, and no
+  "Manage".
+- **Downloads:** the switch in both states on the download page, with
+  §3.2's lines.
+- **A real site** (ww3.mangafreak.me): "Blocked 3 requests on this page:
+  …" with no "Reloading the page…".
+
+F40 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

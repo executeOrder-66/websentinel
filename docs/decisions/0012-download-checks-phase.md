@@ -148,6 +148,15 @@ turn-off: `permissions.remove()` keeps the grant (Chromium's code).
 focus, and a popup closes when it loses focus. Whether the request's
 answer then still arrives wasn't checked. The settings page is a tab.
 
+**Note (2026-12-09):** decision 0051 put the switch in the popup too, at
+the maintainer's request, the settings page keeping its own. Checked with
+the maintainer in Brave: a request from the popup closes it, the prompt
+stays, and Allow grants the permission. The popup shows "On" when it's
+opened again. After a turn-off there's no prompt, so the popup stays open.
+The popup's Off line is now "Off. Turn it on to check each finished
+download's file type. Your browser may ask you to allow it.", and its
+Settings button is the popup's one, beside "Open dashboard".
+
 **The worker:**
 - registers its listener at the top level when `chrome.downloads` exists,
   as Lesson 10.13.1 §5 requires;

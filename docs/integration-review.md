@@ -500,9 +500,16 @@ fixed.**
   - **Why:** the panel draws once, when the worker answers the switch.
     Nothing tells it the reload finished.
 
-  *Decision:* open. The maintainer asked the same day for download checks'
-  On and Off in the popup, and one Settings button for the popup's
-  sections; to be decided with them.
+  *Decision:* 0051, accepted and built 2026-12-09, with the maintainer's
+  other two requests of the same day (download checks' On and Off in the
+  popup, and one Settings button). After a switch, the panel asks for the
+  state again once its tab has finished a load that started after the
+  press, whichever comes last of that and the worker's answer. It reads the
+  tab's id and loading status only. Measured in headed Brave: the line
+  went 1 to 4 ms after each load finished, and stayed 1.5 seconds on a
+  slow page until it had. **Resolved:** checked in Brave 2026-12-12 by the
+  maintainer, all checks passing. On a real site, the count for the
+  reloaded page showed, with no "Reloading the page…".
 - **F39. The settings page names Brave in Chrome.** *Found 2026-12-07, in
   the Chrome pass (decision 0046). Recorded first as F34, in `98cc305`, and
   renumbered at the merge into `main` (2026-12-09), since F34 and F35 had

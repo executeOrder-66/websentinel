@@ -40,7 +40,8 @@ section p {
 #scan-button,
 #report-button,
 #inspect-button,
-#dashboard-button {
+#dashboard-button,
+#settings-button {
   width: 100%;
   padding: 9px 12px;
   border: none;
@@ -135,8 +136,8 @@ section p {
   border-top: 1px solid #ddd;
 }
 
-/* "Block <site>", Undo and Manage side by side (the 2026-10-24
-   amendment); a long site name wraps inside its button. */
+/* "Block <site>" and Undo side by side (the 2026-10-24 amendment); a long
+   site name wraps inside its button. */
 .blocked-sites-actions {
   display: flex;
   flex-wrap: wrap;
@@ -161,7 +162,7 @@ section p {
 }
 
 /* Download checks (decision 0012): a status line, the findings since the
-   browser started, and a way to the settings page when they're off. */
+   browser started, and the switch beside Check a file (decision 0051). */
 .downloads {
   margin-top: 12px;
   margin-bottom: 0;
@@ -196,7 +197,18 @@ section p {
   color: #666;
 }
 
-#downloads-settings,
+.downloads-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.downloads-note {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+#downloads-toggle,
 #downloads-check-file,
 .downloads-list button {
   margin-top: 6px;
@@ -208,10 +220,20 @@ section p {
 }
 
 /* Inspect Mode's start/stop button (decision 0007), below Scan Page, and
-   the dashboard's (decision 0013), below that. */
+   the dashboard's (decision 0013) and Settings (decision 0051 §3.1) side by
+   side below that, each half the row. */
 #inspect-button,
-#dashboard-button {
+.popup-pages {
   margin-top: 6px;
+}
+
+.popup-pages {
+  display: flex;
+  gap: 6px;
+}
+
+.popup-pages button {
+  flex: 1 1 0;
 }
 
 .inspect-status {

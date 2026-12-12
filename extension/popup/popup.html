@@ -27,7 +27,10 @@
     </button>
     <button id="inspect-button" type="button">Inspect an element</button>
     <p id="inspect-status" class="inspect-status" hidden></p>
-    <button id="dashboard-button" type="button">Open dashboard</button>
+    <div class="popup-pages">
+      <button id="dashboard-button" type="button">Open dashboard</button>
+      <button id="settings-button" type="button">Settings</button>
+    </div>
     <p id="dashboard-note" class="inspect-status" hidden></p>
 
     <section class="scan-status">
@@ -61,7 +64,6 @@
       <div class="blocked-sites-actions">
         <button id="block-site-button" type="button" hidden></button>
         <button id="block-site-undo" type="button" hidden>Undo</button>
-        <button id="blocked-sites-button" type="button">Manage</button>
       </div>
     </section>
 
@@ -69,8 +71,11 @@
       <h2>Downloads</h2>
       <p id="downloads-status">Checking…</p>
       <ul id="downloads-list" class="downloads-list" hidden></ul>
-      <button id="downloads-settings" type="button" hidden>Settings</button>
-      <button id="downloads-check-file" type="button">Check a file</button>
+      <div class="downloads-actions">
+        <button id="downloads-toggle" type="button" hidden></button>
+        <button id="downloads-check-file" type="button">Check a file</button>
+      </div>
+      <p id="downloads-note" class="downloads-note" hidden></p>
     </section>
   </main>
 
@@ -82,5 +87,6 @@
   <script type="module" src="blocked-sites-line.js"></script>
   <script type="module" src="downloads-line.js"></script>
   <script type="module" src="dashboard-button.js"></script>
+  <script type="module" src="settings-button.js"></script>
 </body>
 </html>

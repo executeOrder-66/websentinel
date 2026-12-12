@@ -59,9 +59,12 @@ EasyList (ads) rule and 1 matching EasyPrivacy (trackers) rule. WebSentinel didn
 requests itself: the lists decide what counts as an ad or a tracker."</span> Reloading the page
 gives the same count, not a growing one: it counts this page load only. Hidden boxes aren't
 counted.</p>
-<p>Then press "Turn off for this site" in the popup and reload this page: all four are
-"Loaded" and all three boxes "Shown", which shows the blocking and hiding came from WebSentinel. Press "Turn on for this site" and
-reload: back to the first result.</p>
+<p>Then press "Turn off for this site" in the popup, and keep the popup open. The page reloads by
+itself; once it has, the popup's "Reloading the page…" goes and it says "Off for localhost."
+(decision 0051, flag F40). All four are "Loaded" and all three boxes "Shown", which shows the
+blocking and hiding came from WebSentinel. Press "Turn on for this site": once the page has
+reloaded, the popup says "On for localhost." with the count above, and the page is back to the
+first result.</p>
 </div>
 
 <script>

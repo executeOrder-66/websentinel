@@ -171,7 +171,6 @@ test("a change made elsewhere, such as the warning page's Stop blocking, is show
 async function openPopupLine(data, { failing = false, reply = null } = {}) {
   const page = fakePage({
     "blocked-sites-count": "p",
-    "blocked-sites-button": "button",
     "block-site-note": "p",
     "block-site-button": "button",
     "block-site-undo": "button"
@@ -204,14 +203,11 @@ async function openPopupLine(data, { failing = false, reply = null } = {}) {
 
 const onSite = (host) => ({ type: "blocking-state", host, blocking: true });
 
-test("the popup counts the listed sites and opens the settings page", async () => {
+test("the popup counts the listed sites", async () => {
   assert.ok(POPUP_HTML.includes('<script type="module" src="blocked-sites-line.js"></script>'));
 
   const none = await openPopupLine({});
   assert.equal(none.page.byId["blocked-sites-count"].textContent, "None yet. Add sites you never want to open.");
-  // Before the next page replaces the global chrome the button uses.
-  await none.page.byId["blocked-sites-button"].dispatch("click");
-  assert.equal(none.fake.optionsOpened(), 1);
   assert.equal((await openPopupLine({ blockedSites: ["a.example"] })).page.byId["blocked-sites-count"].textContent, "1 site on your list.");
   assert.equal(
     (await openPopupLine({ blockedSites: ["a.example", "b.example", "bad/one"] })).page.byId["blocked-sites-count"].textContent,
@@ -245,9 +241,9 @@ test("the popup offers to block this page's site, and Undo takes it off again", 
   assert.equal(line.undoShown(), false);
 });
 
-test("where the site can't be offered, the line says why and Manage still works", async () => {
+test("where the site can't be offered, the line says why", async () => {
   const cases = [
-    [{ type: "blocking-unavailable", reason: "private-window" }, {}, "Sites can't be added from a private window here. Manage can add one."],
+    [{ type: "blocking-unavailable", reason: "private-window" }, {}, "Sites can't be added from a private window here. Settings can add one."],
     [{ type: "blocking-unavailable", reason: "unreachable" }, {}, "WebSentinel can't tell which site this page is on."],
     [null, {}, "WebSentinel can't tell which site this page is on."],
     [{ type: "blocking-error" }, {}, "WebSentinel can't tell which site this page is on."],
@@ -265,9 +261,34 @@ test("where the site can't be offered, the line says why and Manage still works"
     const line = await openPopupLine(data, { reply });
     assert.equal(line.blockButton(), null, JSON.stringify(reply));
     assert.equal(line.note(), text, JSON.stringify(reply));
-    await line.page.byId["blocked-sites-button"].dispatch("click");
-    assert.equal(line.fake.optionsOpened(), 1);
   }
+});
+
+// Decision 0051 §3.1: one Settings button, beside "Open dashboard", in
+// place of the Blocked sites section's "Manage" and the Downloads section's
+// "Settings".
+test("the popup has one Settings button, beside Open dashboard, and it opens the settings page", async () => {
+  assert.match(
+    POPUP_HTML,
+    /<div class="popup-pages">\s*<button id="dashboard-button" type="button">Open dashboard<\/button>\s*<button id="settings-button" type="button">Settings<\/button>\s*<\/div>/
+  );
+  assert.equal(POPUP_HTML.match(/>Settings<\/button>/g).length, 1);
+  assert.doesNotMatch(POPUP_HTML, /Manage|blocked-sites-button|downloads-settings/);
+  assert.ok(POPUP_HTML.includes('<script type="module" src="settings-button.js"></script>'));
+
+  const page = fakePage({ "settings-button": "button" });
+  const fake = fakeChrome({});
+  await loadPage(new URL("../extension/popup/settings-button.js", import.meta.url).href, { document: page.document, chrome: fake.chrome });
+  await page.byId["settings-button"].dispatch("click");
+  assert.equal(fake.optionsOpened(), 1);
+});
+
+test("only the Settings button opens the settings page from the popup", () => {
+  const popupDir = new URL("../extension/popup/", import.meta.url);
+  for (const file of ["blocked-sites-line.js", "downloads-line.js", "blocking-panel.js", "popup.js", "dashboard-button.js", "inspect-button.js"]) {
+    assert.doesNotMatch(readFileSync(new URL(file, popupDir), "utf8"), /openOptionsPage/, file);
+  }
+  assert.match(readFileSync(new URL("settings-button.js", popupDir), "utf8"), /openOptionsPage/);
 });
 
 test("blocking from the popup goes through the list's Web Lock, and a failed save says so", async () => {

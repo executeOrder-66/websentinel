@@ -15,18 +15,34 @@
 //
 // "Check a file" opens the file check (decision 0047 §4.1) whether the
 // checks are on, off or unanswered: it needs no permission.
+//
+// The switch (decision 0051 §3.2) is the settings page's, shared through
+// downloads/download-switch.js: "Turn on download checks" asks the browser
+// for the permission inside the press, and "Turn off download checks" gives
+// it back. Then the section asks the worker again. When the browser shows
+// its prompt, the popup closes, and shows the state when it's opened again.
+// With no answer from the worker there's no state to switch from, so no
+// switch; the settings page still has its own.
 
 import { openFileCheck } from "../file-check/open-file-check.js";
+import { DOWNLOAD_SWITCH_TEXT, switchDownloadChecks } from "../downloads/download-switch.js";
 
 const status = document.getElementById("downloads-status");
 const list = document.getElementById("downloads-list");
-const settingsButton = document.getElementById("downloads-settings");
+const toggle = document.getElementById("downloads-toggle");
+const note = document.getElementById("downloads-note");
 const checkFileButton = document.getElementById("downloads-check-file");
 
+// "May ask": the browser asks only the first time, or after a refusal
+// (decision 0050 §2.2).
 export const DOWNLOADS_TEXT = Object.freeze({
-  off: "Off. Turn it on in settings to check each finished download's file type.",
+  off: "Off. Turn it on to check each finished download's file type. Your browser may ask you to allow it.",
   failed: "WebSentinel couldn't read its download checks."
 });
+
+// Whether the checks were on in the worker's last answer, or null when
+// there was no answer.
+let shownOn = null;
 
 // "Finished at 14:32", in the person's own time format.
 export function describeFinishedAt(at) {
@@ -72,15 +88,19 @@ function findingItem({ id, at, exists, finding }) {
 export function renderDownloads(reply) {
   list.replaceChildren();
   list.hidden = true;
-  settingsButton.hidden = true;
+  toggle.hidden = true;
+  shownOn = null;
 
   if (reply?.type !== "download-checks") {
     status.textContent = DOWNLOADS_TEXT.failed;
     return;
   }
-  if (!reply.enabled) {
+
+  shownOn = reply.enabled === true;
+  toggle.textContent = shownOn ? DOWNLOAD_SWITCH_TEXT.turnOff : DOWNLOAD_SWITCH_TEXT.turnOn;
+  toggle.hidden = false;
+  if (!shownOn) {
     status.textContent = DOWNLOADS_TEXT.off;
-    settingsButton.hidden = false;
     return;
   }
 
@@ -95,10 +115,30 @@ export function renderDownloads(reply) {
   }
 }
 
-settingsButton.addEventListener("click", () => chrome.runtime.openOptionsPage());
-checkFileButton.addEventListener("click", () => openFileCheck());
+function say(text) {
+  note.textContent = text ?? "";
+  note.hidden = !text;
+}
 
 // ask-worker.js (decision 0035): no answer in time shows the failed line.
-export const downloadsLineShown = requestFromWorker({ type: "download-checks" }).then((result) =>
-  renderDownloads(result.answered ? result.reply : null)
-);
+async function showChecks() {
+  const result = await requestFromWorker({ type: "download-checks" });
+  renderDownloads(result.answered ? result.reply : null);
+}
+
+toggle.addEventListener("click", async () => {
+  if (shownOn === null) return;
+  say(null);
+  try {
+    // Called before anything is awaited, so the request is inside the press.
+    if (!(await switchDownloadChecks(!shownOn))) say(DOWNLOAD_SWITCH_TEXT.declined);
+  } catch {
+    // Nothing changed: the section keeps what it showed.
+    say(DOWNLOAD_SWITCH_TEXT.failed);
+    return;
+  }
+  await showChecks();
+});
+checkFileButton.addEventListener("click", () => openFileCheck());
+
+export const downloadsLineShown = showChecks();

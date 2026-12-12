@@ -313,7 +313,10 @@ current page's site to the list, the way the settings page would.
 3. **Undo, not a confirmation.** The same line offers Undo, which removes
    the entry, until the popup closes. A mis-click costs one press, and an
    intended block doesn't need two.
-4. **When it isn't offered,** the line says why, and Manage still works:
+4. **When it isn't offered,** the line says why, and Manage still works
+   (since decision 0051, 2026-12-09, the popup's one Settings button
+   beside "Open dashboard" has taken Manage's place, and the private-window
+   line says "Settings can add one."):
    - in a private window, as with the blocking switch. An entry would keep
      the private site's name in storage. The person can still add it on
      the settings page;
