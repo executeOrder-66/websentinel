@@ -351,3 +351,20 @@ check-page line.
 scripts, the predictions file and the result files are gone. These notes and
 the build notes keep the predictions' hash and every result. The driver was
 written again for the press test.
+
+## After the pass, 2026-12-09: an Errors button (F41)
+
+- **What the maintainer found:** in Chrome, WebSentinel's card showed an
+  Errors button. It was on the clean 1.0.5 copy the pass loaded from §3 on.
+- **The error:** "Unchecked runtime.lastError: The page keeping the
+  extension port is moved into back/forward cache, so the message channel
+  is closed.", from `inspect/side-panel.html`.
+- **When it happened can't be dated.** The pass looked for the button only
+  in §1, so it may have come during the pass or after it.
+- **It's flag F41.** When a tab leaves a page while Inspect Mode is on, the
+  browser closes the side panel's port with that error. The panel didn't
+  read it. Measured, it's a race that Chrome showed in 2 runs of 4.
+- **The pass's results stand.** The panel closed and Inspect Mode stopped
+  as designed. The error shows only on the extensions page.
+- **What changed:** decision 0052 has the panel read the error.
+  `docs/chrome-pass.md` now ends by looking for the button (§9).

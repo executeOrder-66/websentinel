@@ -6714,6 +6714,72 @@ given `activeTab`. That was left for the maintainer's check.
 
 F40 is resolved.
 
+## Phase 59 — The side panel's port error (decision 0052), 2026-12-09
+
+Flag F41. The maintainer found an Errors button on WebSentinel's card in
+Chrome, after the Chrome pass: "Unchecked runtime.lastError: The page
+keeping the extension port is moved into back/forward cache, so the
+message channel is closed.", from `inspect/side-panel.html`.
+
+**What was found:**
+- **The cause:** when a tab leaves a page while Inspect Mode is on, the
+  browser closes the side panel's port with that error. The panel's close
+  listener didn't read `chrome.runtime.lastError`, so the browser
+  reported it. Chrome's docs and Chromium's code agree.
+- **A race:** the panel also closes itself when the page says Inspect Mode
+  stopped, so the error shows only when the browser's close comes first.
+  Measured in headed browsers:
+  - as committed, Chrome showed it in 2 runs of 4, and Brave in 0 of 3;
+  - with the panel kept open, both showed it in 3 of 3;
+  - with the error read, 0 of 3.
+- **The other four ways of stopping** were clean in both browsers.
+
+Drafted as 0051, renumbered 0052 when 0051 and phase 58 went to flag F40.
+
+**Approved 2026-12-09** ("approve"), taken as A for both choices.
+
+### Build, 2026-12-09
+
+- **The fix:** the panel's close listener reads `chrome.runtime.lastError`
+  before `close()`, so it's read even when the panel has already closed
+  (`inspect/side-panel.js`, with a note in its opening comment).
+- **Its tests:** the fake port's close can carry an error, which the fake
+  `chrome.runtime.lastError` gives only while the listeners run.
+  - Two new tests: a close with the error, and one after "stopped", the
+    order Chrome showed it in.
+  - A third checks that the fake reports an error nobody reads.
+  - Taking the line out fails the first two, and only those.
+- **The checklists:**
+  - the release page's step 14, "The extensions page, last", with a test;
+  - `docs/chrome-pass.md`'s §9;
+  - the review workflow's step 5 in CLAUDE.md.
+
+  The new step's three elements raise the release page's own counts. It's
+  now 156 parts of the page, and 159 with `?veil`, where it was 153 and 156.
+- **The record:** a dated note in decision 0046, and CLAUDE.md's item 53.
+- **Tests:** 1,995 pass.
+- **Measured** in headed Chrome 158 and Brave, predictions hashed first
+  (`72a4811693579a5c`). All six held, and every run completed:
+  - **without the race:** `main`'s panel showed the error in 3 of 3 in
+    each browser, this branch's in 0 of 3;
+  - **this branch's extension, unchanged:** 0 of 5 in Chrome.
+
+  The runs read the panel's console. The extensions page's own list is the
+  maintainer's check.
+
+### Brave and Chrome check, 2026-12-12
+
+From the maintainer's report, "no errors in both brave and chrome", and
+screenshots:
+- **Brave, Inspect Mode** on `inspect-page.html`, with the panel as the
+  page expects;
+- **both browsers' extensions pages:** WebSentinel 1.0.5, loaded from this
+  branch's folder, with no Errors button.
+
+How many times the page was left while inspecting wasn't stated.
+
+**Phase 59 done.**
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

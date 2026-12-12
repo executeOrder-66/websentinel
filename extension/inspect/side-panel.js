@@ -18,6 +18,11 @@
 // panel off closes it at once; close() alone was measured leaving it
 // mid-animation (decision 0026 §2).
 //
+// A port the browser closes, as when the page goes into the back/forward
+// cache, comes with an error in chrome.runtime.lastError. The close
+// listener reads it even when the panel has already closed, since an
+// unread one shows as "Errors" on the extensions page (decision 0052).
+//
 // Classic script; uses popup/presentation.js and inspect/side-panel-view.js.
 
 (() => {
@@ -92,5 +97,10 @@
     }
     inspectView.render(body, message.view ?? null);
   });
-  port.onDisconnect.addListener(close);
+  port.onDisconnect.addListener(() => {
+    // A page going into the back/forward cache closes the port with an
+    // error. Reading it keeps the browser from reporting it (decision 0052).
+    void chrome.runtime.lastError;
+    close();
+  });
 })();

@@ -472,7 +472,8 @@ establish.
     sites), my scripted run, and the pass, as predicted but for one
     unexplained count. One fault found: the settings page names Brave (flag
     F39). No extension file changes. Brave stays the verification browser
-    for later phases
+    for later phases. An Errors button found after the pass is flag F41
+    (decision 0052)
 54. The file check (decision 0047; no lesson covers it) — accepted
     2026-12-02 (A for all five choices), built 2026-12-03, smoke-tested in
     Brave 2026-12-07 (the six check-page files as predicted; one gap
@@ -539,6 +540,19 @@ establish.
     - F40: after a blocking switch, the popup asks again once its tab has
       finished reloading, so "Reloading the page…" goes. It reads the
       tab's id and loading status only, and no permission is added
+59. The side panel's port error (decision 0052, flag F41; no lesson covers
+    it) — accepted 2026-12-09 (A for both choices), built and measured
+    in headed Chrome and Brave the same day (as predicted), smoke-tested
+    in Brave and Chrome 2026-12-12 (no Errors button):
+    - **The fault:** a tab leaving a page while Inspect Mode was on could
+      leave "Errors" on WebSentinel's card. The browser closes the side
+      panel's port with an error ("moved into back/forward cache"), and
+      the panel didn't read it;
+    - **The fix:** its close listener reads `chrome.runtime.lastError`
+      (`inspect/side-panel.js`);
+    - **The checklists:** the release page's new step 14, the Chrome
+      pass's checklist and the review workflow's step 5 end by looking
+      for an Errors button
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.
@@ -582,7 +596,9 @@ Each phase lands as its own branch and commit(s), reviewed before merging to `ma
 5. Load unpacked in Brave (the verification browser, per decision 0002 §1)
    and smoke-test before approving — on real sites and on
    `tests/fixtures/smoke-page.html`, `tests/fixtures/base-page.html`, `tests/fixtures/overlay-page.html`, `tests/fixtures/new-tab-page.html`, `tests/fixtures/clobber-page.html`, `tests/fixtures/blocking-page.html`, `tests/fixtures/hiding-benchmark.html`, `tests/fixtures/inspect-page.html`, `tests/fixtures/popup-page.html`, `tests/fixtures/blocked-sites-page.html` and `tests/fixtures/notification-page.html`, `tests/fixtures/download-page.html`, `tests/fixtures/dashboard-page.html`, `tests/fixtures/report-page.html`, `tests/fixtures/scan-report-page.html`, `tests/fixtures/release-page.html`, `tests/fixtures/links-page.html`, `tests/fixtures/overlay-states-page.html`, `tests/fixtures/controls-page.html`, `tests/fixtures/forms-page.html`, `tests/fixtures/frames-page.html` and `tests/fixtures/file-check-page.html` (serving instructions are on the pages) — a phase that doesn't
-   load is not done, regardless of how the code reads.
+   load is not done, regardless of how the code reads. At the end,
+   WebSentinel's card on the extensions page has no Errors button; if it
+   has one, press Errors and send a screenshot (decision 0052).
 6. Only then: normal code review (naming, duplication, test coverage, etc).
 
 ## Style
