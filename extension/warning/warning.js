@@ -12,8 +12,13 @@
 //   - "Go back" has the focus, so the safe choice is the default.
 //   - "Open it once" and "Stop blocking" end with location.replace(), so
 //     Back from the site doesn't return here.
+//
+// Decision 0053: the redirect leaves a user name or password out of the
+// fragment and adds "?credentials" to this page's address instead, so the
+// page can still say the address had them. The two buttons open the
+// address without them, whoever opened this page.
 
-import { describeBlockedAddress } from "../blocking/blocked-sites.js";
+import { describeBlockedAddress, addressWithoutCredentials, CREDENTIALS_LEFT_OUT_PARAM } from "../blocking/blocked-sites.js";
 import { buildWarningView, buildAddressFacts } from "./warning-view.js";
 
 // Requests go through ask-worker.js's requestFromWorker() (decision 0035),
@@ -23,6 +28,7 @@ const MESSAGE_TYPE = "blocked-site-warning";
 const UNAVAILABLE_TEXT = "That option isn't available now. Reload this page.";
 
 const address = location.hash.slice(1);
+const credentialsLeftOut = new URLSearchParams(location.search ?? "").has(CREDENTIALS_LEFT_OUT_PARAM);
 const byId = (id) => document.getElementById(id);
 
 function say(text) {
@@ -80,7 +86,12 @@ async function act(event, request) {
   }
   // Go back is done by the worker; the other two end by opening the site.
   if (request === "open-once" || request === "stop-blocking") {
-    location.replace(address);
+    const target = addressWithoutCredentials(address);
+    if (target === null) {
+      say(UNAVAILABLE_TEXT);
+      return;
+    }
+    location.replace(target);
   }
 }
 
@@ -95,7 +106,7 @@ async function start() {
   const state = !answered ? "no-answer" : reply?.ok === true ? reply.state : "invalid";
   const view = buildWarningView(state);
   // No answer: the address isn't shown, since nothing confirmed it's blocked.
-  render(view, view.state === "invalid" || view.state === "no-answer" ? null : describeBlockedAddress(address));
+  render(view, view.state === "invalid" || view.state === "no-answer" ? null : describeBlockedAddress(address, { credentialsLeftOut }));
 }
 
 byId("settings").addEventListener("click", () => chrome.runtime.openOptionsPage());

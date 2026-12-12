@@ -6784,6 +6784,74 @@ How many times the page was left while inspecting wasn't stated.
 
 **Phase 59 done.**
 
+## Phase 60 — A blocked address's user name and password (decision 0053), 2026-12-12
+
+Flag F35, the Build Track's flag 86, measured headless in Brave on
+2026-11-05. The blocked-sites redirect puts the whole requested address
+in the warning page's address (`#\0`), and the browser keeps that in its
+history.
+
+**Measured first,** in headed Brave and Chrome 158 (predictions
+`bb2a46958e5d922a`, all nine held):
+- **The leak:** the warning page's history row held a blocked address's
+  user name and password, for a typed address and a clicked link. The
+  browser's own row for the blocked address had them stripped.
+- **A candidate:** a second rule that leaves them out removed them from
+  History.
+- **What stays anyway:**
+  - the query and fragment, in the browser's own row;
+  - the session files, which keep any address's user name and password,
+    blocked or not.
+- **The page's note was wrong:** it said "They aren't shown or kept."
+  Lesson 10.15.3 §3 said "nothing stores it" after measuring that the
+  fragment is in history.
+
+**Approved 2026-12-12** ("approve"), taken as A for all three choices:
+- leave them out with a second rule, and reword the note;
+- keep the query and fragment;
+- the next release's notes say how to delete rows already in history.
+
+### Build, 2026-12-12
+
+- **The rule:** 900004, at priority 201:
+  - `regexFilter` `^(https?://)[^/?#]*@(.*)$`;
+  - to `warning.html?credentials#\1\2`.
+- **The warning page:**
+  - reads `?credentials`, and says "The address had a username or
+    password. WebSentinel left them out, so this page doesn't show them
+    and opening the site won't send them.";
+  - its two buttons open the address without them, even when another page
+    opened the warning page with them.
+- **The check page:** a new case, "A link with a user name and password",
+  and a step for it.
+- **Tests:** 2,026 pass, six of them new, and six mutants are all caught.
+- **Measured** in headed Brave and Chrome, predictions hashed first
+  (`fcfeae4164c05774` and `1cbcdffef55cf2c4`), all held:
+  - **History:** no blocked user name or password, and the warning rows
+    carry `?credentials`.
+  - **"Open it once":** the site asked for a password, and the browser
+    sent none. The control shows it would have sent one it held.
+  - **Two odd addresses** (`a@b:c@`, and `%2F` and `%40` in a password):
+    parsed as in Node, and left out.
+- **The record:** decision 0010 §5's note, `docs/models.md`,
+  `docs/lesson-map.md`, F35's entry and CLAUDE.md's item 60.
+
+### Brave check, 2026-12-12
+
+By the maintainer, with this branch's extension and check page:
+- **The warning page:** the new note, and the full address
+  `warning.html?credentials#http://blocked.localhost:8000/blocked-landing.html?case=credentials&load=…`,
+  with no user name or password.
+- **"Open it once"** loaded the landing page.
+- **History search:**
+  - `warning.html` found WebSentinel's warning entries by their address;
+  - `fixture-user` found nothing.
+- **Found:** after "Open it once", the warning entry took the landing
+  page's title. So the next release's notes say to search for
+  `warning.html`, not for the title.
+
+**Phase 60 done.** F35 is resolved.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

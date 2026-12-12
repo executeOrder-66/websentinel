@@ -12,6 +12,9 @@ import {
   MAX_BLOCKED_SITES,
   BLOCKED_SITE_RULE_IDS,
   BLOCKED_SITE_PRIORITY,
+  CREDENTIALS_PRIORITY,
+  CREDENTIALS_FILTER,
+  CREDENTIALS_LEFT_OUT_PARAM,
   OPEN_ONCE_PRIORITY,
   normaliseHostname,
   cleanSiteList,
@@ -21,7 +24,8 @@ import {
   isBlockedSiteRuleId,
   rulesDiffer,
   blockedAddressState,
-  describeBlockedAddress
+  describeBlockedAddress,
+  addressWithoutCredentials
 } from "../extension/blocking/blocked-sites.js";
 import { SITE_ALLOW_PRIORITY } from "../extension/blocking/site-switch.js";
 
@@ -98,13 +102,19 @@ const WARNING_URL = "chrome-extension://abcdefghijklmnopabcdefghijklmnop/warning
 const EXTENSION_ID = "abcdefghijklmnopabcdefghijklmnop";
 const rules = (sites, action) => buildBlockedSiteRules({ sites, action, warningPageUrl: WARNING_URL, extensionId: EXTENSION_ID });
 
-test("with a warning: a redirect for pages, a block for frames, and the open-once allow", () => {
+test("with a warning: a redirect for pages, one without a user name or password, a block for frames, and the open-once allow", () => {
   assert.deepEqual(rules(["blocked.localhost", "Example.com"], "warn"), [
     {
       id: BLOCKED_SITE_RULE_IDS.redirect,
       priority: BLOCKED_SITE_PRIORITY,
       action: { type: "redirect", redirect: { regexSubstitution: `${WARNING_URL}#\\0` } },
       condition: { regexFilter: "^https?://.*", requestDomains: ["blocked.localhost", "example.com"], resourceTypes: ["main_frame"] }
+    },
+    {
+      id: BLOCKED_SITE_RULE_IDS.credentials,
+      priority: CREDENTIALS_PRIORITY,
+      action: { type: "redirect", redirect: { regexSubstitution: `${WARNING_URL}?credentials#\\1\\2` } },
+      condition: { regexFilter: "^(https?://)[^/?#]*@(.*)$", requestDomains: ["blocked.localhost", "example.com"], resourceTypes: ["main_frame"] }
     },
     {
       id: BLOCKED_SITE_RULE_IDS.frames,
@@ -128,7 +138,7 @@ test("with a warning: a redirect for pages, a block for frames, and the open-onc
 test("with \"stop it\" there's no open-once rule, and with no sites there are no rules", () => {
   assert.deepEqual(
     rules(["example.com"], "stop").map((rule) => rule.id),
-    [BLOCKED_SITE_RULE_IDS.redirect, BLOCKED_SITE_RULE_IDS.frames]
+    [BLOCKED_SITE_RULE_IDS.redirect, BLOCKED_SITE_RULE_IDS.credentials, BLOCKED_SITE_RULE_IDS.frames]
   );
   assert.deepEqual(rules([], "warn"), []);
   assert.deepEqual(rules(["not a site"], "warn"), []);
@@ -138,6 +148,11 @@ test("the rules sit above the per-site switch and the lists, and open-once above
   assert.ok(BLOCKED_SITE_PRIORITY > SITE_ALLOW_PRIORITY);
   assert.ok(BLOCKED_SITE_PRIORITY > 1);
   assert.ok(OPEN_ONCE_PRIORITY > BLOCKED_SITE_PRIORITY);
+  // Two redirects of equal priority have no agreed order (decision 0053
+  // §2.1), and open-once must still win over both.
+  assert.ok(CREDENTIALS_PRIORITY > BLOCKED_SITE_PRIORITY);
+  assert.ok(OPEN_ONCE_PRIORITY > CREDENTIALS_PRIORITY);
+  assert.ok(isBlockedSiteRuleId(BLOCKED_SITE_RULE_IDS.credentials));
   for (const rule of rules(["example.com"], "warn")) {
     assert.ok(isBlockedSiteRuleId(rule.id), rule.id);
     // requestDomains, never urlFilter (Lesson 10.15.2 §6).
@@ -180,6 +195,53 @@ test("the page is given the host, protocol and port of an address, never its pat
   assert.equal(describeBlockedAddress("https://example.com/").port, "");
   assert.equal(describeBlockedAddress("javascript:alert(1)"), null);
   assert.equal(describeBlockedAddress("nonsense"), null);
+});
+
+// --- A user name and password (decision 0053) ------------------------------
+
+// What the browser does with the two redirect rules, in JavaScript: the
+// credentials rule, at the higher priority, wherever its pattern matches,
+// else the general one. RE2 and JavaScript read this pattern alike. The
+// addresses are parsed first, as the browser has them; headed Brave and
+// Chrome are the build's measurement (decision 0053 §5).
+function redirectFor(address) {
+  const href = new URL(address).href;
+  const match = new RegExp(CREDENTIALS_FILTER).exec(href);
+  return match ? `${WARNING_URL}?${CREDENTIALS_LEFT_OUT_PARAM}#${match[1]}${match[2]}` : `${WARNING_URL}#${href}`;
+}
+
+test("an address with a user name or password is redirected without them, and marked", () => {
+  const cases = [
+    ["http://user:pass@blocked.localhost:8000/p?q=1#f", "?credentials#http://blocked.localhost:8000/p?q=1#f"],
+    ["https://user@blocked.localhost/", "?credentials#https://blocked.localhost/"],
+    ["http://:pass@blocked.localhost/", "?credentials#http://blocked.localhost/"],
+    // Parsed first: a second "@" in the user name becomes %40.
+    ["http://a@b:c@blocked.localhost/x", "?credentials#http://blocked.localhost/x"],
+    ["http://us%2Fer:p%40ss@blocked.localhost/", "?credentials#http://blocked.localhost/"],
+    // An "@" after the host is the address's own, not a user name.
+    ["http://blocked.localhost/a@b?c@d#e@f", "#http://blocked.localhost/a@b?c@d#e@f"],
+    ["http://blocked.localhost/", "#http://blocked.localhost/"]
+  ];
+  for (const [address, expected] of cases) {
+    const target = redirectFor(address);
+    assert.equal(target, `${WARNING_URL}${expected}`, address);
+    const fragment = target.slice(target.indexOf("#") + 1);
+    const url = new URL(fragment);
+    assert.equal(url.username + url.password, "", address);
+    assert.equal(url.hostname, "blocked.localhost", address);
+  }
+});
+
+test("the page is told a user name or password was left out, and opens the address without them", () => {
+  assert.equal(describeBlockedAddress("http://blocked.localhost/", { credentialsLeftOut: true }).hasCredentials, true);
+  assert.equal(describeBlockedAddress("http://blocked.localhost/").hasCredentials, false);
+
+  assert.equal(addressWithoutCredentials("http://user:pw@blocked.localhost:8000/p?q=1#f"), "http://blocked.localhost:8000/p?q=1#f");
+  assert.equal(addressWithoutCredentials("https://user@blocked.localhost/"), "https://blocked.localhost/");
+  // Without them, the address is kept as given.
+  assert.equal(addressWithoutCredentials("http://blocked.localhost/p?q=1#f"), "http://blocked.localhost/p?q=1#f");
+  assert.equal(addressWithoutCredentials("javascript:alert(1)"), null);
+  assert.equal(addressWithoutCredentials("nonsense"), null);
 });
 
 // --- Storage -----------------------------------------------------------------

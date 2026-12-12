@@ -1404,15 +1404,19 @@ test("the rules follow the list and its setting, and leave other rules alone", a
   await settle();
   assert.deepEqual(ourRules().map((rule) => [rule.id, rule.action.type]), [
     [900001, "redirect"],
+    [900004, "redirect"],
     [900002, "block"],
     [900003, "allow"]
   ]);
   assert.equal(ourRules()[0].action.redirect.regexSubstitution, `${WARNING_PAGE_URL}#\\0`);
-  assert.deepEqual(ourRules()[2].condition.initiatorDomains, ["abcdefghijklmnopabcdefghijklmnop"]);
+  // Decision 0053: an address with a user name or password, without them.
+  assert.equal(ourRules()[1].action.redirect.regexSubstitution, `${WARNING_PAGE_URL}?credentials#\\1\\2`);
+  assert.equal(ourRules()[1].priority, 201);
+  assert.deepEqual(ourRules()[3].condition.initiatorDomains, ["abcdefghijklmnopabcdefghijklmnop"]);
 
   changeList(["blocked.localhost"], "stop");
   await settle();
-  assert.deepEqual(ourRules().map((rule) => rule.id), [900001, 900002]);
+  assert.deepEqual(ourRules().map((rule) => rule.id), [900001, 900004, 900002]);
 
   changeList([]);
   await settle();
@@ -1445,7 +1449,7 @@ test("the browser starting locks the storage and rewrites the rules even when th
   await startupListeners[0]();
   assert.deepEqual(accessLevels, [{ accessLevel: "TRUSTED_CONTEXTS" }]);
   assert.equal(writes(), before + 1);
-  assert.equal(ourRules().length, 3);
+  assert.equal(ourRules().length, 4);
 });
 
 function askWarning(request, url = `${WARNING_PAGE_URL}#http://sub.blocked.localhost:8000/landing?case=1`, overrides = {}) {
@@ -1464,6 +1468,10 @@ test("the warning page is told its state from its own address and the current li
   assert.deepEqual(await askWarning("open", `${WARNING_PAGE_URL}#http://other.localhost/`), { ok: true, state: "not-listed" });
   assert.deepEqual(await askWarning("open", `${WARNING_PAGE_URL}#javascript:alert(1)`), { ok: true, state: "invalid" });
   assert.deepEqual(await askWarning("open", WARNING_PAGE_URL), { ok: true, state: "invalid" });
+  // The mark the credentials rule adds (decision 0053) changes nothing here.
+  localData.blockedSiteAction = "warn";
+  assert.deepEqual(await askWarning("open", `${WARNING_PAGE_URL}?credentials#http://sub.blocked.localhost:8000/landing`), { ok: true, state: "warn" });
+  assert.deepEqual(await askWarning("open-once", `${WARNING_PAGE_URL}?credentials#http://sub.blocked.localhost:8000/landing`), { ok: true });
 });
 
 test("only the warning page's own top frame is answered", async () => {

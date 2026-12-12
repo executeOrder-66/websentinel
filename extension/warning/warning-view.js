@@ -69,7 +69,9 @@ export const FACT_LABELS = Object.freeze({ hostname: "Site", protocol: "Protocol
 const FACT_NOTES = Object.freeze({
   query: "The address had a query string. It isn't shown.",
   hash: "The address had a fragment. It isn't shown.",
-  credentials: "The address had a username or password. They aren't shown or kept."
+  // What WebSentinel did, not what the browser keeps: its own session files
+  // hold any address's user name and password (decision 0053 §2.2).
+  credentials: "The address had a username or password. WebSentinel left them out, so this page doesn't show them and opening the site won't send them."
 });
 
 // { state, heading, lines, actions: [{ id, label, note }] }. An unknown

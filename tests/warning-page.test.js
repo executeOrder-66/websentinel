@@ -13,9 +13,14 @@ import { askWorkerGlobals, limitClock } from "./helpers/ask-worker.js";
 
 const PAGE_IDS = { heading: "h1", lines: "div", facts: "dl", notes: "ul", actions: "div", status: "p", settings: "button" };
 const ADDRESS = "http://user:pw@blocked.localhost:8000/secret/path?token=abc";
+// The same address as the redirect now gives it (decision 0053): the user
+// name and password left out, and "?credentials" on the page's address.
+const REDIRECTED = "http://blocked.localhost:8000/secret/path?token=abc";
+const CREDENTIALS_NOTE =
+  "The address had a username or password. WebSentinel left them out, so this page doesn't show them and opening the site won't send them.";
 
 // Opens the page with the worker answering `reply(message)`.
-async function openWarning({ reply = () => ({ ok: true, state: "warn" }), framed = false, hash = `#${ADDRESS}`, clock } = {}) {
+async function openWarning({ reply = () => ({ ok: true, state: "warn" }), framed = false, hash = `#${ADDRESS}`, search = "", clock } = {}) {
   const page = fakePage(PAGE_IDS);
   const sent = [];
   const replaced = [];
@@ -35,7 +40,7 @@ async function openWarning({ reply = () => ({ ok: true, state: "warn" }), framed
   const module = await loadPage(new URL("../extension/warning/warning.js", import.meta.url).href, {
     document: page.document,
     window: { self, top: framed ? {} : self },
-    location: { hash, replace: (url) => replaced.push(url) },
+    location: { hash, search, replace: (url) => replaced.push(url) },
     chrome,
     // ask-worker.js, which warning.html loads first (decision 0035).
     ...askWorkerGlobals(chrome, clock)
@@ -66,7 +71,7 @@ test("with a warning: the heading, the site's host, protocol and port, notes, an
   );
   assert.deepEqual(shown.page.byId.notes.children.map((child) => child.textContent), [
     "The address had a query string. It isn't shown.",
-    "The address had a username or password. They aren't shown or kept."
+    CREDENTIALS_NOTE
   ]);
   assert.deepEqual(shown.buttons(), ["Go back", "Open it once", "Stop blocking this site"]);
   assert.equal(shown.page.focused.id, "action-go-back");
@@ -142,9 +147,28 @@ test("Open it once and Stop blocking ask the worker, then replace the page with 
     await shown.press(request);
 
     assert.deepEqual(shown.sent.at(-1), { type: "blocked-site-warning", request });
-    assert.deepEqual(shown.replaced, [ADDRESS]);
+    // Opened by another page with a user name and password in its fragment,
+    // the page still doesn't pass them on (decision 0053 §3.1).
+    assert.deepEqual(shown.replaced, [REDIRECTED]);
     assert.ok(shown.page.byId.actions.querySelectorAll("button").every((button) => button.disabled));
   }
+});
+
+test("after the redirect left a user name or password out, the page says so, and opens the address as given", async () => {
+  const reply = (message) => (message.request === "open" ? { ok: true, state: "warn" } : { ok: true });
+  const shown = await openWarning({ reply, hash: `#${REDIRECTED}`, search: "?credentials" });
+  assert.deepEqual(shown.page.byId.notes.children.map((child) => child.textContent), ["The address had a query string. It isn't shown.", CREDENTIALS_NOTE]);
+  await shown.press("open-once");
+  assert.deepEqual(shown.replaced, [REDIRECTED]);
+
+  // Without the mark, and without them in the address, there's no such note.
+  const plain = await openWarning({ reply, hash: `#${REDIRECTED}` });
+  assert.deepEqual(plain.page.byId.notes.children.map((child) => child.textContent), ["The address had a query string. It isn't shown."]);
+});
+
+test("the page no longer says the user name and password aren't kept", () => {
+  assert.ok(ALL_WARNING_SENTENCES.includes(CREDENTIALS_NOTE));
+  assert.ok(!ALL_WARNING_SENTENCES.some((sentence) => /kept/.test(sentence)));
 });
 
 test("Go back is left to the worker, and a refusal or failure is said, not acted on", async () => {
