@@ -38,6 +38,11 @@ function openPanel(search = "?tab=42") {
   const windowListeners = {};
   const connections = [];
   const toWorker = [];
+  // As in Chromium (decision 0052 §2.1): a port's close can carry an error,
+  // which chrome.runtime.lastError gives only while the close listeners run,
+  // and which is reported afterwards unless one of them read it.
+  let lastError = null;
+  const unread = [];
   const context = vm.createContext({
     console,
     URLSearchParams,
@@ -53,6 +58,13 @@ function openPanel(search = "?tab=42") {
     chrome: {
       runtime: {
         id: FAKE_EXTENSION_ID,
+        get lastError() {
+          if (lastError === null) {
+            return undefined;
+          }
+          lastError.read = true;
+          return { message: lastError.message };
+        },
         sendMessage: async (message) => {
           toWorker.push(JSON.parse(JSON.stringify(message)));
         }
@@ -75,8 +87,14 @@ function openPanel(search = "?tab=42") {
             deliver(message) {
               for (const listener of port.messageListeners) listener(JSON.parse(JSON.stringify(message)));
             },
-            drop() {
+            // The page's side or the browser's, with an error's message or none.
+            drop(errorMessage) {
+              lastError = errorMessage === undefined ? null : { message: errorMessage, read: false };
               for (const listener of port.disconnectListeners) listener();
+              if (lastError !== null && !lastError.read) {
+                unread.push(lastError.message);
+              }
+              lastError = null;
             }
           };
           connections.push(port);
@@ -93,6 +111,7 @@ function openPanel(search = "?tab=42") {
     stop,
     connections,
     toWorker,
+    unread,
     get port() {
       return connections[0];
     },
@@ -202,6 +221,39 @@ test("when the port closes (the page left), the panel says Inspect Mode is off a
   assert.equal(panel.text(), STOPPED);
   assert.deepEqual(panel.toWorker, [{ type: "inspect-panel-closed" }]);
   assert.deepEqual(panel.port.posted, [], "nothing is sent on a closed port");
+  assert.deepEqual(panel.unread, []);
+});
+
+// The browser's words for the close, from the maintainer's extensions page
+// in Chrome, 2026-12-09 (decision 0052).
+const BFCACHE_CLOSE = "The page keeping the extension port is moved into back/forward cache, so the message channel is closed.";
+
+test("when the browser closes the port with an error (the page went into the back/forward cache), the panel reads it, then closes, once", async () => {
+  const panel = openPanel();
+  panel.port.drop(BFCACHE_CLOSE);
+  await settle();
+
+  assert.deepEqual(panel.unread, [], "an unread error shows as Errors on the extensions page");
+  assert.equal(panel.text(), STOPPED);
+  assert.deepEqual(panel.toWorker, [{ type: "inspect-panel-closed" }]);
+});
+
+test("the error is read even when the page's \"stopped\" closed the panel first, the order Chrome showed it in", async () => {
+  const panel = openPanel();
+  panel.port.deliver({ type: "view", view: { status: "stopped" } });
+  panel.port.drop(BFCACHE_CLOSE);
+  await settle();
+
+  assert.deepEqual(panel.unread, []);
+  assert.equal(panel.text(), STOPPED);
+  assert.deepEqual(panel.toWorker, [{ type: "inspect-panel-closed" }]);
+});
+
+test("the fake reports an error no close listener reads", () => {
+  const panel = openPanel();
+  panel.port.disconnectListeners.length = 0;
+  panel.port.drop(BFCACHE_CLOSE);
+  assert.deepEqual(panel.unread, [BFCACHE_CLOSE]);
 });
 
 test("an address with no usable tab connects to nothing and asks the worker to close the panel", async () => {

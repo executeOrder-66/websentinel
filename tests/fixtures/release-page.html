@@ -114,12 +114,12 @@ wherever a step says <strong>(screenshot)</strong>.</p>
   toolbar from the puzzle-piece menu.</li>
   <li><strong>Start the server and open this page</strong> in the new window, at
   <code>http://localhost:8000/release-page.html</code>. The table above shows
-  153 parts of the page, 11 links, 4 buttons, 2 forms and 1 embedded frame, then 0
+  156 parts of the page, 11 links, 4 buttons, 2 forms and 1 embedded frame, then 0
   navigations, 0 elements added, none, 0 and no.</li>
   <li><strong>Scan.</strong> Open the popup and press Scan Page. The popup shows "Highest severity: High"
   and "Risk score: 65/100.", and two findings: "Unusual link address" at High, on 3 parts of the page, and
   "Password or payment form sends to another site" at Medium, on 1 part of the page. Press Open full
-  report <strong>(screenshots of the popup and the report)</strong>: the report page says "Checked 153
+  report <strong>(screenshots of the popup and the report)</strong>: the report page says "Checked 156
   parts of the page, including 11 links, 4 buttons, 2 forms and 1 embedded frame.", the same numbers as
   the table. The popup doesn't show that sentence. Then come back to this page's tab.</li>
   <li><strong>A page that can't be scanned.</strong> Open a new tab (<code>brave://newtab</code>), open the
@@ -158,7 +158,7 @@ wherever a step says <strong>(screenshot)</strong>.</p>
   <li><strong>The click-catching layer, in its own tab.</strong> Open
   <code>http://localhost:8000/release-page.html?veil</code> in a new tab. A nearly invisible layer covers
   the page, so nothing on it can be clicked, and "A link under the layer" sits at the top, under it. The
-  table shows 156 parts of the page and 12 links. Scan it once: the popup adds "Invisible layer may
+  table shows 159 parts of the page and 12 links. Scan it once: the popup adds "Invisible layer may
   catch your clicks" at High, because the browser says a click on that link would land on the layer, and
   the risk score is 100/100 (the total, 105, capped). Leave the tab open.</li>
   <li><strong>The dashboard.</strong> From the popup, press "Open dashboard" <strong>(screenshot of
@@ -171,6 +171,8 @@ wherever a step says <strong>(screenshot)</strong>.</p>
   the card's Details, then Extension options), add <code>blocked-release.localhost</code>, and keep "Show
   a warning". On this page, click "Blocked site": WebSentinel's warning page opens instead
   <strong>(screenshot)</strong>. Press Go back, then remove the site in settings.</li>
+  <li><strong>The extensions page, last.</strong> Back in <code>brave://extensions</code>, WebSentinel's
+  card has no Errors button. If it has one, press Errors and send a screenshot.</li>
 </ol>
 
 <script>

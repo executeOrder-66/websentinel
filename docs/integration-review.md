@@ -489,6 +489,27 @@ fixed.**
   line says so. **Resolved:** checked in Brave 2026-11-26: in the 8 frame
   states and on two bbc.com advertisements, an Inspect press selected the
   frame and the frame's page got nothing, and Esc stopped Inspect Mode.
+- **F41. An unread port error shows as "Errors" on the extensions page**
+  (decision 0026, `inspect/side-panel.js`). *Found 2026-12-09 by the
+  maintainer in Chrome, after the Chrome pass (decision 0046).*
+  - **What happens:** WebSentinel's card showed an Errors button, with
+    "Unchecked runtime.lastError: The page keeping the extension port is
+    moved into back/forward cache, so the message channel is closed.",
+    from `inspect/side-panel.html`. When a tab leaves a page while Inspect
+    Mode is on, the browser closes the side panel's port with that error.
+    The panel's `onDisconnect` listener closes the panel but never reads
+    `chrome.runtime.lastError`, so the browser reports it.
+  - **What the person sees:** only the Errors button. The panel closes and
+    Inspect Mode stops, as decision 0026 has it.
+  - **Measured:** Chrome 158 in 2 runs of 4, Brave in 0 of 3. It's a race
+    with the panel closing itself. With the panel kept open, both browsers
+    showed it in 3 of 3. Reading the error showed it in 0 of 3.
+
+  *Decision:* **resolved by decision 0052**, accepted 2026-12-09 (A for
+  both choices) and built the same day. The panel's close listener reads
+  the error. The release page, the Chrome pass's checklist and the review
+  workflow now end by looking for an Errors button. Checked by the
+  maintainer 2026-12-12: no Errors button in Brave or Chrome.
 - **F39. The settings page names Brave in Chrome.** *Found 2026-12-07, in
   the Chrome pass (decision 0046). Recorded first as F34, in `98cc305`, and
   renumbered at the merge into `main` (2026-12-09), since F34 and F35 had

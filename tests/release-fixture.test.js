@@ -421,3 +421,21 @@ test("the manifest's version is the one step 2 shows, in a form Chrome accepts",
   assert.ok(parts.every((part) => /^(0|[1-9][0-9]*)$/.test(part) && Number(part) <= 65535));
   assert.ok(parts.some((part) => part !== "0"));
 });
+
+// Decision 0052: an error left unread shows only as an Errors button on
+// WebSentinel's card, so the pass looks for one when it loads (step 2) and
+// again when it ends, after the steps that inspect and leave pages.
+test("the pass looks for an Errors button when it loads and again in its last step", () => {
+  const start = html.indexOf('<ol id="steps">');
+  const steps = html
+    .slice(start, html.indexOf("</ol>", start))
+    .split(/^ {2}<li>/m)
+    .slice(1)
+    .map((step) => step.replace(/\s+/g, " ").trim());
+  assert.equal(steps.length, 14);
+  assert.ok(steps[1].includes("with no Errors button"));
+  assert.equal(
+    steps.at(-1),
+    "<strong>The extensions page, last.</strong> Back in <code>brave://extensions</code>, WebSentinel's card has no Errors button. If it has one, press Errors and send a screenshot.</li>"
+  );
+});

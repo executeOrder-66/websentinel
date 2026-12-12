@@ -40,7 +40,7 @@ The rest it checked, and your pass confirms it in Chrome's own windows.
 
 ## 2. The release page
 
-`http://localhost:8000/release-page.html`. Its 13 steps as written, but:
+`http://localhost:8000/release-page.html`. Its 14 steps as written, but:
 - **step 1:** done in §1;
 - **step 2:** done in §1;
 - **step 5:** a new tab is chrome://newtab;
@@ -51,6 +51,7 @@ The rest it checked, and your pass confirms it in Chrome's own windows.
   because a popup opened by a script doesn't get the toolbar click's
   access to the tab. **(by hand only)**
 - **step 12, the nine reports:** **(by hand only)**
+- **step 14:** done in §9, at the end.
 
 ## 3. Blocking and hiding
 
@@ -101,6 +102,15 @@ only)**:
 
 bbc.com and theguardian.com: Scan Page, then "Inspect an element" on a
 link or two **(screenshots)**.
+
+## 9. The extensions page, last
+
+Back in chrome://extensions: WebSentinel's card has no Errors button. If it
+has one, press Errors and send a screenshot. **(by hand only)**
+
+Added after the pass of 2026-12-07, which looked only in §1. An Errors
+button was found afterwards: an error the side panel left unread when a tab
+left a page while Inspect Mode was on (flag F41, decision 0052).
 
 ## What to send
 
