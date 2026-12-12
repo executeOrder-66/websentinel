@@ -525,6 +525,20 @@ establish.
     browser and the browser doesn't ask again after a turn-off
     (`permissions.remove()` keeps the grant). The download test page's
     steps 2 and 3 match
+58. The popup's Settings button, download switch and reload line
+    (decision 0051, flag F40) — accepted 2026-12-09 (A for all three),
+    checked with the maintainer first (Allow, pressed after the prompt had
+    closed the popup, granted the permission), built and measured in
+    headed Brave the same day, Brave-checked by the maintainer 2026-12-12:
+    - one Settings button beside "Open dashboard"
+      (`popup/settings-button.js`), in place of Blocked sites' "Manage"
+      and the Downloads section's "Settings";
+    - "Turn on download checks" and "Turn off download checks" in the
+      popup too, sharing `downloads/download-switch.js` with the settings
+      page;
+    - F40: after a blocking switch, the popup asks again once its tab has
+      finished reloading, so "Reloading the page…" goes. It reads the
+      tab's id and loading status only, and no permission is added
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

@@ -1,6 +1,8 @@
 // The popup's blocked-sites line (decision 0010): how many sites the person
-// has listed, a button to the settings page where they're managed, and,
-// since the 2026-10-24 amendment, "Block <site>" for the page in this tab.
+// has listed and, since the 2026-10-24 amendment, "Block <site>" for the
+// page in this tab. The list is managed on the settings page, reached by the
+// popup's Settings button (decision 0051 §3.1, which removed this section's
+// "Manage").
 //
 // The site is the page's hostname exactly as the blocking panel shows it,
 // from the same worker reply (blocking-panel.js's blockingPanelShown), so
@@ -20,7 +22,7 @@ const blockButton = document.getElementById("block-site-button");
 const undoButton = document.getElementById("block-site-undo");
 
 export const BLOCK_SITE_TEXT = Object.freeze({
-  privateWindow: "Sites can't be added from a private window here. Manage can add one.",
+  privateWindow: "Sites can't be added from a private window here. Settings can add one.",
   noSite: "WebSentinel can't tell which site this page is on.",
   unusable: "This page's address can't be added to the list.",
   listed: "This site is on your list.",
@@ -81,8 +83,6 @@ function show({ sites, offer, text }) {
   added = null;
   say(text ?? offer?.text);
 }
-
-document.getElementById("blocked-sites-button").addEventListener("click", () => chrome.runtime.openOptionsPage());
 
 blockButton.addEventListener("click", async () => {
   const site = offered;

@@ -130,3 +130,13 @@ test("the page's expected summary is what the panel would say for its two blocke
   const expected = /<span id="expected-summary">"([\s\S]*?)"<\/span>/.exec(html)[1].replace(/\s+/g, " ");
   assert.equal(nodes["blocking-summary"].textContent, expected);
 });
+
+// Decision 0051 §3.3 (flag F40): the page says the popup's reload line goes
+// once the page has reloaded, quoting the line as the panel has it.
+test("the page's switch steps quote the panel's reload line and say it goes", () => {
+  const panelSource = readFileSync(path.join(ROOT, "extension/popup/blocking-panel.js"), "utf8");
+  const reloading = /const RELOADING_NOTE = "([^"]+)";/.exec(panelSource)[1];
+  const text = html.replace(/\s+/g, " ");
+  assert.ok(text.includes(`once it has, the popup's "${reloading}" goes and it says "Off for localhost."`));
+  assert.doesNotMatch(text, /in the popup and reload this page/);
+});

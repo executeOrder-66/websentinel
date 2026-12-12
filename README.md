@@ -70,16 +70,17 @@ EasyList's pop-up list is closed after it opens, and the popup counts those
 too. The tab's request has already been sent by then, so this cleans up
 after a pop-up rather than preventing it (decision 0009).
 
-**Blocked sites** (popup → "Blocked sites" → Manage, or "Block <site>" there
-for the page you're on, with Undo) is a list of sites you never want to
-open. The browser stops a listed site before its request
+**Blocked sites** (popup → Settings, or "Block <site>" in the popup's
+"Blocked sites" for the page you're on, with Undo) is a list of sites you
+never want to open. The browser stops a listed site before its request
 leaves and shows WebSentinel's warning page instead, with Go back, Open it
 once, and Stop blocking this site. A listed site inside another site's frame
 is blocked too. You add every entry yourself; WebSentinel never adds one
 (decision 0010).
 
-**Download checks** are off until you turn them on in settings (your browser
-may first ask you to let WebSentinel "Manage your downloads"). When a download
+**Download checks** are off until you turn them on, in the popup's Downloads
+section or in settings (your browser may first ask you to let WebSentinel
+"Manage your downloads"). When a download
 finishes, WebSentinel compares the file that arrived with its address and
 name. A program where a document, image, audio/video file or archive was
 suggested (a link to `video.mp4` that saves `player.exe`, or a file saved as

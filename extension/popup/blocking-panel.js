@@ -23,7 +23,8 @@ const BLOCKING_UNAVAILABLE_TEXT = {
 
 // Chrome applies the switch when a page loads (blocking/site-switch.js), so
 // the worker reloads the tab after a switch; if it couldn't, the person is
-// asked to.
+// asked to. Either note stays until the panel asks again after the load
+// (below).
 const RELOADING_NOTE = "Reloading the page…";
 const RELOAD_NOTE = "Reload the page for this to take effect.";
 
@@ -121,10 +122,65 @@ async function askWorker(message, options) {
   return response;
 }
 
-blockingButton.addEventListener("click", () => {
-  if (shownState) {
-    return askWorker({ type: "set-blocking", blocking: !shownState.blocking }, { changed: true });
+// After a switch, the panel asks for the state again once its tab has
+// finished loading, so the note goes and the count for the new page load
+// shows (decision 0051 §3.3, flag F40). Nothing told it before, so the note
+// stayed until the popup was opened again.
+//
+// The worker's answer and the finished load can come in either order, so
+// whichever comes last asks. A load counts only if the tab started loading
+// after the press: a page still loading when the button was pressed
+// doesn't end the wait. If the worker couldn't reload the page, the
+// person's own reload ends it the same way.
+//
+// The panel reads its tab's id and loading status only. Neither needs the
+// "tabs" permission (Chrome's tabs reference; decision 0051 §2.3). Counting
+// after the reload still has activeTab: Chromium keeps it across
+// same-origin navigations on web pages (decision 0051's build notes).
+const blockingTabId = chrome.tabs?.query
+  ? chrome.tabs.query({ active: true, currentWindow: true }).then(
+      ([tab]) => tab?.id ?? null,
+      () => null
+    )
+  : Promise.resolve(null);
+let blockingSwitch = null;
+
+function askAfterSwitch() {
+  if (!blockingSwitch?.answered || !blockingSwitch.loaded) {
+    return;
   }
+  blockingSwitch = null;
+  return askWorker({ type: "blocking-state" });
+}
+
+chrome.tabs?.onUpdated?.addListener(async (tabId, changeInfo) => {
+  const pending = blockingSwitch;
+  if (!pending || tabId !== (await blockingTabId)) {
+    return;
+  }
+  if (changeInfo.status === "loading") {
+    pending.loading = true;
+  } else if (changeInfo.status === "complete" && pending.loading) {
+    pending.loaded = true;
+    return askAfterSwitch();
+  }
+});
+
+blockingButton.addEventListener("click", async () => {
+  if (!shownState) {
+    return;
+  }
+  const pending = (blockingSwitch = { answered: false, loading: false, loaded: false });
+  const response = await askWorker({ type: "set-blocking", blocking: !shownState.blocking }, { changed: true });
+  if (blockingSwitch !== pending) {
+    return;
+  }
+  if (response?.type !== "blocking-state") {
+    blockingSwitch = null;
+    return;
+  }
+  pending.answered = true;
+  return askAfterSwitch();
 });
 
 // The panel's state when the popup opens. The blocked-sites line

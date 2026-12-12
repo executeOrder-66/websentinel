@@ -212,6 +212,12 @@ page can't load under the old setting.
   setting until reloaded.
 - **If the reload fails,** the popup asks the person to reload.
 
+**Note (2026-12-09):** decision 0051 (flag F40). "Reloading the page…"
+stayed until the popup was opened again, since nothing told the panel the
+reload had finished. Now the panel asks for the state again once its tab
+has finished loading, so the line goes and the count for the new page load
+shows. It reads the tab's id and loading status only.
+
 ### Phases
 
 | Phase | Builds | Smoke-tested by |

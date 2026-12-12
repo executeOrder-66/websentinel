@@ -80,5 +80,16 @@ test("the page's step 3 is the popup's line, and step 2 allows for no prompt", (
   const quoted = text.match(/Open the popup: Downloads should say "([^"]+)"/);
   assert.ok(quoted, "step 3");
   assert.equal(quoted[1], popupLine);
-  assert.match(text, /If Brave asks, note what its prompt says, and allow it\. It doesn't ask again after WebSentinel gave the permission back/);
+  assert.match(text, /If Brave asks, the popup closes: note what its prompt says, and allow it\. It doesn't ask again after WebSentinel gave the permission back/);
+});
+
+// Decision 0051 §3.2: the switch is in the popup, and the page quotes the
+// popup's "Off" line as downloads-line.js has it.
+test("the page turns the checks on and off from the popup, and quotes its Off line", () => {
+  const text = html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+  const source = readFileSync(new URL("../extension/popup/downloads-line.js", import.meta.url), "utf8");
+  const off = /\boff: "([^"]+)"/.exec(source)[1];
+  assert.match(text, /Open WebSentinel's popup\. Under "Downloads", press Turn on download checks/);
+  assert.ok(text.includes(`in the popup's Downloads section, press Turn off download checks. It should say "${off}"`));
+  assert.doesNotMatch(text, /Settings button/);
 });

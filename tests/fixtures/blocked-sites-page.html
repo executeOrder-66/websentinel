@@ -28,7 +28,7 @@ and open <code>http://localhost:8000/blocked-sites-page.html</code>.
 Every address is on this server, under names that end in <code>.localhost</code>; nothing leaves
 your computer.</p>
 
-<p><strong>First:</strong> open WebSentinel's popup, press "Manage" under "Blocked sites", and add
+<p><strong>First:</strong> open WebSentinel's popup, press "Settings" beside "Open dashboard", and add
 <code id="blocked-site"></code>. Keep the setting at "Show a warning". Then reload this page.</p>
 
 <table>
@@ -83,7 +83,7 @@ Expected: "This page doesn't work inside another page", with no buttons.</p>
   button is back. Press it again.</li>
   <li>Close the popup and click the landing page's "The same site again": the warning page.</li>
   <li>Go back and open the popup: "This site is on your list.", with no Block button. Remove
-  <code>notblocked.localhost</code> with Manage.</li>
+  <code>notblocked.localhost</code> in Settings.</li>
   <li>On this page, the popup says "This page's address can't be added to the list.":
   <code>localhost</code> has no dot, so the list doesn't take it.</li>
 </ol>
