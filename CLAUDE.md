@@ -570,6 +570,11 @@ establish.
     - **What stays:** the query and fragment, which the browser keeps in
       its own row anyway. Its session files keep any address's user name
       and password, beyond WebSentinel's reach
+61. Release 1.0.6 (decision 0054) — done, the short Brave pass passed
+    2026-12-14: the version is `1.0.6`, and `docs/release-1.0.6.md` lists
+    decisions 0045 to 0053, with decision 0053's advice to search history
+    for `warning.html`. Released as 1.0.6, the annotated tag `v1.0.6` on
+    its merge commit, made locally
 
 Plain-language wording (decision 0008) applies to every finding, the
 popup, the report and the panel: plain words first, evidence kept.

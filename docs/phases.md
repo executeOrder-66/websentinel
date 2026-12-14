@@ -6852,6 +6852,47 @@ By the maintainer, with this branch's extension and check page:
 
 **Phase 60 done.** F35 is resolved.
 
+## Phase 61 — Release 1.0.6 (decision 0054), 2026-12-12
+
+Nine decisions since 1.0.5 (0045 to 0053), seven of which change the
+extension. Phases 52 to 56 were merged after 1.0.5 was tagged. The
+manifest still said 1.0.5.
+
+**Approved 2026-12-12** ("approve"), taken as A for both choices:
+- a short Brave pass before the tag;
+- the history advice as worded in §3.
+
+### Build, 2026-12-12
+
+- **The version:** `1.0.6`, in the manifest and the release page's step 2,
+  with its test.
+- **`docs/release-1.0.6.md`:** what changed, with decision 0053's advice
+  to search history for `warning.html`.
+- **The README's version paragraph**, and CLAUDE.md's item 61.
+- **Predictions** hashed first (`4632c283f5239361`), both held:
+  - with the change, 2,026 of 2,026 pass;
+  - with `main`'s files and this branch's tests, exactly the version test
+    fails.
+- **Not done yet:** the short Brave pass (§4), then the tag.
+
+### Brave pass, 2026-12-14
+
+By the maintainer, with this branch's extension and pages:
+- **Step 2:** the card read 1.0.6, with no Errors button.
+- **Step 4:** High, 65/100 and the two findings; the full report page said
+  "Checked 156 parts …".
+- **Step 7:** the side panel opened, and Sign in gave the form finding at
+  Medium.
+- **Step 13:** the settings page, opened from the popup's Settings button,
+  added the site ("Added blocked-release.localhost to block list."). The
+  warning page opened. Removing the site said "Removed
+  blocked-release.localhost from block list.".
+- **The file check:** `invoice.pdf` gave "File doesn't match its name", at
+  Medium, and the fingerprint the case's bytes give.
+- **Step 14:** no Errors button.
+
+As predicted. **Phase 61 done.** Release 1.0.6 is ready to tag.
+
 ## Explicitly out of scope for this build pass
 
 See decisions 0002 to 0012 in `docs/decisions/`: credential hygiene

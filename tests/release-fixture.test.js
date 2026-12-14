@@ -414,7 +414,7 @@ test("the hostile links and the readout are as the steps describe", () => {
 // integers can't start with 0"; and "They must not be all zero".
 test("the manifest's version is the one step 2 shows, in a form Chrome accepts", () => {
   const { version } = JSON.parse(readFileSync(new URL("../extension/manifest.json", import.meta.url), "utf8"));
-  assert.equal(version, "1.0.5");
+  assert.equal(version, "1.0.6");
   assert.ok(flat.includes(`<strong>WebSentinel ${version}</strong>`));
   const parts = version.split(".");
   assert.ok(parts.length >= 1 && parts.length <= 4);
