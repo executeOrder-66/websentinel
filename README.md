@@ -143,11 +143,11 @@ plain "opens a new tab" finding. Both describe ordinary links rather than
 evidence; see `docs/models.md`. Not yet done: no rule consumes the button
 observations the scanners already collect.
 
-**Version 1.0.5** is 1.0.4 (`docs/release-1.0.4.md`, chief among its
-changes another site's frame over the page and short links) with three
-decisions since: a redesigned settings page, long reasons shortened in the
-middle, and quick scans of very large pages (`docs/release-1.0.5.md`). It's
-checked in Brave, and once in Chrome 158 on macOS (decision 0046), and
+**Version 1.0.6** is 1.0.5 (`docs/release-1.0.5.md`) with nine decisions
+since, chief among them the file check, a Settings button and download
+switch in the popup, and a blocked address's user name and password left
+out of the warning page and the browser's history (`docs/release-1.0.6.md`).
+It's checked in Brave, and once in Chrome 158 on macOS (decision 0046), and
 installed unpacked. Of the proposal's
 23 essential MVP lines, 17 are met and 6 in part (`docs/release-1.0.4.md`;
 1.0.0's checklist is in `docs/release-1.0.0.md`).
